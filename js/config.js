@@ -1,4 +1,5 @@
 // Game settings. The title is a placeholder until the family picks one.
+export const VERSION = '20261220-1929';
 export const TITLE = 'Working Title';
 export const SUBTITLE = 'High desert runs out of Gerlach';
 
