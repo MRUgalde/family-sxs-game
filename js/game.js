@@ -1,10 +1,10 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261220-2034';
-import { buildGeneral } from './general.js?v=20261220-2034';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken } from './world.js?v=20261220-2034';
-import * as S from './store.js?v=20261220-2034';
-import * as A from './audio.js?v=20261220-2034';
+import { TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261220-2046';
+import { buildGeneral } from './general.js?v=20261220-2046';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261220-2046';
+import * as S from './store.js?v=20261220-2046';
+import * as A from './audio.js?v=20261220-2046';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -133,6 +133,12 @@ const ICON = {
   wave: '<path d="M2 9c3-3 5 3 8 0s5 3 8 0 4 0 4 0M2 15c3-3 5 3 8 0s5 3 8 0 4 0 4 0" fill="none" stroke="#fff" stroke-width="2.4"/>',
   box: '<rect x="3" y="8" width="18" height="11" rx="2" fill="none" stroke="#fff" stroke-width="2"/><path d="M8 8V5h8v3M3 12h18" fill="none" stroke="#fff" stroke-width="2"/>',
   geyser: '<path d="M6 21l2-5.5h8L18 21Z M10.6 15.5V10c-1.6-1.4-3.4-1.4-4.5-.5.4-2 2.4-3 4.5-2.1V3h2.8v4.4c2.1-.9 4.1.1 4.5 2.1-1.1-.9-2.9-.9-4.5.5v5.5Z" fill="#fff"/><circle cx="7.2" cy="5" r="1" fill="#fff"/><circle cx="16.8" cy="5" r="1" fill="#fff"/>',
+  cairn: '<path d="M8 20h8l-1-3H9zM9.5 16.5h5l-.6-3h-3.8zM10.4 13h3.2l-.4-2.6h-2.4zM11 10h2l-.3-2h-1.4zM11.3 7.6h1.4V6h-1.4z" fill="#fff"/>',
+  tree: '<path d="M11 22V10M13 22V12" stroke="#fff" stroke-width="2"/><circle cx="12" cy="7" r="5" fill="none" stroke="#fff" stroke-width="2"/><path d="M10.6 15h2.8M10.6 18h2.8" stroke="#fff" stroke-width="1.4"/>',
+  dog: '<path d="M4 15c0-3 2-5 5-5h6l2-3 2 1v4l-2 1v6h-2v-3H9v3H7v-3c-2 0-3-.5-3-1z" fill="#fff"/>',
+  wagon: '<path d="M3 15h18v2H3zM4 15c0-6 3-9 8-9s8 3 8 9" fill="none" stroke="#fff" stroke-width="2"/><circle cx="7" cy="19" r="2" fill="#fff"/><circle cx="17" cy="19" r="2" fill="#fff"/><path d="M15 6V2" stroke="#fff" stroke-width="2"/>',
+  bread: '<path d="M3 16c0-5 4-8 9-8s9 3 9 8z" fill="#fff"/><path d="M8 12l2 3M12 11l1 3M16 12l-1 3" stroke="#000" stroke-opacity=".35" stroke-width="1.4"/><path d="M2 18h20" stroke="#fff" stroke-width="2"/>',
+  glass: '<path d="M7 4h10l-2 8a3 3 0 0 1-6 0zM12 15v5M9 21h6" fill="none" stroke="#fff" stroke-width="2"/><circle cx="16" cy="5" r="1.6" fill="#fff"/>',
   hearth: '<path d="M3.5 11.5L12 4l8.5 7.5h-2V20h-13v-8.5Z M15.3 5.5h2.2v3.35L15.3 6.9Z M10.3 20v-4.6h3.4V20Z M6.6 13h2.6v2.4H6.6Z M14.8 13h2.6v2.4h-2.6Z" fill="#fff" fill-rule="evenodd"/>',
   arrow: '<path d="M12 2 18 16l-6-3-6 3z" fill="#fff"/><path d="M12 13v9" stroke="#fff" stroke-width="2"/>' };
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k] || ''}</svg>`;
@@ -149,7 +155,7 @@ function medal(b, has) { const id = 'm' + (medalN++); const secret = b.secret &&
     <radialGradient id="${id}f" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="${field}" stop-opacity="1"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient></defs>
     <polygon points="${hexPts(50)}" fill="url(#${id}r)"/><polygon points="${hexPts(41)}" fill="${field}"/><polygon points="${hexPts(41)}" fill="url(#${id}f)"/>
     <polygon points="${hexPts(36.5)}" fill="none" stroke="${has ? 'rgba(246,231,198,.45)' : 'rgba(255,255,255,.08)'}" stroke-width="1.2"/>${rivets}${icon}</svg>`; }
-function badgeProgress(b, mine) { if (b.id === 'caches') { const n = Object.values(app.caches).filter(c => c['s' + app.driver]).length; return [Math.min(n, b.goal), b.goal]; } if (b.id === 'scout') { const n = Object.keys(mine).filter(k => k.startsWith('sc_')).length; return [Math.min(n, b.goal), b.goal]; } return [mine[b.id] ? 1 : 0, 1]; }
+function badgeProgress(b, mine) { if (b.id === 'stoneboys') { const n = Object.keys(mine).filter(k => k.startsWith('sb_')).length; return [Math.min(n, b.goal), b.goal]; } if (b.id === 'caches') { const n = Object.values(app.caches).filter(c => c['s' + app.driver]).length; return [Math.min(n, b.goal), b.goal]; } if (b.id === 'scout') { const n = Object.keys(mine).filter(k => k.startsWith('sc_')).length; return [Math.min(n, b.goal), b.goal]; } return [mine[b.id] ? 1 : 0, 1]; }
 function drawBadges() {
   const mine = app.badges; const got = BADGES.filter(b => mine[b.id]).length;
   $('badgeSum').textContent = `${nameOf(app.driver)} has ${got} of ${BADGES.length}. Every badge is open to the whole family. Tap one for its clue.`;
@@ -167,6 +173,11 @@ $('badgeRow').onclick = () => { drawBadges(); drawCaches(); show('badgeScreen');
 
 function drawHome() {
   $('drivers').innerHTML = SLOTS.map(s => `<button class="tile" data-slot="${s.slot}" aria-pressed="${s.slot === app.driver}"><span class="face" style="background:${FACE[s.slot]}">${esc(nameOf(s.slot)).charAt(0)}</span>${esc(nameOf(s.slot))}</button>`).join('');
+  { const ik = ikOK(app.driver), hx = heldBy(app.driver).length > 0, pr = $('paintRow'); pr.hidden = !(ik || hx); const cur = ik ? (localStorage.getItem('sxs-paint-' + app.driver) || 'stock') : 'stock'; let h = '';
+    if (ik) h += `<div class="xrow"><span>Paint</span><button class="btn sm secondary" data-p="stock" aria-pressed="${cur === 'stock'}">Stock</button><button class="btn sm ik" data-p="ikurrina" aria-pressed="${cur === 'ikurrina'}">Ikurriña</button></div>`;
+    if (hx) { const on = powOn(app.driver); h += `<div class="xrow"><span>Loose Hex powers</span><button class="btn sm secondary" data-h="0" aria-pressed="${!on}">Off</button><button class="btn sm secondary" data-h="1" aria-pressed="${on}">On</button></div>`; }
+    pr.innerHTML = h; $('extrasLbl').hidden = pr.hidden; pr.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { localStorage.setItem('sxs-paint-' + app.driver, b.dataset.p); drawHome(); });
+    pr.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { localStorage.setItem('sxs-hexpow-' + app.driver, b.dataset.h); drawHome(); }); G.paint(cur); }
   document.querySelectorAll('#drivers .tile').forEach(b => b.onclick = async () => { app.driver = +b.dataset.slot; localStorage.setItem('sxs-driver', app.driver); app.progress = await S.getProgress(app.driver).catch(() => ({})); app.badges = app.allBadges['s' + app.driver] || {}; app.beaten = await S.getBeaten(app.driver).catch(() => []); app.challenges = await S.getChallenges(app.driver).catch(() => []); G.seat(app.driver); drawHome(); });
   const open = unlockedCount(app.progress);
   if (TRAILS.findIndex(t => t.id === app.trail) >= open) app.trail = TRAILS[open - 1].id;
@@ -297,6 +308,7 @@ async function startRun(trail, opts = {}) {
   lightScene(sc, wx); scene = sc; W = w;
   if (w.lakeDecor) w.lakeDecor.setSky(WEATHER[wx].golden ? WEATHER[wx].mid : WEATHER[wx].hor, WEATHER[wx].night ? .05 : WEATHER[wx].golden ? .16 : .07);
   { const lit = WEATHER[wx].night ? 1 : WEATHER[wx].golden ? .55 : 0; [...(w.town?.winMats || []), ...(w.cedar?.winMats || []), ...(w.finScene?.winMats || [])].forEach(m => m.emissiveIntensity = .9 * lit); }
+  { const sl = opts.replay ? opts.replay.slot : app.driver; G.paint(ikOK(sl) && localStorage.getItem('sxs-paint-' + sl) === 'ikurrina' ? 'ikurrina' : 'stock'); }
   G.seat(opts.replay ? opts.replay.slot : app.driver); resetBarrett(); sc.add(G.car); placeCar(w, 0, 2, 0);
   if (opts.replay) { run = { replay: opts.replay.s, info: opts.replay, rt: 0, speedX: 1, trail, wx, w, state: 'replay', x: 0, z: 2, yaw: 0, v: 0, camMode: 0, camT: 0, slow: 0, shake: 0, camPos: null, end: 0, steer: 0 };
     $('rpName').textContent = `${nameOf(opts.replay.slot)} · ${trail.name} · ${fmt(opts.replay.t)}`; $('rpSpeed').textContent = '1x'; $('replayBar').hidden = false; show(null); last = performance.now(); raf = requestAnimationFrame(loop); return; }
@@ -312,6 +324,12 @@ async function startRun(trail, opts = {}) {
   const CP = [.25, .5, .75].map(f => f * w.finish.s); let gcp = [];
   if (ghostRun) { let ms = -1e9, k = 0; ghostRun.s.forEach((p, i) => { ms = Math.max(ms, w.info(p[0], p[1]).s); while (k < CP.length && ms >= CP[k]) { gcp[k] = i * .1; k++; } }); }
   if (ghostRun) sc.add(ghost);
+  // Payton loves black horses: when she drives, an all-black horse leads the herds, and sometimes one runs alongside her
+  let blackHorse = null;
+  if (app.driver === 3) { const paint = a => a.g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set('#111214'); o.material.roughness = .45; } });
+    const mh = w.secrets.find(x => x.id === 'mustang'); if (mh) paint(mh.herd[0]);
+    w.animals.filter(a => a.kind === 'wild horses' && a.role !== 'mustang').forEach((a, k) => { if (k % 3 === 0) paint(a); });
+    if (Math.random() < .6) blackHorse = { at: trail.len * (.25 + Math.random() * .45), a: null, t: 0, paint }; }
   // The Country Hearth opens only for someone ahead of the family record when they pull into the lot
   let hearthT = null;
   if (w.cedar) { w.cedar.hearth.setOpen(false); w.cedar.hearth.setNight(!!(WEATHER[wx].night || WEATHER[wx].golden)); let rg = app.ghostPick === 'record' ? ghostRun : null;
@@ -322,11 +340,11 @@ async function startRun(trail, opts = {}) {
   for (const h of HEXES) { const r = app.hexes[h.id]; if (r?.holder) continue; const onTrail = (r?.trail || h.trail) === trail.id; const lock = app.hexLocks[`${h.id}_s${app.driver}`] || 0;
     if (onTrail && lock <= 0) { const x = r?.x ?? w.hexSpot.x, z = r?.z ?? w.hexSpot.z; tokens.push({ id: h.id, x, z, g: makeHexToken(sc, x, z, w.ground(x, z)) }); } }
   $('heldHex').innerHTML = [...held].map(id => `<span title="${HEXES.find(h => h.id === id).name}">${HEXES.find(h => h.id === id).name.charAt(0)}</span>`).join('');
-  $('cBoost').hidden = !held.has('spark');
-  if (held.has('lantern') && WEATHER[wx].night) G.spots.forEach((s, i) => s.intensity *= 1.6);
-  const marks = []; if (held.has('lantern') && WEATHER[wx].night) for (const p of [...w.secrets, w.cache]) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: dustTex, color: '#ffe08a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.position.set(p.x, w.ground(p.x, p.z) + 2, p.z); m.scale.setScalar(3); sc.add(m); marks.push(m); }
+  $('cBoost').hidden = !(powOn(app.driver) && held.has('spark'));
+  if (powOn(app.driver) && held.has('lantern') && WEATHER[wx].night) G.spots.forEach((s, i) => s.intensity *= 1.6);
+  const marks = []; if (powOn(app.driver) && held.has('lantern') && WEATHER[wx].night) for (const p of [...w.secrets, w.cache]) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: dustTex, color: '#ffe08a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.position.set(p.x, w.ground(p.x, p.z) + 2, p.z); m.scale.setScalar(3); sc.add(m); marks.push(m); }
   run = { trail, wx, w, t: 0, x: 0, z: 2, yaw: 0, v: 0, steer: 0, slip: 0, dmg: 0, bar: 100, fuel: 100, water: 100, state: 'count', countT: 3.6, rec: [], recT: 0, ghostRun, record, devils,
-    held, tokens, marks, boost: 0, boostUsed: false, turqUsed: false, featherUsed: false, dropped: false, cacheT: 0, cacheDone: false, cup: opts.cup || null, cps: CP, gcp, cpI: 0, hearthT, hearthDone: false, slow: 0, hitCool: 0, barkCool: 0, flat: 0, inCreek: false, creekClean: true, creekV: 0, shortMin: 1, shortMax: 0, shortDone: false, stopT: 0, secretsDone: {}, mustangT: -1, warned: {}, shake: 0, bob: 0, bobV: 0, s: 0, dist: 0, lost: false, jal: false, camPos: null };
+    held, powers: powOn(app.driver), tokens, marks, boost: 0, boostUsed: false, turqUsed: false, featherUsed: false, dropped: false, cacheT: 0, cacheDone: false, cup: opts.cup || null, cps: CP, gcp, cpI: 0, hearthT, hearthDone: false, blackHorse, slow: 0, hitCool: 0, barkCool: 0, flat: 0, inCreek: false, creekClean: true, creekV: 0, shortMin: 1, shortMax: 0, shortDone: false, stopT: 0, secretsDone: {}, mustangT: -1, warned: {}, shake: 0, bob: 0, bobV: 0, s: 0, dist: 0, lost: false, jal: false, camPos: null };
   $('hud').hidden = false; show(null); $('pBar').style.width = '0%'; $('pGhost').style.display = ghostRun ? 'block' : 'none';
   $('tGhost').textContent = ghostRun ? `Ghost: ${nameOf(ghostRun.slot)} ${fmt(ghostRun.t)}` : (record ? `Record ${fmt(record.t)}` : 'No record yet');
   const tc = $('titleCard'); $('tcName').textContent = trail.name; $('tcSky').textContent = WEATHER[wx].label; tc.hidden = false; tc.style.animation = 'none'; tc.offsetHeight; tc.style.animation = '';
@@ -341,7 +359,7 @@ function bindPad(id, k) { const el = $(id); const on = e => { e.preventDefault()
   el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('pointerleave', off); el.addEventListener('contextmenu', e => e.preventDefault()); }
 bindPad('cL', 'l'); bindPad('cR', 'r'); bindPad('cG', 'g'); bindPad('cB', 'b');
 $('cHorn').addEventListener('pointerdown', e => { e.preventDefault(); honk(); });
-$('cBoost').addEventListener('pointerdown', e => { e.preventDefault(); if (run && run.state === 'go' && !run.boostUsed && run.held.has('spark')) { run.boostUsed = true; run.boost = 15; $('cBoost').hidden = true; toast('Spark Plug', '15 seconds of boost'); } });
+$('cBoost').addEventListener('pointerdown', e => { e.preventDefault(); if (run && run.state === 'go' && !run.boostUsed && hasPow(run, 'spark')) { run.boostUsed = true; run.boost = 15; $('cBoost').hidden = true; toast('Spark Plug', '15 seconds of boost'); } });
 const keys = { ArrowLeft: 'l', a: 'l', ArrowRight: 'r', d: 'r', ArrowUp: 'g', w: 'g', ArrowDown: 'b', s: 'b' };
 const typing = e => { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); };
 addEventListener('keydown', e => { if (typing(e)) return; if (keys[e.key]) { input[keys[e.key]] = 1; e.preventDefault(); } if (e.key === 'h') honk(); if (e.key === 'Escape' && run) pause(true); });
@@ -355,6 +373,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && run
 function honk() { A.horn(); if (!run || !W) return;
   const cp = G.car.position; const jal = W.town.jal;
   if (!run.jal && Math.hypot(cp.x - jal.x, cp.z - jal.z) < 45) { run.jal = true; jal.set(1); if (app.badges.jalisco) toast("Jalisco's is open", 'You honked out front'); else setTimeout(() => award('jalisco'), 900); }
+  if (W.sheep) { const [x, z] = W.sheep.center(); if (Math.hypot(x - cp.x, z - cp.z) < 45) W.sheep.hurry = 6; }
   for (const a of W.animals) if (a.kind !== 'rattlesnake' && !a.gone && Math.hypot(a.g.position.x - cp.x, a.g.position.z - cp.z) < 35) { a.state = 'flee'; a.fleeDir = Math.atan2(a.g.position.x - cp.x, -(a.g.position.z - cp.z)); }
 }
 
@@ -437,12 +456,12 @@ function step(dt) {
   // --- pickups ---
   for (const p of w.pickups) { if (p.taken) continue; p.g.rotation.y += dt * 1.6; p.g.position.y += Math.sin(R.t * 3 + p.x) * .002;
     if (Math.hypot(R.x - p.x, R.z - p.z) < 2) { p.taken = true; p.g.visible = false; p.ring.visible = false; A.click();
-      const amt = R.held.has('dollar') ? 90 : 45; if (p.type === 'fuel') { R.fuel = Math.min(100, R.fuel + amt); toast('Fuel', `+${amt}%`); } else { R.water = Math.min(100, R.water + amt); toast('Water', `Engine cooled +${amt}%`); } } }
+      const amt = hasPow(R, 'dollar') ? 90 : 45; if (p.type === 'fuel') { R.fuel = Math.min(100, R.fuel + amt); toast('Fuel', `+${amt}%`); } else { R.water = Math.min(100, R.water + amt); toast('Water', `Engine cooled +${amt}%`); } } }
   // --- Loose Hexes on the trail ---
   for (const tk of R.tokens) { if (tk.taken) continue; tk.g.rotation.y += dt * 2; tk.g.children[0].rotation.z += 0;
     if (Math.hypot(R.x - tk.x, R.z - tk.z) < 2.2) { tk.taken = true; tk.g.visible = false; R.held.add(tk.id); const h = HEXES.find(x => x.id === tk.id);
       app.hexes[tk.id] = { holder: app.driver, trail: R.trail.id, at: Date.now() }; S.setHex(tk.id, app.hexes[tk.id]).catch(() => {});
-      $('heldHex').innerHTML = [...R.held].map(id => `<span>${HEXES.find(x => x.id === id).name.charAt(0)}</span>`).join(''); if (tk.id === 'spark') $('cBoost').hidden = false;
+      $('heldHex').innerHTML = [...R.held].map(id => `<span>${HEXES.find(x => x.id === id).name.charAt(0)}</span>`).join(''); if (tk.id === 'spark' && R.powers) $('cBoost').hidden = false;
       toast(h.name, h.power); A.click(); } }
   // --- geocache ---
   if (w.cache && !R.cacheDone) { const d = Math.hypot(R.x - w.cache.x, R.z - w.cache.z); if (d < 7 && Math.abs(R.v) < .8) { R.cacheT += dt; if (R.cacheT > 1) { R.cacheDone = true; signCache(R.trail); } } else R.cacheT = 0; }
@@ -497,6 +516,8 @@ function step(dt) {
   // record for the ghost
   if (go) { R.recT += dt; while (R.recT >= .1) { R.recT -= .1; R.rec.push([R.x, R.z, R.yaw]); } }
   // progress and finish
+  // --- Basque Nevada ---
+  basqueStep(R, w, dt, go); paceHorse(R, w, dt, go);
   if (w.cedar && go && !R.hearthDone && Math.hypot(R.x - w.cedar.lot.x, R.z - w.cedar.lot.z) < 6) { R.hearthDone = true;
     if (R.hearthT === null || R.t < R.hearthT) { w.cedar.hearth.setOpen(true); award('hearth'); A.click(); R.hearth = true; R.state = 'done'; endRun(true); return; }
     toast("Sorry, we're closed", 'Beat the family record to the porch and they open up'); }
@@ -534,6 +555,43 @@ function dropHex(R) { const ids = [...R.held]; const id = ids[Math.floor(Math.ra
 async function signCache(trail) { const c = await S.signCache(trail.id, app.driver).catch(() => null); if (c) app.caches[trail.id] = c; else { app.caches[trail.id] = { ...(app.caches[trail.id] || {}), ['s' + app.driver]: Date.now() }; }
   const who = SLOTS.filter(s => app.caches[trail.id]['s' + s.slot]).map(s => nameOf(s.slot)).join(', '); toast(`Geocache: ${CACHES[trail.id]}`, `Logbook: ${who}`); A.click();
   if (Object.values(app.caches).filter(x => x['s' + app.driver]).length >= 5) award('caches'); }
+const ikOK = slot => Object.keys((slot === app.driver ? app.badges : app.allBadges['s' + slot]) || {}).filter(k => k.startsWith('sb_')).length >= TRAILS.length;
+// earned extras are optional: each driver turns them on in the Extras row on the home screen
+const powOn = slot => localStorage.getItem('sxs-hexpow-' + slot) === '1';
+const hasPow = (R, id) => !!(R && R.powers && R.held && R.held.has(id));
+function paceHorse(R, w, dt, go) { const B = R.blackHorse; if (!B || !go) return;
+  if (!B.a) { if (R.s < B.at || R.v < 8 || R.inCreek) return; const rx = Math.cos(R.yaw), rz = Math.sin(R.yaw); const x = R.x + rx * 7, z = R.z + rz * 7;
+    B.a = makeAnimal(scene, 'wild horses', x, z, w.ground(x, z), 0, 1, 1e9, Math.random); B.paint(B.a); B.side = 1; toast('A black mustang runs with you', 'Stay smooth and she keeps pace'); return; }
+  const a = B.a, g = a.g; B.t += dt; const rx = Math.cos(R.yaw), rz = Math.sin(R.yaw), fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw);
+  const off = B.t < 14 ? 5.2 + Math.sin(B.t * .7) * .6 : 5.2 + (B.t - 14) * 6, lead = 4 + Math.sin(B.t * .4) * 2.5 + (B.t < 14 ? 0 : (B.t - 14) * 3);
+  const tx = R.x + rx * off + fx * lead, tz = R.z + rz * off + fz * lead; const px = g.position.x, pz = g.position.z;
+  g.position.x += (tx - px) * Math.min(1, dt * 14); g.position.z += (tz - pz) * Math.min(1, dt * 14); g.position.y = w.ground(g.position.x, g.position.z);
+  const mv = Math.hypot(g.position.x - px, g.position.z - pz); if (mv > .01) g.rotation.y = -Math.atan2(g.position.x - px, -(g.position.z - pz));
+  const sp = mv / Math.max(dt, .001); const sw = Math.sin(R.t * Math.max(4, sp * .9)) * .8; a.legs.forEach((l, i) => l.rotation.x = (i % 2 ? sw : -sw));
+  if (B.t > 20) { g.visible = false; R.blackHorse = null; } }
+const isOn = v => v > .55 ? 1 : v < -.55 ? -1 : 0;
+function basqueStep(R, w, dt, go) {
+  if (!go) return;
+  // stone boys: count each one you drive within sight of
+  for (const b of w.stoneBoys || []) if (!b.found && Math.hypot(R.x - b.x, R.z - b.z) < 80) { b.found = true; const n = w.stoneBoys.filter(x => x.found).length;
+    toast(n === w.stoneBoys.length ? 'All the stone boys!' : `Stone boy ${n} of ${w.stoneBoys.length}`, 'Harri mutilak on the skyline');
+    if (n === w.stoneBoys.length) markTrail('sb_', R.trail.id, 'stoneboys', 3); }
+  // aspen carvings
+  const cv = w.aspens?.carvings; if (cv) for (const c of cv) if (!c.seen && Math.hypot(R.x - c.x, R.z - c.z) < 11) { c.seen = true; const n = cv.filter(x => x.seen).length; toast(`Aspen carving ${n} of ${cv.length}`, 'A sheepherder was here'); if (n === cv.length) award('carvings'); }
+  // weaving: picon punch at speed, sheepdog behind the band
+  const sgn = isOn(R.steer); if (sgn && sgn !== R.lastSgn) { if (R.lastSgn) (R.weave = R.weave || []).push(R.t); R.lastSgn = sgn; }
+  R.weave = (R.weave || []).filter(t => R.t - t < 14);
+  if (R.v > 10 && R.weave.length >= 14 && !R.picon) { R.picon = true; award('picon'); }
+  const band = w.sheep; if (band) { band.update(dt, R, w.ground);
+    if (band.bumped) { band.bumped = 0; R.v *= .75; alertMsg('Easy, sheep crossing!'); }
+    if (band.state === 'cross') { const [cx, cz] = band.center(); const d = Math.hypot(R.x - cx, R.z - cz);
+      if (d < 30 && d > 5 && Math.abs(R.v) < 10) { R.herd = (R.herd || []).filter(t => R.t - t < 10); if (sgn && sgn !== R.herdSgn) { if (R.herdSgn) R.herd.push(R.t); R.herdSgn = sgn; }
+        if (R.herd.length >= 6 && !R.dogged) { R.dogged = true; band.hurry = 8; award('sheepdog'); } } } }
+  if (w.sheepCamp) w.sheepCamp.update(R.t, !!(WEATHER[R.wx].night || WEATHER[R.wx].golden));
+}
+async function markTrail(prefix, trailId, badge, goal) { const key = prefix + trailId; if (!app.badges[key]) { app.badges[key] = Date.now(); try { await S.addBadge(app.driver, key); } catch {} }
+  const n = Object.keys(app.badges).filter(k => k.startsWith(prefix)).length; if (n >= goal) award(badge);
+  if (prefix === 'sb_' && n === TRAILS.length) { setTimeout(() => toast('Ikurriña paint unlocked', 'Every stone boy found. Pick it under Paint on the home screen.'), 3600); } }
 async function foundShortcut(trail, short) { if (short.name === 'Doobie Lane') award('dooby');
   const key = 'sc_' + trail.id; if (!app.badges[key]) { app.badges[key] = Date.now(); try { await S.addBadge(app.driver, key); } catch {} }
   const n = Object.keys(app.badges).filter(k => k.startsWith('sc_')).length; if (n >= 3) award('scout'); }
@@ -543,8 +601,8 @@ function splash(R) { if (!splashPts) return; const pa = splashPts.geometry.attri
 function setM(id, v) { const i = $(id).firstElementChild.nextElementSibling; i.style.width = Math.max(0, Math.min(100, id === 'mDamage' ? v : v)) + '%'; }
 
 function hit(power, what) {
-  const R = run; R.hitCool = .6; R.dmg = Math.min(100, R.dmg + (2 + power * .6) * (R.held.has('horseshoe') ? .75 : 1));
-  const barLoss = 4 + power * 1.0; if (barLoss > 12 && R.held.has('feather') && !R.featherUsed) { R.featherUsed = true; toast('Sage Hen Feather', 'Barrett shrugged it off'); } else R.bar -= barLoss;
+  const R = run; R.hitCool = .6; R.dmg = Math.min(100, R.dmg + (2 + power * .6) * (hasPow(R, 'horseshoe') ? .75 : 1));
+  const barLoss = 4 + power * 1.0; if (barLoss > 12 && hasPow(R, 'feather') && !R.featherUsed) { R.featherUsed = true; toast('Sage Hen Feather', 'Barrett shrugged it off'); } else R.bar -= barLoss;
   if (power > 15 && R.held.size && !R.dropped) dropHex(R); R.shake = Math.min(1, .2 + power * .03); A.thump(power / 8);
   if (power > 8) alertMsg(what === 'rock' ? 'Rock!' : 'Look out!');
 }
@@ -568,7 +626,7 @@ function animal(a, dt, R) {
     const sw = Math.sin(performance.now() / 1000 * sp * 2.2) * .7; a.legs.forEach((l, i) => l.rotation.x = (i % 2 ? sw : -sw)); }
   if (a.state !== 'flee' && Math.hypot(R.x - g.position.x, R.z - g.position.z) < a.r + 1.1 && Math.abs(R.v) > 1) {
     a.state = 'flee'; a.t = 0; a.fleeDir = Math.atan2(g.position.x - R.x, -(g.position.z - R.z));       // they always run off unharmed
-    if (R.hitCool <= 0) { if (R.held.has('turquoise') && !R.turqUsed) { R.turqUsed = true; R.hitCool = .6; toast('Turquoise Stone', `You slipped past the ${a.kind}`); } else { hit(Math.abs(R.v) * (a.r > .8 ? 1 : .4), 'animal'); R.v *= .55; alertMsg(a.kind === 'cattle' ? 'Watch the cattle!' : 'Look out!'); } } }
+    if (R.hitCool <= 0) { if (hasPow(R, 'turquoise') && !R.turqUsed) { R.turqUsed = true; R.hitCool = .6; toast('Turquoise Stone', `You slipped past the ${a.kind}`); } else { hit(Math.abs(R.v) * (a.r > .8 ? 1 : .4), 'animal'); R.v *= .55; alertMsg(a.kind === 'cattle' ? 'Watch the cattle!' : 'Look out!'); } } }
 }
 
 // ---------- camera ----------

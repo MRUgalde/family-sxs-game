@@ -1,8 +1,9 @@
 // The trail world: terrain, the dirt road, Gerlach at the start, the finish line,
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake } from './nature.js?v=20261220-2034';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas } from './towns.js?v=20261220-2034';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261220-2046';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake } from './nature.js?v=20261220-2046';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas } from './towns.js?v=20261220-2046';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -247,7 +248,11 @@ export function buildWorld(scene, trail, rnd) {
     if (id === 'mustang') { const i = atS(L * .42); const sd = trail.side; const x = PX[i] + Math.cos(PH[i]) * 30 * sd, z = PZ[i] + Math.sin(PH[i]) * 30 * sd;
       const herd = []; for (let h = 0; h < 5; h++) { const hx = x + (rnd() - .5) * 12, hz = z + (rnd() - .5) * 12; const a = makeAnimal(scene, 'wild horses', hx, hz, ground(hx, hz), rnd() * 6, 1, 1e9, rnd); a.role = 'mustang'; a.state = 'graze'; herd.push(a); }
       secrets.push({ id, x, z, r: 16, need: 'slow', herd, label: 'Mustang Run' }); }
-  }  // Granite Mountain's quaking aspens: groves along each creek, a few leaning over the road, a stand by the campfire, granite outcrops
+  }  // Basque Nevada: the sheep wagon camp off the Stockade trail (bread in the dutch oven when the fire's lit)
+  let sheepCamp = null;
+  if (trail.id === 'stockade') { const i = atS(L * .5); const sd = -trail.side; const x = PX[i] + Math.cos(PH[i]) * 26 * sd, z = PZ[i] + Math.sin(PH[i]) * 26 * sd;
+    sheepCamp = buildSheepCamp(scene, ground, x, z, -PH[i] + Math.PI / 2); secrets.push({ id: 'wagon', x: sheepCamp.x, z: sheepCamp.z, r: 10, need: 'stop', label: 'Sheep Camp' }, { id: 'bread', x: sheepCamp.x, z: sheepCamp.z, r: 10, need: 'stop', dark: true, label: 'Sheepherder Bread' }); }
+  // Granite Mountain's quaking aspens: groves along each creek, a few leaning over the road, a stand by the campfire, granite outcrops
   let aspens = null;
   if (trail.id === 'granite') {
     const spots = [], cliffs = [];
@@ -259,7 +264,12 @@ export function buildWorld(scene, trail, rnd) {
     for (let k = 0; k < 8; k++) { const i = atS(L * (.08 + k * .11 + rnd() * .05)); const sd = rnd() < .5 ? -1 : 1, off = 14 + rnd() * 26;
       spots.push({ x: PX[i] + Math.cos(PH[i]) * sd * off, z: PZ[i] + Math.sin(PH[i]) * sd * off, r: 7 + rnd() * 4, n: 9 + Math.floor(rnd() * 5) });
       if (k % 2) cliffs.push({ x: PX[i] + Math.cos(PH[i]) * sd * (off + 30), z: PZ[i] + Math.sin(PH[i]) * sd * (off + 30) }); }
-    aspens = buildAspens(scene, ground, spots, rnd, offRoad); buildGraniteCliffs(scene, ground, cliffs, rnd); }
+    aspens = buildAspens(scene, ground, spots, rnd, offRoad); buildGraniteCliffs(scene, ground, cliffs, rnd);
+    const nearRoad = (x, z) => nearest(x, z, 3)?.d ?? 99; nearRoad.dir = (x, z) => { const n = nearest(x, z, 3); return Math.atan2(PX[n.i] - x, -(PZ[n.i] - z)); };
+    aspens.carvings = buildCarvings(scene, aspens.list, nearRoad, rnd); }
+  // stone boys on every trail's skyline, and sheep bands on the open range
+  const stoneBoys = buildStoneBoys(scene, ground, { atS, L, PX, PZ, PH, PS }, rnd);
+  const sheep = ['granite', 'red', 'stockade', 'fox', 'vya', 'boulder'].includes(trail.id) ? buildSheepBand(scene, ground, { atS, L, PX, PZ, PH, PS }, trail.id === 'granite' ? .2 : .44, rnd) : null;
 
 
   // ---------- Gerlach: water tower, a few buildings, start banner ----------
@@ -268,7 +278,7 @@ export function buildWorld(scene, trail, rnd) {
   // ---------- finish line ----------
   const fin = { x: PX[finishI], z: PZ[finishI], head: PH[finishI], s: PS[finishI] };
   { const flagTex = canvasTex(1024, 160, (g, w, h) => { for (let x = 0; x < 32; x++) for (let y = 0; y < 5; y++) { g.fillStyle = (x + y) % 2 ? '#111' : '#f2f2ee'; g.fillRect(x * 32, y * 32, 32, 32); }
-      g.fillStyle = 'rgba(232,98,28,.96)'; g.fillRect(150, 22, 724, 116); g.fillStyle = '#fff'; g.font = '900 60px Arial Black,Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(trail.name.toUpperCase(), 512, 82); });
+      g.fillStyle = 'rgba(232,98,28,.96)'; g.fillRect(150, 22, 724, 116); g.fillStyle = '#fff'; g.font = '900 60px Arial Black,Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(trail.name.toUpperCase(), 512, 92); g.font = '800 24px Arial'; g.fillText('ONGI ETORRI', 512, 42); });
     const gfin = new THREE.Group(); gfin.position.set(fin.x, ground(fin.x, fin.z), fin.z); gfin.rotation.y = -fin.head; scene.add(gfin);
     const pm = M({ color: '#5a4634', roughness: 1 }); for (const x of [-5.4, 5.4]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.14, .16, 5.6, 8), pm); p.position.set(x, 2.8, 0); p.castShadow = true; gfin.add(p); }
     const ban = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.6), M({ map: flagTex, side: THREE.DoubleSide, roughness: .9, emissive: '#ffffff', emissiveMap: flagTex, emissiveIntensity: .15 })); ban.position.set(0, 4.7, 0); gfin.add(ban);
@@ -344,7 +354,7 @@ export function buildWorld(scene, trail, rnd) {
   const hexSpot = (() => { const i = atS(L * .55); const sd = rnd() < .5 ? -1 : 1; const lat = (ROAD_W / 2 - 1.2) * sd; return { x: PX[i] + Math.cos(PH[i]) * lat, z: PZ[i] + Math.sin(PH[i]) * lat }; })();
   prof('before 6');
   for (const sc of secrets) if (sc.herd) animals.push(...sc.herd);
-  return { finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, ground, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, animals, town, creeks, short, arrows, secrets, fire, trout, waters };
+  return { stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, ground, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, animals, town, creeks, short, arrows, secrets, fire, trout, waters };
 }
 
 // ---------- Gerlach ----------
@@ -462,7 +472,7 @@ const LOOK = {
   'burros':      { L: 1.4, H: 1.1, W: .5,  body: '#8a8279', belly: '#d8d2c8', face: '#d8d2c8', legs: '#6e675f', speed: 4, ears: true },
   'coyote':      { L: 1.0, H: .55, W: .3,  body: '#a5896a', belly: '#e0d4c2', face: '#a5896a', legs: '#a5896a', speed: 8, ears: true, tail: true }
 };
-function makeAnimal(scene, kind, x, z, y, roadHead, dir, sAt, rnd) {
+export function makeAnimal(scene, kind, x, z, y, roadHead, dir, sAt, rnd) {
   const s = LOOK[kind]; const g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
   const bm = M({ color: s.body, roughness: .9 }), lm = M({ color: s.legs, roughness: .9 }), fm = M({ color: s.face, roughness: .9 }), wm = M({ color: s.belly, roughness: .9 });
   const legH = s.H * .5, R = s.W / 2;

@@ -163,5 +163,8 @@ function seat(driverSlot){body.remove(riders);riders=new THREE.Group();body.add(
  for(const k of ['driver','shot','behind','other']){const L=LOOKS[s[k]];const g=person(SEATS[k][0],SEATS[k][1],L.shirt,L.skin,L.hair,L.scale,L.long,k==='driver',L.cap);body.remove(g);riders.add(g)}
  riders.traverse(o=>{if(o.isMesh)o.castShadow=true})}
 seat(1);
-return {car,body,wheels,spots,tailGlow,barMat,ledMat,headMat,roofMat,barrett,seat};
+// paint schemes: stock gray/orange, and the Ikurriña (red, green and white) for finding every stone boy
+const PAINTS={stock:['#5a5e64','#e8621c'],ikurrina:['#c8202a','#178a3c']};
+function paint(n){const p=PAINTS[n]||PAINTS.stock;gray.color.set(p[0]);orange.color.set(p[1])}
+return {car,body,wheels,spots,tailGlow,barMat,ledMat,headMat,roofMat,barrett,seat,paint};
 }

@@ -1,5 +1,5 @@
 // Game settings. The title is a placeholder until the family picks one.
-export const VERSION = '20261220-2034';
+export const VERSION = '20261220-2046';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Working Title';
@@ -68,6 +68,12 @@ export const BADGES = [
   { id: 'caches',   name: 'Cache Hunter',      field: '#4f5a33', icon: 'box',   hint: 'An ammo can hides off every trail. Sign five logbooks.', goal: 5 },
   { id: 'geyser',   name: 'Fly Geyser',        field: '#24476e', icon: 'geyser', hint: 'On the road to Vya, something paints itself orange and green and never stops spraying. Pull over and look.' },
   { id: 'hearth',   name: 'The Country Hearth', field: '#4a3566', icon: 'hearth', hint: "In Cedarville, beat the family record to the front porch and they'll open just for you.", secret: true },
+  { id: 'stoneboys', name: 'Harri Mutilak',    field: '#3a3a40', icon: 'cairn', hint: 'Stone boys stand watch on the skylines. Spot all three on a trail, on three different trails.', goal: 3 },
+  { id: 'carvings', name: 'Aspen Letters',     field: '#2f5a33', icon: 'tree',  hint: 'Old sheepherders left their names in the Granite Mountain aspens. Read all six in one run.' },
+  { id: 'sheepdog', name: 'Sheepdog',          field: '#2f5a33', icon: 'dog',   hint: 'When a band of sheep crosses, work back and forth behind them like a good dog.' },
+  { id: 'wagon',    name: 'Sheep Camp',        field: '#7a2e1a', icon: 'wagon', hint: 'Somewhere off the Stockade trail a herder parked his wagon. Pay a visit.', secret: true },
+  { id: 'bread',    name: 'Sheepherder Bread', field: '#7a2e1a', icon: 'bread', hint: "The herder's dutch oven only comes off the coals around sunset or after dark." },
+  { id: 'picon',    name: 'Picon Punch',       field: '#4a3566', icon: 'glass', hint: 'Swing the General back and forth down the road like you are dancing the jota.' },
   { id: 'arrow',    name: 'Patch Job',         field: '#3a3a40', icon: 'arrow', hint: 'Lose a fight with an arrowhead, but cross the finish anyway.' }
 ];
 

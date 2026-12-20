@@ -14,7 +14,7 @@
 <title>Working Title</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261220-2034">
+<link rel="stylesheet" href="style.css?v=20261220-2046">
 </head>
 <body>
 <div id="stage"></div>
@@ -64,6 +64,7 @@
   <button id="beaten" class="beaten" hidden></button>
   <h3 class="lbl">Driver</h3>
   <div id="drivers" class="drivers" role="group" aria-label="Who's driving"></div>
+  <h3 class="lbl" id="extrasLbl" hidden>Extras you earned</h3><div id="paintRow" class="paintrow" hidden></div>
   <div class="hero" id="hero">
     <svg class="art" viewBox="0 0 400 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3d5c"/><stop offset=".55" stop-color="#d98a4e"/><stop offset="1" stop-color="#f3c9a8"/></linearGradient></defs>
@@ -134,7 +135,7 @@
 <div id="replayBar" class="replaybar" hidden><div><small>REPLAY</small><b id="rpName"></b></div><button id="rpSpeed" class="btn secondary sm">1x</button><button id="rpExit" class="btn primary sm">Done</button></div>
 <div id="titleCard" class="tcard" hidden><small id="tcWhere">GERLACH</small><b id="tcName"></b><span id="tcSky"></span></div>
 <div id="count" class="count" hidden></div>
-<div id="earn" class="earn" hidden><div class="rays"></div><div class="medalwrap" id="earnMedal"></div><small>TRAIL BADGE EARNED</small><b id="earnName"></b><span id="earnSub"></span></div>
+<div id="earn" class="earn" hidden><div class="rays"></div><div class="medalwrap" id="earnMedal"></div><small>ZORIONAK! TRAIL BADGE EARNED</small><b id="earnName"></b><span id="earnSub"></span></div>
 <div id="toast" class="toast" hidden><div class="hex xs"></div><div><b id="toT1"></b><span id="toT2"></span></div></div>
 <section id="card" class="screen overlay">
   <div class="fcard">
@@ -154,6 +155,6 @@
 </section>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="js/game.js?v=20261220-2034"></script>
+<script type="module" src="js/game.js?v=20261220-2046"></script>
 </body>
 </html>

@@ -1,0 +1,94 @@
+// Basque Nevada: stone boys on the skylines, sheepherder carvings in the aspens, sheep bands with their dog,
+// and a sheep wagon camp with bread in the dutch oven. Sheep always move off unharmed.
+import * as THREE from 'three';
+import { M, canvasTex } from './world.js?v=20261220-2046';
+
+// ---------- stone boys (harri mutilak): tall stacked-rock cairns on the high ground ----------
+function stoneBoy(rnd) {
+  const g = new THREE.Group(); const geo = new THREE.DodecahedronGeometry(1, 0); const mats = ['#7d756c', '#8a8178', '#6c645c'].map(c => M({ color: c, roughness: 1, flatShading: true }));
+  let y = 0; const H = 2.6 + rnd() * 1.2; while (y < H) { const r = .75 - (y / H) * .4 + (rnd() - .5) * .12; const s = new THREE.Mesh(geo, mats[Math.floor(rnd() * 3)]); s.scale.set(r, .22 + rnd() * .08, r * (.8 + rnd() * .3)); s.position.set((rnd() - .5) * .12, y + .2, (rnd() - .5) * .12); s.rotation.y = rnd() * 6; s.castShadow = true; g.add(s); y += .34; }
+  const cap = new THREE.Mesh(geo, mats[0]); cap.scale.set(.3, .28, .3); cap.position.y = y + .2; g.add(cap); return g;
+}
+export function buildStoneBoys(scene, ground, T, rnd) {
+  const list = [];
+  for (const f of [.24, .52, .8]) { const i = T.atS(T.L * f); let best = null;
+    for (let k = 0; k < 14; k++) { const sd = rnd() < .5 ? -1 : 1, off = 45 + rnd() * 45; const x = T.PX[i] + Math.cos(T.PH[i]) * sd * off, z = T.PZ[i] + Math.sin(T.PH[i]) * sd * off; const h = ground(x, z); if (!best || h > best.h) best = { x, z, h }; }
+    const g = stoneBoy(rnd); g.position.set(best.x, best.h - .1, best.z); g.scale.setScalar(1.25); scene.add(g); list.push({ x: best.x, z: best.z, s: T.PS[i], g, found: false }); }
+  return list;
+}
+
+// ---------- carvings left in the aspen bark by Basque sheepherders ----------
+const CARVE = [['J.B.', '1938'], ['EUSKADI', '♥'], ['M.U.', '1952'], ['ONGI', 'ETORRI'], ['BILBAO', '1927'], ['P.E.', '1946'], ['GERNIKA', ''], ['AITA', '♥']];
+export function buildCarvings(scene, trees, nearRoad, rnd) {
+  const out = []; const picks = trees.filter(t => { const d = nearRoad(t.x, t.z); return d > 4.5 && d < 11 && Math.abs(t.lean) < .3; });
+  const step = Math.max(1, Math.floor(picks.length / 6));
+  for (let k = 0; k < picks.length && out.length < 6; k += step) { const t = picks[k]; const [a, b] = CARVE[out.length % CARVE.length];
+    const tex = canvasTex(128, 192, c => { c.clearRect(0, 0, 128, 192); c.strokeStyle = '#2a2420'; c.fillStyle = '#2a2420'; c.lineWidth = 6; c.lineCap = 'round';
+      c.font = '900 30px Georgia,serif'; c.textAlign = 'center'; c.fillText(a, 64, 60); if (b === '♥') { c.beginPath(); c.moveTo(64, 150); c.bezierCurveTo(30, 120, 40, 90, 64, 108); c.bezierCurveTo(88, 90, 98, 120, 64, 150); c.stroke(); } else c.fillText(b, 64, 110);
+      if (out.length % 3 === 1) { c.beginPath(); c.ellipse(64, 158, 22, 13, 0, 0, 7); c.stroke(); c.beginPath(); c.moveTo(50, 168); c.lineTo(50, 184); c.moveTo(78, 168); c.lineTo(78, 184); c.stroke(); } });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(.42, .63), new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: .3, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }));
+    const toRoad = nearRoad.dir(t.x, t.z); m.position.set(t.x + Math.sin(toRoad) * (t.r + .03), t.y + 1.6, t.z - Math.cos(toRoad) * (t.r + .03)); m.rotation.y = -toRoad + Math.PI; scene.add(m);
+    out.push({ x: t.x, z: t.z, seen: false }); }
+  return out;
+}
+
+// ---------- a sheep band crossing the road, with its dog ----------
+let woolM, faceM;
+function sheep() { woolM = woolM || M({ color: '#e9e2d2', roughness: 1, flatShading: true }); faceM = faceM || M({ color: '#2a2622', roughness: .9 }); const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.IcosahedronGeometry(.42, 1), woolM); b.scale.set(.85, .75, 1.2); b.position.y = .62; b.castShadow = true; g.add(b);
+  const h = new THREE.Mesh(new THREE.SphereGeometry(.15, 8, 6), faceM); h.scale.set(.8, .9, 1.3); h.position.set(0, .78, -.55); g.add(h);
+  const legs = []; for (const [x, z] of [[-.17, -.3], [.17, -.3], [-.17, .3], [.17, .3]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .4, 5), faceM); l.position.set(x, .2, z); g.add(l); legs.push(l); }
+  return { g, legs }; }
+function dog() { const g = new THREE.Group(); const blk = M({ color: '#151515', roughness: .8 }), wht = M({ color: '#f2f0ea', roughness: .8 });
+  const b = new THREE.Mesh(new THREE.CapsuleGeometry(.17, .5, 4, 8), blk); b.rotation.x = Math.PI / 2; b.position.y = .48; g.add(b);
+  const chest = new THREE.Mesh(new THREE.SphereGeometry(.17, 8, 6), wht); chest.position.set(0, .45, -.28); g.add(chest);
+  const h = new THREE.Mesh(new THREE.SphereGeometry(.13, 8, 6), blk); h.position.set(0, .66, -.42); g.add(h); const sn = new THREE.Mesh(new THREE.ConeGeometry(.06, .16, 6), wht); sn.rotation.x = -Math.PI / 2; sn.position.set(0, .63, -.56); g.add(sn);
+  const tail = new THREE.Mesh(new THREE.CylinderGeometry(.03, .05, .35, 5), blk); tail.position.set(0, .5, .42); tail.rotation.x = .9; g.add(tail);
+  const legs = []; for (const [x, z] of [[-.09, -.2], [.09, -.2], [-.09, .2], [.09, .2]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .32, 5), x < 0 ? wht : blk); l.position.set(x, .16, z); g.add(l); legs.push(l); }
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return { g, legs }; }
+export function buildSheepBand(scene, ground, T, f, rnd) {
+  const i = T.atS(T.L * f); const head = T.PH[i]; const cx = T.PX[i], cz = T.PZ[i]; const across = head + Math.PI / 2;   // direction the band walks
+  const ux = Math.sin(across), uz = -Math.cos(across); const fx = Math.sin(head), fz = -Math.cos(head);
+  const start = -9; const flock = [];
+  for (let k = 0; k < 34; k++) { const s = sheep(); const ox = start - rnd() * 14, oz = (rnd() - .5) * 12; s.ox = ox; s.oz = oz; s.ph = rnd() * 6; s.hop = 0; s.hx = 0; s.hz = 0; scene.add(s.g); flock.push(s); }
+  const d = dog(); scene.add(d.g);
+  const band = { s: T.PS[i], cx, cz, ux, uz, fx, fz, t: 0, prog: 0, speed: 0, state: 'wait', flock, dog: d, hurry: 0,
+    pos(s) { const a = band.prog + s.ox, b = s.oz; return [cx + ux * a + fx * b + s.hx, cz + uz * a + fz * b + s.hz]; },
+    center() { const a = band.prog - 16; return [cx + ux * a, cz + uz * a]; },
+    update(dt, car, ground) { band.t += dt;
+      if (band.state === 'wait' && car && Math.hypot(car.x - cx, car.z - cz) < 140) band.state = 'cross';
+      const target = band.state === 'cross' ? (band.hurry > 0 ? 3.2 : 1.4) : 0; band.speed += (target - band.speed) * Math.min(1, dt * 2); band.hurry = Math.max(0, band.hurry - dt);
+      band.prog += band.speed * dt; if (band.prog > 70) { band.state = 'gone'; }
+      for (const s of flock) { const [x, z] = band.pos(s); const y = ground(x, z); s.g.position.set(x, y, z); s.g.rotation.y = -across;
+        if (car && Math.hypot(car.x - x, car.z - z) < 2.4) { const a = Math.atan2(x - car.x, z - car.z); s.hx += Math.sin(a) * 3.5; s.hz += Math.cos(a) * 3.5; s.hop = .5; band.bumped = (band.bumped || 0) + 1; }
+        s.hop = Math.max(0, s.hop - dt); s.g.position.y += s.hop > 0 ? Math.sin(s.hop * 12) * .25 : 0;
+        const sw = Math.sin(band.t * 9 * Math.max(.2, band.speed) + s.ph) * .5 * Math.min(1, band.speed); s.legs.forEach((l, k) => l.rotation.x = k % 2 ? sw : -sw); s.g.visible = band.state !== 'gone' || band.prog < 90; }
+      // the dog works back and forth behind the band
+      const a = band.prog - 28 + Math.sin(band.t * .6) * 2, b = Math.sin(band.t * 1.3) * 8; const x = cx + ux * a + fx * b, z = cz + uz * a + fz * b;
+      const px = d.g.position.x, pz = d.g.position.z; d.g.position.set(x, ground(x, z), z); if (Math.hypot(x - px, z - pz) > .001) d.g.rotation.y = Math.atan2(-(x - px), -(z - pz));
+      const sw = Math.sin(band.t * 14) * .6; d.legs.forEach((l, k) => l.rotation.x = k % 2 ? sw : -sw); } };
+  return band;
+}
+
+// ---------- sheep wagon camp: canvas-top wagon, stovepipe, fire ring with a dutch oven of bread ----------
+export function buildSheepCamp(scene, ground, x, z, face) {
+  const g = new THREE.Group(); g.position.set(x, ground(x, z), z); g.rotation.y = face; scene.add(g);
+  const wood = M({ color: '#6b4e36', roughness: 1 }), canvas = M({ color: '#f2eee4', roughness: 1, side: THREE.DoubleSide });
+  const bed = new THREE.Mesh(new THREE.BoxGeometry(2.1, .5, 4.4), wood); bed.position.y = 1.05; bed.castShadow = true; g.add(bed);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 4.3, 18, 1, true, Math.PI / 2, Math.PI), canvas); top.rotation.x = Math.PI / 2; top.position.y = 1.3; top.castShadow = true; g.add(top);
+  const end = new THREE.Mesh(new THREE.CircleGeometry(1.15, 18, 0, Math.PI), wood); end.position.set(0, 1.3, -2.15); end.rotation.y = Math.PI; g.add(end);
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(.7, 1), M({ color: '#2f5a7a' })); door.position.set(0, 1.75, -2.16); door.rotation.y = Math.PI; g.add(door);
+  const pipe = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 1.2, 8), M({ color: '#2a2a2a', metalness: .6 })); pipe.position.set(.5, 2.8, .8); g.add(pipe);
+  const wg = new THREE.TorusGeometry(.5, .06, 6, 16); for (const [wx, wz] of [[-1.15, -1.4], [1.15, -1.4], [-1.15, 1.4], [1.15, 1.4]]) { const w = new THREE.Mesh(wg, wood); w.position.set(wx, .55, wz); w.rotation.y = Math.PI / 2; g.add(w); }
+  const tongue = new THREE.Mesh(new THREE.BoxGeometry(.12, .12, 2), wood); tongue.position.set(0, .6, -3.2); tongue.rotation.x = .25; g.add(tongue);
+  // fire ring with the dutch oven
+  const ring = new THREE.Group(); ring.position.set(2.6, 0, -2.2); g.add(ring); const st = M({ color: '#6e655c', roughness: 1, flatShading: true });
+  for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283; const r = new THREE.Mesh(new THREE.DodecahedronGeometry(.2, 0), st); r.position.set(Math.cos(a) * .75, .1, Math.sin(a) * .75); ring.add(r); }
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(.32, .28, .3, 14), M({ color: '#1c1c1e', metalness: .5, roughness: .5 })); pot.position.y = .3; ring.add(pot);
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, .05, 14), pot.material); lid.position.set(.5, .05, .55); lid.rotation.z = .2; ring.add(lid);
+  const loaf = new THREE.Mesh(new THREE.SphereGeometry(.3, 14, 8, 0, 6.283, 0, Math.PI / 2), M({ color: '#c88a3e', roughness: .8 })); loaf.position.y = .44; loaf.scale.y = .7; ring.add(loaf);
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(.2, .45, 7), new THREE.MeshBasicMaterial({ color: '#ff9a3a', transparent: true, opacity: .85 })); flame.position.set(0, .2, .45); ring.add(flame);
+  const light = new THREE.PointLight(0xff8a3a, 0, 16, 1.6); light.position.y = .9; ring.add(light);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  const p = new THREE.Vector3(); ring.getWorldPosition(p);
+  return { x: p.x, z: p.z, update(t, lit) { flame.visible = lit; light.intensity = lit ? 6 + Math.sin(t * 12) * 1.5 : 0; flame.scale.y = 1 + Math.sin(t * 15) * .2; } };
+}

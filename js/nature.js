@@ -1,7 +1,7 @@
 // Granite Mountain's quaking aspens (from Michael's photos): white trunks with black eye scars,
 // bright green leaves that flutter in the wind, groves along the creeks, by the campfire, and leaning over the road.
 import * as THREE from 'three';
-import { M, canvasTex } from './world.js?v=20261220-2034';
+import { M, canvasTex } from './world.js?v=20261220-2046';
 
 const barkTex = () => canvasTex(128, 512, g => {
   g.fillStyle = '#e9e6dc'; g.fillRect(0, 0, 128, 512);
@@ -63,7 +63,7 @@ export function buildAspens(scene, ground, spots, rnd, offRoad) {
     for (let k = 0; k < 60; k++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * (sp.r + 2), x = sp.x + Math.cos(a) * d, z = sp.z + Math.sin(a) * d; if (!offRoad(x, z, false)) continue;
       tmp.position.set(x, ground(x, z) + .3 + rnd() * .3, z); tmp.rotation.set(0, 0, 0); tmp.scale.setScalar(1); tmp.updateMatrix(); flowers.setMatrixAt(fl++, tmp.matrix); } }
   bush.count = bi; flowers.count = fl; grass.count = gi; grass.receiveShadow = true; group.add(bush, flowers, grass);
-  return { group, trees: trees.length, update(t) { uT.value = t; } };
+  return { group, trees: trees.length, list: trees, update(t) { uT.value = t; } };
 }
 
 // pale granite outcrops on the hillsides
