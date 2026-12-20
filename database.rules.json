@@ -1,0 +1,26 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "joinCodes": {
+      ".read": false,
+      ".write": "auth != null && !data.exists()",
+      "$code": { ".validate": "newData.val() === true" }
+    },
+    "members": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && !data.exists()",
+        ".validate": "newData.isString() && root.child('joinCodes').child(newData.val()).val() === true"
+      }
+    },
+    "family": {
+      ".read": "auth != null && root.child('members').child(auth.uid).exists()",
+      "$section": {
+        "$id": {
+          ".write": "auth != null && root.child('members').child(auth.uid).exists()"
+        }
+      }
+    }
+  }
+}

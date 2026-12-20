@@ -1,0 +1,49 @@
+// Game settings. The title is a placeholder until the family picks one.
+export const TITLE = 'Working Title';
+export const SUBTITLE = 'High desert runs out of Gerlach';
+
+// Public Firebase web config. Firebase says these keys are meant to be in app code;
+// the database rules and the family code are what keep the data private.
+export const firebaseConfig = {
+  apiKey: 'AIzaSyBdrLUKkZLZKpaDbzBM4K3-RwHHIyGlbrM',
+  authDomain: 'sxs-game.firebaseapp.com',
+  databaseURL: 'https://sxs-game-default-rtdb.firebaseio.com',
+  projectId: 'sxs-game',
+  storageBucket: 'sxs-game.firebasestorage.app',
+  messagingSenderId: '654515864951',
+  appId: '1:654515864951:web:fc10b7085cb2aa5e7b0d72'
+};
+
+// Finish lines, nearest to farthest from Gerlach. Each one opens the next.
+// len is the trail length in meters; it scales with the real distance and keeps
+// every run under about 3.5 minutes. side = which side the big mountains sit on.
+export const TRAILS = [
+  { id: 'granite',   name: 'Granite Mountain',  len: 1500, seed: 11, side: -1, hills: .6 },
+  { id: 'red',       name: 'Red Mountain',      len: 1750, seed: 23, side: 1,  hills: .8 },
+  { id: 'empire',    name: 'Empire',            len: 1950, seed: 37, side: -1, hills: .5 },
+  { id: 'fox',       name: 'Fox Mountain',      len: 2250, seed: 41, side: 1,  hills: .9 },
+  { id: 'squaw',     name: 'Squaw Reservoir',   len: 2500, seed: 53, side: -1, hills: .7 },
+  { id: 'boulder',   name: 'Boulder Reservoir', len: 2750, seed: 67, side: 1,  hills: .7 },
+  { id: 'hole',      name: 'Hole in the Ground',len: 2950, seed: 71, side: -1, hills: 1 },
+  { id: 'stockade',  name: 'Stockade',          len: 3150, seed: 83, side: 1,  hills: .8 },
+  { id: 'vya',       name: 'Vya',               len: 3400, seed: 97, side: -1, hills: .9 },
+  { id: 'cedarville',name: 'Cedarville',        len: 3650, seed: 101,side: 1,  hills: 1 },
+  { id: 'alturas',   name: 'Alturas',           len: 3900, seed: 113,side: -1, hills: .8 }
+];
+
+// Family slots. Real names are typed in once and saved in the family database.
+export const SLOTS = [
+  { slot: 1, hint: 'Dad',      look: 'Dark gray cap' },
+  { slot: 2, hint: 'Mom',      look: 'Long dark hair' },
+  { slot: 3, hint: 'Daughter', look: 'Long dark hair' },
+  { slot: 4, hint: 'Son',      look: 'Brown hair' }
+];
+
+export const WEATHER = {
+  morning: { label: 'Morning',     zen: '#3f7fcf', hor: '#d9dfe2', gnd: '#8a7a62', sun: [ .6, .35, -.5], sunCol: '#ffe2b8', sunI: 2.6, hemi: .95, fog: '#cdd3d3', fogN: 400, fogF: 2600, glow: 1, night: 0, dust: 0, wind: .2, heat: .8 },
+  midday:  { label: 'Midday heat', zen: '#2f6fc0', hor: '#c3d4df', gnd: '#8a7a62', sun: [ .2, .9, -.3],  sunCol: '#fff3d6', sunI: 3.1, hemi: 1.0, fog: '#c9d4da', fogN: 450, fogF: 3000, glow: 1, night: 0, dust: 0, wind: .3, heat: 1.4 },
+  sunset:  { label: 'Sunset',      zen: '#334f86', hor: '#f0a15e', gnd: '#6e5a48', sun: [-.8, .08, -.4], sunCol: '#ffae6a', sunI: 2.4, hemi: .95,  fog: '#d99b72', fogN: 350, fogF: 2200, glow: 1.4, night: 0, dust: 0, wind: .4, heat: 1 },
+  night:   { label: 'Night',       zen: '#050913', hor: '#12192a', gnd: '#0a0a0c', sun: [ .3, .6, -.6],  sunCol: '#8fa6d6', sunI: .35, hemi: .18, fog: '#0b1018', fogN: 80,  fogF: 700,  glow: 0, night: 1, dust: 0, wind: .2, heat: .6 },
+  dust:    { label: 'Dust storm',  zen: '#9c8a6e', hor: '#c9a679', gnd: '#8a7458', sun: [ .3, .5, -.4],  sunCol: '#ffd9a8', sunI: 1.4, hemi: .9,  fog: '#bf9e74', fogN: 20,  fogF: 240,  glow: .3, night: 0, dust: 1, wind: 1, heat: 1.1 },
+  wind:    { label: 'High wind',   zen: '#4a7fbf', hor: '#d2d6d2', gnd: '#8a7a62', sun: [ .5, .55, -.3], sunCol: '#fff0d0', sunI: 2.7, hemi: .95, fog: '#ccd0cc', fogN: 300, fogF: 2000, glow: 1, night: 0, dust: .25, wind: .85, heat: 1 }
+};

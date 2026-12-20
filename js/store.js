@@ -1,0 +1,81 @@
+// Family data: Firebase Realtime Database behind the family code, with a local
+// fallback so the game still plays if the phone is offline.
+import { firebaseConfig } from './config.js';
+
+const V = '10.12.2';
+let fb = null, db = null, auth = null, uid = null;
+export let mode = 'local';           // 'online' once signed in to Firebase
+
+const LS = 'sxs-family-v1';
+const local = (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch { return {}; } })();
+const saveLocal = () => { try { localStorage.setItem(LS, JSON.stringify(local)); } catch {} };
+const lget = p => p.split('/').reduce((o, k) => (o && k in o ? o[k] : undefined), local);
+function lset(p, v) { const ks = p.split('/'); let o = local; for (const k of ks.slice(0, -1)) o = o[k] = (o[k] && typeof o[k] === 'object') ? o[k] : {}; o[ks.at(-1)] = v; saveLocal(); }
+
+export function normCode(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 24); }
+
+export async function init() {
+  try {
+    const [app, a, d] = await Promise.race([
+      Promise.all([
+        import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`),
+        import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`),
+        import(`https://www.gstatic.com/firebasejs/${V}/firebase-database.js`)
+      ]),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 9000))
+    ]);
+    fb = { ...a, ...d };
+    const appI = app.initializeApp(firebaseConfig);
+    auth = a.getAuth(appI); db = d.getDatabase(appI);
+    const cred = await a.signInAnonymously(auth); uid = cred.user.uid;
+    mode = 'online';
+  } catch (e) { console.warn('Playing offline:', e); mode = 'local'; }
+  return mode;
+}
+
+const ref = p => fb.ref(db, p);
+async function rget(p) { if (mode !== 'online') return lget(p); const s = await fb.get(ref(p)); return s.exists() ? s.val() : undefined; }
+async function rset(p, v) { lset(p, v); if (mode === 'online') await fb.set(ref(p), v); }
+
+export async function isMember() {
+  if (mode !== 'online') return !!local.joined;
+  try { return (await rget(`members/${uid}`)) !== undefined; } catch { return false; }
+}
+// Join with the family code. Returns true when the code matches.
+export async function join(code) {
+  code = normCode(code); if (code.length < 4) return false;
+  if (mode !== 'online') { local.joined = true; saveLocal(); return true; }
+  try { await fb.set(ref(`members/${uid}`), code); local.joined = true; saveLocal(); return true; } catch { return false; }
+}
+// First phone only: make the family code. Fails if a code already exists.
+export async function createCode(code) {
+  code = normCode(code); if (code.length < 4) return 'short';
+  if (mode !== 'online') { local.joined = true; saveLocal(); return 'ok'; }
+  try { await fb.set(ref(`joinCodes/${code}`), true); } catch { return 'taken'; }
+  return (await join(code)) ? 'ok' : 'error';
+}
+
+const fam = p => `family/${p}`;
+export async function getPlayers() { return (await rget(fam('players'))) || {}; }
+export async function setPlayer(slot, name) { await rset(fam(`players/s${slot}`), { name: String(name).slice(0, 20) }); }
+
+export async function getProgress(slot) { return (await rget(fam(`progress/s${slot}`))) || {}; }
+export async function markDone(slot, trailId) { const p = await getProgress(slot); p[trailId] = true; await rset(fam(`progress/s${slot}`), p); }
+
+export async function getBests() { return (await rget(fam('best'))) || {}; }
+export async function setBest(trailId, slot, t) { await rset(fam(`best/${trailId}_s${slot}`), { t, at: Date.now(), trail: trailId, slot }); }
+export async function getRecord(trailId) { return await rget(fam(`record/${trailId}`)); }
+export async function setRecord(trailId, slot, t) { await rset(fam(`record/${trailId}`), { t, slot, at: Date.now() }); }
+export async function getGhost(trailId) { return await rget(fam(`ghost/${trailId}`)); }
+export async function setGhost(trailId, slot, t, data) { await rset(fam(`ghost/${trailId}`), { t, slot, d: data }); }
+
+// Ghost runs: x, z, heading every 0.1 s, packed as 16-bit numbers.
+export function packGhost(samples) {
+  const a = new Int16Array(samples.length * 3);
+  samples.forEach((s, i) => { a[i * 3] = Math.round(s[0] * 4); a[i * 3 + 1] = Math.round(s[1] * 4); a[i * 3 + 2] = Math.round(s[2] * 5000); });
+  let bin = ''; const u = new Uint8Array(a.buffer); for (let i = 0; i < u.length; i++) bin += String.fromCharCode(u[i]); return btoa(bin);
+}
+export function unpackGhost(str) {
+  const bin = atob(str); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  const a = new Int16Array(u.buffer); const out = []; for (let i = 0; i < a.length; i += 3) out.push([a[i] / 4, a[i + 1] / 4, a[i + 2] / 5000]); return out;
+}
