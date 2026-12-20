@@ -1,7 +1,7 @@
 // Real places along the trails, built from Michael's photos:
 // Cedarville's Main Street with The Country Hearth, and the Gerlach welcome sign at the start.
 import * as THREE from 'three';
-import { M, canvasTex, ROAD_W } from './world.js?v=20261220-2002';
+import { M, canvasTex, ROAD_W } from './world.js?v=20261220-2005';
 
 const box = (w, h, d, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.castShadow = m.receiveShadow = true; return m; };
 const plane = (w, h, mat) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
@@ -206,4 +206,105 @@ export function buildWaterTower() {
   const base = box(3.4, .5, .7, M({ color: '#a8775a', roughness: .9 })); base.position.y = .25; sign.add(base);
   const face = box(3, 1.5, .25, M({ color: '#5b4232' })); face.position.y = 1.25; sign.add(face); const fp = plane(2.95, 1.45, M({ map: signT, roughness: .8 })); fp.position.set(0, 1.25, .13); sign.add(fp);
   return g;
+}
+
+// ---------- Gerlach Main Street, from Michael's photos ----------
+function plankTex(base = '#7a5a3e', streak = true) {
+  return canvasTex(256, 256, g => { g.fillStyle = base; g.fillRect(0, 0, 256, 256);
+    for (let x = 0; x < 256; x += 16) { const c = new THREE.Color(base); c.offsetHSL(0, (Math.random() - .5) * .05, (Math.random() - .5) * .1); g.fillStyle = '#' + c.getHexString(); g.fillRect(x, 0, 15, 256); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x + 15, 0, 1.5, 256);
+      if (streak) for (let k = 0; k < 14; k++) { g.fillStyle = `rgba(${Math.random() < .5 ? '255,240,220' : '20,10,0'},.08)`; g.fillRect(x + Math.random() * 14, Math.random() * 256, 1, 20 + Math.random() * 60); } } });
+}
+function signBoard(w, h, px, draw) { const t = canvasTex(px, Math.round(px * h / w), draw); return plane(w, h, M({ map: t, roughness: .8 })); }
+const winBox = (g, w, h, x, y, frame = '#5a3a26') => { const f = box(w + .16, h + .16, .08, M({ color: frame, roughness: .8 })); f.position.set(x, y, .02); g.add(f);
+  const m = M({ color: '#24282c', roughness: .15, metalness: .3, emissive: '#ffcf8a', emissiveIntensity: 0 }); const gl = plane(w, h, m); gl.position.set(x, y, .07); g.add(gl); return m; };
+
+// Miners Club: weathered plank front, old sign with a glass, "Speed Limit 1000" on the yellow door, star bench
+export function buildMinersClub() {
+  const g = new THREE.Group(); const W = 12, H = 4.6, D = 10; const pt = plankTex('#7d5a3c'); pt.wrapS = pt.wrapT = THREE.RepeatWrapping; pt.repeat.set(W / 4, H / 4);
+  const b = box(W, H, D, M({ map: pt, roughness: .95 })); b.position.set(0, H / 2, -D / 2); g.add(b);
+  const sign = signBoard(6.4, 1.3, 640, g2 => { g2.fillStyle = '#5f8a7c'; g2.fillRect(0, 0, 640, 130); g2.strokeStyle = '#d8d2bf'; g2.lineWidth = 6; g2.strokeRect(4, 4, 632, 122);
+    text(g2, 'MINERS', 160, 68, 64, '#f2efe4', '900', 'Arial Black,Arial'); g2.fillStyle = '#e7a14a'; g2.beginPath(); g2.arc(320, 66, 48, 0, 7); g2.fill();
+    g2.strokeStyle = '#f2efe4'; g2.lineWidth = 6; g2.beginPath(); g2.moveTo(290, 40); g2.lineTo(350, 40); g2.lineTo(320, 72); g2.closePath(); g2.stroke(); g2.beginPath(); g2.moveTo(320, 72); g2.lineTo(320, 100); g2.moveTo(304, 102); g2.lineTo(336, 102); g2.stroke();
+    text(g2, 'Club', 500, 70, 76, '#f2efe4', 'italic 800', 'Georgia,serif'); });
+  sign.position.set(0, H + .75, .05); g.add(sign); const sb = box(6.6, 1.5, .15, M({ color: '#3a2a20' })); sb.position.set(0, H + .75, -.06); g.add(sb);
+  const door = box(1.1, 2.3, .1, M({ color: '#e6c06a', roughness: .7 })); door.position.set(1.2, 1.15, .05); g.add(door);
+  const sl = signBoard(.6, .8, 120, g2 => { g2.fillStyle = '#f4f2ea'; g2.fillRect(0, 0, 120, 160); g2.strokeStyle = '#111'; g2.lineWidth = 5; g2.strokeRect(4, 4, 112, 152); text(g2, 'SPEED', 60, 30, 24, '#111', '800', 'Arial'); text(g2, 'LIMIT', 60, 60, 24, '#111', '800', 'Arial'); text(g2, '1000', 60, 115, 44, '#111', '900', 'Arial Black,Arial'); });
+  sl.position.set(1.2, .95, .11); g.add(sl);
+  const door2 = box(1.1, 2.3, .1, M({ color: '#e0b66a', roughness: .7 })); door2.position.set(-4.8, 1.15, .05); g.add(door2);
+  const doorway = box(1.3, 2.4, .1, M({ color: '#7a2a20' })); doorway.position.set(2.6, 1.2, .04); g.add(doorway); const dark = plane(1.05, 2.2, M({ color: '#151210' })); dark.position.set(2.6, 1.15, .1); g.add(dark);
+  const wins = [winBox(g, 1.5, 1, -1.6, 1.6), winBox(g, 1.5, 1, 4.4, 1.6)];
+  const coffee = signBoard(1.4, .7, 280, g2 => { g2.fillStyle = '#2f6c7a'; g2.beginPath(); g2.ellipse(140, 70, 136, 66, 0, 0, 7); g2.fill(); g2.strokeStyle = '#e9e2cc'; g2.lineWidth = 5; g2.stroke(); text(g2, 'Coffee', 140, 50, 38, '#f2efe4', 'italic 800', 'Georgia,serif'); text(g2, 'BREWED FOR FRIENDS', 140, 96, 18, '#f2efe4', '700', 'Arial'); });
+  coffee.position.set(2.2, 3.2, .08); g.add(coffee);
+  const chalk = signBoard(.9, 1, 180, g2 => { g2.fillStyle = '#1e2a33'; g2.fillRect(0, 0, 180, 200); text(g2, 'FRAPPE', 90, 50, 28, '#e8eef2', '700', 'Arial'); text(g2, 'CHAI', 90, 100, 28, '#e8eef2', '700', 'Arial'); text(g2, 'WATER', 90, 150, 28, '#e8eef2', '700', 'Arial'); });
+  chalk.position.set(-3.2, 2.6, .08); g.add(chalk);
+  const smoo = signBoard(1.4, .6, 280, g2 => { g2.fillStyle = '#1e2a33'; g2.fillRect(0, 0, 280, 120); text(g2, 'SMOOTHIES', 140, 40, 32, '#e8eef2', '700', 'Arial'); text(g2, 'ESPRESSO', 140, 86, 32, '#e8eef2', '700', 'Arial'); });
+  smoo.position.set(4.4, 2.75, .08); g.add(smoo);
+  // the star bench
+  const bm = M({ color: '#3a3d42', metalness: .6, roughness: .5 }); const bench = new THREE.Group(); bench.position.set(4.6, 0, .8); g.add(bench);
+  const seat = box(1.8, .06, .45, bm); seat.position.y = .45; bench.add(seat); const backr = box(1.8, .55, .04, bm); backr.position.set(0, .75, -.2); bench.add(backr); for (const x of [-.85, .85]) { const l = box(.05, .45, .45, bm); l.position.set(x, .22, 0); bench.add(l); }
+  return { group: g, wins };
+}
+
+// Black Rock saloon: wood front with an upper deck and a fiery sign, rail porch below
+export function buildBlackRock() {
+  const g = new THREE.Group(); const W = 13, H = 4, D = 11; const pt = plankTex('#6e4b33', false); pt.wrapS = pt.wrapT = THREE.RepeatWrapping; pt.repeat.set(W / 4, 1);
+  const b = box(W, H, D, M({ map: pt, roughness: .95 })); b.position.set(0, H / 2, -D / 2); g.add(b);
+  const wood = M({ color: '#7a5638', roughness: .9 });
+  const deck = box(W + .4, .25, 3, wood); deck.position.set(0, H, 1.3); g.add(deck);
+  for (const x of [-W / 2, -W / 4, 0, W / 4, W / 2]) { const p = box(.24, H, .24, wood); p.position.set(x, H / 2, 2.6); g.add(p); }
+  const rail = box(W + .4, .1, .1, wood); rail.position.set(0, H + 1, 2.7); g.add(rail); for (let x = -W / 2; x <= W / 2; x += .5) { const s = box(.08, 1, .08, wood); s.position.set(x, H + .5, 2.7); g.add(s); }
+  for (const [x0, x1] of [[-W / 2, -1], [1, W / 2]]) { const r = box(x1 - x0, .1, .1, wood); r.position.set((x0 + x1) / 2, 1, 2.6); g.add(r); for (let x = x0; x <= x1; x += .3) { const s = box(.07, .9, .07, wood); s.position.set(x, .5, 2.6); g.add(s); } }
+  const sign = signBoard(3, 1.1, 300, g2 => { g2.fillStyle = '#111'; g2.fillRect(0, 0, 300, 110); const gr = g2.createLinearGradient(0, 20, 0, 95); gr.addColorStop(0, '#ffd23a'); gr.addColorStop(1, '#e8361c'); text(g2, 'BLACK', 150, 34, 40, gr, '900', 'Arial Black,Arial'); text(g2, 'ROCK', 150, 80, 40, gr, '900', 'Arial Black,Arial'); });
+  sign.position.set(0, H + .7, 2.78); g.add(sign);
+  const wins = [winBox(g, 1.6, 1.1, -3.6, 1.7), winBox(g, 1.6, 1.1, 3.6, 1.7)]; const door = box(1, 2.1, .1, M({ color: '#4a2f1f' })); door.position.set(0, 1.05, .05); g.add(door);
+  return { group: g, wins };
+}
+// Joe's Gerlach Club: tall brown board building, red door, green sign
+export function buildJoes() {
+  const g = new THREE.Group(); const W = 12, H = 6.2, D = 12; const pt = plankTex('#7a4630', false); pt.wrapS = pt.wrapT = THREE.RepeatWrapping; pt.repeat.set(W / 4, H / 4);
+  const b = box(W, H, D, M({ map: pt, roughness: .95 })); b.position.set(0, H / 2, -D / 2); g.add(b);
+  const sign = signBoard(3.8, 1, 380, g2 => { g2.fillStyle = '#f0ece0'; g2.fillRect(0, 0, 380, 100); text(g2, "Joe's", 190, 34, 40, '#2f7a5a', 'italic 900', 'Georgia,serif'); text(g2, 'GERLACH CLUB', 190, 76, 34, '#2f7a5a', '900', 'Georgia,serif'); });
+  sign.position.set(.5, H - 1.4, .06); g.add(sign);
+  const atm = signBoard(.9, .5, 180, g2 => { g2.fillStyle = '#f2c230'; g2.fillRect(0, 0, 180, 100); text(g2, 'ATM', 90, 52, 54, '#b0201a', '900', 'Arial Black,Arial'); }); atm.position.set(-3.4, 3.7, .06); g.add(atm);
+  const door = box(1.1, 2.2, .1, M({ color: '#b0283a', roughness: .6 })); door.position.set(0, 1.1, .05); g.add(door);
+  const wins = [winBox(g, 1, .9, 2.3, 2.6, '#e8e4da'), winBox(g, 1, .9, 3.8, 2.6, '#e8e4da'), winBox(g, 1, .9, -2.5, 2.6, '#e8e4da')];
+  return { group: g, wins };
+}
+// J.J. Thrasher Co.: the old white clapboard general store with its gable sign and a gas pump
+export function buildThrasher() {
+  const g = new THREE.Group(); const W = 12, H = 3.8, D = 10; const st = sidingTex('#e7e2d6', 30); st.wrapS = st.wrapT = THREE.RepeatWrapping; st.repeat.set(W / 5, 1);
+  const wm = M({ map: st, roughness: .9 }); const b = box(W, H, D, wm); b.position.set(0, H / 2, -D / 2); g.add(b);
+  const sh = new THREE.Shape([new THREE.Vector2(-W / 2 - .3, 0), new THREE.Vector2(W / 2 + .3, 0), new THREE.Vector2(0, 2.6)]);
+  const gable = new THREE.Mesh(new THREE.ShapeGeometry(sh), wm); gable.position.set(0, H, .01); g.add(gable);
+  const roofM = M({ color: '#4c4a48', roughness: .8 }); for (const s of [-1, 1]) { const r = box(Math.hypot(W / 2 + .5, 2.6) + .2, .12, D + .8, roofM); r.position.set(s * (W / 4 + .1), H + 1.3, -D / 2); r.rotation.z = -s * Math.atan2(2.6, W / 2 + .3); g.add(r); }
+  const sign = signBoard(9, .9, 900, g2 => { g2.fillStyle = '#1d1d1f'; g2.beginPath(); g2.roundRect(2, 2, 896, 86, 30); g2.fill(); g2.strokeStyle = '#f0ece2'; g2.lineWidth = 5; g2.stroke(); text(g2, 'J. J. THRASHER CO.', 450, 46, 62, '#f0ece2', '900', 'Georgia,serif'); });
+  sign.position.set(0, H + .7, .08); g.add(sign);
+  const gm = signBoard(3, .7, 300, g2 => { g2.fillStyle = '#f4f2ea'; g2.fillRect(0, 0, 300, 70); g2.strokeStyle = '#222'; g2.lineWidth = 3; g2.strokeRect(2, 2, 296, 66); text(g2, 'GENERAL', 150, 22, 24, '#222', '800', 'Georgia,serif'); text(g2, 'MERCHANDISE', 150, 50, 24, '#222', '800', 'Georgia,serif'); });
+  gm.position.set(0, H + 2.9, -.3); g.add(gm);
+  const wins = [winBox(g, 2, 1.4, -2.5, 1.9, '#cfcac0'), winBox(g, 1.2, 1, 4.2, 2, '#cfcac0'), winBox(g, .8, 1.4, -5, 1.9, '#cfcac0')];
+  const door = box(1.4, 2.3, .1, M({ color: '#d8d4ca' })); door.position.set(1.2, 1.15, .05); g.add(door);
+  const porch = box(W - 2, .3, 1.6, M({ color: '#8c8478' })); porch.position.set(0, .15, .8); g.add(porch);
+  // old gas pump with a glass globe
+  const pump = new THREE.Group(); pump.position.set(-4, 0, 2.6); g.add(pump); const pm = M({ color: '#c23a2a', roughness: .5 });
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(.28, .32, 2.1, 12), pm); body.position.y = 1.05; pump.add(body); const glob = new THREE.Mesh(new THREE.SphereGeometry(.26, 14, 10), M({ color: '#f4f2ea', emissive: '#fff2c8', emissiveIntensity: .2 })); glob.position.y = 2.35; pump.add(glob);
+  return { group: g, wins };
+}
+// Nevada State Historical Marker No. 152: blue steel frame in the shape of the state, mesh, plaque and seal
+export function buildMarker() {
+  const g = new THREE.Group(); const blue = M({ color: '#3d6fe0', roughness: .55, metalness: .15 });
+  const s = 1.9; const P = [[-.5, 1], [.32, 1], [.32, -.25], [.52, -.5], [.48, -.62], [.5, -.75], [.42, -.72], [.38, -.8], [-.5, .22]].map(([x, y]) => new THREE.Vector2(x * s, y * s));
+  for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; const len = a.distanceTo(b); const bar = box(len + .06, .07, .07, blue); bar.position.set((a.x + b.x) / 2, (a.y + b.y) / 2 + 2.3, 0); bar.rotation.z = Math.atan2(b.y - a.y, b.x - a.x); g.add(bar); }
+  const meshT = canvasTex(128, 128, g2 => { g2.clearRect(0, 0, 128, 128); g2.strokeStyle = 'rgba(60,100,200,.9)'; g2.lineWidth = 2.5; for (let k = -128; k < 256; k += 14) { g2.beginPath(); g2.moveTo(k, 0); g2.lineTo(k + 128, 128); g2.stroke(); g2.beginPath(); g2.moveTo(k + 128, 0); g2.lineTo(k, 128); g2.stroke(); } });
+  meshT.wrapS = meshT.wrapT = THREE.RepeatWrapping; meshT.repeat.set(4, 4);
+  const shape = new THREE.Shape(P); const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), M({ map: meshT, transparent: true, alphaTest: .3, side: THREE.DoubleSide })); mesh.position.y = 2.3;
+  { const uv = mesh.geometry.attributes.uv, pos = mesh.geometry.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / 2, pos.getY(i) / 2); } g.add(mesh);
+  for (const x of [-.25, .35]) { const p = box(.14, 2.5, .14, blue); p.position.set(x, 1.25, -.05); g.add(p); }
+  const plaque = signBoard(1.3, .95, 400, g2 => { g2.fillStyle = '#d9dcdf'; g2.fillRect(0, 0, 400, 292); g2.strokeStyle = '#666'; g2.lineWidth = 6; g2.strokeRect(4, 4, 392, 284); text(g2, 'GERLACH', 200, 36, 36, '#222', '900', 'Georgia,serif');
+    ['Between the Black Rock and Smoke Creek', 'deserts, this country was home to', 'people long before the railroad.', 'Emigrant wagons passed close by.', 'The town grew up with the Western', 'Pacific Railroad, 1905 to 1909.'].forEach((l, i) => text(g2, l, 200, 82 + i * 30, 21, '#333', '600', 'Arial', 'center', 370));
+    text(g2, 'STATE HISTORICAL MARKER NO. 152', 200, 268, 16, '#444', '700', 'Arial'); });
+  plaque.position.set(-.1, 3.35, .06); g.add(plaque);
+  const sealT = canvasTex(128, 128, g2 => { g2.fillStyle = '#c9ccd0'; g2.beginPath(); g2.arc(64, 64, 62, 0, 7); g2.fill(); g2.strokeStyle = '#7a7e84'; g2.lineWidth = 4; g2.beginPath(); g2.arc(64, 64, 56, 0, 7); g2.stroke(); g2.beginPath(); g2.arc(64, 64, 40, 0, 7); g2.stroke();
+    g2.fillStyle = '#8a8e94'; g2.beginPath(); g2.moveTo(36, 78); g2.lineTo(54, 52); g2.lineTo(64, 64); g2.lineTo(76, 46); g2.lineTo(94, 78); g2.closePath(); g2.fill(); text(g2, 'NEVADA', 64, 100, 13, '#55595e', '800', 'Arial'); });
+  const seal = new THREE.Mesh(new THREE.CircleGeometry(.3, 28), M({ map: sealT, transparent: true, metalness: .3, roughness: .45 })); seal.position.set(.25, 1.55, .06); g.add(seal);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g;
 }

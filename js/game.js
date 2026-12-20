@@ -1,10 +1,10 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261220-2002';
-import { buildGeneral } from './general.js?v=20261220-2002';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken } from './world.js?v=20261220-2002';
-import * as S from './store.js?v=20261220-2002';
-import * as A from './audio.js?v=20261220-2002';
+import { TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261220-2005';
+import { buildGeneral } from './general.js?v=20261220-2005';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken } from './world.js?v=20261220-2005';
+import * as S from './store.js?v=20261220-2005';
+import * as A from './audio.js?v=20261220-2005';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -294,6 +294,7 @@ async function startRun(trail, opts = {}) {
   const wxKeys = Object.keys(WEATHER).filter(k => k !== app.lastWx); const wx = opts.replay?.wx || opts.wx || params.get('wx') || wxKeys[Math.floor(Math.random() * wxKeys.length)]; if (!opts.replay) app.lastWx = wx;
   const sc = new THREE.Scene(); const w = buildWorld(sc, trail, seeded(trail.seed * 7919));
   lightScene(sc, wx); scene = sc; W = w;
+  { const lit = WEATHER[wx].night ? 1 : WEATHER[wx].golden ? .55 : 0; [...(w.town?.winMats || []), ...(w.cedar?.winMats || [])].forEach(m => m.emissiveIntensity = .9 * lit); }
   G.seat(opts.replay ? opts.replay.slot : app.driver); resetBarrett(); sc.add(G.car); placeCar(w, 0, 2, 0);
   if (opts.replay) { run = { replay: opts.replay.s, info: opts.replay, rt: 0, speedX: 1, trail, wx, w, state: 'replay', x: 0, z: 2, yaw: 0, v: 0, camMode: 0, camT: 0, slow: 0, shake: 0, camPos: null, end: 0, steer: 0 };
     $('rpName').textContent = `${nameOf(opts.replay.slot)} · ${trail.name} · ${fmt(opts.replay.t)}`; $('rpSpeed').textContent = '1x'; $('replayBar').hidden = false; show(null); last = performance.now(); raf = requestAnimationFrame(loop); return; }

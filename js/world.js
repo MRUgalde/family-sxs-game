@@ -1,7 +1,7 @@
 // The trail world: terrain, the dirt road, Gerlach at the start, the finish line,
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
-import { buildCedarville, buildWelcomeSign, buildWaterTower } from './towns.js?v=20261220-2002';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker } from './towns.js?v=20261220-2005';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -306,17 +306,23 @@ function buildGerlach(scene, ground) {
   const tower = buildWaterTower(); tower.position.set(15, ground(15, -14), -14); tower.rotation.y = .3; g.add(tower);
   // a few low buildings along the road
   const winMats = [];
-  [[-24, 34, 14, 10, 4, '#b8a88d', '#6f7378'], [-26, -12, 10, 16, 3.6, '#8f877b', '#7b5b45'], [26, 36, 12, 9, 4.4, '#cfc6b6', '#8b8f94'], [31, -44, 16, 12, 5.5, '#8d9496', '#9aa0a3'], [-30, -52, 9, 9, 3.2, '#a5694a', '#5c5f63'], [24, 64, 10, 8, 3.5, '#d9d0bf', '#7a5a43'], [34, 8, 9, 12, 3.4, '#b9b2a6', '#6b6f74']].forEach(([x, z, w, d, h, wc, rc]) => {
+  [[-24, 34, 14, 10, 4, '#b8a88d', '#6f7378'], [31, -44, 16, 12, 5.5, '#8d9496', '#9aa0a3'], [-30, -52, 9, 9, 3.2, '#a5694a', '#5c5f63'], [24, 64, 10, 8, 3.5, '#d9d0bf', '#7a5a43'], [34, 8, 9, 12, 3.4, '#b9b2a6', '#6b6f74']].forEach(([x, z, w, d, h, wc, rc]) => {
     const b = new THREE.Group(); b.position.set(x, ground(x, z), z); g.add(b);
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M({ color: wc, roughness: .9 })); m.position.y = h / 2; m.castShadow = m.receiveShadow = true; b.add(m);
     const shape = new THREE.Shape([new THREE.Vector2(-w / 2 - .4, 0), new THREE.Vector2(w / 2 + .4, 0), new THREE.Vector2(0, h * .38)]);
     const roof = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: d + .8, bevelEnabled: false }), M({ color: rc, roughness: .6, metalness: .4 })); roof.position.set(0, h, -d / 2 - .4); roof.castShadow = true; b.add(roof);
     const face = x < 0 ? 1 : -1; const wm = M({ color: '#2a2b2c', emissive: '#ffb766', emissiveIntensity: 0, roughness: .3 }); winMats.push(wm);
     for (const k of [-1, 1]) { const win = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1), wm); win.position.set(face * (w / 2 + .02), h * .5, k * d / 4); win.rotation.y = face * Math.PI / 2; b.add(win); } });
+  // Main Street from Michael's photos: Miners Club and J. J. Thrasher Co. on the left, Black Rock and Joe's behind the start, the state marker
+  const mainWins = [];
+  for (const [fn, x, z, ry] of [[buildMinersClub, -13, -4, Math.PI / 2], [buildThrasher, -13, 16, Math.PI / 2], [buildBlackRock, 13.5, 14, -Math.PI / 2], [buildJoes, 14.5, 31, -Math.PI / 2]]) {
+    const o = fn(); o.group.position.set(x, ground(x, z) - .1, z); o.group.rotation.y = ry; g.add(o.group); mainWins.push(...o.wins); }
+  { const mk = buildMarker(); mk.position.set(-6.2, ground(-6.2, -11), -11); mk.rotation.y = Math.PI / 2 - .5; g.add(mk); }
   // the Welcome to Gerlach sign, facing drivers at the start line
   { const ws = buildWelcomeSign(); ws.position.set(5.4, ground(5.4, -16) - .1, -16); ws.rotation.y = -.3; g.add(ws); }
   // Jalisco's on Main Street: dark until you honk out front
   const jal = buildJaliscos(ground); g.add(jal.group);
+  winMats.push(...mainWins);
   return { winMats, jal };
 }
 
