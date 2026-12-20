@@ -12,11 +12,15 @@ const vnoise = (x, z) => { const xi = Math.floor(x), zi = Math.floor(z), xf = x 
   const a = hash(xi, zi), b = hash(xi + 1, zi), c = hash(xi, zi + 1), d = hash(xi + 1, zi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
 export const fbm = (x, z, o = 4) => { let s = 0, a = .5, f = 1, n = 0; for (let i = 0; i < o; i++) { s += a * vnoise(x * f, z * f); n += a; a *= .5; f *= 2.03; } return s / n; };
 
-export const ROAD_W = 7;          // dirt road width in meters
+export const ROAD_W = 7;
+const _bg = {};
+function boulderGeo() { if (_bg.g) return _bg.g; const g = new THREE.IcosahedronGeometry(1, 2); const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const n = .82 + fbm(x * 1.7 + 3, z * 1.7 + y, 3) * .4; p.setXYZ(i, x * n, y * n * (y < 0 ? .45 : 1), z * n); }
+  g.computeVertexNormals(); return _bg.g = g; }          // dirt road width in meters
 const START_STRAIGHT = 140;       // straight run out of Gerlach
 
 export function buildWorld(scene, trail, rnd) {
-  const off = trail.seed * 97.3;   // shifts the noise so each trail looks different
+  const off = trail.seed * 97.3; const __t = [performance.now()]; const prof = n => { const t = performance.now(); if (globalThis.__prof) console.log('world', n, (t - __t[0]).toFixed(0) + 'ms'); __t[0] = t; };   // shifts the noise so each trail looks different
   const L = trail.len;
 
   // ---------- the trail line ----------
@@ -60,21 +64,47 @@ export function buildWorld(scene, trail, rnd) {
   { const tmp = new Float32Array(pts.length); for (let i = 0; i < pts.length; i++) tmp[i] = raw(PX[i], PZ[i]);
     for (let i = 0; i < pts.length; i++) { let s = 0, n = 0; for (let k = -12; k <= 12; k++) { const j = i + k; if (j >= 0 && j < pts.length) { s += tmp[j]; n++; } } PY[i] = s / n; }
     for (let i = 0; i < pts.length; i++) PY[i] *= ss(0, 160, Math.max(0, PS[i] + 60)); }  // Gerlach is flat
+  const sp = total / N; const atS = sAt => Math.max(0, Math.min(pts.length - 1, i0 + Math.round(sAt / sp)));
+  // ---------- creeks: shallow channels that cross the road ----------
+  const creeks = (trail.creeks || []).map((f, k) => { const i = atS(f * L); const a = PH[i] + Math.PI / 2 + (rnd() - .5) * .5;
+    return { i, cx: PX[i], cz: PZ[i], ux: Math.sin(a), uz: -Math.cos(a), nx: Math.cos(a), nz: Math.sin(a), ph: rnd() * 6, s: PS[i], len: 170 }; });
+  function creekAt(x, z) { for (const c of creeks) { const dx = x - c.cx, dz = z - c.cz; const t = dx * c.ux + dz * c.uz; if (Math.abs(t) > c.len) continue;
+      const q = dx * c.nx + dz * c.nz; const m = Math.sin(t * .025 + c.ph) * 7 * ss(10, 40, Math.abs(t)); const dd = Math.abs(q - m); if (dd < 9) return { c, t, dd, m }; } return null; }
+  function creekDip(x, z) { const k = creekAt(x, z); return k ? 1.4 * (1 - ss(2.2, 7.5, k.dd)) * (1 - ss(130, 170, Math.abs(k.t))) : 0; }
+  // ---------- hidden shortcut: a two-track that cuts a long bend ----------
+  let short = null;
+  if (trail.shortcut) { let best = null;
+    for (let a = atS(220); a < atS(L - 320); a += 5) for (let b = a + 60; b < Math.min(atS(L - 80), a + 420); b += 3) {
+      const arc = (b - a) * sp, ch = Math.hypot(PX[b] - PX[a], PZ[b] - PZ[a]), save = arc - ch; if (save < Math.min(30, L * .02) || save > L * .08) continue;
+      let ok = true; for (const u of [.3, .5, .7]) { const x = PX[a] + (PX[b] - PX[a]) * u, z = PZ[a] + (PZ[b] - PZ[a]) * u; let dm = 1e9; for (let j = a; j <= b; j += 3) dm = Math.min(dm, Math.hypot(PX[j] - x, PZ[j] - z)); if (dm < 16) ok = false; }
+      if (ok && (!best || save > best.save)) best = { a, b, save }; }
+    if (best) { const { a, b } = best; const n = Math.ceil(Math.hypot(PX[b] - PX[a], PZ[b] - PZ[a]) / 2); const SX = [], SZ = [];
+      for (let k = 0; k <= n; k++) { const u = k / n; SX.push(PX[a] + (PX[b] - PX[a]) * u + Math.sin(u * Math.PI) * Math.sin(u * 9) * 4); SZ.push(PZ[a] + (PZ[b] - PZ[a]) * u + Math.sin(u * Math.PI) * Math.cos(u * 7) * 4); }
+      short = { a, b, SX, SZ, save: best.save, name: typeof trail.shortcut === 'string' ? trail.shortcut : null, minX: Math.min(...SX) - 20, maxX: Math.max(...SX) + 20, minZ: Math.min(...SZ) - 20, maxZ: Math.max(...SZ) + 20 }; } }
+  function nearShort(x, z) { if (!short || x < short.minX || x > short.maxX || z < short.minZ || z > short.maxZ) return null; let bi = 0, bd = 1e12;
+    for (let k = 0; k < short.SX.length; k++) { const d = (short.SX[k] - x) ** 2 + (short.SZ[k] - z) ** 2; if (d < bd) { bd = d; bi = k; } } return { k: bi, d: Math.sqrt(bd), u: bi / (short.SX.length - 1) }; }
   const townFlat = (x, z) => 1 - ss(120, 200, Math.hypot(x, z - 10));
   function ground(x, z) {
     let h = raw(x, z) * (1 - townFlat(x, z));
     const n = nearest(x, z);
     if (n) { const w = ss(ROAD_W * .5 + 1, ROAD_W * .5 + 16, n.d); h = PY[n.i] * (1 - w) + h * w;
       if (n.d < ROAD_W * .5 + .5) h += (fbm(x * .9, z * .9, 2) - .5) * .12; }      // ruts and washboard
+    const sc = nearShort(x, z);
+    if (sc && sc.d < 14) { const ya = PY[short.a], yb = PY[short.b]; const yS = ya + (yb - ya) * sc.u + Math.sin(sc.u * Math.PI) * (raw(x, z) - (ya + yb) / 2) * .6; const w = ss(2, 12, sc.d); h = yS * (1 - w) + h * w; }
+    h -= creekDip(x, z);
     return h;
   }
-  function info(x, z) { const n = nearest(x, z, 3); if (!n) return { d: 999, s: 0, i: 0, head: 0 }; return { d: n.d, s: PS[n.i], i: n.i, head: PH[n.i] }; }
+  function info(x, z) { const n = nearest(x, z, 3); const sc = nearShort(x, z); const onShort = !!(sc && sc.d < 2.6);
+    const ck = creekAt(x, z); const inCreek = !!(ck && ck.dd < 3.8 && Math.abs(ck.t) < 150);
+    if (!n) return { d: onShort ? 0 : 999, s: 0, i: 0, head: 0, onShort, shortU: sc ? sc.u : 0, inCreek };
+    return { d: onShort ? Math.min(n.d, 0) : n.d, s: PS[n.i], i: n.i, head: PH[n.i], onShort, shortU: sc ? sc.u : 0, inCreek }; }
 
   // ---------- textures ----------
   const grit = canvasTex(256, 256, (g, w, h) => { const d = g.createImageData(w, h); for (let i = 0; i < w * h; i++) { const v = 170 + Math.random() * 85; d.data[i * 4] = v; d.data[i * 4 + 1] = v; d.data[i * 4 + 2] = v; d.data[i * 4 + 3] = 255; } g.putImageData(d, 0, 0);
     for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(60,45,30,${Math.random() * .4})`; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, Math.random() * 2.2, 0, 7); g.fill(); } });
   grit.wrapS = grit.wrapT = THREE.RepeatWrapping;
 
+  prof('before 0');
   // ---------- terrain chunks along the corridor ----------
   const CH = 128, SEG = 22, groundGroup = new THREE.Group(); scene.add(groundGroup);
   const sage = C('#9b8b6c'), dirt = C('#a8916f'), rock = C('#6f5f52'), rock2 = C('#8a6d58'), gravel = C('#a48b6a'), playa = C('#e4ddcd');
@@ -93,6 +123,7 @@ export function buildWorld(scene, trail, rnd) {
     const m = new THREE.Mesh(geo, tmat); m.receiveShadow = true; groundGroup.add(m);
   }
 
+  prof('before 1');
   // far mountains: a big low-res ring that stays well below the corridor
   { const geo = new THREE.PlaneGeometry(16000, 16000, 140, 140); geo.rotateX(-Math.PI / 2);
     const cx = (PX[0] + PX[finishI]) / 2, cz = (PZ[0] + PZ[finishI]) / 2; geo.translate(cx, 0, cz);
@@ -105,6 +136,7 @@ export function buildWorld(scene, trail, rnd) {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
     scene.add(new THREE.Mesh(geo, M({ vertexColors: true, roughness: 1 }))); }
 
+  prof('before 2');
   // ---------- road ribbon ----------
   const roadTex = canvasTex(256, 1024, (g, w, h) => { g.fillStyle = '#977c5b'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 9000; i++) { const v = Math.random(); g.fillStyle = v < .5 ? `rgba(70,52,34,${Math.random() * .35})` : `rgba(235,220,195,${Math.random() * .3})`; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2); }
@@ -117,6 +149,63 @@ export function buildWorld(scene, trail, rnd) {
       if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
     const road = new THREE.Mesh(geo, M({ map: roadTex, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 })); road.receiveShadow = true; scene.add(road); }
+
+  // shortcut two-track
+  if (short) { const pos = [], uv = [], idx = []; const hw = 1.8; let acc = 0;
+    for (let k = 0; k < short.SX.length; k++) { const k0 = Math.max(0, k - 1), k1 = Math.min(short.SX.length - 1, k + 1); const hd = Math.atan2(short.SX[k1] - short.SX[k0], -(short.SZ[k1] - short.SZ[k0]));
+      if (k) acc += Math.hypot(short.SX[k] - short.SX[k - 1], short.SZ[k] - short.SZ[k - 1]);
+      for (const sd of [-1, 1]) { const X = short.SX[k] + Math.cos(hd) * hw * sd, Z = short.SZ[k] + Math.sin(hd) * hw * sd; pos.push(X, ground(X, Z) + .06, Z); uv.push(sd < 0 ? .18 : .82, acc / 9); }
+      if (k) { const a = (k - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, M({ map: roadTex, color: '#d8cbb4', roughness: 1, transparent: true, opacity: .8, polygonOffset: true, polygonOffsetFactor: -2 })); m.receiveShadow = true; scene.add(m);
+    if (short.name) { const k = 5; const sx = short.SX[k] + 2.6, sz = short.SZ[k]; const sg = new THREE.Group(); sg.position.set(sx, ground(sx, sz), sz); scene.add(sg);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(.06, .07, 1.6, 8), M({ color: '#5a4634', roughness: 1 })); post.position.y = .8; sg.add(post);
+      const st = canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#7a5a3c'; g.fillRect(0, 0, w, h); g.strokeStyle = '#3c2a1c'; g.lineWidth = 4; g.strokeRect(3, 3, w - 6, h - 6); g.fillStyle = '#f2e6cf'; g.font = '700 34px Georgia,serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(short.name.toUpperCase(), w / 2, h / 2 + 2); });
+      const board = new THREE.Mesh(new THREE.PlaneGeometry(1.2, .3), M({ map: st, side: THREE.DoubleSide, roughness: .9 })); board.position.y = 1.45; board.rotation.y = .8; sg.add(board); } }
+
+  prof('before 3');
+  // creek water, willows and cottonwoods
+  const waters = [];
+  for (const c of creeks) { const pos = [], uv = [], idx = []; let n = 0;
+    for (let t = -c.len + 10; t <= c.len - 10; t += 4) { const m = Math.sin(t * .025 + c.ph) * 7 * ss(10, 40, Math.abs(t)); const bx = c.cx + c.ux * t + c.nx * m, bz = c.cz + c.uz * t + c.nz * m;
+      const y = ground(bx, bz) + .62; for (const sd of [-1, 1]) { pos.push(bx + c.nx * 4.6 * sd, y, bz + c.nz * 4.6 * sd); uv.push(sd < 0 ? 0 : 1, t / 12); }
+      if (n) { const a = (n - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } n++; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+    const wt = canvasTex(128, 256, (g, w, h) => { g.fillStyle = '#4f7d86'; g.fillRect(0, 0, w, h); for (let i = 0; i < 160; i++) { g.strokeStyle = `rgba(220,240,245,${.08 + Math.random() * .18})`; g.lineWidth = 1 + Math.random() * 2; g.beginPath(); const x = Math.random() * w, y = Math.random() * h; g.moveTo(x, y); g.quadraticCurveTo(x + 6, y + 8, x, y + 18); g.stroke(); } });
+    wt.wrapS = wt.wrapT = THREE.RepeatWrapping;
+    const mat = new THREE.MeshStandardMaterial({ map: wt, color: '#9fc6cc', transparent: true, opacity: .78, roughness: .15, metalness: .1, side: THREE.DoubleSide, depthWrite: false });
+    const wm = new THREE.Mesh(geo, mat); wm.renderOrder = 2; scene.add(wm); waters.push(wt);
+    // trees along the banks, kept away from the road
+    const trunkM = M({ color: '#5b4636', roughness: 1 }), leafA = M({ color: '#6f8a4a', roughness: .9 }), leafB = M({ color: '#8b9a52', roughness: .9 });
+    for (let k = 0; k < 22; k++) { const t = (rnd() < .5 ? -1 : 1) * (14 + rnd() * 130); const sd = rnd() < .5 ? -1 : 1; const m = Math.sin(t * .025 + c.ph) * 7 * ss(10, 40, Math.abs(t)); const off = sd * (6 + rnd() * 7);
+      const x = c.cx + c.ux * t + c.nx * (m + off), z = c.cz + c.uz * t + c.nz * (m + off); const nn = nearest(x, z); if (nn && nn.d < 9) continue;
+      const tree = new THREE.Group(); tree.position.set(x, ground(x, z), z); scene.add(tree); const hgt = 3 + rnd() * 4;
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(.12, .22, hgt, 7), trunkM); tr.position.y = hgt / 2; tr.rotation.z = (rnd() - .5) * .2; tr.castShadow = true; tree.add(tr);
+      for (let b = 0; b < 4; b++) { const r = 1.1 + rnd() * 1.3; const l = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), rnd() < .5 ? leafA : leafB); l.position.set((rnd() - .5) * 2, hgt + (rnd() - .3) * 1.4, (rnd() - .5) * 2); l.scale.y = .8; l.castShadow = true; tree.add(l); } } }
+
+  // arrowheads: obsidian points on the road that give you a flat
+  const arrows = [];
+  { const ag = new THREE.ConeGeometry(.14, .34, 3); ag.rotateX(Math.PI / 2); ag.scale(1, .35, 1); const am = M({ color: '#16161a', roughness: .15, metalness: .5 });
+    const glint = canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.25, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); g.fillStyle = '#fff'; g.fillRect(30, 4, 4, 56); g.fillRect(4, 30, 56, 4); });
+    const n = Math.max(3, Math.round(L / 330));
+    for (let k = 0; k < n; k++) { const i = atS(260 + rnd() * (L - 340)); const lat = (rnd() - .5) * (ROAD_W - 2.2); const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat;
+      if (creekAt(x, z)) continue; const y = ground(x, z);
+      const g = new THREE.Group(); g.position.set(x, y + .04, z); g.rotation.y = rnd() * 6; scene.add(g); for (let j = 0; j < 3; j++) { const a = new THREE.Mesh(ag, am); a.position.set((rnd() - .5) * .6, 0, (rnd() - .5) * .6); a.rotation.y = rnd() * 6; g.add(a); }
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glint, color: '#cfe8ff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sp.position.y = .25; sp.scale.setScalar(.7); g.add(sp);
+      arrows.push({ x, z, g, sp, hit: false, ph: rnd() * 6 }); } }
+
+  // hidden secrets
+  const secrets = []; let fire = null, trout = null;
+  for (const id of trail.secrets || []) {
+    if (id === 'fishin' && creeks[0]) { const c = creeks[0]; const t = 18; const m = Math.sin(t * .025 + c.ph) * 7 * ss(10, 40, t); const off = 5.2;
+      const x = c.cx + c.ux * t + c.nx * (m + off), z = c.cz + c.uz * t + c.nz * (m + off); const fs = buildFishingSpot(scene, ground, x, z, c); trout = fs.trout;
+      secrets.push({ id, x, z, r: 7, need: 'stop', label: "Gone Fishin'" }); }
+    if (id === 'campfire') { const i = atS(L - 210); const sd = -trail.side; const x = PX[i] + Math.cos(PH[i]) * 24 * sd, z = PZ[i] + Math.sin(PH[i]) * 24 * sd;
+      fire = buildCamp(scene, ground, x, z); secrets.push({ id, x, z, r: 9, need: 'stop', dark: true, label: 'Campfire Stories' }); }
+    if (id === 'mustang') { const i = atS(L * .42); const sd = trail.side; const x = PX[i] + Math.cos(PH[i]) * 30 * sd, z = PZ[i] + Math.sin(PH[i]) * 30 * sd;
+      const herd = []; for (let h = 0; h < 5; h++) { const hx = x + (rnd() - .5) * 12, hz = z + (rnd() - .5) * 12; const a = makeAnimal(scene, 'wild horses', hx, hz, ground(hx, hz), rnd() * 6, 1, 1e9, rnd); a.role = 'mustang'; a.state = 'graze'; herd.push(a); }
+      secrets.push({ id, x, z, r: 16, need: 'slow', herd, label: 'Mustang Run' }); }
+  }
 
   // ---------- Gerlach: water tower, a few buildings, start banner ----------
   const town = buildGerlach(scene, ground);
@@ -131,6 +220,7 @@ export function buildWorld(scene, trail, rnd) {
     const line = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W, 1.2), new THREE.MeshBasicMaterial({ map: canvasTex(256, 32, (g) => { for (let x = 0; x < 16; x++) for (let y = 0; y < 2; y++) { g.fillStyle = (x + y) % 2 ? '#111' : '#eee'; g.fillRect(x * 16, y * 16, 16, 16); } }), polygonOffset: true, polygonOffsetFactor: -4 }));
     line.rotation.x = -Math.PI / 2; line.position.y = .12; gfin.add(line); }
 
+  prof('before 4');
   // ---------- sagebrush & decorative rocks ----------
   { const geo = new THREE.IcosahedronGeometry(1, 1); { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const n = .75 + hash(x * 3, z * 3 + y) * .5; p.setXYZ(i, x * n, y * n * .7, z * n); } geo.computeVertexNormals(); }
     const count = Math.min(9000, Math.round(L * 2.6)); const inst = new THREE.InstancedMesh(geo, M({ color: '#ffffff', roughness: 1, flatShading: true }), count);
@@ -144,11 +234,11 @@ export function buildWorld(scene, trail, rnd) {
 
   // ---------- obstacles: rocks on and beside the road ----------
   const obstacles = [];
-  { const rg = new THREE.DodecahedronGeometry(1, 0); const rm = M({ color: '#ffffff', roughness: .95, flatShading: true });
+  { const rg = boulderGeo(); const rm = M({ color: '#ffffff', roughness: .92 });
     const n = Math.round(L / 80); const inst = new THREE.InstancedMesh(rg, rm, n); const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
     for (let k = 0; k < n; k++) { const sAt = 200 + rnd() * (L - 260); const i = Math.min(pts.length - 1, i0 + Math.round(sAt / (total / N)));
       const lat = rnd() < .35 ? (rnd() - .5) * (ROAD_W - 2) : (rnd() < .5 ? -1 : 1) * (ROAD_W / 2 - .3 + rnd() * 3); const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat;
-      const r = .35 + rnd() * .45; s.set(r, r * .7, r * 1.1); p.set(x, ground(x, z) + r * .2, z); q.setFromEuler(new THREE.Euler(rnd(), rnd() * 6, rnd())); m.compose(p, q, s); inst.setMatrixAt(k, m);
+      if (creekAt(x, z)) { k--; continue; } const r = .35 + rnd() * .45; s.set(r, r * .75, r * 1.05); p.set(x, ground(x, z) + r * .2, z); q.setFromEuler(new THREE.Euler(rnd(), rnd() * 6, rnd())); m.compose(p, q, s); inst.setMatrixAt(k, m);
       c.set(rnd() < .5 ? '#6b4a38' : '#57504a'); inst.setColorAt(k, c); obstacles.push({ x, z, r: r * .95, kind: 'rock' }); }
     inst.castShadow = true; scene.add(inst); }
 
@@ -158,6 +248,7 @@ export function buildWorld(scene, trail, rnd) {
       const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat; pickups.push(makeCan(scene, red ? 'fuel' : 'water', x, z, ground(x, z)));
       red = !red; sAt += 260 + rnd() * 200; } }
 
+  prof('before 5');
   // ---------- wildlife ----------
   const animals = [];
   { const kinds = ['cattle', 'pronghorn', 'jackrabbit', 'mule deer', 'wild horses', 'burros', 'coyote', 'cattle', 'jackrabbit', 'pronghorn'];
@@ -171,7 +262,9 @@ export function buildWorld(scene, trail, rnd) {
     let sn = 520 + rnd() * 300; while (sn < L - 100) { const i = Math.min(pts.length - 1, i0 + Math.round(sn / (total / N))); const lat = (rnd() - .5) * (ROAD_W - 2);
       const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat; animals.push(makeSnake(scene, x, z, ground(x, z), sn)); sn += 600 + rnd() * 500; } }
 
-  return { ground, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, animals, town };
+  prof('before 6');
+  for (const sc of secrets) if (sc.herd) animals.push(...sc.herd);
+  return { ground, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, animals, town, creeks, short, arrows, secrets, fire, trout, waters };
 }
 
 // ---------- Gerlach ----------
@@ -246,17 +339,25 @@ const LOOK = {
 };
 function makeAnimal(scene, kind, x, z, y, roadHead, dir, sAt, rnd) {
   const s = LOOK[kind]; const g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
-  const bm = M({ color: s.body, roughness: .95 }), lm = M({ color: s.legs, roughness: .95 }), fm = M({ color: s.face, roughness: .95 }), wm = M({ color: s.belly, roughness: .95 });
-  const legH = s.H * .5; const bodyM = new THREE.Mesh(new THREE.BoxGeometry(s.W, s.H * .45, s.L), bm); bodyM.position.y = legH + s.H * .2; bodyM.castShadow = true; g.add(bodyM);
-  const belly = new THREE.Mesh(new THREE.BoxGeometry(s.W * .9, s.H * .12, s.L * .8), wm); belly.position.y = legH; g.add(belly);
-  const neck = new THREE.Mesh(new THREE.BoxGeometry(s.W * .5, s.H * .45, s.W * .5), bm); neck.position.set(0, legH + s.H * .45, -s.L * .48); neck.rotation.x = .5; g.add(neck);
-  const head = new THREE.Mesh(new THREE.BoxGeometry(s.W * .55, s.W * .55, s.W * 1.1), fm); head.position.set(0, legH + s.H * .68, -s.L * .62); head.castShadow = true; g.add(head);
-  if (s.horns) for (const k of [-1, 1]) { const h = new THREE.Mesh(new THREE.ConeGeometry(.04 * s.H, .3 * s.H, 6), M({ color: '#2b2622' })); h.position.set(k * s.W * .22, legH + s.H * .85, -s.L * .58); h.rotation.z = -k * .5; g.add(h); }
-  if (s.ears) for (const k of [-1, 1]) { const e = new THREE.Mesh(new THREE.ConeGeometry(.05 + s.W * .06, s.H * (kind === 'jackrabbit' ? .9 : .3), 6), bm); e.position.set(k * s.W * .18, legH + s.H * (kind === 'jackrabbit' ? 1.05 : .9), -s.L * .55); e.rotation.z = -k * .25; g.add(e); }
-  if (s.mane) { const m = new THREE.Mesh(new THREE.BoxGeometry(s.W * .2, s.H * .35, s.W * .9), lm); m.position.set(0, legH + s.H * .62, -s.L * .44); m.rotation.x = .5; g.add(m); }
-  if (s.tail || kind !== 'jackrabbit') { const t = new THREE.Mesh(new THREE.BoxGeometry(.06 + s.W * .1, .06 + s.W * .1, s.L * .35), kind === 'wild horses' ? lm : bm); t.position.set(0, legH + s.H * .2, s.L * .6); t.rotation.x = -.6; g.add(t); }
-  const legs = []; for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(s.W * .18, legH, s.W * .18), lm); const piv = new THREE.Group(); piv.position.set(lx * s.W * .32, legH, lz * s.L * .38); l.position.y = -legH / 2; piv.add(l); g.add(piv); legs.push(piv); }
-  // face across the road, toward the side they will cross to
+  const bm = M({ color: s.body, roughness: .9 }), lm = M({ color: s.legs, roughness: .9 }), fm = M({ color: s.face, roughness: .9 }), wm = M({ color: s.belly, roughness: .9 });
+  const legH = s.H * .5, R = s.W / 2;
+  const cap = (r, l, mat, px, py, pz, rx = 0, rz = 0, par = g) => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(.001, l), 4, 10), mat); m.position.set(px, py, pz); m.rotation.set(rx, 0, rz); m.castShadow = true; par.add(m); return m; };
+  const ball = (r, mat, px, py, pz, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), mat); m.position.set(px, py, pz); m.scale.set(sx, sy, sz); m.castShadow = true; g.add(m); return m; };
+  const by = legH + s.H * .16;
+  cap(R, s.L - 2 * R, bm, 0, by, 0, Math.PI / 2);                                  // body
+  ball(R * .92, wm, 0, by - R * .25, 0, .95, .6, (s.L / 2) / R * .85);              // lighter belly
+  const neckY = by + s.H * .2, neckZ = -s.L * .42;
+  cap(R * .42, s.H * .32, bm, 0, neckY, neckZ, -.75);                               // neck
+  const hz = -s.L * .55 - R * .4, hy = by + s.H * .42 * (kind === 'jackrabbit' ? .4 : 1);
+  ball(R * .55, fm, 0, hy, hz, .85, .85, 1.25);                                     // head
+  ball(R * .32, fm, 0, hy - R * .18, hz - R * .6, .9, .8, 1.2);                     // muzzle
+  if (s.horns) for (const k of [-1, 1]) { const h = new THREE.Mesh(new THREE.ConeGeometry(.035 * s.H, .28 * s.H, 8), M({ color: '#2b2622', roughness: .6 })); h.position.set(k * R * .35, hy + R * .45, hz + R * .1); h.rotation.set(-.3, 0, -k * .45); g.add(h); }
+  if (s.ears) for (const k of [-1, 1]) { const tall = kind === 'jackrabbit' ? .9 : .3; const e = new THREE.Mesh(new THREE.SphereGeometry(.05 + R * .12, 8, 6), bm); e.scale.set(.55, tall * s.H * 4, .3); e.position.set(k * R * .28, hy + R * .5 + tall * s.H * .15, hz + R * .1); e.rotation.z = -k * .3; g.add(e); }
+  if (s.mane) { const mn = new THREE.Mesh(new THREE.CapsuleGeometry(R * .14, s.H * .34, 4, 8), lm); mn.position.set(0, neckY + R * .3, neckZ + R * .15); mn.rotation.x = -.75; g.add(mn); }
+  if (kind !== 'jackrabbit') { const t = cap(R * (kind === 'wild horses' ? .14 : .09), s.L * .28, kind === 'wild horses' ? lm : bm, 0, by - R * .1, s.L * .55, .5); if (kind === 'coyote') t.scale.set(1.8, 1, 1.8); }
+  else ball(R * .35, wm, 0, by + R * .2, s.L * .45);
+  const legs = []; for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const piv = new THREE.Group(); piv.position.set(lx * R * .55, legH + s.H * .05, lz * (s.L / 2 - R * .6)); g.add(piv);
+    cap(Math.max(.03, R * .2), legH * .8, lm, 0, -legH * .5, 0, 0, 0, piv); legs.push(piv); }
   const cross = roadHead + (dir > 0 ? Math.PI / 2 : -Math.PI / 2);
   g.rotation.y = -cross;
   return { kind, g, legs, x, z, y, sAt, dir, cross, speed: s.speed * (.8 + rnd() * .4), r: Math.max(.5, s.L * .45), state: 'wait', t: 0, gone: false, wait: rnd() * .6 };
@@ -267,4 +368,43 @@ function makeSnake(scene, x, z, y, sAt) {
   for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(.32 - i * .09, .055, 8, 24), i % 2 ? dark : m); t.rotation.x = Math.PI / 2; t.position.y = .05 + i * .07; g.add(t); }
   const head = new THREE.Mesh(new THREE.SphereGeometry(.08, 10, 8), dark); head.position.set(.05, .32, 0); head.scale.set(1.4, .8, 1); g.add(head);
   return { kind: 'rattlesnake', g, x, z, y, sAt, r: .45, state: 'wait', t: 0, gone: false, legs: [] };
+}
+
+// ---------- the fishing spot (Gone Fishin') ----------
+function buildFishingSpot(scene, ground, x, z, c) {
+  const g = new THREE.Group(); g.position.set(x, ground(x, z), z); g.rotation.y = -Math.atan2(c.nx, -c.nz); scene.add(g);
+  const rock = new THREE.Mesh(boulderGeo(), M({ color: '#6b6058', roughness: .9 })); rock.scale.set(.9, .5, .7); rock.position.set(.8, .2, 0); rock.castShadow = true; g.add(rock);
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(.012, .025, 2.6, 6), M({ color: '#2b2b2b', roughness: .4 })); rod.position.set(0, 1.0, -.9); rod.rotation.x = -.9; g.add(rod);
+  const reel = new THREE.Mesh(new THREE.TorusGeometry(.06, .025, 6, 12), M({ color: '#b9b9b9', metalness: .8, roughness: .3 })); reel.position.set(0, .35, -.15); g.add(reel);
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 2.05, -1.95), new THREE.Vector3(0, .5, -3.4)]), new THREE.LineBasicMaterial({ color: '#e8e8e8' })); g.add(line);
+  const bob = new THREE.Mesh(new THREE.SphereGeometry(.06, 10, 8), M({ color: '#e8321c', emissive: '#e8321c', emissiveIntensity: .3 })); bob.position.set(0, .62, -3.4); g.add(bob);
+  const tb = new THREE.Mesh(new THREE.CapsuleGeometry(.14, .3, 4, 8), M({ color: '#2f6b4f', roughness: .6 })); tb.rotation.z = Math.PI / 2; tb.position.set(-.7, .16, .3); g.add(tb);
+  const chair = new THREE.Group(); chair.position.set(-.3, 0, .6); g.add(chair); buildChair(chair, '#2f5d8a');
+  // a trout that jumps now and then
+  const trout = new THREE.Group(); g.add(trout); trout.position.set(0, .5, -4.2);
+  const tm = M({ color: '#8a9a6e', roughness: .5, metalness: .2 }); const body = new THREE.Mesh(new THREE.CapsuleGeometry(.07, .3, 4, 10), tm); body.rotation.x = Math.PI / 2; trout.add(body);
+  const stripe = new THREE.Mesh(new THREE.CapsuleGeometry(.072, .22, 4, 10), M({ color: '#d77a7a', roughness: .5 })); stripe.rotation.x = Math.PI / 2; stripe.scale.set(1.02, .4, 1); trout.add(stripe);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(.08, .14, 4), tm); tail.rotation.x = -Math.PI / 2; tail.position.z = .28; tail.scale.x = .3; trout.add(tail);
+  trout.visible = false;
+  return { trout: { g: trout, t: 0, base: trout.position.clone() } };
+}
+function buildChair(par, col) {
+  const fab = M({ color: col, roughness: .8 }), leg = M({ color: '#2a2a2a', roughness: .5 });
+  const seat = new THREE.Mesh(new THREE.CapsuleGeometry(.04, .42, 4, 8), fab); seat.rotation.z = Math.PI / 2; seat.scale.set(1, 1, 6); seat.position.y = .42; par.add(seat);
+  const back = seat.clone(); back.position.set(0, .7, .24); back.rotation.x = -.25; par.add(back);
+  for (const [x, z] of [[-.24, -.2], [.24, -.2], [-.24, .22], [.24, .22]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.015, .015, .5, 6), leg); l.position.set(x, .22, z); l.rotation.x = z < 0 ? .25 : -.25; par.add(l); }
+}
+// ---------- the camp (Campfire Stories) ----------
+function buildCamp(scene, ground, x, z) {
+  const g = new THREE.Group(); g.position.set(x, ground(x, z), z); scene.add(g);
+  const st = M({ color: '#6e655c', roughness: .95 });
+  for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283; const r = new THREE.Mesh(boulderGeo(), st); r.scale.setScalar(.16 + (k % 3) * .03); r.position.set(Math.cos(a) * .7, .08, Math.sin(a) * .7); r.castShadow = true; g.add(r); }
+  const logM = M({ color: '#4a3526', roughness: 1 });
+  for (let k = 0; k < 3; k++) { const l = new THREE.Mesh(new THREE.CapsuleGeometry(.07, .6, 4, 8), logM); l.rotation.set(Math.PI / 2 - .5, k * 2.1, 0); l.position.y = .18; g.add(l); }
+  const flameM = new THREE.MeshBasicMaterial({ color: '#ffb347', transparent: true, opacity: .9 }); const flame = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 10), flameM); flame.scale.set(1, 2.1, 1); flame.position.y = .45; g.add(flame);
+  const inner = new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff1b0' })); inner.scale.set(1, 1.8, 1); inner.position.y = .38; g.add(inner);
+  const light = new THREE.PointLight(0xff8a3a, 0, 22, 1.6); light.position.y = 1; g.add(light);
+  for (const [cx, cz, ry, col] of [[1.8, .4, -1.8, '#8a2e3b'], [-1.6, .9, 1.4, '#2f7f86'], [.2, -1.9, 3.1, '#556070']]) { const ch = new THREE.Group(); ch.position.set(cx, 0, cz); ch.rotation.y = ry; g.add(ch); buildChair(ch, col); }
+  const log2 = new THREE.Mesh(new THREE.CapsuleGeometry(.18, 1.6, 4, 10), logM); log2.rotation.z = Math.PI / 2; log2.position.set(.3, .18, 1.9); g.add(log2);
+  return { flame, inner, light, lit: false };
 }

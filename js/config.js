@@ -16,19 +16,20 @@ export const firebaseConfig = {
 
 // Finish lines, nearest to farthest from Gerlach. Each one opens the next.
 // len is the trail length in meters; it scales with the real distance and keeps
-// every run under about 3.5 minutes. side = which side the big mountains sit on.
+// every run under about 3.5 minutes. creeks = where creeks cross (share of the trail),
+// shortcut = a hidden shortcut on this trail (only some trails have one), secrets = hidden badges.
 export const TRAILS = [
-  { id: 'granite',   name: 'Granite Mountain',  len: 1500, seed: 11, side: -1, hills: .6 },
-  { id: 'red',       name: 'Red Mountain',      len: 1750, seed: 23, side: 1,  hills: .8 },
-  { id: 'empire',    name: 'Empire',            len: 1950, seed: 37, side: -1, hills: .5 },
+  { id: 'granite',   name: 'Granite Mountain',  len: 1500, seed: 11, side: -1, hills: .6, creeks: [.32, .68], shortcut: 'Dooby Lane', secrets: ['fishin', 'campfire'] },
+  { id: 'red',       name: 'Red Mountain',      len: 1750, seed: 23, side: 1,  hills: .8, creeks: [.5], secrets: ['mustang'] },
+  { id: 'empire',    name: 'Empire',            len: 1950, seed: 37, side: -1, hills: .5, shortcut: true },
   { id: 'fox',       name: 'Fox Mountain',      len: 2250, seed: 41, side: 1,  hills: .9 },
-  { id: 'squaw',     name: 'Squaw Reservoir',   len: 2500, seed: 53, side: -1, hills: .7 },
+  { id: 'squaw',     name: 'Squaw Reservoir',   len: 2500, seed: 53, side: -1, hills: .7, creeks: [.45], shortcut: true },
   { id: 'boulder',   name: 'Boulder Reservoir', len: 2750, seed: 67, side: 1,  hills: .7 },
-  { id: 'hole',      name: 'Hole in the Ground',len: 2950, seed: 71, side: -1, hills: 1 },
+  { id: 'hole',      name: 'Hole in the Ground',len: 2950, seed: 71, side: -1, hills: 1, shortcut: true },
   { id: 'stockade',  name: 'Stockade',          len: 3150, seed: 83, side: 1,  hills: .8 },
-  { id: 'vya',       name: 'Vya',               len: 3400, seed: 97, side: -1, hills: .9 },
+  { id: 'vya',       name: 'Vya',               len: 3400, seed: 97, side: -1, hills: .9, creeks: [.6], shortcut: true },
   { id: 'cedarville',name: 'Cedarville',        len: 3650, seed: 101,side: 1,  hills: 1 },
-  { id: 'alturas',   name: 'Alturas',           len: 3900, seed: 113,side: -1, hills: .8 }
+  { id: 'alturas',   name: 'Alturas',           len: 3900, seed: 113,side: -1, hills: .8, creeks: [.3], shortcut: true }
 ];
 
 // Family slots. Real names are typed in once and saved in the family database.
@@ -47,3 +48,15 @@ export const WEATHER = {
   dust:    { label: 'Dust storm',  zen: '#9c8a6e', hor: '#c9a679', gnd: '#8a7458', sun: [ .3, .5, -.4],  sunCol: '#ffd9a8', sunI: 1.4, hemi: .9,  fog: '#bf9e74', fogN: 20,  fogF: 240,  glow: .3, night: 0, dust: 1, wind: 1, heat: 1.1 },
   wind:    { label: 'High wind',   zen: '#4a7fbf', hor: '#d2d6d2', gnd: '#8a7a62', sun: [ .5, .55, -.3], sunCol: '#fff0d0', sunI: 2.7, hemi: .95, fog: '#ccd0cc', fogN: 300, fogF: 2000, glow: 1, night: 0, dust: .25, wind: .85, heat: 1 }
 };
+
+// Trail Badges earned in the game. Hidden ones show as "?" until someone finds them.
+export const BADGES = [
+  { id: 'fishin',   name: "Gone Fishin'",     hint: 'Somewhere a creek runs by Granite Mountain', color: '#3f8fb0', icon: 'fish' },
+  { id: 'mustang',  name: 'Mustang Run',      hint: 'Wild horses graze near Red Mountain. Go slow.', color: '#8a4b2a', icon: 'horse' },
+  { id: 'campfire', name: 'Campfire Stories', hint: 'A camp near Granite Mountain, after dark', color: '#e8621c', icon: 'fire' },
+  { id: 'dooby',    name: 'Dooby Lane',       hint: 'A hidden shortcut', color: '#6c7a3c', icon: 'road' },
+  { id: 'scout',    name: 'Shortcut Hunter',  hint: 'Find shortcuts on three trails', color: '#58616b', icon: 'map' },
+  { id: 'jalisco',  name: "Jalisco's Is Open", hint: 'Honk out front in Gerlach', color: '#c8901e', icon: 'horn' },
+  { id: 'creek',    name: 'Creek Crosser',    hint: 'Splash through a creek without Barrett barking', color: '#2f6f8f', icon: 'wave' },
+  { id: 'arrow',    name: 'Patch Job',        hint: 'Finish a run on a flat tire', color: '#3b3b3f', icon: 'arrow' }
+];

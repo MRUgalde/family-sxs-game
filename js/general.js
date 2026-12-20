@@ -1,5 +1,6 @@
 // The family's General: built from the concept render (gray/orange, light bar, rack, Rotopax, Barrett).
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 const C=h=>new THREE.Color(h);
 function canvasTex(w,h,draw,srgb=true){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');draw(g,w,h);const t=new THREE.CanvasTexture(c);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
 const M=(o)=>new THREE.MeshStandardMaterial(o);
@@ -24,7 +25,7 @@ const black=M({color:'#17181a',roughness:.6,metalness:.2});
 const blackGloss=M({color:'#121314',roughness:.3,metalness:.4});
 const orange=M({color:'#e8621c',roughness:.35,metalness:.3});
 const add=(geo,mat,x,y,z,par=body,rx=0,ry=0,rz=0)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.castShadow=true;par.add(m);return m};
-const box=(w,h,d,mat,x,y,z,par,rx,ry,rz)=>add(new THREE.BoxGeometry(w,h,d),mat,x,y,z,par,rx,ry,rz);
+const box=(w,h,d,mat,x,y,z,par,rx,ry,rz)=>add(new RoundedBoxGeometry(w,h,d,3,Math.min(w,h,d)*.42),mat,x,y,z,par,rx,ry,rz);
 const tube=(a,b,r,mat,par=body)=>{const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b);const len=A.distanceTo(B);const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,10),mat);m.position.copy(A).add(B).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),B.clone().sub(A).normalize());m.castShadow=true;par.add(m);return m};
 
 // side graphics

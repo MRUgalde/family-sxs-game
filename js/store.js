@@ -79,3 +79,8 @@ export function unpackGhost(str) {
   const bin = atob(str); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
   const a = new Int16Array(u.buffer); const out = []; for (let i = 0; i < a.length; i += 3) out.push([a[i] / 4, a[i + 1] / 4, a[i + 2] / 5000]); return out;
 }
+
+// Trail Badges, per family member: family/badges/s<slot> = { badgeId: time, sc_<trail>: time }
+export async function getBadges(slot) { return (await rget(fam(`badges/s${slot}`))) || {}; }
+export async function getAllBadges() { return (await rget(fam('badges'))) || {}; }
+export async function addBadge(slot, id) { const b = await getBadges(slot); if (b[id]) return false; b[id] = Date.now(); await rset(fam(`badges/s${slot}`), b); return true; }

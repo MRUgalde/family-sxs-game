@@ -6,7 +6,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#16130f">
+<meta name="theme-color" content="#14110e">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="SxS Game">
+<link rel="manifest" href="manifest.webmanifest">
 <title>Working Title</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
@@ -18,7 +22,7 @@
 <!-- loading -->
 <section id="boot" class="screen show">
   <div class="brand"><div class="hex"></div><h1 class="title">Working Title</h1><p class="sub">High desert runs out of Gerlach</p></div>
-  <p id="bootMsg" class="muted">Loading…</p>
+  <div class="bar"><i></i></div><p id="bootMsg" class="muted small">Loading…</p>
 </section>
 
 <!-- family code -->
@@ -45,38 +49,57 @@
 
 <!-- home -->
 <section id="home" class="screen">
-  <header class="top"><div class="hex sm"></div><div><div class="title sm">Working Title</div><div class="muted small" id="netTag"></div></div></header>
-  <h3 class="lbl">Who's driving?</h3>
-  <div id="drivers" class="drivers"></div>
-  <h3 class="lbl">Pick a finish line</h3>
+  <header class="top">
+    <div class="logo"><div class="hex sm"></div><div><div class="title sm">Working Title</div><div class="chip" id="netTag"></div></div></div>
+    <button id="famBtn" class="btn secondary sm" aria-label="Edit family names">Family</button>
+  </header>
+  <h3 class="lbl">Driver</h3>
+  <div id="drivers" class="drivers" role="group" aria-label="Who's driving"></div>
+  <div class="hero" id="hero">
+    <svg class="art" viewBox="0 0 400 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3d5c"/><stop offset=".55" stop-color="#d98a4e"/><stop offset="1" stop-color="#f3c9a8"/></linearGradient></defs>
+      <rect width="400" height="180" fill="url(#sky)"/><circle cx="300" cy="104" r="22" fill="#ffd9a0" opacity=".9"/>
+      <path d="M0 120 L40 92 L70 104 L120 64 L160 96 L205 78 L250 102 L300 70 L350 96 L400 84 L400 180 L0 180Z" fill="#6b4a3a"/>
+      <path d="M0 140 L60 118 L110 130 L170 110 L230 128 L290 112 L350 126 L400 116 L400 180 L0 180Z" fill="#3f2e26"/>
+      <path d="M0 180 C120 150 180 150 200 180Z" fill="#a8916f" opacity=".7"/>
+    </svg>
+    <div class="hero-body">
+      <small id="heroKicker">GERLACH TO</small>
+      <h2 id="heroName"></h2>
+      <div class="stats" id="heroStats"></div>
+      <div class="secrets" id="heroSecrets"></div>
+      <button id="goBtn" class="btn primary big">Start the run</button>
+      <label class="opt"><input type="checkbox" id="ghostOpt" checked> Race the family record ghost</label>
+    </div>
+  </div>
+  <h3 class="lbl">Finish lines</h3>
   <div id="trails" class="trails"></div>
-  <div class="row">
-    <button id="goBtn" class="btn primary big">Start the run</button>
-  </div>
-  <div class="row small">
-    <label class="opt"><input type="checkbox" id="ghostOpt" checked> Race the family record ghost</label>
-  </div>
-  <h3 class="lbl">Family record board</h3>
+  <h3 class="lbl">Trail Badges <span id="badgeCount" class="lbl-note"></span></h3>
+  <div id="badges" class="badges"></div>
+  <h3 class="lbl">Family board</h3>
   <div id="board" class="board"></div>
+  <p class="foot muted small">Thumbs: steer on the left, gas and brake on the right. Add to Home Screen to play full screen.</p>
 </section>
+
+<section id="loading" class="screen overlay"><div class="loadbox"><div class="hex sm spin"></div><b id="loadMsg">Building the trail…</b></div></section>
 
 <!-- race HUD -->
 <div id="hud" hidden>
   <div class="hud-top">
-    <div class="timer"><span id="tTime">0:00.00</span><small id="tGhost"></small></div>
-    <div class="meters">
+    <div class="timer glass"><span id="tTime">0:00.00</span><small id="tGhost"></small></div>
+    <div class="meters glass">
       <div class="meter" id="mDamage"><span>Damage</span><i></i></div>
       <div class="meter" id="mBarrett"><span>Barrett</span><i></i></div>
       <div class="meter" id="mFuel"><span>Fuel</span><i></i></div>
       <div class="meter" id="mWater"><span>Water</span><i></i></div>
     </div>
-    <div style="display:grid;gap:6px"><button id="pauseBtn" class="round" aria-label="Pause">II</button><button id="cHorn" class="round horn" aria-label="Horn">Horn</button></div>
+    <div class="side"><button id="pauseBtn" class="round glass" aria-label="Pause">II</button><button id="cHorn" class="round glass" aria-label="Horn">Horn</button></div>
   </div>
   <div class="progress"><i id="pBar"></i><b id="pGhost"></b></div>
   <div class="speed"><b id="tSpeed">0</b><small>mph</small></div>
   <div id="alert" class="alert" aria-live="polite"></div>
   <div class="controls">
-    <div class="left"><button id="cL" class="pad" aria-label="Steer left">◀</button><button id="cR" class="pad" aria-label="Steer right">▶</button></div>
+    <div class="left"><button id="cL" class="pad" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="cR" class="pad" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
     <div class="right"><button id="cB" class="pad" aria-label="Brake">Brake</button><button id="cG" class="pad gas" aria-label="Gas">Gas</button></div>
   </div>
 </div>
@@ -101,7 +124,7 @@
     <button id="pQuit" class="btn ghost">Back to home</button></div>
 </section>
 
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module" src="js/game.js"></script>
 </body>
 </html>
