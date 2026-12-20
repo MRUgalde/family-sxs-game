@@ -185,13 +185,26 @@ export function buildWorld(scene, trail, rnd) {
 
   // arrowheads: obsidian points on the road that give you a flat
   const arrows = [];
-  { const ag = new THREE.ConeGeometry(.14, .34, 3); ag.rotateX(Math.PI / 2); ag.scale(1, .35, 1); const am = M({ color: '#16161a', roughness: .15, metalness: .5 });
+  { // one big classic notched point, painted flat on the dirt so its shape reads clearly from the chase cam:
+    // dark obsidian with lighter knapped flake scars and a pale dusty rim
+    const P = [[0, .62], [.17, .12], [.3, -.22], [.11, -.08], [.1, -.4], [-.1, -.4], [-.11, -.08], [-.3, -.22], [-.17, .12]];
+    const atex = canvasTex(256, 256, g => { const sc = 190, cx = 128, cy = 128; const path = () => { g.beginPath(); P.forEach(([px, py], k) => g[k ? 'lineTo' : 'moveTo'](cx + px * sc, cy - py * sc)); g.closePath(); };
+      g.clearRect(0, 0, 256, 256); g.lineJoin = 'round';
+      path(); g.lineWidth = 16; g.strokeStyle = 'rgba(241,230,204,.95)'; g.stroke();
+      path(); const gr = g.createLinearGradient(80, 20, 170, 220); gr.addColorStop(0, '#3a3d4a'); gr.addColorStop(.45, '#121318'); gr.addColorStop(1, '#262833'); g.fillStyle = gr; g.fill();
+      g.save(); path(); g.clip(); g.strokeStyle = 'rgba(170,185,210,.38)'; g.lineWidth = 2.2;
+      for (let k = -5; k <= 5; k++) { g.beginPath(); g.moveTo(cx, cy - 95 + Math.abs(k) * 4); g.lineTo(cx + k * 22, cy + 40 - Math.abs(k) * 6); g.stroke(); }
+      g.strokeStyle = 'rgba(210,225,245,.55)'; g.lineWidth = 3; g.beginPath(); g.moveTo(cx, cy - 112); g.lineTo(cx, cy + 70); g.stroke(); g.restore(); });
+    const ag = new THREE.PlaneGeometry(3.4, 3.4); ag.rotateX(-Math.PI / 2);
+    const am = new THREE.MeshStandardMaterial({ map: atex, transparent: true, alphaTest: .4, roughness: .25, metalness: .3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const glint = canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.25, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); g.fillStyle = '#fff'; g.fillRect(30, 4, 4, 56); g.fillRect(4, 30, 56, 4); });
     const n = Math.max(2, Math.round(L / (520 - 260 * D)));
     for (let k = 0; k < n; k++) { const i = atS(260 + rnd() * (L - 340)); const lat = (rnd() - .5) * (ROAD_W - 2.2); const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat;
       if (creekAt(x, z)) continue; const y = ground(x, z);
-      const g = new THREE.Group(); g.position.set(x, y + .04, z); g.rotation.y = rnd() * 6; scene.add(g); for (let j = 0; j < 3; j++) { const a = new THREE.Mesh(ag, am); a.position.set((rnd() - .5) * .6, 0, (rnd() - .5) * .6); a.rotation.y = rnd() * 6; g.add(a); }
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glint, color: '#cfe8ff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sp.position.y = .25; sp.scale.setScalar(.7); g.add(sp);
+      const g = new THREE.Group(); g.position.set(x, y + .04, z); scene.add(g);
+      { const j = Math.min(PX.length - 1, i + 1); g.rotation.y = Math.atan2(PX[j] - PX[i], PZ[j] - PZ[i]) + (rnd() - .5) * 1.1;   // tip points back at the oncoming driver, give or take
+        const a = new THREE.Mesh(ag, am); a.position.y = .06; a.renderOrder = 2; g.add(a); }
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glint, color: '#cfe8ff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sp.position.set(0, .3, -.35); sp.scale.setScalar(.75); g.add(sp);
       arrows.push({ x, z, g, sp, hit: false, ph: rnd() * 6 }); } }
 
   // hidden secrets

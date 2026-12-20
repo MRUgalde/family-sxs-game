@@ -92,6 +92,11 @@ input:focus{border-color:var(--org)}
 .board b{font:800 18px var(--hd);letter-spacing:.03em}
 .board .crown{color:var(--org2)}
 .foot{text-align:center;margin-top:22px}
+.testbanner{margin-top:12px;padding:14px;border-radius:var(--r2);border:1px dashed var(--org2);background:linear-gradient(90deg,rgba(232,98,28,.22),var(--panel));color:var(--ink);font:500 14px var(--bd);display:grid;gap:8px}
+.testbanner b{font:800 20px var(--hd);letter-spacing:.05em;text-transform:uppercase;color:var(--org2)}
+.testbanner .row{display:flex;gap:8px}
+.linkbtn{background:none;border:0;padding:6px 0;color:var(--sand);font:600 13px var(--bd);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+body.sandbox #hud::after{content:'Test drive · not saved';position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 78px);transform:translateX(-50%);font:700 11px var(--bd);letter-spacing:.12em;text-transform:uppercase;color:#fff;background:rgba(232,98,28,.85);padding:3px 9px;border-radius:99px;pointer-events:none}
 .loadbox{display:grid;justify-items:center;gap:12px;margin-top:38vh;font:800 22px var(--hd);letter-spacing:.06em;text-transform:uppercase}
 #hud{position:fixed;inset:0;pointer-events:none}
 .glass{background:rgba(14,12,10,.5);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-radius:var(--r2)}

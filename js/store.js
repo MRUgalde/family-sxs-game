@@ -1,6 +1,6 @@
 // Family data: Firebase Realtime Database behind the family code, with a local
 // fallback so the game still plays if the phone is offline.
-import { firebaseConfig } from './config.js?v=20261220-1929';
+import { firebaseConfig } from './config.js?v=20261220-1949';
 
 const V = '10.12.2';
 let fb = null, db = null, auth = null, uid = null;
@@ -33,9 +33,32 @@ export async function init() {
   return mode;
 }
 
+// Test drive mode: runs, badges and unlocks stay in a separate box on this phone and never touch the family board.
+// Family names still come from the real board so the drivers look right.
+const SBK = 'sxs-sandbox-v1';
+export let sandbox = localStorage.getItem('sxs-test') === '1';
+let sb = (() => { try { return JSON.parse(localStorage.getItem(SBK)) || {}; } catch { return {}; } })();
+const saveSb = () => { try { localStorage.setItem(SBK, JSON.stringify(sb)); } catch {} };
+const sget = p => p.split('/').reduce((o, k) => (o && k in o ? o[k] : undefined), sb);
+function sset(p, v) { const ks = p.split('/'); let o = sb; for (const k of ks.slice(0, -1)) o = o[k] = (o[k] && typeof o[k] === 'object') ? o[k] : {}; o[ks.at(-1)] = v; saveSb(); }
+const boxed = p => sandbox && p.startsWith('family/') && !p.startsWith('family/players');
+export function setSandbox(on) { sandbox = !!on; localStorage.setItem('sxs-test', on ? '1' : '0'); }
+export function resetSandbox() { sb = {}; saveSb(); }
+// Clears every run, time, ghost, badge and unlock from the family board (names stay). For wiping test runs before the family plays.
+export async function clearFamilyRuns() {
+  const secs = ['progress', 'best', 'record', 'ghost', 'badges', 'beaten', 'caches', 'hexes', 'hexlock', 'challenges', 'cup'];
+  let n = 0;
+  for (const sec of secs) {
+    if (local.family) delete local.family[sec];
+    if (mode === 'online') { const s = await fb.get(ref(`family/${sec}`)); const v = s.exists() ? s.val() : {};
+      for (const k of Object.keys(v)) { await fb.remove(ref(`family/${sec}/${k}`)); n++; } }
+  }
+  saveLocal(); return n;
+}
+
 const ref = p => fb.ref(db, p);
-async function rget(p) { if (mode !== 'online') return lget(p); const s = await fb.get(ref(p)); return s.exists() ? s.val() : undefined; }
-async function rset(p, v) { lset(p, v); if (mode === 'online') await fb.set(ref(p), v); }
+async function rget(p) { if (boxed(p)) return sget(p); if (mode !== 'online') return lget(p); const s = await fb.get(ref(p)); return s.exists() ? s.val() : undefined; }
+async function rset(p, v) { if (boxed(p)) { sset(p, v); return; } lset(p, v); if (mode === 'online') await fb.set(ref(p), v); }
 
 export async function isMember() {
   if (mode !== 'online') return !!local.joined;

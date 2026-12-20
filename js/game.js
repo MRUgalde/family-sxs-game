@@ -1,10 +1,10 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261220-1929';
-import { buildGeneral } from './general.js?v=20261220-1929';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken } from './world.js?v=20261220-1929';
-import * as S from './store.js?v=20261220-1929';
-import * as A from './audio.js?v=20261220-1929';
+import { TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261220-1949';
+import { buildGeneral } from './general.js?v=20261220-1949';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken } from './world.js?v=20261220-1949';
+import * as S from './store.js?v=20261220-1949';
+import * as A from './audio.js?v=20261220-1949';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -111,7 +111,8 @@ $('famSave').onclick = async () => {
 
 async function home() {
   stopRun(); $('hud').hidden = true;
-  $('netTag').textContent = S.mode === 'online' ? 'Family board online' : 'Offline: times stay on this phone';
+  $('netTag').textContent = S.sandbox ? 'Test drive: not saved' : S.mode === 'online' ? 'Family board online' : 'Offline: times stay on this phone';
+  document.body.classList.toggle('sandbox', S.sandbox); $('testBanner').hidden = !S.sandbox; $('tbOn').hidden = S.sandbox; $('tbWipe').hidden = S.mode !== 'online';
   app.progress = await S.getProgress(app.driver).catch(() => ({}));
   app.bests = await S.getBests().catch(() => ({}));
   app.allBadges = await S.getAllBadges().catch(() => ({})); app.badges = app.allBadges['s' + app.driver] || {}; app.beaten = await S.getBeaten(app.driver).catch(() => []);
@@ -120,7 +121,7 @@ async function home() {
   drawHome(); show('home');
   if (!scene) idleScene();
 }
-function unlockedCount(prog) { let n = 1; for (const t of TRAILS) { if (prog[t.id]) n++; else break; } return Math.min(n, TRAILS.length); }
+function unlockedCount(prog) { if (S.sandbox) return TRAILS.length; let n = 1; for (const t of TRAILS) { if (prog[t.id]) n++; else break; } return Math.min(n, TRAILS.length); }
 const FACE = { 1: '#3b4148', 2: '#2f7f86', 3: '#8a2e3b', 4: '#556070' };
 const ICON = {
   fish: '<path d="M3 12c3-4 9-5 13-2l4-3v10l-4-3c-4 3-10 2-13-2z" fill="#fff"/>',
@@ -233,6 +234,11 @@ function drawCaches() { const n = Object.values(app.caches).filter(c => c['s' + 
     return `<div class="cache ${mine ? 'found' : ''}"><span><b>${t.name}</b><small>${mine ? 'Prize: ' + CACHES[t.id] : 'Not found yet'}</small></span><span class="sig">${who ? 'Logbook: ' + who : ''}</span></div>`; }).join(''); }
 const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 $('famBtn').onclick = () => { buildFamilyForm(); show('family'); };
+$('tbOn').onclick = () => { if (confirm('Turn on test drive mode? Your runs on this phone will stay in a test box and never reach the family board. Every trail opens for testing.')) { S.setSandbox(true); home(); } };
+$('tbOff').onclick = () => { S.setSandbox(false); home(); };
+$('tbReset').onclick = () => { if (confirm('Erase all test runs, badges and unlocks on this phone?')) { S.resetSandbox(); home(); } };
+$('tbWipe').onclick = async () => { if (!confirm('Clear ALL times, ghosts, badges and unlocks from the family board? Family names stay. This cannot be undone.')) return;
+  $('tbWipe').disabled = true; try { const n = await S.clearFamilyRuns(); toast('Family board cleared', n ? `${n} saved items removed` : 'It was already empty'); } catch (e) { toast('Could not clear the board', 'Check your connection and try again'); } $('tbWipe').disabled = false; };
 $('goBtn').onclick = () => { A.unlock(); startRun(TRAILS.find(t => t.id === app.trail)); };
 function loading(msg) { $('loadMsg').textContent = msg; show('loading'); return new Promise(r => setTimeout(r, 60)); }
 
@@ -376,7 +382,7 @@ function step(dt) {
   // --- driving ---
   const inf = w.info(R.x, R.z); const offroad = !inf.onShort && inf.d > ROAD_W / 2 + .6;
   const overheat = R.water <= 0, empty = R.fuel <= 0;
-  let maxV = 26 * (offroad ? .55 : 1) * (1 - R.dmg / 100 * .4) * (overheat ? .6 : 1) * (R.water < 25 && !overheat ? .85 : 1) * (R.fuel < 15 && !empty ? .85 : 1);
+  let maxV = 29.5 * (offroad ? .55 : 1) * (1 - R.dmg / 100 * .4) * (overheat ? .6 : 1) * (R.water < 25 && !overheat ? .85 : 1) * (R.fuel < 15 && !empty ? .85 : 1);
   if (R.flat > 0) { maxV *= .68; R.flat -= go ? dt : 0; if (R.flat <= 0) toast('Tire plugged', 'Back up to speed'); }
   if (R.boost > 0) { R.boost -= go ? dt : 0; maxV *= 1.15; }
   if (inf.inCreek) maxV = Math.min(maxV, 11);
@@ -384,24 +390,30 @@ function step(dt) {
   if (TEST && autoDrive && go) autopilot(R, inf);
   const thr = go ? input.g : 0, brk = go ? input.b : 0;
   const st = (input.r - input.l); R.steer += (st - R.steer) * Math.min(1, dt * 7);
-  if (thr) R.v += (R.boost > 0 ? 12 : 9) * dt * Math.max(0, 1 - R.v / maxV); else R.v -= (.7 + Math.abs(R.v) * .03) * dt * Math.sign(R.v);
+  if (thr) R.v += (R.boost > 0 ? 13 : 10) * dt * Math.max(0, 1 - R.v / maxV); else R.v -= (.7 + Math.abs(R.v) * .03) * dt * Math.sign(R.v);
   if (R.v > maxV) R.v -= 12 * dt;
   if (brk) { if (R.v > .5) R.v -= 22 * dt; else R.v = Math.max(-5, R.v - 6 * dt); }
   if (!thr && !brk && Math.abs(R.v) < .3) R.v = 0;
-  const turn = R.steer * 1.9 * Math.min(1, Math.abs(R.v) / 5) / (1 + Math.abs(R.v) * .035) * Math.sign(R.v || 1);
+  const turn = R.steer * 1.9 * Math.min(1, Math.abs(R.v) / 5) / (1 + Math.abs(R.v) * .03) * Math.sign(R.v || 1);
   R.slip *= Math.pow(.25, dt);
   R.yaw += (turn + R.slip) * dt;
   R.yaw = Math.atan2(Math.sin(R.yaw), Math.cos(R.yaw));
-  fwd.set(Math.sin(R.yaw), 0, -Math.cos(R.yaw));
+  // at speed the direction of travel lags where the nose points, so the General slides a little sideways in turns
+  if (R.head === undefined) R.head = R.yaw;
+  const slideK = Math.min(1, Math.max(0, (R.v - 14) / 14)), grip = R.v > 0 ? 14 - 8.5 * slideK * (offroad ? 1.15 : 1) : 30;
+  let dh = R.yaw - R.head; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); R.head += dh * Math.min(1, grip * dt);
+  R.drift = dh;
+  fwd.set(Math.sin(R.head), 0, -Math.cos(R.head));
   // wind gusts push the General sideways
   if (wx.wind > .5 && go) { const gust = wx.wind * (.5 + .5 * Math.sin(R.t * .8) * Math.sin(R.t * .23 + 1)); R.x += gust * 1.1 * dt; if (gust > .75) alertMsg('Gusts!'); }
   const moved = R.v * dt; R.x += fwd.x * moved; R.z += fwd.z * moved; if (go && moved > 0) R.dist += moved;
+  fwd.set(Math.sin(R.yaw), 0, -Math.cos(R.yaw));
   // fuel and water
   if (go) { R.fuel = Math.max(0, R.fuel - Math.abs(moved) * (100 / 2300) * (.7 + thr * .5)); R.water = Math.max(0, R.water - (Math.abs(moved) * (100 / 3600) + dt * .15) * wx.heat); }
   if (go && empty) alertMsg('Out of fuel: find a red can'); else if (go && overheat) alertMsg('Overheating: find a white can');
   // Barrett: rough driving makes him slide toward the edge; smooth driving lets him settle
   if (go) { if (offroad && R.v > 9) R.bar -= (R.v - 9) * .55 * dt; else if (R.v < 20 && !offroad) R.bar = Math.min(100, R.bar + 1.4 * dt);
-    if (Math.abs(R.steer) > .8 && R.v > 21) R.bar -= 1.2 * dt; }
+    if (Math.abs(R.steer) > .8 && R.v > 24) R.bar -= 1.2 * dt; }
   R.hitCool -= dt; R.barkCool -= dt;
   // --- rocks ---
   for (const o of w.obstacles) { const dx = R.x - o.x, dz = R.z - o.z, d = Math.hypot(dx, dz); if (d < o.r + 1.0) {
@@ -465,7 +477,7 @@ function step(dt) {
   for (const [k, wh] of G.wheels.entries()) { wh.spin.rotation.x -= R.v * dt / .385; if (wh.front) wh.w.rotation.y = -R.steer * .45; wh.w.scale.y = (R.flat > 0 && k === 1) ? .82 : 1; }
   if (R.flat > 0) c.rotateZ(Math.sin(R.t * 18) * .012);
   // dust puffs
-  if (Math.abs(R.v) > 4) { const n = Math.min(3, Math.floor(Math.abs(R.v) / 7) + (offroad ? 2 : 0)); const pa = puffs.geometry.attributes.position;
+  if (Math.abs(R.v) > 4) { const n = Math.min(4, Math.floor(Math.abs(R.v) / 7) + (offroad ? 2 : 0) + (Math.abs(R.drift || 0) > .06 ? 1 : 0)); const pa = puffs.geometry.attributes.position;
     for (let k = 0; k < n; k++) { const s = (k % 2 ? 1 : -1) * .7; pa.setXYZ(puffI, R.x - fwd.x * 1.6 - fwd.z * s + (Math.random() - .5) * .4, y + .3, R.z - fwd.z * 1.6 + fwd.x * s + (Math.random() - .5) * .4); puffAge[puffI] = 0; puffI = (puffI + 1) % puffAge.length; } }
   { const pa = puffs.geometry.attributes.position; for (let k = 0; k < puffAge.length; k++) { if (puffAge[k] > 3) continue; puffAge[k] += dt; pa.setY(k, pa.getY(k) + dt * .6); if (puffAge[k] > 3) pa.setXYZ(k, 0, -9999, 0); } pa.needsUpdate = true; }
   { const pa = splashPts.geometry.attributes.position; for (let k = 0; k < splashAge.length; k++) { if (splashAge[k] > 1) continue; splashAge[k] += dt; pa.setY(k, pa.getY(k) + dt * (2.2 - splashAge[k] * 5)); if (splashAge[k] > 1) pa.setXYZ(k, 0, -9999, 0); } pa.needsUpdate = true; }
@@ -626,6 +638,6 @@ async function endRun(finished) {
 let autoDrive = false;
 function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, inf.i + 8); const want = Math.atan2(w.PX[i] - R.x, -(w.PZ[i] - R.z));
   let d = want - R.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); input.l = d < -.03 ? 1 : 0; input.r = d > .03 ? 1 : 0; input.g = 1; input.b = 0; }
-if (TEST) { window.__game = { set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: id => startRun(TRAILS.find(t => t.id === id) || TRAILS[0]), input, home, endRun, S }; }
+if (TEST) { window.__game = { set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: id => startRun(TRAILS.find(t => t.id === id) || TRAILS[0]), input, home, endRun, S }; }
 
 boot().catch(e => { console.error(e); $('bootMsg').textContent = 'Something went wrong loading the game. Pull down to reload.'; });
