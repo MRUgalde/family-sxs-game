@@ -1,0 +1,209 @@
+// Real places along the trails, built from Michael's photos:
+// Cedarville's Main Street with The Country Hearth, and the Gerlach welcome sign at the start.
+import * as THREE from 'three';
+import { M, canvasTex, ROAD_W } from './world.js?v=20261220-2002';
+
+const box = (w, h, d, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.castShadow = m.receiveShadow = true; return m; };
+const plane = (w, h, mat) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+
+// painted lap siding with a few nail-line shadows
+function sidingTex(base, lines = 26) {
+  return canvasTex(256, 256, g => { g.fillStyle = base; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < lines; i++) { const y = i * 256 / lines; g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(0, y, 256, 1.6); g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(0, y + 2, 256, 1); }
+    for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(${Math.random() < .5 ? '255,255,255' : '0,0,0'},.035)`; g.fillRect(Math.random() * 256, Math.random() * 256, 6, 1); } });
+}
+function brickTex(base = '#8a3a2a') {
+  return canvasTex(256, 256, g => { g.fillStyle = '#c9b8a2'; g.fillRect(0, 0, 256, 256);
+    for (let r = 0; r < 32; r++) for (let c = -1; c < 9; c++) { const x = c * 32 + (r % 2) * 16, y = r * 8; const v = (Math.random() - .5) * 26;
+      const col = new THREE.Color(base); col.offsetHSL(0, 0, v / 400); g.fillStyle = '#' + col.getHexString(); g.fillRect(x + 1, y + 1, 30, 6); } });
+}
+function text(g, s, x, y, size, col, weight = '800', font = 'Georgia,serif', align = 'center', maxW = 0) { g.font = `${weight} ${size}px ${font}`; if (maxW) { const m = g.measureText(s).width; if (m > maxW) { size *= maxW / m; g.font = `${weight} ${size}px ${font}`; } } g.fillStyle = col; g.textAlign = align; g.textBaseline = 'middle'; g.fillText(s, x, y); }
+
+// ---------- The Country Hearth Restaurant & Bakery ----------
+// Two-story false front in barn pink-red, cream hand-painted sign, silver tin porch roof, folk-art band of hearts
+// and flowers, hanging menu boards, white picket rail, white picnic tables, and a red OPEN sign in the window.
+function buildHearth() {
+  const g = new THREE.Group(); const W = 11, H = 7.6, D = 13;
+  const wallT = sidingTex('#b9475f'); wallT.wrapS = wallT.wrapT = THREE.RepeatWrapping; wallT.repeat.set(2, 2);
+  const wall = M({ map: wallT, roughness: .85 }); const trim = M({ color: '#f1ece2', roughness: .7 }); const tin = M({ color: '#c9ced2', metalness: .7, roughness: .35 });
+  const body = box(W, H, D, wall); body.position.set(0, H / 2, -D / 2); g.add(body);
+  const back = box(W - .6, 1.6, D - 1, M({ color: '#7b7f84', metalness: .5, roughness: .5 })); back.position.set(0, H - 1.4, -D / 2 - .3); back.rotation.x = .12; g.add(back);
+  for (const y of [H - .15, H - .75]) { const c = box(W + .5, y === H - .15 ? .3 : .16, .5, trim); c.position.set(0, y, .1); g.add(c); }
+  const cap = box(W + .7, .14, .7, M({ color: '#3b2a24', roughness: .8 })); cap.position.set(0, H + .05, .1); g.add(cap);
+  // the sign board
+  const signT = canvasTex(512, 256, g2 => { g2.fillStyle = '#ece2cc'; g2.fillRect(0, 0, 512, 256); g2.strokeStyle = '#6b5a4a'; g2.lineWidth = 8; g2.strokeRect(6, 6, 500, 244);
+    g2.fillStyle = '#7fb1d6'; g2.beginPath(); g2.ellipse(78, 120, 30, 42, 0, 0, 7); g2.fill(); g2.fillStyle = '#f4f1ea'; g2.fillRect(60, 120, 36, 90); g2.fillStyle = '#e8e1d2'; g2.beginPath(); g2.ellipse(78, 72, 26, 16, 0, 0, 7); g2.fill();
+    g2.fillStyle = '#8a6a55'; g2.fillRect(110, 150, 26, 60);
+    text(g2, 'COUNTRY', 330, 62, 64, '#4b2f25', '900'); text(g2, 'HEARTH', 330, 128, 70, '#4b2f25', '900'); text(g2, 'RESTAURANT', 330, 188, 40, '#9b3d33', '800'); text(g2, '& BAKERY', 330, 226, 28, '#9b3d33', '700'); });
+  const sign = plane(5, 2.5, M({ map: signT, roughness: .8 })); sign.position.set(0, H - 2.4, .02); g.add(sign);
+  // ground floor front: windows, double door, OPEN sign
+  const winM = M({ color: '#2b2f33', roughness: .15, metalness: .3, emissive: '#ffcf8a', emissiveIntensity: 0 });
+  for (const x of [-4.2, -2.3, 2.3, 4.2]) { const fr = box(1.5, 1.9, .1, trim); fr.position.set(x, 1.95, .03); g.add(fr); const gl = plane(1.25, 1.65, winM); gl.position.set(x, 1.95, .09); g.add(gl); }
+  const door = box(1.7, 2.5, .12, M({ color: '#6b4128', roughness: .6 })); door.position.set(0, 1.25, .04); g.add(door);
+  const doorGl = plane(1.2, 1.1, winM); doorGl.position.set(0, 1.75, .11); g.add(doorGl);
+  const openT = canvasTex(256, 96, g2 => { g2.fillStyle = '#000'; g2.fillRect(0, 0, 256, 96); g2.shadowColor = '#ff2a2a'; g2.shadowBlur = 14; g2.strokeStyle = '#ff5a4a'; g2.lineWidth = 6; g2.strokeRect(14, 12, 228, 72); text(g2, 'OPEN', 128, 50, 56, '#ff6a5a', '700', 'Arial'); }, true);
+  const openM = new THREE.MeshBasicMaterial({ map: openT, transparent: true, opacity: .12, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const open = plane(.95, .36, openM); open.position.set(2.3, 2.1, .14); g.add(open);
+  const closedT = canvasTex(256, 128, g2 => { g2.fillStyle = '#efe6d2'; g2.fillRect(0, 0, 256, 128); g2.strokeStyle = '#7a2a22'; g2.lineWidth = 6; g2.strokeRect(8, 8, 240, 112); text(g2, 'SORRY,', 128, 40, 34, '#7a2a22', '800', 'Georgia,serif'); text(g2, "WE'RE CLOSED", 128, 86, 34, '#7a2a22', '900', 'Georgia,serif'); });
+  const closed = plane(.8, .4, M({ map: closedT, roughness: .8 })); closed.position.set(0, 1.85, .14); closed.visible = false; g.add(closed);
+  // porch: tin roof on white posts, folk-art band, hanging menu boards, picket rail, picnic tables
+  const PD = 3.4, PH = 3.15;
+  const roof = box(W + 1.2, .08, PD + .6, tin); roof.position.set(0, PH + .32, PD / 2); roof.rotation.x = .11; g.add(roof);
+  for (let k = -12; k <= 12; k++) { const rib = box(.04, .05, PD + .6, tin); rib.position.set(k * (W + 1.2) / 25, PH + .37, PD / 2); rib.rotation.x = .11; g.add(rib); }
+  const bandT = canvasTex(1024, 64, g2 => { g2.fillStyle = '#f2ead8'; g2.fillRect(0, 0, 1024, 64); const cols = ['#c8464a', '#e3b23c', '#6aa0c8', '#7aa35a', '#d07aa0'];
+    for (let i = 0; i < 26; i++) { const x = 20 + i * 39; g2.fillStyle = cols[i % 5]; if (i % 2) { g2.beginPath(); g2.moveTo(x, 40); g2.bezierCurveTo(x - 16, 26, x - 8, 12, x, 22); g2.bezierCurveTo(x + 8, 12, x + 16, 26, x, 40); g2.fill(); }
+      else { for (let p = 0; p < 5; p++) { g2.beginPath(); g2.arc(x + Math.cos(p * 1.26) * 7, 30 + Math.sin(p * 1.26) * 7, 5, 0, 7); g2.fill(); } g2.fillStyle = '#5b3a2a'; g2.beginPath(); g2.arc(x, 30, 3.5, 0, 7); g2.fill(); }
+      g2.strokeStyle = '#4e7a3e'; g2.lineWidth = 2; g2.beginPath(); g2.moveTo(x + 6, 46); g2.quadraticCurveTo(x + 20, 54, x + 33, 46); g2.stroke(); } });
+  const band = plane(W + 1.1, .42, M({ map: bandT, roughness: .8 })); band.position.set(0, PH + .02, PD + .27); g.add(band);
+  const beam = box(W + 1.2, .3, .2, M({ color: '#8c2f3f', roughness: .8 })); beam.position.set(0, PH - .3, PD + .2); g.add(beam);
+  for (const x of [-5.6, -2.9, 2.9, 5.6]) { const p = box(.2, PH, .2, trim); p.position.set(x, PH / 2, PD + .2); g.add(p); }
+  [['DOUGHNUTS', -4.3, 1.5], ['ICE CREAM', -2.6, 1.4], ['BREAKFAST · LUNCH · DINNER', 0, 2.6], ['HAMBURGERS', 2.8, 1.7], ['PIZZA', 4.5, 1.1]].forEach(([s, x, w]) => {
+    const t = canvasTex(512, 80, g2 => { g2.fillStyle = '#f0e6cf'; g2.beginPath(); g2.roundRect(4, 4, 504, 72, 30); g2.fill(); g2.strokeStyle = '#5a3b2a'; g2.lineWidth = 6; g2.stroke(); text(g2, s, 256, 42, s.length > 12 ? 34 : 44, '#2b1d16', '900', 'Georgia,serif'); });
+    const b = plane(w, .3, M({ map: t, roughness: .8, side: THREE.DoubleSide })); b.position.set(x, PH - .72, PD + .14); g.add(b); });
+  const railM = M({ color: '#f4f2ec', roughness: .7 });
+  for (const [x0, x1] of [[-W / 2 - .5, -1.3], [1.3, W / 2 + .5]]) { const len = x1 - x0; const top = box(len, .08, .08, railM); top.position.set((x0 + x1) / 2, 1.05, PD + .3); g.add(top); const bot = top.clone(); bot.position.y = .2; g.add(bot);
+    for (let x = x0; x <= x1; x += .16) { const s = box(.05, 1, .05, railM); s.position.set(x, .62, PD + .3); g.add(s); } }
+  const deck = box(W + 1.2, .25, PD + .4, M({ color: '#9a8a76', roughness: .95 })); deck.position.set(0, .12, PD / 2); deck.castShadow = false; g.add(deck);
+  for (const x of [-3.6, 3.6]) g.add(picnic(x, PD * .55));
+  // side wing with the painted window
+  const wing = new THREE.Group(); wing.position.set(W / 2 + 3.6, 0, -1); g.add(wing);
+  const wbody = box(7, 3.4, 9, M({ color: '#c9a77e', roughness: .9 })); wbody.position.set(0, 1.7, -4.5); wing.add(wbody);
+  const wtop = box(7.4, .6, 9.4, M({ color: '#a8394f', roughness: .85 })); wtop.position.set(0, 3.5, -4.5); wing.add(wtop);
+  const wroof = box(7.6, .12, 9.8, tin); wroof.position.set(0, 3.9, -4.5); wroof.rotation.z = .05; wing.add(wroof);
+  const artT = canvasTex(256, 160, g2 => { g2.fillStyle = '#1d2026'; g2.fillRect(0, 0, 256, 160); const cols = ['#e8c23a', '#e07a3a', '#8fc0e0', '#7fbf5a', '#d0508a'];
+    for (let i = 0; i < 9; i++) { g2.fillStyle = cols[i % 5]; for (let p = 0; p < 6; p++) { g2.beginPath(); g2.arc(30 + i * 25 + Math.cos(p) * 9, 40 + (i % 3) * 30 + Math.sin(p) * 9, 7, 0, 7); g2.fill(); } }
+    g2.fillStyle = '#f2f2f2'; g2.beginPath(); g2.ellipse(110, 120, 34, 18, 0, 0, 7); g2.fill(); g2.fillRect(88, 120, 6, 30); g2.fillRect(126, 120, 6, 30); g2.beginPath(); g2.ellipse(150, 102, 12, 9, 0, 0, 7); g2.fill(); });
+  const wfr = box(4.2, 1.9, .1, trim); wfr.position.set(-.6, 2.1, .03); wing.add(wfr); const art = plane(3.9, 1.6, M({ map: artT, roughness: .3, emissive: '#ffffff', emissiveMap: artT, emissiveIntensity: 0 })); art.position.set(-.6, 2.1, .1); wing.add(art);
+  const wwin = box(1.4, 1.6, .1, trim); wwin.position.set(2.5, 2.1, .03); wing.add(wwin); const wg = plane(1.2, 1.4, winM); wg.position.set(2.5, 2.1, .09); wing.add(wg);
+  // gravel lot out front, the hidden finish
+  const lot = plane(W + 6, 9, M({ color: '#a49580', roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 })); lot.rotation.x = -Math.PI / 2; lot.position.set(1.5, .06, PD + 4.6); lot.receiveShadow = true; g.add(lot);
+  const light = new THREE.PointLight('#ff4a3a', 0, 10, 1.5); light.position.set(2.3, 2.2, 1.2); g.add(light);
+  const porchLight = new THREE.PointLight('#ffc98a', 0, 14, 1.6); porchLight.position.set(0, PH - .2, PD - .5); g.add(porchLight);
+  return { group: g, lotZ: PD + 4.6, setOpen(on) { openM.opacity = on ? 1 : .12; light.intensity = on ? 8 : 0; closed.visible = !on; }, setNight(n) { winM.emissiveIntensity = n ? .9 : 0; porchLight.intensity = n ? 10 : 0; art.material.emissiveIntensity = n ? .5 : 0; }, winM };
+}
+function picnic(x, z) { const g = new THREE.Group(); g.position.set(x, .25, z); const wm = M({ color: '#f5f3ee', roughness: .7 });
+  const top = box(1.9, .07, .8, wm); top.position.y = .75; g.add(top); for (const s of [-.62, .62]) { const b = box(1.9, .06, .3, wm); b.position.set(0, .45, s); g.add(b); }
+  for (const s of [-.75, .75]) { const l = box(.07, .8, 1.5, wm); l.position.set(s, .4, 0); l.rotation.x = 0; g.add(l); } return g; }
+
+// ---------- other Main Street buildings ----------
+function brickBlock({ w, h, d, brick, sign, signCol = '#f1ece2', signText = '#7a2a22', arches = false, balcony = false, awning = false, shutters = false }) {
+  const g = new THREE.Group(); const bt = brickTex(brick); bt.wrapS = bt.wrapT = THREE.RepeatWrapping; bt.repeat.set(w / 3, h / 3);
+  const body = box(w, h, d, M({ map: bt, roughness: .9 })); body.position.set(0, h / 2, -d / 2); g.add(body);
+  const trim = M({ color: '#eee8dc', roughness: .7 }); const cor = box(w + .4, .45, .5, trim); cor.position.set(0, h - .2, .1); g.add(cor);
+  const winM = M({ color: '#2b2f33', roughness: .15, metalness: .3, emissive: '#ffcf8a', emissiveIntensity: 0 });
+  const n = Math.max(2, Math.round(w / 2.6)); for (let i = 0; i < n; i++) { const x = -w / 2 + (i + .5) * w / n;
+    for (const y of (h > 6.5 ? [1.7, 5] : [1.9])) { const ww = 1.1, hh = y < 3 ? 2.1 : 1.6;
+      if (arches) { const s = new THREE.Shape(); s.moveTo(-ww / 2, -hh / 2); s.lineTo(ww / 2, -hh / 2); s.lineTo(ww / 2, hh / 2 - ww / 2); s.absarc(0, hh / 2 - ww / 2, ww / 2, 0, Math.PI); s.lineTo(-ww / 2, -hh / 2);
+        const fr = new THREE.Mesh(new THREE.ShapeGeometry(s), trim); fr.scale.setScalar(1.14); fr.position.set(x, y, .02); g.add(fr); const gl = new THREE.Mesh(new THREE.ShapeGeometry(s), winM); gl.position.set(x, y, .05); g.add(gl); }
+      else { const fr = box(ww + .2, hh + .2, .08, trim); fr.position.set(x, y, .02); g.add(fr); const gl = plane(ww, hh, winM); gl.position.set(x, y, .08); g.add(gl);
+        if (shutters && y > 3) for (const s of [-1, 1]) { const sh = box(.4, hh + .1, .06, M({ color: '#24292d', roughness: .8 })); sh.position.set(x + s * (ww / 2 + .35), y, .04); g.add(sh); } } } }
+  if (sign) { const t = canvasTex(512, 96, g2 => { g2.fillStyle = signCol; g2.fillRect(0, 0, 512, 96); g2.strokeStyle = signText; g2.lineWidth = 6; g2.strokeRect(5, 5, 502, 86); text(g2, sign, 256, 50, sign.length > 16 ? 40 : 52, signText, '900', 'Georgia,serif'); });
+    const s = plane(Math.min(w * .7, 7), 1.3, M({ map: t, roughness: .8 })); s.position.set(0, h > 6.5 ? h - 1.25 : 3.4, .1); g.add(s); }
+  if (balcony || awning) { const deckY = balcony ? 3.4 : 3.0, depth = balcony ? 2.6 : 2.2;
+    const deck = box(w, .22, depth, trim); deck.position.set(0, deckY, depth / 2); g.add(deck);
+    for (let x = -w / 2 + .3; x <= w / 2; x += w / Math.round(w / 2.4)) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.13, .15, deckY, 10), trim); p.position.set(x, deckY / 2, depth - .2); p.castShadow = true; g.add(p); }
+    if (balcony) { const rail = box(w, .08, .08, trim); rail.position.set(0, deckY + 1, depth - .1); g.add(rail); for (let x = -w / 2; x <= w / 2; x += .22) { const b = box(.06, .9, .06, trim); b.position.set(x, deckY + .55, depth - .1); g.add(b); } }
+    if (awning && sign) { const t = canvasTex(512, 64, g2 => { g2.fillStyle = '#f4f1ea'; g2.fillRect(0, 0, 512, 64); text(g2, sign, 256, 34, 40, '#b0302a', '900', 'Georgia,serif'); });
+      const f = plane(w, .45, M({ map: t, roughness: .8 })); f.position.set(0, deckY + .1, depth + .02); g.add(f); } }
+  return { group: g, winM };
+}
+function storefront(w, h, col, sign) { const g = new THREE.Group(); const wt = sidingTex(col); wt.wrapS = wt.wrapT = THREE.RepeatWrapping; wt.repeat.set(w / 6, h / 6);
+  const b = box(w, h, 10, M({ map: wt, roughness: .9 })); b.position.set(0, h / 2, -5); g.add(b);
+  const trim = M({ color: '#f2eee4', roughness: .7 }); const c = box(w + .3, .3, .4, trim); c.position.set(0, h - .1, .1); g.add(c);
+  const winM = M({ color: '#2b2f33', roughness: .15, metalness: .3, emissive: '#ffcf8a', emissiveIntensity: 0 });
+  for (const x of [-w / 4, w / 4]) { const fr = box(w / 3, 1.9, .08, trim); fr.position.set(x, 1.7, .02); g.add(fr); const gl = plane(w / 3 - .25, 1.65, winM); gl.position.set(x, 1.7, .08); g.add(gl); }
+  const roof = box(w + .6, .1, 2.2, M({ color: '#5f7d6a', roughness: .6, metalness: .3 })); roof.position.set(0, 3, 1.1); roof.rotation.x = .18; g.add(roof);
+  if (sign) { const t = canvasTex(512, 80, g2 => { g2.fillStyle = '#f2eee4'; g2.fillRect(0, 0, 512, 80); text(g2, sign, 256, 42, 40, '#2d4a3a', '800', 'Georgia,serif'); }); const s = plane(w * .7, .8, M({ map: t })); s.position.set(0, h - .9, .1); g.add(s); }
+  return { group: g, winM };
+}
+// Lombardy poplars: tall narrow columns, and one big round shade tree
+function poplar(h) { const g = new THREE.Group(); const tr = new THREE.Mesh(new THREE.CylinderGeometry(.18, .28, h * .3, 8), M({ color: '#5b4a3c', roughness: 1 })); tr.position.y = h * .15; g.add(tr);
+  const geo = new THREE.IcosahedronGeometry(1, 2); const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * (1 + (Math.random() - .5) * .25), p.getY(i), p.getZ(i) * (1 + (Math.random() - .5) * .25)); geo.computeVertexNormals();
+  const c = new THREE.Mesh(geo, M({ color: '#3f5a2c', roughness: 1, flatShading: true })); c.scale.set(h * .12, h * .46, h * .12); c.position.y = h * .55; c.castShadow = true; g.add(c); return g; }
+function shadeTree(r) { const g = new THREE.Group(); const tr = new THREE.Mesh(new THREE.CylinderGeometry(.35, .5, 4, 8), M({ color: '#5b4a3c', roughness: 1 })); tr.position.y = 2; g.add(tr);
+  const m = M({ color: '#4a6a2e', roughness: 1, flatShading: true }); for (let k = 0; k < 6; k++) { const c = new THREE.Mesh(new THREE.IcosahedronGeometry(r * (.55 + Math.random() * .3), 1), m); c.position.set((Math.random() - .5) * r, 5 + Math.random() * r * .6, (Math.random() - .5) * r); c.castShadow = true; g.add(c); } return g; }
+
+// Cedarville Main Street along the last stretch of the trail. place(sBack, side, setback) returns a spot facing the road.
+export function buildCedarville(scene, ground, place) {
+  const t = new THREE.Group(); scene.add(t); const winMats = [];
+  const put = (obj, sBack, side, setback) => { const p = place(sBack, side, setback); obj.position.set(p.x, ground(p.x, p.z) - .15, p.z); obj.rotation.y = p.face; t.add(obj); return p; };
+  const hearth = buildHearth(); put(hearth.group, 150, 1, 12.6); winMats.push(hearth.winM);
+  const lotP = place(150, 1, 12.6 - hearth.lotZ);
+  // the rest of Main Street, shoulder to shoulder like the real block
+  const add = (o, sb, side, set = 4.5) => { put(o.group, sb, side, set); winMats.push(o.winM); };
+  add(storefront(8, 5.4, '#e8d9b8', 'SURPRISE VALLEY REALTY'), 129, 1);
+  add(brickBlock({ w: 16, h: 6, d: 14, brick: '#8b4a36', sign: 'SURPRISE VALLEY', arches: true }), 112, 1);
+  add(storefront(9, 5, '#d8d2c4', 'GENERAL MERCHANDISE'), 178, 1);
+  add(storefront(8, 4.6, '#cfd6d2', 'POST OFFICE'), 92, 1);
+  add(brickBlock({ w: 12, h: 6.4, d: 13, brick: '#8a3326', sign: 'CEDARVILLE GROCERY', awning: true }), 172, -1);
+  add(brickBlock({ w: 19, h: 7.8, d: 14, brick: '#93412f', sign: 'CRESSLER & BONNER', signCol: '#7a2a22', signText: '#f1e3c0', balcony: true, shutters: true }), 152, -1);
+  add(storefront(9, 5.2, '#e2cfa8', 'HARDWARE'), 132, -1);
+  add(brickBlock({ w: 13, h: 5.6, d: 12, brick: '#7e4532', sign: 'SURPRISE VALLEY BANK' }), 117, -1);
+  add(storefront(8, 4.8, '#d9c3c3', 'CAFE'), 98, -1);
+  for (const [s, side, sb, h] of [[164, 1, 16, 17], [168, 1, 21, 19], [160, 1, 24, 16], [104, -1, 17, 18], [108, -1, 22, 15], [84, 1, 18, 17], [192, -1, 14, 16], [196, 1, 12, 18], [80, -1, 10, 16]]) put(poplar(h), s, side, sb);
+  put(shadeTree(5), 140, 1, 16); put(shadeTree(4.2), 188, -1, 10);
+  return { hearth, lot: { x: lotP.x, z: lotP.z }, winMats };
+}
+
+// ---------- Gerlach welcome sign at the start ----------
+export function buildWelcomeSign() {
+  const g = new THREE.Group(); const post = M({ color: '#a7895f', roughness: .95 });
+  for (const x of [-1.6, 1.6]) { const p = box(.32, 6.6, .32, post); p.position.set(x, 3.3, -.2); g.add(p); }
+  const topT = canvasTex(1024, 640, g2 => { const gr = g2.createLinearGradient(0, 0, 0, 640); gr.addColorStop(0, '#1d5fb6'); gr.addColorStop(.42, '#57a9ec'); gr.addColorStop(.62, '#f0c64a'); gr.addColorStop(1, '#e6a92c'); g2.fillStyle = gr; g2.beginPath(); g2.roundRect(8, 8, 1008, 624, 40); g2.fill();
+    g2.lineWidth = 10; g2.strokeStyle = '#f5f3ee'; g2.stroke(); g2.fillStyle = '#fff'; for (const [x, y, r] of [[120, 90, 7], [200, 150, 5], [800, 80, 6], [900, 150, 7], [700, 120, 4], [300, 70, 5], [860, 230, 5]]) { g2.beginPath(); g2.arc(x, y, r, 0, 7); g2.fill(); }
+    g2.save(); g2.translate(512, 120); g2.transform(1, 0, -.18, 1, 0, 0); text(g2, 'Welcome to...', 0, 0, 92, '#fff', 'italic 700', 'Georgia,serif'); g2.restore();
+    g2.font = '900 190px Georgia,serif'; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.lineWidth = 22; g2.strokeStyle = '#1b1b1f'; g2.strokeText('GERLACH', 520, 300); g2.fillStyle = '#f6f4ee'; g2.fillText('GERLACH', 512, 292);
+    g2.save(); g2.translate(512, 440); g2.transform(1, 0, -.15, 1, 0, 0); text(g2, '\u201cFastest Town in the West\u201d', 0, 0, 62, '#1b1b1f', 'italic 600', 'Georgia,serif'); g2.restore();
+    text(g2, 'POPULATION: WANTED', 290, 540, 40, '#1b1b1f', '800', 'Arial Narrow,Arial'); text(g2, '(sometimes)', 290, 582, 30, '#1b1b1f', '500', 'Arial Narrow,Arial'); text(g2, "ELEVATION: 3942'", 760, 548, 40, '#1b1b1f', '800', 'Arial Narrow,Arial'); });
+  const top = plane(5.2, 3.25, M({ map: topT, roughness: .6 })); top.position.set(0, 5.6, 0); g.add(top);
+  const topB = box(5.2, 3.25, .1, M({ color: '#6d6a63', roughness: .8 })); topB.position.set(0, 5.6, -.06); g.add(topB);
+  const lines = ['GERLACH, MORE THAN JUST A PRETTY NAME', 'CENTER OF THE KNOWN UNIVERSE', 'WHERE THE PAVEMENT ENDS & THE WEST BEGINS', 'POTLUCK CAPITAL OF THE WORLD'];
+  const boardT = canvasTex(1024, 420, g2 => { g2.fillStyle = '#f6f6f2'; g2.fillRect(0, 0, 1024, 420); g2.strokeStyle = '#cfcfc8'; g2.lineWidth = 4; g2.strokeRect(4, 4, 1016, 412);
+    for (let i = 1; i < 5; i++) { g2.fillStyle = '#e4e4de'; g2.fillRect(10, i * 84 - 2, 1004, 3); }
+    lines.forEach((s, i) => text(g2, s, 512, 44 + i * 84, 52, '#141414', '700', 'Arial Narrow,Arial', 'center', 960)); });
+  const board = plane(4.6, 1.9, M({ map: boardT, roughness: .7 })); board.position.set(0, 2.85, .02); g.add(board);
+  const boardB = box(4.7, 2, .1, M({ color: '#d9d9d2', roughness: .8 })); boardB.position.set(0, 2.85, -.05); g.add(boardB);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+
+// ---------- Gerlach water tower park (from Michael's photo) ----------
+// Dark red stave tank with iron hoops, a shallow cone roof with a tall finial, a red timber trestle with X bracing,
+// a ladder, a big dark juniper beside it, and the brown park sign out front.
+export function buildWaterTower() {
+  const g = new THREE.Group();
+  const staveT = canvasTex(512, 128, g2 => { g2.fillStyle = '#8a2a20'; g2.fillRect(0, 0, 512, 128); for (let x = 0; x < 512; x += 8) { g2.fillStyle = `rgba(0,0,0,${.12 + Math.random() * .12})`; g2.fillRect(x, 0, 1.5, 128); g2.fillStyle = `rgba(255,255,255,${Math.random() * .05})`; g2.fillRect(x + 2, 0, 5, 128); } });
+  staveT.wrapS = THREE.RepeatWrapping; staveT.repeat.set(3, 1);
+  const red = M({ color: '#8a2a20', roughness: .85 }); const tankM = M({ map: staveT, roughness: .85 });
+  const tank = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.6, 4.4, 48, 1, true), tankM); tank.position.y = 7; tank.castShadow = true; g.add(tank);
+  const bottom = new THREE.Mesh(new THREE.CylinderGeometry(3.7, 3.7, .35, 48), red); bottom.position.y = 4.75; g.add(bottom);
+  const hoop = M({ color: '#2e2a28', metalness: .6, roughness: .5 }); for (let i = 0; i < 8; i++) { const b = new THREE.Mesh(new THREE.TorusGeometry(3.53 + i * .009, .03, 6, 48), hoop); b.rotation.x = Math.PI / 2; b.position.y = 5.2 + i * .52; g.add(b); }
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(3.95, 1.25, 48), M({ color: '#6a2a22', roughness: .9 })); roof.position.y = 9.82; roof.castShadow = true; g.add(roof);
+  const eave = new THREE.Mesh(new THREE.CylinderGeometry(3.95, 3.95, .14, 48), red); eave.position.y = 9.2; g.add(eave);
+  const spire = new THREE.Mesh(new THREE.CylinderGeometry(.04, .07, 1.6, 8), hoop); spire.position.y = 11.2; g.add(spire);
+  // trestle: four heavy legs, cap beams, X bracing on every side
+  const beam = (len, x, y, z, rx = 0, ry = 0, rz = 0, t = .3) => { const b = box(t, len, t, red); b.position.set(x, y, z); b.rotation.set(rx, ry, rz); g.add(b); };
+  const L = 2.3; for (const x of [-L, L]) for (const z of [-L, L]) beam(4.6, x, 2.3, z, 0, 0, 0, .42);
+  for (const z of [-L, L]) { const c = box(2 * L + .9, .38, .42, red); c.position.set(0, 4.45, z); g.add(c); }
+  for (const x of [-L, L]) { const c = box(.42, .38, 2 * L + .9, red); c.position.set(x, 4.45, 0); g.add(c); }
+  for (const k of [-1.2, 0, 1.2]) { const j = box(2 * L + 1.6, .28, .28, red); j.position.set(0, 4.75, k); g.add(j); }
+  const ang = Math.atan2(2 * L, 3.9), dl = Math.hypot(2 * L, 3.9);
+  for (const z of [-L, L]) for (const s of [-1, 1]) beam(dl, 0, 2.3, z, 0, 0, s * ang, .2);
+  for (const x of [-L, L]) for (const s of [-1, 1]) beam(dl, x, 2.3, 0, s * ang, 0, 0, .2);
+  // ladder up the side facing the road
+  const lad = new THREE.Group(); lad.position.set(-L - .1, 0, 0); g.add(lad); const lm = M({ color: '#3a3532', metalness: .5, roughness: .6 });
+  for (const z of [-.25, .25]) { const r = box(.05, 9.4, .05, lm); r.position.set(-1.35, 4.7, z); lad.add(r); }
+  for (let y = .4; y < 9.3; y += .35) { const r = box(.04, .04, .5, lm); r.position.set(-1.35, y, 0); lad.add(r); }
+  // the juniper beside it
+  const jg = new THREE.IcosahedronGeometry(1, 3); { const p = jg.attributes.position; for (let i = 0; i < p.count; i++) { const n = 1 + (Math.random() - .5) * .08; p.setXYZ(i, p.getX(i) * n, p.getY(i) * n, p.getZ(i) * n); } jg.computeVertexNormals(); }
+  const jun = new THREE.Mesh(jg, M({ color: '#2e4a24', roughness: 1 })); jun.scale.set(2.5, 4, 2.5); jun.position.set(5.6, 4, -2.5); jun.castShadow = true; g.add(jun);
+  const jt = box(.4, 1, .4, M({ color: '#4a3a2c' })); jt.position.set(5.6, .5, -2.5); g.add(jt);
+  // park sign
+  const signT = canvasTex(512, 256, g2 => { g2.fillStyle = '#5b4232'; g2.beginPath(); g2.roundRect(4, 4, 504, 248, 18); g2.fill(); g2.strokeStyle = '#e9dfcf'; g2.lineWidth = 5; g2.stroke();
+    g2.fillStyle = '#e9dfcf'; g2.beginPath(); g2.moveTo(200, 70); g2.lineTo(240, 30); g2.lineTo(262, 52); g2.lineTo(286, 26); g2.lineTo(320, 70); g2.closePath(); g2.fill();
+    text(g2, 'GERLACH', 256, 108, 52, '#e9dfcf', '700', 'Georgia,serif'); text(g2, 'WATER TOWER PARK', 256, 160, 44, '#e9dfcf', '700', 'Georgia,serif'); text(g2, 'WASHOE COUNTY REGIONAL PARKS & OPEN SPACE', 256, 214, 18, '#e9dfcf', '600', 'Arial'); });
+  const sign = new THREE.Group(); sign.position.set(-7.5, 0, 9); sign.rotation.y = -.7; g.add(sign);
+  const base = box(3.4, .5, .7, M({ color: '#a8775a', roughness: .9 })); base.position.y = .25; sign.add(base);
+  const face = box(3, 1.5, .25, M({ color: '#5b4232' })); face.position.y = 1.25; sign.add(face); const fp = plane(2.95, 1.45, M({ map: signT, roughness: .8 })); fp.position.set(0, 1.25, .13); sign.add(fp);
+  return g;
+}

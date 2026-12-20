@@ -1,6 +1,7 @@
 // The trail world: terrain, the dirt road, Gerlach at the start, the finish line,
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
+import { buildCedarville, buildWelcomeSign, buildWaterTower } from './towns.js?v=20261220-2002';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -232,6 +233,11 @@ export function buildWorld(scene, trail, rnd) {
     const ban = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.6), M({ map: flagTex, side: THREE.DoubleSide, roughness: .9, emissive: '#ffffff', emissiveMap: flagTex, emissiveIntensity: .15 })); ban.position.set(0, 4.7, 0); gfin.add(ban);
     const line = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W, 1.2), new THREE.MeshBasicMaterial({ map: canvasTex(256, 32, (g) => { for (let x = 0; x < 16; x++) for (let y = 0; y < 2; y++) { g.fillStyle = (x + y) % 2 ? '#111' : '#eee'; g.fillRect(x * 16, y * 16, 16, 16); } }), polygonOffset: true, polygonOffsetFactor: -4 }));
     line.rotation.x = -Math.PI / 2; line.position.y = .12; gfin.add(line); }
+  // Cedarville's Main Street lines the last stretch of its trail, with The Country Hearth's hidden finish
+  let cedar = null;
+  if (trail.id === 'cedarville') { const place = (sBack, side, setback) => { const i = atS(L - sBack), j = Math.min(PX.length - 1, i + 1); let tx = PX[j] - PX[i], tz = PZ[j] - PZ[i]; const n = Math.hypot(tx, tz) || 1; tx /= n; tz /= n;
+      const rx = -tz, rz = tx, off = side * (ROAD_W / 2 + setback); return { x: PX[i] + rx * off, z: PZ[i] + rz * off, face: Math.atan2(-rx * side, -rz * side) }; };
+    cedar = buildCedarville(scene, ground, place); cedar.lotS = info(cedar.lot.x, cedar.lot.z).s; }
 
   prof('before 4');
   // ---------- sagebrush & decorative rocks ----------
@@ -287,7 +293,7 @@ export function buildWorld(scene, trail, rnd) {
   const hexSpot = (() => { const i = atS(L * .55); const sd = rnd() < .5 ? -1 : 1; const lat = (ROAD_W / 2 - 1.2) * sd; return { x: PX[i] + Math.cos(PH[i]) * lat, z: PZ[i] + Math.sin(PH[i]) * lat }; })();
   prof('before 6');
   for (const sc of secrets) if (sc.herd) animals.push(...sc.herd);
-  return { cache, hexSpot, ground, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, animals, town, creeks, short, arrows, secrets, fire, trout, waters };
+  return { cedar, cache, hexSpot, ground, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, animals, town, creeks, short, arrows, secrets, fire, trout, waters };
 }
 
 // ---------- Gerlach ----------
@@ -296,14 +302,8 @@ function buildGerlach(scene, ground) {
   const flagTex = canvasTex(1024, 128, (c, w, h) => { for (let x = 0; x < 32; x++) for (let y = 0; y < 4; y++) { c.fillStyle = (x + y) % 2 ? '#111' : '#f2f2ee'; c.fillRect(x * 32, y * 32, 32, 32); } c.fillStyle = 'rgba(232,98,28,.95)'; c.fillRect(300, 18, 424, 92); c.fillStyle = '#fff'; c.font = '900 64px Arial Black,Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('GERLACH', 512, 66); });
   const pm = M({ color: '#5a4634', roughness: 1 }); for (const x of [-5.2, 5.2]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.12, .14, 5.2, 8), pm); p.position.set(x, 2.6, -2); p.castShadow = true; g.add(p); }
   const ban = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 1.2), M({ map: flagTex, side: THREE.DoubleSide, roughness: .9 })); ban.position.set(0, 4.4, -2); g.add(ban);
-  // the 1909 redwood water tank: barn red, steel bands, green cone roof, on timber legs
-  const tower = new THREE.Group(); tower.position.set(15, ground(15, -14), -14); g.add(tower);
-  { const red = M({ color: '#8e2b1f', roughness: .85 });
-    const tank = new THREE.Mesh(new THREE.CylinderGeometry(3.66, 3.66, 4, 40), red); tank.position.y = 6.6; tank.castShadow = true; tower.add(tank);
-    const bandM = M({ color: '#3a3633', metalness: .6, roughness: .5 }); for (let i = 0; i < 8; i++) { const b = new THREE.Mesh(new THREE.TorusGeometry(3.69, .035, 6, 40), bandM); b.rotation.x = Math.PI / 2; b.position.y = 4.85 + i * .5; tower.add(b); }
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(3.95, 1.7, 40), M({ color: '#4e6a3f', roughness: .9 })); roof.position.y = 9.45; roof.castShadow = true; tower.add(roof);
-    const fin = new THREE.Mesh(new THREE.SphereGeometry(.18, 12, 8), red); fin.position.y = 10.4; tower.add(fin);
-    const pg = new THREE.BoxGeometry(.32, 4.6, .32); [[.9, 2.8], [-.9, 2.8], [.9, -2.8], [-.9, -2.8], [2.8, .9], [2.8, -.9], [-2.8, .9], [-2.8, -.9], [.9, .9], [-.9, .9], [.9, -.9], [-.9, -.9]].forEach(([x, z]) => { const p = new THREE.Mesh(pg, red); p.position.set(x, 2.3, z); p.castShadow = true; tower.add(p); }); }
+  // the water tower park, where every run starts
+  const tower = buildWaterTower(); tower.position.set(15, ground(15, -14), -14); tower.rotation.y = .3; g.add(tower);
   // a few low buildings along the road
   const winMats = [];
   [[-24, 34, 14, 10, 4, '#b8a88d', '#6f7378'], [-26, -12, 10, 16, 3.6, '#8f877b', '#7b5b45'], [26, 36, 12, 9, 4.4, '#cfc6b6', '#8b8f94'], [31, -44, 16, 12, 5.5, '#8d9496', '#9aa0a3'], [-30, -52, 9, 9, 3.2, '#a5694a', '#5c5f63'], [24, 64, 10, 8, 3.5, '#d9d0bf', '#7a5a43'], [34, 8, 9, 12, 3.4, '#b9b2a6', '#6b6f74']].forEach(([x, z, w, d, h, wc, rc]) => {
@@ -313,6 +313,8 @@ function buildGerlach(scene, ground) {
     const roof = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: d + .8, bevelEnabled: false }), M({ color: rc, roughness: .6, metalness: .4 })); roof.position.set(0, h, -d / 2 - .4); roof.castShadow = true; b.add(roof);
     const face = x < 0 ? 1 : -1; const wm = M({ color: '#2a2b2c', emissive: '#ffb766', emissiveIntensity: 0, roughness: .3 }); winMats.push(wm);
     for (const k of [-1, 1]) { const win = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1), wm); win.position.set(face * (w / 2 + .02), h * .5, k * d / 4); win.rotation.y = face * Math.PI / 2; b.add(win); } });
+  // the Welcome to Gerlach sign, facing drivers at the start line
+  { const ws = buildWelcomeSign(); ws.position.set(5.4, ground(5.4, -16) - .1, -16); ws.rotation.y = -.3; g.add(ws); }
   // Jalisco's on Main Street: dark until you honk out front
   const jal = buildJaliscos(ground); g.add(jal.group);
   return { winMats, jal };

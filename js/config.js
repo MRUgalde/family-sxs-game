@@ -1,5 +1,5 @@
 // Game settings. The title is a placeholder until the family picks one.
-export const VERSION = '20261220-1949';
+export const VERSION = '20261220-2002';
 export const TITLE = 'Working Title';
 export const SUBTITLE = 'High desert runs out of Gerlach';
 
@@ -64,6 +64,7 @@ export const BADGES = [
   { id: 'jalisco',  name: "Jalisco's Is Open", field: '#4a3566', icon: 'horn',  hint: 'An old friend on Gerlach Main Street just needs a little noise.' },
   { id: 'creek',    name: 'Creek Crosser',     field: '#24476e', icon: 'wave',  hint: 'Hit a creek with some speed and keep Barrett happy.' },
   { id: 'caches',   name: 'Cache Hunter',      field: '#4f5a33', icon: 'box',   hint: 'An ammo can hides off every trail. Sign five logbooks.', goal: 5 },
+  { id: 'hearth',   name: 'The Country Hearth', field: '#4a3566', icon: 'hearth', hint: "In Cedarville, beat the family record to the front porch and they'll open just for you.", secret: true },
   { id: 'arrow',    name: 'Patch Job',         field: '#3a3a40', icon: 'arrow', hint: 'Lose a fight with an arrowhead, but cross the finish anyway.' }
 ];
 
