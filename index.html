@@ -14,7 +14,7 @@
 <title>Aurrera!</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261220-2255">
+<link rel="stylesheet" href="style.css?v=20261220-2335">
 </head>
 <body>
 <div id="stage"></div>
@@ -57,6 +57,7 @@
     <b>Test drive mode</b>
     <span>Your runs, badges and unlocks stay on this phone. Nothing reaches the family board.</span>
     <div class="row"><button id="tbReset" class="btn secondary sm">Reset test data</button><button id="tbOff" class="btn secondary sm">Turn off</button></div>
+    <div class="row prev"><label>Season<select id="pvSeason"></select></label><label>Holiday<select id="pvHoliday"></select></label></div>
     <button id="tbWipe" class="linkbtn">Clear earlier runs from the family board</button>
   </div>
   <div class="tabpane" data-pane="drive">
@@ -100,7 +101,7 @@
   <h3 class="lbl">Family board</h3>
   <div id="board" class="board"></div>
   </div>
-  <p class="foot muted small">Slide your left thumb to steer. Gas and brake are on the right. Add to Home Screen to play full screen.<br><button id="tbOn" class="linkbtn">Test drive mode</button> · <button id="aboutOn" class="linkbtn">About</button><br><span id="verTag"></span></p>
+  <p class="foot muted small">Slide your left thumb to steer. Gas and brake are on the right. Add to Home Screen to play full screen.<br><button id="tbOn" class="linkbtn">Test drive mode</button> · <button id="aboutOn" class="linkbtn">About</button><br><span id="verTag"></span> · <button id="newsOn" class="linkbtn">What's new</button></p>
 </section>
 
 <nav id="tabbar" class="tabbar" role="tablist" aria-label="Home sections">
@@ -116,6 +117,11 @@
   <h3 class="lbl">Geocaches <span id="cacheCount" class="lbl-note"></span></h3>
   <div id="cacheList" class="cachelist"></div>
   <div id="badgeDetail" class="bdetail" hidden></div>
+</section>
+
+<section id="newsScreen" class="screen">
+  <header class="top"><div><small class="kick">UPDATES</small><h2 class="h2">What's new</h2></div><button id="newsBack" class="btn secondary sm">Back</button></header>
+  <div id="newsList"></div>
 </section>
 
 <section id="aboutScreen" class="screen">
@@ -184,6 +190,6 @@
 </section>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="js/game.js?v=20261220-2255"></script>
+<script type="module" src="js/game.js?v=20261220-2335"></script>
 </body>
 </html>

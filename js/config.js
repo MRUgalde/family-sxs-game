@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261220-2255';
+export const VERSION = '20261220-2335';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -54,6 +54,8 @@ export const WEATHER = {
   dusk:    { label: 'Dusk',        zen: '#18204c', hor: '#f2866a', gnd: '#2c2430', mid: '#8a4c8c', midAmt: .7, cloud: .5, cloudCol: '#33264a', cloudLit: '#ff8a6c', sun: [-.6, -.035, -.8], sunCol: '#ff7c5c', sunI: 1.1, hemi: .55, hemiSky: '#b88aa8', hemiGnd: '#2a2228', fog: '#8c5f70', fogN: 100, fogF: 1150, glow: 1.3, night: 0, lamps: .6, stars: .35, dust: 0, wind: .25, heat: .75, golden: 1 },
   night:   { label: 'Night',       zen: '#050913', hor: '#12192a', gnd: '#0a0a0c', sun: [ .3, .6, -.6],  sunCol: '#8fa6d6', sunI: .35, hemi: .18, fog: '#0b1018', fogN: 80,  fogF: 700,  glow: 0, night: 1, dust: 0, wind: .2, heat: .6 },
   dust:    { label: 'Dust storm',  zen: '#9c8a6e', hor: '#c9a679', gnd: '#8a7458', sun: [ .3, .5, -.4],  sunCol: '#ffd9a8', sunI: 1.4, hemi: .9,  fog: '#bf9e74', fogN: 20,  fogF: 240,  glow: .3, night: 0, dust: 1, wind: 1, heat: 1.1 },
+  snow:    { label: 'Snow',        zen: '#7c8694', hor: '#d6dade', gnd: '#c8ccd0', sun: [ .3, .55, -.4], sunCol: '#e8eef4', sunI: 1.3, hemi: 1.5, hemiSky: '#e4ecf4', hemiGnd: '#b8bcc0', fog: '#c8ced4', fogN: 60, fogF: 650, glow: .1, night: 0, dust: 0, wind: .25, heat: .4, cloud: 1, cover: .35, cloudCol: '#9aa0a8', cloudLit: '#e6e8ea', precip: 'snow', grip: .72, slow: .9 },
+  rain:    { label: 'Rain',        zen: '#4e5664', hor: '#9aa2aa', gnd: '#5a5248', sun: [ .3, .6, -.4],  sunCol: '#c8ced4', sunI: .9, hemi: 1.2, hemiSky: '#a8b2bc', hemiGnd: '#4a4238', fog: '#8a929a', fogN: 70, fogF: 800, glow: .05, night: 0, dust: 0, wind: .35, heat: .5, cloud: 1, cover: .38, cloudCol: '#4e545c', cloudLit: '#8a9098', precip: 'rain', grip: .82, slow: .94, wet: 1 },
   wind:    { label: 'High wind',   zen: '#4a7fbf', hor: '#d2d6d2', gnd: '#8a7a62', sun: [ .5, .55, -.3], sunCol: '#fff0d0', sunI: 2.7, hemi: .95, fog: '#ccd0cc', fogN: 300, fogF: 2000, glow: 1, night: 0, dust: .25, wind: .85, heat: 1 }
 };
 
@@ -94,3 +96,18 @@ export const HEXES = [
   { id: 'dollar',    name: 'Silver Dollar',   trail: 'stockade', power: 'Fuel and water cans count double' },
   { id: 'lantern',   name: 'Mine Lantern',    trail: 'fox',      power: 'Brighter lights at night that show hidden things' }
 ];
+
+// What's new: the newest release first. Add an entry with every update.
+export const NEWS = [
+  { v: 'current', items: [
+    'The ghost is a see-through General that nothing touches. It only replays its run.',
+    "Weather follows the phone's season: snow in winter, rain in spring, dust devils in summer, wind and gold aspens in fall.",
+    'Holidays start two weeks ahead. Right now: Christmas lights on the General, Santa\'s sleigh in the sky and reindeer crossing the road.',
+    'Test drive mode can preview any season or holiday.',
+    'Three new secrets: one behind the Gerlach school at night, one at a finish line on a clear night, and one Barrett will notice first.',
+    "This What's new list." ] },
+  { v: '20261220-2255', items: ['Ghost gap in seconds, a ghost name tag and checkpoint chimes', 'Race screen built around the ghost and Barrett', 'Slide to steer', 'Quick restart from pause', 'Earlier Barrett warning', 'Drive, Badges and Family tabs'] },
+  { v: '20261220-2249', items: ['Windshield: one flat pane, raked back toward the riders'] },
+  { v: '20261220-2226', items: ['Fox Mountain finish: aspen and mahogany camps, sage, rimrock'] },
+  { v: '20261220-2211', items: ['Red Mountain: creek crossing under the red cliff, a crawdad, the summit'] },
+  { v: '20261220-2205', items: ['Squaw Reservoir: mirror-still water, overcast skies, the willow canyon'] }];

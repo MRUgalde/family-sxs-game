@@ -282,3 +282,8 @@ body.on-home .tabbar{display:flex}
 .tab{flex:1;max-width:140px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;border:0;background:none;color:var(--mut);font:700 11px var(--bd);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
 .tab svg{width:24px;height:24px}.tab.on{color:var(--org2)}
 @media (orientation:landscape) and (max-height:500px){.tabbar{padding-top:4px;padding-bottom:calc(4px + var(--sab))}.tab{flex-direction:row;justify-content:center;gap:8px;padding:6px 0}.tab svg{width:20px;height:20px}#home{padding-bottom:calc(60px + var(--sab))}}
+
+.testbanner .prev{gap:10px;flex-wrap:wrap}.testbanner .prev label{display:flex;flex-direction:column;gap:3px;font:700 11px var(--bd);letter-spacing:.1em;text-transform:uppercase;color:var(--mut);flex:1;min-width:130px}
+.testbanner select{font:600 15px var(--bd);color:#fff;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+
+.news ul{margin:6px 0 14px;padding-left:20px;line-height:1.45}.news li{margin:4px 0}

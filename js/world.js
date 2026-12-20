@@ -1,9 +1,9 @@
 // The trail world: terrain, the dirt road, Gerlach at the start, the finish line,
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261220-2255';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon } from './nature.js?v=20261220-2255';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildFoxMountain } from './towns.js?v=20261220-2255';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261220-2335';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon } from './nature.js?v=20261220-2335';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildFoxMountain } from './towns.js?v=20261220-2335';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -22,7 +22,7 @@ function boulderGeo() { if (_bg.g) return _bg.g; const g = new THREE.Icosahedron
   g.computeVertexNormals(); return _bg.g = g; }          // dirt road width in meters
 const START_STRAIGHT = 140;       // straight run out of Gerlach
 
-export function buildWorld(scene, trail, rnd) {
+export function buildWorld(scene, trail, rnd, env = {}) {
   const off = trail.seed * 97.3; const __t = [performance.now()]; const prof = n => { const t = performance.now(); if (globalThis.__prof) console.log('world', n, (t - __t[0]).toFixed(0) + 'ms'); __t[0] = t; };   // shifts the noise so each trail looks different
   const L = trail.len; const D = trail.diff ?? .5;   // 0 = easiest trail, 1 = hardest
 
@@ -128,7 +128,7 @@ export function buildWorld(scene, trail, rnd) {
   prof('before 0');
   // ---------- terrain chunks along the corridor ----------
   const CH = 128, SEG = 22, groundGroup = new THREE.Group(); scene.add(groundGroup);
-  const sage = C('#9b8b6c'), dirt = C('#a8916f'), rock = C('#6f5f52'), rock2 = C('#8a6d58'), gravel = C('#a48b6a'), playa = C('#e4ddcd'), meadow = C('#62803c');
+  const sage = C('#9b8b6c'), dirt = C('#a8916f'), rock = C('#6f5f52'), rock2 = C('#8a6d58'), gravel = C('#a48b6a'), playa = C('#e4ddcd'), meadow = C('#62803c'), snowC = C('#f2f4f6');
   const tmat = M({ vertexColors: true, map: grit, roughness: 1, metalness: 0 }); grit.repeat.set(24, 24);
   const made = new Set(); const col = new THREE.Color();
   for (let i = 0; i < pts.length; i += 10) for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
@@ -140,6 +140,8 @@ export function buildWorld(scene, trail, rnd) {
       const nr = nearest(X, Z, 1); if (nr) col.lerp(gravel, 1 - ss(ROAD_W * .5, ROAD_W * .5 + 4, nr.d));
       if (trail.id === 'hole' || trail.id === 'empire') col.lerp(playa, ss(.55, .8, fbm(X * .004, Z * .004, 2)) * .5);
       if (trail.id === 'stockade') { const df = Math.hypot(X - PX[finishI], Z - PZ[finishI]); col.lerp(meadow, (1 - ss(90, 230, df)) * (.7 + fbm(X * .03, Z * .03, 2) * .3) * (nr ? ss(ROAD_W * .5, ROAD_W * .5 + 3, nr.d) : 1)); }
+      if (env.snow) { const nr2 = nearest(X, Z, 1); const onRoad = nr2 ? 1 - ss(ROAD_W * .3, ROAD_W * .5 + 1, nr2.d) : 0; col.lerp(snowC, (.6 + fbm(X * .05, Z * .05, 2) * .4) * (1 - onRoad * .55)); }
+      if (env.wet) col.multiplyScalar(.74);
       const vv = .85 + fbm(X * .2, Z * .2, 2) * .3; cols.push(col.r * vv, col.g * vv, col.b * vv); }
     geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
     const m = new THREE.Mesh(geo, tmat); m.receiveShadow = true; groundGroup.add(m);
