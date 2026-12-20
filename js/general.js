@@ -80,18 +80,19 @@ const ledMat=M({color:'#222',emissive:'#ffffff',emissiveIntensity:0,roughness:.2
 box(.35,.14,.16,black,0,.48,-2.05);box(.04,.16,.02,M({color:'#f2c21b'}),0,.36,-2.15);
 // windshield, posts, roof
 const glass=new THREE.MeshPhysicalMaterial({color:'#bcc6cc',transparent:true,opacity:.18,roughness:.05,metalness:0,side:THREE.DoubleSide});
-const ws=new THREE.Mesh(new THREE.PlaneGeometry(1.36,.8),glass);ws.position.set(0,1.53,-1.0);ws.rotation.x=-.12;body.add(ws);
+// lower windshield, raked back toward the riders like the real General (Michael, Dec 20)
+const ws=new THREE.Mesh(new THREE.PlaneGeometry(1.36,.73),glass);ws.position.set(0,1.51,-.9);ws.rotation.x=.45;body.add(ws);
 box(1.36,.1,.35,black,0,1.15,-1.05);
-const post=(x,z,lean=0)=>tube([x,1.12,z],[x*.98,1.92,z+lean],.035,blackGloss);
-for(const s of [-1,1]){post(s*.7,-1.0,.06);post(s*.71,-.1);post(s*.71,.9)}
+const post=(x,z,lean=0,top=1.86)=>tube([x,1.12,z],[x*.98,top,z+lean],.035,blackGloss);
+for(const s of [-1,1]){post(s*.7,-1.05,.31,1.84);post(s*.71,-.1);post(s*.71,.9)}
 const roofMat=M({color:'#121314',roughness:.3,metalness:.4,transparent:true,opacity:1});
-box(1.52,.05,2.1,roofMat,0,1.94,-.05);box(1.52,.06,.12,roofMat,0,1.92,-1.08);
-for(const s of [-1,1])box(.06,.08,2.1,roofMat,s*.76,1.9,-.05);
+box(1.52,.05,1.78,roofMat,0,1.88,.12);box(1.52,.06,.12,roofMat,0,1.86,-.74);
+for(const s of [-1,1])box(.06,.08,1.78,roofMat,s*.76,1.84,.12);
 const barMat=M({color:'#1d1d1f',emissive:'#ffffff',emissiveIntensity:0,roughness:.2});
-box(1.12,.07,.08,black,0,2.03,-1.02);const lightbar=box(1.08,.05,.02,barMat,0,2.03,-1.065);
-for(const s of [-1,1])box(.03,.07,.06,black,s*.57,1.99,-1.02);
+box(1.12,.07,.08,black,0,1.97,-.7);const lightbar=box(1.08,.05,.02,barMat,0,1.97,-.745);
+for(const s of [-1,1])box(.03,.07,.06,black,s*.57,1.93,-.7);
 for(const s of [-1,1]){box(.06,.04,.12,black,s*.8,1.2,-.95);box(.2,.12,.05,black,s*.92,1.22,-.98)}
-tube([-.66,1.15,-1.2],[-.66,1.75,-1.22],.006,black);
+tube([-.66,1.15,-1.1],[-.66,1.7,-.84],.006,black);
 // seats
 const seatO=M({color:'#d9561a',roughness:.7}),seatK=M({color:'#1b1b1c',roughness:.8}),seatG=M({color:'#8d8f92',roughness:.7});
 const seatPos=[[-.36,-.48],[.36,-.48],[-.36,.42],[.36,.42]];
@@ -153,7 +154,7 @@ body.traverse(o=>{if(o.isMesh)o.castShadow=true});
 
 // car lights (night)
 const mkSpot=(x,y,z,ang,int)=>{const s=new THREE.SpotLight(0xfff4e2,0,160,ang,.55,1.4);s.position.set(x,y,z);s.target.position.set(x*.6,0,z-30);car.add(s,s.target);return s};
-const spots=[mkSpot(-.5,.9,-2.05,.42,0),mkSpot(.5,.9,-2.05,.42,0),mkSpot(0,2.05,-1.1,.75,0),mkSpot(0,.7,-2.2,.6,0)];
+const spots=[mkSpot(-.5,.9,-2.05,.42,0),mkSpot(.5,.9,-2.05,.42,0),mkSpot(0,1.99,-.78,.75,0),mkSpot(0,.7,-2.2,.6,0)];
 spots[2].target.position.set(0,0,-45);spots[3].target.position.set(0,0,-18);
 const tailGlow=new THREE.PointLight(0xff2010,0,4,2);tailGlow.position.set(0,.8,2.9);car.add(tailGlow);
 const SEATS={driver:[-.36,-.5],shot:[.36,-.5],behind:[-.36,.4],other:[.36,.4]};
