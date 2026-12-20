@@ -1,9 +1,9 @@
 // The trail world: terrain, the dirt road, Gerlach at the start, the finish line,
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261220-2152';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake } from './nature.js?v=20261220-2152';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire } from './towns.js?v=20261220-2152';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261220-2158';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake } from './nature.js?v=20261220-2158';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade } from './towns.js?v=20261220-2158';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -128,7 +128,7 @@ export function buildWorld(scene, trail, rnd) {
   prof('before 0');
   // ---------- terrain chunks along the corridor ----------
   const CH = 128, SEG = 22, groundGroup = new THREE.Group(); scene.add(groundGroup);
-  const sage = C('#9b8b6c'), dirt = C('#a8916f'), rock = C('#6f5f52'), rock2 = C('#8a6d58'), gravel = C('#a48b6a'), playa = C('#e4ddcd');
+  const sage = C('#9b8b6c'), dirt = C('#a8916f'), rock = C('#6f5f52'), rock2 = C('#8a6d58'), gravel = C('#a48b6a'), playa = C('#e4ddcd'), meadow = C('#62803c');
   const tmat = M({ vertexColors: true, map: grit, roughness: 1, metalness: 0 }); grit.repeat.set(24, 24);
   const made = new Set(); const col = new THREE.Color();
   for (let i = 0; i < pts.length; i += 10) for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
@@ -139,6 +139,7 @@ export function buildWorld(scene, trail, rnd) {
       const nn = fbm(X * .02 + off, Z * .02, 3); col.copy(sage).lerp(dirt, nn); col.lerp(nn > .5 ? rock2 : rock, ss(6, 16, Y - (PY[nearest(X, Z, 3)?.i ?? 0] || 0)) * .6);
       const nr = nearest(X, Z, 1); if (nr) col.lerp(gravel, 1 - ss(ROAD_W * .5, ROAD_W * .5 + 4, nr.d));
       if (trail.id === 'hole' || trail.id === 'empire') col.lerp(playa, ss(.55, .8, fbm(X * .004, Z * .004, 2)) * .5);
+      if (trail.id === 'stockade') { const df = Math.hypot(X - PX[finishI], Z - PZ[finishI]); col.lerp(meadow, (1 - ss(90, 230, df)) * (.7 + fbm(X * .03, Z * .03, 2) * .3) * (nr ? ss(ROAD_W * .5, ROAD_W * .5 + 3, nr.d) : 1)); }
       const vv = .85 + fbm(X * .2, Z * .2, 2) * .3; cols.push(col.r * vv, col.g * vv, col.b * vv); }
     geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
     const m = new THREE.Mesh(geo, tmat); m.receiveShadow = true; groundGroup.add(m);
@@ -298,6 +299,7 @@ export function buildWorld(scene, trail, rnd) {
     for (const [px, pz] of [[.3, .3], [-.32, -.5]]) { const sp = new THREE.Mesh(new THREE.SphereGeometry(.28, 10, 8), M({ color: '#6b3e22', roughness: .9 })); sp.scale.set(.6, .8, 1); sp.position.set(px, top - .7, pz); a.g.add(sp); } return a; });
   if (trail.id === 'alturas') finScene = buildAlturas(scene, ground, place);
   if (trail.id === 'empire') finScene = buildEmpire(scene, ground, place);
+  if (trail.id === 'stockade') finScene = buildStockade(scene, ground, place);
   if (trail.id === 'cedarville') {
     cedar = buildCedarville(scene, ground, place); cedar.lotS = info(cedar.lot.x, cedar.lot.z).s; }
 

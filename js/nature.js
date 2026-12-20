@@ -1,7 +1,7 @@
 // Granite Mountain's quaking aspens (from Michael's photos): white trunks with black eye scars,
 // bright green leaves that flutter in the wind, groves along the creeks, by the campfire, and leaning over the road.
 import * as THREE from 'three';
-import { M, canvasTex } from './world.js?v=20261220-2152';
+import { M, canvasTex } from './world.js?v=20261220-2158';
 
 const barkTex = () => canvasTex(128, 512, g => {
   g.fillStyle = '#e9e6dc'; g.fillRect(0, 0, 128, 512);

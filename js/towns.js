@@ -1,7 +1,7 @@
 // Real places along the trails, built from Michael's photos:
 // Cedarville's Main Street with The Country Hearth, and the Gerlach welcome sign at the start.
 import * as THREE from 'three';
-import { M, canvasTex, ROAD_W } from './world.js?v=20261220-2152';
+import { M, canvasTex, ROAD_W } from './world.js?v=20261220-2158';
 
 const box = (w, h, d, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.castShadow = m.receiveShadow = true; return m; };
 const plane = (w, h, mat) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
@@ -600,4 +600,70 @@ export function buildEmpire(scene, ground, place) {
   { const pl = gypsumPlant(); pl.scale.setScalar(1.25); put({ group: pl }, -120, 1, 48); }
   const base = facade.map(m => m.emissiveIntensity);
   return { winMats, update(tm, lit) { for (const m of signMats) m.emissiveIntensity = lit ? .55 : 0; facade.forEach((m, i) => m.emissiveIntensity = lit ? base[i] * .15 : base[i]); } };
+}
+
+// Stockade: an old homestead in a green meadow under a juniper hill. Weathered board-and-batten cabin with a sagging shake roof,
+// a tin shed, a small leaning cabin, a tall rock cairn, and old wooden corrals (Michael's photos and words, Dec 20)
+function oldCabin(w, h, d, lean = 0) { const g = new THREE.Group(); const pt = plankTex('#6e4e34'); pt.wrapS = pt.wrapT = THREE.RepeatWrapping; pt.repeat.set(w / 3, h / 3);
+  const wall = M({ map: pt, roughness: 1 }); const body = box(w, h, d, wall); body.position.y = h / 2; g.add(body);
+  const batt = M({ color: '#5a3e2a', roughness: 1 }); for (let x = -w / 2 + .4; x < w / 2; x += .55) { const b = box(.07, h, .05, batt); b.position.set(x, h / 2, d / 2 + .03); g.add(b); }
+  const pitch = .42, half = w / 2 + .35, rise = Math.tan(pitch) * w / 2;
+  const gs = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(0, rise)]); for (const z of [d / 2 + .01, -d / 2 - .01]) { const gm = new THREE.Mesh(new THREE.ShapeGeometry(gs), wall); gm.position.set(0, h, z); if (z < 0) gm.rotation.y = Math.PI; g.add(gm); }
+  // sagging shake roof: each side in three pieces that dip in the middle, with a few shakes missing
+  const st = canvasTex(128, 128, c => { c.fillStyle = '#4a3a2e'; c.fillRect(0, 0, 128, 128); for (let y = 0; y < 128; y += 10) for (let x = (y / 10) % 2 * 6; x < 128; x += 12) { const v = Math.random() * 30; c.fillStyle = Math.random() < .05 ? '#1a1410' : `rgb(${80 + v},${66 + v * .8},${54 + v * .6})`; c.fillRect(x, y, 11, 9); } }); st.wrapS = st.wrapT = THREE.RepeatWrapping; st.repeat.set(2, 2);
+  const rm = M({ map: st, roughness: 1 }); const rl = half / Math.cos(pitch);
+  for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const seg = (d + .6) / 3; const r = box(rl, .1, seg + .02, rm); const sag = k === 1 ? .18 : 0;
+    r.position.set(s * half / 2, h + rise / 2 - sag, -d / 2 - .3 + seg * (k + .5)); r.rotation.z = -s * (pitch + (k === 1 ? .03 : 0)); r.castShadow = true; g.add(r); }
+  const dark = M({ color: '#120e0b', roughness: 1 }); const frame = M({ color: '#7d6550', roughness: 1 });
+  const hole = (ww, hh, x, y) => { const p = plane(ww, hh, dark); p.position.set(x, y, d / 2 + .02); g.add(p); for (const [fw, fh, fx, fy] of [[ww + .2, .12, 0, hh / 2], [ww + .2, .12, 0, -hh / 2], [.12, hh, -ww / 2, 0], [.12, hh, ww / 2, 0]]) { const f = box(fw, fh, .06, frame); f.position.set(x + fx, y + fy, d / 2 + .05); g.add(f); } };
+  return { g, hole, wall, d, h, w, lean }; }
+function bigCabin() { const c = oldCabin(9, 3.4, 6.5); const { g, hole } = c; hole(1.1, 1, -3, 2); hole(1.5, 1.1, -.6, 2); hole(1.05, 2.3, 2.4, 1.15); hole(.8, .7, 1.4, 4.1);
+  // boards fallen off by the door
+  for (let k = 0; k < 14; k++) { const b = box(2 + rnd0() * 2, .05, .22, M({ color: k % 3 ? '#8a6e52' : '#6a5440', roughness: 1 })); b.position.set(2.6 + rnd0() * 4, .08 + rnd0() * .25, 3.8 + rnd0() * 2); b.rotation.set(rnd0() * .2, rnd0() * 3, rnd0() * .25); g.add(b); }
+  return g; }
+function smallCabin() { const c = oldCabin(4.2, 2.4, 3.4); c.hole(.8, .6, -.6, 1.6); c.g.rotation.z = .06; return c.g; }
+function tinShed() { const g = new THREE.Group(); const ct = corrTex('#9b9d9b', false); ct.repeat.set(2, 1); const m = M({ map: ct, roughness: .6, metalness: .45 });
+  const b = box(5, 3.6, 6, m); b.position.y = 1.8; g.add(b); const r = box(5.6, .1, 6.6, M({ color: '#8a8c8a', roughness: .5, metalness: .5 })); r.position.y = 3.75; r.rotation.x = .05; g.add(r);
+  const door = plane(1.3, 2.4, M({ color: '#141210' })); door.position.set(-1.4, 1.2, 3.02); g.add(door); return g; }
+function cairn() { const g = new THREE.Group(); const cols = ['#a88c74', '#b89e86', '#9a7e68', '#c0a890', '#8e7662'];
+  for (let y = 0, k = 0; y < 2.7; y += .26) { const r = .85 - y * .1, n = Math.round(r * 9); for (let i = 0; i < n; i++) { const a = i / n * 6.283 + y * 2; const s = rock(.22 + rnd0() * .08, cols[k++ % 5]); s.position.set(Math.cos(a) * r, y + .15, Math.sin(a) * r); s.rotation.y = rnd0() * 6; g.add(s); } }
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(.62, .78, 2.7, 10), M({ color: '#8e7662', roughness: 1 })); core.position.y = 1.35; g.add(core); return g; }
+function oldCorral(w, d) { const g = new THREE.Group(); const m = M({ color: '#b0a796', roughness: 1, emissive: '#2a2620', emissiveIntensity: .5 }), m2 = M({ color: '#9a9184', roughness: 1, emissive: '#2a2620', emissiveIntensity: .5 });
+  const side = (x0, z0, x1, z1, gap) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 3)); const ang = Math.atan2(z1 - z0, x1 - x0);
+    for (let k = 0; k <= n; k++) { const u = k / n; const p = new THREE.Mesh(new THREE.CylinderGeometry(.11, .14, 1.9, 6), rnd0() < .5 ? m : m2); p.position.set(x0 + (x1 - x0) * u, .9, z0 + (z1 - z0) * u); p.rotation.set((rnd0() - .5) * .14, rnd0() * 3, (rnd0() - .5) * .14); p.castShadow = true; g.add(p); }
+    for (let k = 0; k < n; k++) { if (gap === k) continue; const u0 = k / n, u1 = (k + 1) / n; const ax = x0 + (x1 - x0) * u0, az = z0 + (z1 - z0) * u0, bx = x0 + (x1 - x0) * u1, bz = z0 + (z1 - z0) * u1;
+      for (const y of [.5, 1.05, 1.55]) { if (rnd0() < .12) continue; const broken = rnd0() < .1; const r = new THREE.Mesh(new THREE.CylinderGeometry(.06, .07, len / n + .3, 5), rnd0() < .5 ? m : m2);
+        r.position.set((ax + bx) / 2, broken ? y * .5 : y, (az + bz) / 2); r.rotation.order = 'YXZ'; r.rotation.y = -ang; r.rotation.z = Math.PI / 2 + (broken ? .3 : (rnd0() - .5) * .06); r.castShadow = true; g.add(r); } } };
+  side(-w / 2, -d / 2, w / 2, -d / 2); side(w / 2, -d / 2, w / 2, d / 2); side(w / 2, d / 2, -w / 2, d / 2, 1); side(-w / 2, d / 2, -w / 2, -d / 2);
+  // a sagging plank gate left open, and the snubbing post in the middle
+  const gate = new THREE.Group(); for (const y of [.5, .95, 1.4]) { const b = box(3, .1, .2, m); b.position.set(1.5, y, 0); gate.add(b); } const br = box(3.3, .1, .18, m); br.position.set(1.5, .95, 0); br.rotation.z = .3; gate.add(br);
+  gate.position.set(-w / 2 + 3.2, 0, d / 2); gate.rotation.y = .9; g.add(gate);
+  const snub = new THREE.Mesh(new THREE.CylinderGeometry(.16, .2, 2.2, 7), m2); snub.position.y = 1.1; g.add(snub); return g; }
+
+export function buildStockade(scene, ground, place) {
+  const t = new THREE.Group(); scene.add(t);
+  const put = (o, sb, sd, off, rot = 0) => { const p = place(sb, sd, off); o.position.set(p.x, ground(p.x, p.z) - .05, p.z); o.rotation.y = p.face + rot; t.add(o); return p; };
+  put(bigCabin(), 30, -1, 14, .25); put(tinShed(), 44, -1, 23, -.1); put(smallCabin(), 8, 1, 20, -.3); put(cairn(), 2, 1, 11);
+  put(oldCorral(16, 12), 66, 1, 12); put(oldCorral(10, 9), 80, 1, 28, .4); put(oldCorral(9, 9), 54, -1, 34, -.2);
+  // junipers around the meadow, some gone rusty-brown like the photos
+  const rust = M({ color: '#8a5a32', roughness: 1, flatShading: true });
+  for (let k = 0; k < 46; k++) { const j = juniper(4 + rnd0() * 3.5); if (rnd0() < .3) j.traverse(o => { if (o.isMesh && o.geometry.type === 'IcosahedronGeometry') o.material = rust; });
+    const sd = rnd0() < .55 ? -1 : 1; put(j, -30 + rnd0() * 140, sd, 36 + rnd0() * 60); }
+  // the rounded juniper hill with a rimrock crown behind the meadow
+  // the rounded juniper hill behind the meadow, sage slopes dotted thick with junipers
+  const hg = new THREE.SphereGeometry(1, 48, 18, 0, Math.PI * 2, 0, Math.PI / 2); { const p = hg.attributes.position, cl = [], c1 = new THREE.Color('#8a8558'), c2 = new THREE.Color('#6e7a48'), c3 = new THREE.Color('#9a8a62'), cc = new THREE.Color();
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const n = Math.sin(x * 9 + z * 4) * .02 + Math.sin(z * 13 - x * 5) * .015; p.setY(i, y * (1 + n) * (1 - .12 * Math.max(0, y - .85) / .15));
+      const v = (Math.sin(x * 40) * Math.sin(z * 37) + 1) / 2; cc.copy(c1).lerp(c2, v * .6).lerp(c3, Math.max(0, .4 - y) * .8); cl.push(cc.r, cc.g, cc.b); }
+    hg.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); hg.computeVertexNormals(); }
+  const hill = new THREE.Mesh(hg, M({ vertexColors: true, roughness: 1 })); hill.receiveShadow = true;
+  put(hill, -250, -1, 70); hill.scale.set(210, 62, 130); hill.position.y -= 6;
+  const up = new THREE.Vector3(0, 1, 0);
+  for (let k = 0; k < 240; k++) { const a = rnd0() * Math.PI * 2, r = .25 + rnd0() * .7; const lx = Math.cos(a) * r, lz = Math.sin(a) * r; const ly = Math.sqrt(Math.max(0, 1 - lx * lx - lz * lz));
+    const v = new THREE.Vector3(lx * 210, ly * 62 - .6, lz * 130).applyAxisAngle(up, hill.rotation.y).add(hill.position);
+    const j = juniper(5.5 + rnd0() * 5); j.position.copy(v); j.rotation.y = rnd0() * 6; j.scale.y = .8 + rnd0() * .5; t.add(j); }
+  // green meadow grass and sage around the homestead
+  const gg = new THREE.ConeGeometry(.3, .6, 5); gg.translate(0, .25, 0); const grass = new THREE.InstancedMesh(gg, M({ color: '#ffffff', roughness: 1 }), 900); const o = new THREE.Object3D(), c = new THREE.Color(); let gi = 0;
+  for (let k = 0; k < 900; k++) { const p = place(-20 + rnd0() * 110, rnd0() < .5 ? -1 : 1, 3.6 + rnd0() * 40); o.position.set(p.x, ground(p.x, p.z) - .05, p.z); o.scale.set(.6 + rnd0() * .6, .35 + rnd0() * .5, .6 + rnd0() * .6); o.rotation.y = rnd0() * 6; o.updateMatrix(); grass.setMatrixAt(gi, o.matrix); c.set(['#5e7a3a', '#6d8642', '#7c8a4c', '#8a8a5a'][Math.floor(rnd0() * 4)]); grass.setColorAt(gi++, c); }
+  grass.count = gi; t.add(grass);
+  return {};
 }
