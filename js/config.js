@@ -19,20 +19,23 @@ export const firebaseConfig = {
 // every run under about 3.5 minutes. creeks = where creeks cross (share of the trail),
 // shortcut = a hidden shortcut on this trail (only some trails have one), secrets = hidden badges.
 export const TRAILS = [
-  { id: 'granite',   name: 'Granite Mountain',  len: 1500, seed: 11, side: -1, hills: .6, creeks: [.32, .68], shortcut: 'Dooby Lane', secrets: ['fishin', 'campfire'] },
-  { id: 'red',       name: 'Red Mountain',      len: 1750, seed: 23, side: 1,  hills: .8, creeks: [.5], secrets: ['mustang'] },
-  { id: 'empire',    name: 'Empire',            len: 1950, seed: 37, side: -1, hills: .5, shortcut: true },
-  { id: 'fox',       name: 'Fox Mountain',      len: 2250, seed: 41, side: 1,  hills: .9 },
-  { id: 'squaw',     name: 'Squaw Reservoir',   len: 2500, seed: 53, side: -1, hills: .7, creeks: [.45], shortcut: true },
-  { id: 'boulder',   name: 'Boulder Reservoir', len: 2750, seed: 67, side: 1,  hills: .7 },
-  { id: 'hole',      name: 'Hole in the Ground',len: 2950, seed: 71, side: -1, hills: 1, shortcut: true },
-  { id: 'stockade',  name: 'Stockade',          len: 3150, seed: 83, side: 1,  hills: .8 },
-  { id: 'vya',       name: 'Vya',               len: 3400, seed: 97, side: -1, hills: .9, creeks: [.6], shortcut: true },
+  // Michael's order, easiest to hardest (Dec 20).
+  { id: 'empire',    name: 'Empire',            len: 1500, seed: 37, side: -1, hills: .5, shortcut: true },
+  { id: 'granite',   name: 'Granite Mountain',  len: 1650, seed: 11, side: -1, hills: .6, creeks: [.32, .68], shortcut: 'Dooby Lane', secrets: ['fishin', 'campfire'] },
+  { id: 'red',       name: 'Red Mountain',      len: 1800, seed: 23, side: 1,  hills: .8, creeks: [.5], secrets: ['mustang'] },
+  { id: 'squaw',     name: 'Squaw Reservoir',   len: 2050, seed: 53, side: -1, hills: .7, creeks: [.45], shortcut: true },
+  { id: 'stockade',  name: 'Stockade',          len: 2300, seed: 83, side: 1,  hills: .8 },
+  { id: 'fox',       name: 'Fox Mountain',      len: 2550, seed: 41, side: 1,  hills: .9 },
+  { id: 'hole',      name: 'Hole in the Ground',len: 2800, seed: 71, side: -1, hills: 1, shortcut: true },
+  { id: 'boulder',   name: 'Boulder Reservoir', len: 3050, seed: 67, side: 1,  hills: .7 },
+  { id: 'vya',       name: 'Vya',               len: 3350, seed: 97, side: -1, hills: .9, creeks: [.6], shortcut: true },
   { id: 'cedarville',name: 'Cedarville',        len: 3650, seed: 101,side: 1,  hills: 1 },
   { id: 'alturas',   name: 'Alturas',           len: 3900, seed: 113,side: -1, hills: .8, creeks: [.3], shortcut: true }
 ];
 
 // Family slots. Real names are typed in once and saved in the family database.
+TRAILS.forEach((t, i) => { t.diff = i / (TRAILS.length - 1); });
+
 export const SLOTS = [
   { slot: 1, hint: 'Dad',      look: 'Dark gray cap' },
   { slot: 2, hint: 'Mom',      look: 'Long dark hair' },
@@ -51,12 +54,12 @@ export const WEATHER = {
 
 // Trail Badges earned in the game. Hidden ones show as "?" until someone finds them.
 export const BADGES = [
-  { id: 'fishin',   name: "Gone Fishin'",     hint: 'Somewhere a creek runs by Granite Mountain', color: '#3f8fb0', icon: 'fish' },
-  { id: 'mustang',  name: 'Mustang Run',      hint: 'Wild horses graze near Red Mountain. Go slow.', color: '#8a4b2a', icon: 'horse' },
-  { id: 'campfire', name: 'Campfire Stories', hint: 'A camp near Granite Mountain, after dark', color: '#e8621c', icon: 'fire' },
-  { id: 'dooby',    name: 'Dooby Lane',       hint: 'A hidden shortcut', color: '#6c7a3c', icon: 'road' },
-  { id: 'scout',    name: 'Shortcut Hunter',  hint: 'Find shortcuts on three trails', color: '#58616b', icon: 'map' },
-  { id: 'jalisco',  name: "Jalisco's Is Open", hint: 'Honk out front in Gerlach', color: '#c8901e', icon: 'horn' },
-  { id: 'creek',    name: 'Creek Crosser',    hint: 'Splash through a creek without Barrett barking', color: '#2f6f8f', icon: 'wave' },
-  { id: 'arrow',    name: 'Patch Job',        hint: 'Finish a run on a flat tire', color: '#3b3b3f', icon: 'arrow' }
+  { id: 'fishin',   name: "Gone Fishin'",      field: '#24476e', icon: 'fish',  hint: 'Where the creek bends near Granite Mountain, somebody left a pole. Sit a spell.' },
+  { id: 'mustang',  name: 'Mustang Run',       field: '#7a2e1a', icon: 'horse', hint: "Red Mountain's wild ones don't trust a hurry. Roll up easy." },
+  { id: 'campfire', name: 'Campfire Stories',  field: '#7a2e1a', icon: 'fire',  hint: 'Near the end of the Granite Mountain trail, the coals wake up when the sun goes down.' },
+  { id: 'dooby',    name: 'Dooby Lane',        field: '#2f5a33', icon: 'road',  hint: 'Granite Mountain has a back way, if you know where the sage hides it.', secret: true },
+  { id: 'scout',    name: 'Shortcut Hunter',   field: '#2f5a33', icon: 'map',   hint: 'Some trails hide a faster way. Find three of them.', goal: 3 },
+  { id: 'jalisco',  name: "Jalisco's Is Open", field: '#4a3566', icon: 'horn',  hint: 'An old friend on Gerlach Main Street just needs a little noise.' },
+  { id: 'creek',    name: 'Creek Crosser',     field: '#24476e', icon: 'wave',  hint: 'Hit a creek with some speed and keep Barrett happy.' },
+  { id: 'arrow',    name: 'Patch Job',         field: '#3a3a40', icon: 'arrow', hint: 'Lose a fight with an arrowhead, but cross the finish anyway.' }
 ];

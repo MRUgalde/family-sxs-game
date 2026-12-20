@@ -53,6 +53,7 @@
     <div class="logo"><div class="hex sm"></div><div><div class="title sm">Working Title</div><div class="chip" id="netTag"></div></div></div>
     <button id="famBtn" class="btn secondary sm" aria-label="Edit family names">Family</button>
   </header>
+  <button id="beaten" class="beaten" hidden></button>
   <h3 class="lbl">Driver</h3>
   <div id="drivers" class="drivers" role="group" aria-label="Who's driving"></div>
   <div class="hero" id="hero">
@@ -69,16 +70,23 @@
       <div class="stats" id="heroStats"></div>
       <div class="secrets" id="heroSecrets"></div>
       <button id="goBtn" class="btn primary big">Start the run</button>
-      <label class="opt"><input type="checkbox" id="ghostOpt" checked> Race the family record ghost</label>
+      <div class="ghostpick"><small>RACE A GHOST</small><div id="ghostPick" class="chips" role="group" aria-label="Which ghost to race"></div></div>
     </div>
   </div>
   <h3 class="lbl">Finish lines</h3>
   <div id="trails" class="trails"></div>
   <h3 class="lbl">Trail Badges <span id="badgeCount" class="lbl-note"></span></h3>
-  <div id="badges" class="badges"></div>
+  <button id="badgeRow" class="badgerow" aria-label="Open Trail Badges"></button>
   <h3 class="lbl">Family board</h3>
   <div id="board" class="board"></div>
   <p class="foot muted small">Thumbs: steer on the left, gas and brake on the right. Add to Home Screen to play full screen.</p>
+</section>
+
+<section id="badgeScreen" class="screen">
+  <header class="top"><div><small class="kick">COLLECTION</small><h2 class="h2">Trail Badges</h2></div><button id="badgeBack" class="btn secondary sm">Back</button></header>
+  <p class="muted small" id="badgeSum"></p>
+  <div id="badgeGrid" class="bgrid"></div>
+  <div id="badgeDetail" class="bdetail" hidden></div>
 </section>
 
 <section id="loading" class="screen overlay"><div class="loadbox"><div class="hex sm spin"></div><b id="loadMsg">Building the trail…</b></div></section>
@@ -98,6 +106,7 @@
   <div class="progress"><i id="pBar"></i><b id="pGhost"></b></div>
   <div class="speed"><b id="tSpeed">0</b><small>mph</small></div>
   <div id="alert" class="alert" aria-live="polite"></div>
+  <div id="split" class="split" hidden><small id="splitLbl"></small><b id="splitVal"></b></div>
   <div class="controls">
     <div class="left"><button id="cL" class="pad" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="cR" class="pad" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
     <div class="right"><button id="cB" class="pad" aria-label="Brake">Brake</button><button id="cG" class="pad gas" aria-label="Gas">Gas</button></div>
@@ -107,6 +116,7 @@
 <!-- big moments: title card, finish card, pause -->
 <div id="titleCard" class="tcard" hidden><small id="tcWhere">GERLACH</small><b id="tcName"></b><span id="tcSky"></span></div>
 <div id="count" class="count" hidden></div>
+<div id="earn" class="earn" hidden><div class="rays"></div><div class="medalwrap" id="earnMedal"></div><small>TRAIL BADGE EARNED</small><b id="earnName"></b><span id="earnSub"></span></div>
 <div id="toast" class="toast" hidden><div class="hex xs"></div><div><b id="toT1"></b><span id="toT2"></span></div></div>
 <section id="card" class="screen overlay">
   <div class="fcard">
@@ -114,6 +124,7 @@
     <h2 id="fName"></h2>
     <div id="fTime" class="ftime"></div>
     <p id="fNote" class="fnote"></p>
+    <div id="fGhost" class="fghost" hidden></div>
     <div id="fUnlock" class="funlock" hidden></div>
     <div class="row"><button id="fAgain" class="btn primary">Run it again</button><button id="fHome" class="btn ghost">Home</button></div>
   </div>

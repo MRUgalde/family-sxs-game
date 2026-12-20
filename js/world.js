@@ -21,7 +21,7 @@ const START_STRAIGHT = 140;       // straight run out of Gerlach
 
 export function buildWorld(scene, trail, rnd) {
   const off = trail.seed * 97.3; const __t = [performance.now()]; const prof = n => { const t = performance.now(); if (globalThis.__prof) console.log('world', n, (t - __t[0]).toFixed(0) + 'ms'); __t[0] = t; };   // shifts the noise so each trail looks different
-  const L = trail.len;
+  const L = trail.len; const D = trail.diff ?? .5;   // 0 = easiest trail, 1 = hardest
 
   // ---------- the trail line ----------
   const ctrl = [new THREE.Vector3(0, 0, 60), new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -START_STRAIGHT * .5), new THREE.Vector3(0, 0, -START_STRAIGHT)];
@@ -46,7 +46,7 @@ export function buildWorld(scene, trail, rnd) {
   // ---------- height ----------
   const sideM = trail.side;
   function raw(x, z) {
-    let h = (fbm(x * .012 + off, z * .012, 4) - .5) * 26 * trail.hills;
+    let h = (fbm(x * .012 + off, z * .012, 4) - .5) * 26 * trail.hills * (.7 + D * .6);
     h += (fbm(x * .05 + off, z * .05, 3) - .5) * 3;
     return h;
   }
@@ -187,7 +187,7 @@ export function buildWorld(scene, trail, rnd) {
   const arrows = [];
   { const ag = new THREE.ConeGeometry(.14, .34, 3); ag.rotateX(Math.PI / 2); ag.scale(1, .35, 1); const am = M({ color: '#16161a', roughness: .15, metalness: .5 });
     const glint = canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.25, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); g.fillStyle = '#fff'; g.fillRect(30, 4, 4, 56); g.fillRect(4, 30, 56, 4); });
-    const n = Math.max(3, Math.round(L / 330));
+    const n = Math.max(2, Math.round(L / (520 - 260 * D)));
     for (let k = 0; k < n; k++) { const i = atS(260 + rnd() * (L - 340)); const lat = (rnd() - .5) * (ROAD_W - 2.2); const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat;
       if (creekAt(x, z)) continue; const y = ground(x, z);
       const g = new THREE.Group(); g.position.set(x, y + .04, z); g.rotation.y = rnd() * 6; scene.add(g); for (let j = 0; j < 3; j++) { const a = new THREE.Mesh(ag, am); a.position.set((rnd() - .5) * .6, 0, (rnd() - .5) * .6); a.rotation.y = rnd() * 6; g.add(a); }
@@ -235,7 +235,7 @@ export function buildWorld(scene, trail, rnd) {
   // ---------- obstacles: rocks on and beside the road ----------
   const obstacles = [];
   { const rg = boulderGeo(); const rm = M({ color: '#ffffff', roughness: .92 });
-    const n = Math.round(L / 80); const inst = new THREE.InstancedMesh(rg, rm, n); const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
+    const n = Math.round(L / (110 - 55 * D)); const inst = new THREE.InstancedMesh(rg, rm, n); const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
     for (let k = 0; k < n; k++) { const sAt = 200 + rnd() * (L - 260); const i = Math.min(pts.length - 1, i0 + Math.round(sAt / (total / N)));
       const lat = rnd() < .35 ? (rnd() - .5) * (ROAD_W - 2) : (rnd() < .5 ? -1 : 1) * (ROAD_W / 2 - .3 + rnd() * 3); const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat;
       if (creekAt(x, z)) { k--; continue; } const r = .35 + rnd() * .45; s.set(r, r * .75, r * 1.05); p.set(x, ground(x, z) + r * .2, z); q.setFromEuler(new THREE.Euler(rnd(), rnd() * 6, rnd())); m.compose(p, q, s); inst.setMatrixAt(k, m);
@@ -257,9 +257,9 @@ export function buildWorld(scene, trail, rnd) {
       for (let h = 0; h < herd; h++) { const lat = side * (ROAD_W * .5 + 10 + h * 3 + rnd() * 4); const along = (rnd() - .5) * 8 + h * 2.5;
         const x = PX[i] + Math.cos(PH[i]) * lat - Math.sin(PH[i]) * along, z = PZ[i] + Math.sin(PH[i]) * lat + Math.cos(PH[i]) * along;
         animals.push(makeAnimal(scene, kind, x, z, ground(x, z), PH[i], -side, sAt, rnd)); }
-      sAt += 230 + rnd() * 260; }
+      sAt += (300 - 110 * D) + rnd() * (300 - 120 * D); }
     // rattlesnakes coiled on the road
-    let sn = 520 + rnd() * 300; while (sn < L - 100) { const i = Math.min(pts.length - 1, i0 + Math.round(sn / (total / N))); const lat = (rnd() - .5) * (ROAD_W - 2);
+    let sn = 520 + rnd() * 300; while (sn < L - 100 && D > .1) { const i = Math.min(pts.length - 1, i0 + Math.round(sn / (total / N))); const lat = (rnd() - .5) * (ROAD_W - 2);
       const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat; animals.push(makeSnake(scene, x, z, ground(x, z), sn)); sn += 600 + rnd() * 500; } }
 
   prof('before 6');

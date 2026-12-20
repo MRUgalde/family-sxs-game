@@ -84,3 +84,7 @@ export function unpackGhost(str) {
 export async function getBadges(slot) { return (await rget(fam(`badges/s${slot}`))) || {}; }
 export async function getAllBadges() { return (await rget(fam('badges'))) || {}; }
 export async function addBadge(slot, id) { const b = await getBadges(slot); if (b[id]) return false; b[id] = Date.now(); await rset(fam(`badges/s${slot}`), b); return true; }
+
+// "Beaten" notices: when someone beats your best time, you see it on your home screen.
+export async function getBeaten(slot) { return (await rget(fam(`beaten/s${slot}`))) || []; }
+export async function pushBeaten(slot, entry) { const a = (await getBeaten(slot)).slice(-5); a.push(entry); await rset(fam(`beaten/s${slot}`), a); }

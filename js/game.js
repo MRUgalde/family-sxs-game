@@ -45,7 +45,7 @@ const dustTex = canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32
 
 // ---------- state ----------
 let scene = null, W = null, run = null, raf = 0, last = 0;
-const app = { badges: {}, allBadges: {}, players: {}, driver: +localStorage.getItem('sxs-driver') || 1, trail: localStorage.getItem('sxs-trail') || TRAILS[0].id, progress: {}, bests: {}, lastWx: '' };
+const app = { ghostPick: localStorage.getItem('sxs-ghost') || 'record', beaten: [], badges: {}, allBadges: {}, players: {}, driver: +localStorage.getItem('sxs-driver') || 1, trail: localStorage.getItem('sxs-trail') || TRAILS[0].id, progress: {}, bests: {}, lastWx: '' };
 
 // ---------- screens ----------
 function show(id) { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('show', s.id === id); }
@@ -53,7 +53,10 @@ function toast(a, b) { const t = $('toast'); $('toT1').textContent = a; $('toT2'
 async function award(id) { const slot = app.driver; if (app.badges[id]) return; app.badges[id] = Date.now();
   const b = BADGES.find(x => x.id === id); try { await S.addBadge(slot, id); } catch (e) { console.warn(e); }
   if (b) { badgeToast(b); A.click(); } }
-function badgeToast(b) { const t = $('toast'); t.classList.add('badge'); $('toT1').textContent = b.name; $('toT2').textContent = 'Trail Badge earned'; t.querySelector('.hex').style.background = b.color; t.querySelector('.hex').innerHTML = svg(b.icon);
+function badgeToast(b) { const e = $('earn'); $('earnMedal').innerHTML = medal(b, true); $('earnName').textContent = b.name; $('earnSub').textContent = 'Added to your Trail Badges';
+  e.hidden = false; e.style.animation = 'none'; e.offsetHeight; e.style.animation = ''; [...e.querySelectorAll('.medalwrap,.rays')].forEach(x => { x.style.animation = 'none'; x.offsetHeight; x.style.animation = ''; });
+  if (run) run.slow = 1.4; clearTimeout(badgeToast.h); badgeToast.h = setTimeout(() => e.hidden = true, 3200); }
+function oldBadgeToast(b) { const t = $('toast'); t.classList.add('badge'); $('toT1').textContent = b.name; $('toT2').textContent = 'Trail Badge earned'; t.querySelector('.hex').style.background = b.color; t.querySelector('.hex').innerHTML = svg(b.icon);
   t.hidden = false; t.style.animation = 'none'; t.offsetHeight; t.style.animation = ''; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; t.classList.remove('badge'); t.querySelector('.hex').style.background = ''; t.querySelector('.hex').innerHTML = ''; }, 3600); }
 function alertMsg(s) { const a = $('alert'); if (a.textContent !== s) a.textContent = s; clearTimeout(alertMsg.h); alertMsg.h = setTimeout(() => a.textContent = '', 1400); }
 const fmt = t => { if (t == null) return '–'; const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(2).padStart(5, '0')}`; };
@@ -100,7 +103,7 @@ async function home() {
   $('netTag').textContent = S.mode === 'online' ? 'Family board online' : 'Offline: times stay on this phone';
   app.progress = await S.getProgress(app.driver).catch(() => ({}));
   app.bests = await S.getBests().catch(() => ({}));
-  app.allBadges = await S.getAllBadges().catch(() => ({})); app.badges = app.allBadges['s' + app.driver] || {};
+  app.allBadges = await S.getAllBadges().catch(() => ({})); app.badges = app.allBadges['s' + app.driver] || {}; app.beaten = await S.getBeaten(app.driver).catch(() => []);
   drawHome(); show('home');
   if (!scene) idleScene();
 }
@@ -116,9 +119,38 @@ const ICON = {
   wave: '<path d="M2 9c3-3 5 3 8 0s5 3 8 0 4 0 4 0M2 15c3-3 5 3 8 0s5 3 8 0 4 0 4 0" fill="none" stroke="#fff" stroke-width="2.4"/>',
   arrow: '<path d="M12 2 18 16l-6-3-6 3z" fill="#fff"/><path d="M12 13v9" stroke="#fff" stroke-width="2"/>' };
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k] || ''}</svg>`;
+// Metal medal: riveted rim, colored field, pressed-in art. Gold when earned, dark steel when not.
+const hexPts = r => [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 3 * i - Math.PI / 2; return `${(50 + r * Math.cos(a)).toFixed(1)},${(56 + r * Math.sin(a)).toFixed(1)}`; }).join(' ');
+let medalN = 0;
+function medal(b, has) { const id = 'm' + (medalN++); const secret = b.secret && !has;
+  const rim = has ? ['#fff1b8', '#e2b043', '#9a6a1c'] : ['#6d6862', '#3d3935', '#1e1c1a'];
+  const field = has ? b.field : '#1d1a17'; const art = has ? '#f6e7c6' : '#5d5650';
+  const icon = secret ? `<text x="50" y="69" text-anchor="middle" font-family="Barlow Condensed,Arial" font-weight="800" font-size="40" fill="#7d7166">?</text>`
+    : `<g transform="translate(28 34) scale(1.85)" style="color:${art}">${(ICON[b.icon] || '').replaceAll('#fff', art)}</g>`;
+  const rivets = [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 3 * i - Math.PI / 2; return `<circle cx="${(50 + 45 * Math.cos(a)).toFixed(1)}" cy="${(56 + 45 * Math.sin(a)).toFixed(1)}" r="2.3" fill="${has ? '#fff3c4' : '#8a847c'}"/>`; }).join('');
+  return `<svg class="medal" viewBox="0 0 100 112" aria-hidden="true"><defs><linearGradient id="${id}r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${rim[0]}"/><stop offset=".45" stop-color="${rim[1]}"/><stop offset="1" stop-color="${rim[2]}"/></linearGradient>
+    <radialGradient id="${id}f" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="${field}" stop-opacity="1"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient></defs>
+    <polygon points="${hexPts(50)}" fill="url(#${id}r)"/><polygon points="${hexPts(41)}" fill="${field}"/><polygon points="${hexPts(41)}" fill="url(#${id}f)"/>
+    <polygon points="${hexPts(36.5)}" fill="none" stroke="${has ? 'rgba(246,231,198,.45)' : 'rgba(255,255,255,.08)'}" stroke-width="1.2"/>${rivets}${icon}</svg>`; }
+function badgeProgress(b, mine) { if (b.id === 'scout') { const n = Object.keys(mine).filter(k => k.startsWith('sc_')).length; return [Math.min(n, b.goal), b.goal]; } return [mine[b.id] ? 1 : 0, 1]; }
+function drawBadges() {
+  const mine = app.badges; const got = BADGES.filter(b => mine[b.id]).length;
+  $('badgeSum').textContent = `${nameOf(app.driver)} has ${got} of ${BADGES.length}. Every badge is open to the whole family. Tap one for its clue.`;
+  $('badgeGrid').innerHTML = BADGES.map(b => { const has = !!mine[b.id]; const [p, g] = badgeProgress(b, mine);
+    return `<button class="bcell ${has ? '' : 'lock'}" data-id="${b.id}">${medal(b, has)}<b>${b.secret && !has ? 'Secret' : esc(b.name)}</b><small>${has ? 'Earned' : (g > 1 ? `${p} of ${g}` : 'Not yet')}</small></button>`; }).join('');
+  document.querySelectorAll('#badgeGrid .bcell').forEach(c => c.onclick = () => badgeDetail(c.dataset.id));
+}
+function badgeDetail(id) { const b = BADGES.find(x => x.id === id); const mine = app.badges; const has = !!mine[id]; const [p, g] = badgeProgress(b, mine);
+  const who = SLOTS.map(s => `<span class="${app.allBadges['s' + s.slot]?.[id] ? 'has' : ''}">${esc(nameOf(s.slot))}</span>`).join('');
+  const d = $('badgeDetail'); d.hidden = false;
+  d.innerHTML = `${medal(b, has)}<h3>${b.secret && !has ? 'Secret badge' : esc(b.name)}</h3><p>${esc(b.hint)}</p>${g > 1 ? `<div class="prog"><i style="width:${p / g * 100}%"></i></div>` : ''}<div class="who">${who}</div><button class="btn secondary">Close</button>`;
+  d.querySelector('button').onclick = () => d.hidden = true; }
+$('badgeBack').onclick = () => { $('badgeDetail').hidden = true; show('home'); };
+$('badgeRow').onclick = () => { drawBadges(); show('badgeScreen'); };
+
 function drawHome() {
   $('drivers').innerHTML = SLOTS.map(s => `<button class="tile" data-slot="${s.slot}" aria-pressed="${s.slot === app.driver}"><span class="face" style="background:${FACE[s.slot]}">${esc(nameOf(s.slot)).charAt(0)}</span>${esc(nameOf(s.slot))}</button>`).join('');
-  document.querySelectorAll('#drivers .tile').forEach(b => b.onclick = async () => { app.driver = +b.dataset.slot; localStorage.setItem('sxs-driver', app.driver); app.progress = await S.getProgress(app.driver).catch(() => ({})); app.badges = app.allBadges['s' + app.driver] || {}; G.seat(app.driver); drawHome(); });
+  document.querySelectorAll('#drivers .tile').forEach(b => b.onclick = async () => { app.driver = +b.dataset.slot; localStorage.setItem('sxs-driver', app.driver); app.progress = await S.getProgress(app.driver).catch(() => ({})); app.badges = app.allBadges['s' + app.driver] || {}; app.beaten = await S.getBeaten(app.driver).catch(() => []); G.seat(app.driver); drawHome(); });
   const open = unlockedCount(app.progress);
   if (TRAILS.findIndex(t => t.id === app.trail) >= open) app.trail = TRAILS[open - 1].id;
   const t = TRAILS.find(t => t.id === app.trail);
@@ -134,9 +166,19 @@ function drawHome() {
   const rest = TRAILS.length - open - 1; if (rest > 0) rows.push(`<div class="more">${rest} more finish lines to unlock</div>`);
   $('trails').innerHTML = rows.join('');
   document.querySelectorAll('#trails .trail:not(.locked)').forEach(b => b.onclick = () => { app.trail = b.dataset.id; localStorage.setItem('sxs-trail', app.trail); drawHome(); });
-  // badges honeycomb
+  // badges: earned first, then the ones still to hunt
   const got = BADGES.filter(b => app.badges[b.id]).length; $('badgeCount').textContent = `${got} of ${BADGES.length}`;
-  $('badges').innerHTML = BADGES.map(b => { const has = !!app.badges[b.id]; return `<div class="badge ${has ? 'got' : ''}" style="--c:${b.color}" title="${has ? esc(b.name) : esc(b.hint)}"><div class="hex">${has ? svg(b.icon) : '<span class="q">?</span>'}</div><small>${has ? esc(b.name) : 'Hidden'}</small></div>`; }).join('');
+  const order = [...BADGES].sort((a, b) => (app.badges[b.id] ? 1 : 0) - (app.badges[a.id] ? 1 : 0));
+  $('badgeRow').innerHTML = order.slice(0, 6).map(b => medal(b, !!app.badges[b.id])).join('') + '<span class="all">All badges ›</span>';
+  // ghost picker: the family record, anyone's best on this trail, or no ghost
+  const opts = [{ k: 'record', l: 'Record', sub: rec ? fmt(rec.t) : '' }, ...SLOTS.filter(sl => app.bests[`${t.id}_s${sl.slot}`]).map(sl => ({ k: 's' + sl.slot, l: nameOf(sl.slot), sub: fmt(app.bests[`${t.id}_s${sl.slot}`].t) })), { k: 'none', l: 'No ghost', sub: '' }];
+  if (!opts.find(o => o.k === app.ghostPick)) app.ghostPick = 'record';
+  $('ghostPick').innerHTML = opts.map(o => `<button class="chipbtn" data-k="${o.k}" aria-pressed="${o.k === app.ghostPick}">${esc(o.l)}${o.sub ? `<small>${o.sub}</small>` : ''}</button>`).join('');
+  document.querySelectorAll('#ghostPick .chipbtn').forEach(b => b.onclick = () => { app.ghostPick = b.dataset.k; localStorage.setItem('sxs-ghost', app.ghostPick); drawHome(); });
+  // someone beat your time
+  const seen = +localStorage.getItem('sxs-seen-s' + app.driver) || 0; const nb = (app.beaten || []).filter(x => x.at > seen).at(-1); const bb = $('beaten');
+  if (nb) { const tr = TRAILS.find(x => x.id === nb.trail); bb.hidden = false; bb.innerHTML = `<span><b>${esc(nameOf(nb.by))} beat your time</b>${tr ? tr.name : ''} by ${(nb.theirs - nb.t).toFixed(2)} s</span><span class="go">Race the ghost ›</span>`;
+    bb.onclick = () => { localStorage.setItem('sxs-seen-s' + app.driver, Date.now()); app.trail = nb.trail; app.ghostPick = 's' + nb.by; drawHome(); document.getElementById('home').scrollTo(0, 0); }; } else bb.hidden = true;
   // family board for this trail
   const rowsB = SLOTS.map(s => ({ s: s.slot, t: app.bests[`${t.id}_s${s.slot}`]?.t })).sort((a, b) => (a.t ?? 1e9) - (b.t ?? 1e9));
   $('board').innerHTML = rowsB.map((r, i) => `<div><span>${i === 0 && r.t ? '<span class="crown">★</span> ' : ''}${esc(nameOf(r.s))}</span><b>${fmt(r.t)}</b></div>`).join('');
@@ -204,10 +246,13 @@ async function startRun(trail) {
   // ghost: the family record on this trail
   let ghostRun = null, record = null;
   try { record = await S.getRecord(trail.id); } catch {}
-  if ($('ghostOpt').checked) { try { const g = await S.getGhost(trail.id); if (g?.d) ghostRun = { t: g.t, slot: g.slot, s: S.unpackGhost(g.d) }; } catch {} }
+  if (app.ghostPick !== 'none') { try { const key = app.ghostPick === 'record' ? trail.id : `${trail.id}_${app.ghostPick}`; const g = await S.getGhost(key); if (g?.d) ghostRun = { t: g.t, slot: g.slot, s: S.unpackGhost(g.d) }; } catch {} }
+  // checkpoint times for split comparisons
+  const CP = [.25, .5, .75].map(f => f * w.finish.s); let gcp = [];
+  if (ghostRun) { let ms = -1e9, k = 0; ghostRun.s.forEach((p, i) => { ms = Math.max(ms, w.info(p[0], p[1]).s); while (k < CP.length && ms >= CP[k]) { gcp[k] = i * .1; k++; } }); }
   if (ghostRun) sc.add(ghost);
   run = { trail, wx, w, t: 0, x: 0, z: 2, yaw: 0, v: 0, steer: 0, slip: 0, dmg: 0, bar: 100, fuel: 100, water: 100, state: 'count', countT: 3.6, rec: [], recT: 0, ghostRun, record, devils,
-    hitCool: 0, barkCool: 0, flat: 0, inCreek: false, creekClean: true, creekV: 0, shortMin: 1, shortMax: 0, shortDone: false, stopT: 0, secretsDone: {}, mustangT: -1, warned: {}, shake: 0, bob: 0, bobV: 0, s: 0, dist: 0, lost: false, jal: false, camPos: null };
+    cps: CP, gcp, cpI: 0, slow: 0, hitCool: 0, barkCool: 0, flat: 0, inCreek: false, creekClean: true, creekV: 0, shortMin: 1, shortMax: 0, shortDone: false, stopT: 0, secretsDone: {}, mustangT: -1, warned: {}, shake: 0, bob: 0, bobV: 0, s: 0, dist: 0, lost: false, jal: false, camPos: null };
   $('hud').hidden = false; show(null); $('pBar').style.width = '0%'; $('pGhost').style.display = ghostRun ? 'block' : 'none';
   $('tGhost').textContent = ghostRun ? `Ghost: ${nameOf(ghostRun.slot)} ${fmt(ghostRun.t)}` : (record ? `Record ${fmt(record.t)}` : 'No record yet');
   const tc = $('titleCard'); $('tcName').textContent = trail.name; $('tcSky').textContent = WEATHER[wx].label; tc.hidden = false; tc.style.animation = 'none'; tc.offsetHeight; tc.style.animation = '';
@@ -253,7 +298,8 @@ function makeDevil(sc, w, sAt) {
 // ---------- main loop ----------
 const fwd = new THREE.Vector3(), tmpV = new THREE.Vector3();
 function loop(now) {
-  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  let dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (run && run.slow > 0) { run.slow -= dt; dt *= .35; }
   if (run && !run.paused) step(dt);
   if (run) render(dt);
   if (run) raf = requestAnimationFrame(loop);
@@ -313,8 +359,8 @@ function step(dt) {
   if (!inf.inCreek && R.inCreek) { R.inCreek = false; if (go && R.creekClean && R.creekV > 5 && R.bar >= 35) award('creek'); }
   if (inf.inCreek && Math.abs(R.v) > 2) splash(R);
   // --- the hidden shortcut ---
-  if (inf.onShort && w.short) { R.shortMin = Math.min(R.shortMin, inf.shortU); R.shortMax = Math.max(R.shortMax, inf.shortU); if (R.v > 12) R.bar -= .6 * dt;
-    if (!R.shortDone && R.shortMin < .25 && R.shortMax > .75) { R.shortDone = true; toast(w.short.name || 'Shortcut', 'You found a hidden shortcut'); foundShortcut(R.trail, w.short); } }
+  if (inf.onShort && w.short) { R.shortSeen = R.shortSeen || new Set(); R.shortSeen.add(Math.floor(inf.shortU * 10)); if (R.v > 12) R.bar -= .6 * dt;
+    if (!R.shortDone && [2, 3, 4, 5, 6, 7].every(k => R.shortSeen.has(k))) { R.shortDone = true; toast(w.short.name || 'Shortcut', 'You found a hidden shortcut'); foundShortcut(R.trail, w.short); } }
   // --- secrets ---
   for (const sc of w.secrets) { if (R.secretsDone[sc.id]) continue; const d = Math.hypot(R.x - sc.x, R.z - sc.z);
     if (sc.need === 'stop') { if (d < sc.r && Math.abs(R.v) < .8) { R.stopT += dt; if (R.stopT > 1.2) { R.stopT = 0;
@@ -355,13 +401,17 @@ function step(dt) {
   // progress and finish
   R.s = Math.max(R.s, inf.s); const L = w.finish.s;
   $('pBar').style.width = Math.min(100, Math.max(0, R.s / L * 100)) + '%';
+  while (go && R.cpI < R.cps.length && R.s >= R.cps[R.cpI]) { const k = R.cpI++; const el = $('split'); const g = R.gcp[k];
+    if (g != null) { const d = R.t - g; el.className = 'split ' + (d <= 0 ? 'ahead' : 'behind'); $('splitLbl').textContent = `Split ${k + 1} vs ${nameOf(R.ghostRun.slot)}`; $('splitVal').textContent = (d <= 0 ? '−' : '+') + Math.abs(d).toFixed(2); }
+    else { el.className = 'split'; $('splitLbl').textContent = `Split ${k + 1}`; $('splitVal').textContent = fmt(R.t); }
+    el.hidden = false; clearTimeout(step.sh); step.sh = setTimeout(() => el.hidden = true, 2600); }
   if (go && inf.s >= L && inf.d < ROAD_W * 2) { R.state = 'done'; endRun(true); }
   // ghost playback
   if (R.ghostRun && go) { const gs = R.ghostRun.s; const f = R.t * 10; const i = Math.min(gs.length - 1, Math.floor(f)), j = Math.min(gs.length - 1, i + 1), u = f - Math.floor(f);
     const gx = gs[i][0] + (gs[j][0] - gs[i][0]) * u, gz = gs[i][1] + (gs[j][1] - gs[i][1]) * u; let dy = gs[j][2] - gs[i][2]; if (dy > Math.PI) dy -= 6.283; if (dy < -Math.PI) dy += 6.283;
     ghost.position.set(gx, w.ground(gx, gz), gz); ghost.rotation.set(0, -(gs[i][2] + dy * u), 0);
     const gsI = w.info(gx, gz).s; $('pGhost').style.left = Math.min(100, Math.max(0, gsI / L * 100)) + '%';
-    const gap = gsI - R.s; $('tGhost').textContent = `Ghost ${nameOf(R.ghostRun.slot)} ${gap > 0 ? '+' + gap.toFixed(0) + ' m ahead' : Math.abs(gap).toFixed(0) + ' m behind'}`; }
+    const gap = gsI - R.s; $('tGhost').textContent = `${nameOf(R.ghostRun.slot)} ${gap > 0 ? gap.toFixed(0) + ' m ahead' : Math.abs(gap).toFixed(0) + ' m back'}`; }
   // Barrett falling (family friendly: he hops out and sits by the trail, fine)
   const fb = G.barrett.userData.fall; if (fb) { fb.t += dt; const b = G.barrett; fb.vy -= 12 * dt; b.position.x += fb.vx * dt; b.position.z += fb.vz * dt; b.position.y += fb.vy * dt;
     const gy = w.ground(b.position.x, b.position.z) - .15; if (b.position.y < gy) { b.position.y = gy; fb.vy = 0; fb.vx *= .5; fb.vz *= .5; } b.rotation.y += dt * 2 * Math.max(0, 1 - fb.t); }
@@ -430,7 +480,7 @@ async function endRun(finished) {
   const t = R.trail; const slot = app.driver; const idx = TRAILS.findIndex(x => x.id === t.id);
   $('fAgain').onclick = () => { A.unlock(); startRun(t); };
   $('fHome').onclick = () => home();
-  $('fUnlock').hidden = true;
+  $('fUnlock').hidden = true; $('fGhost').hidden = true; $('split').hidden = true;
   if (!finished) {
     $('fKind').textContent = 'RUN OVER'; $('fName').textContent = 'Barrett hopped out!'; $('fTime').textContent = fmt(R.t);
     $('fNote').textContent = "He's fine and sitting by the trail. Ease off over the rough stuff and he'll ride all the way.";
@@ -442,7 +492,9 @@ async function endRun(finished) {
   const myBest = app.bests[`${t.id}_s${slot}`]?.t;
   const rec = R.record;
   try {
-    if (!myBest || time < myBest) { await S.setBest(t.id, slot, time); app.bests[`${t.id}_s${slot}`] = { t: time }; note = myBest ? `New personal best by ${(myBest - time).toFixed(2)} s.` : 'First finish on this trail.'; }
+    if (!myBest || time < myBest) { await S.setBest(t.id, slot, time); app.bests[`${t.id}_s${slot}`] = { t: time }; note = myBest ? `New personal best by ${(myBest - time).toFixed(2)} s.` : 'First finish on this trail.';
+      if (R.rec.length) await S.setGhost(`${t.id}_s${slot}`, slot, time, S.packGhost(R.rec));
+      for (const sl of SLOTS) { if (sl.slot === slot) continue; const theirs = app.bests[`${t.id}_s${sl.slot}`]?.t; if (theirs && time < theirs && (!myBest || myBest >= theirs)) await S.pushBeaten(sl.slot, { by: slot, trail: t.id, t: time, theirs, at: Date.now() }); } }
     else note = `Your best is ${fmt(myBest)}.`;
     if (!rec || time < rec.t) { await S.setRecord(t.id, slot, time); if (R.rec.length) await S.setGhost(t.id, slot, time, S.packGhost(R.rec)); note = `New family record! ${note}`; }
     else note += ` Family record: ${nameOf(rec.slot)} ${fmt(rec.t)}.`;
@@ -450,6 +502,7 @@ async function endRun(finished) {
       if (next) { $('fUnlock').hidden = false; $('fUnlock').textContent = `Unlocked: ${next.name}`; app.trail = next.id; localStorage.setItem('sxs-trail', next.id); } }
   } catch (e) { console.warn(e); note += ' (Saved on this phone; the family board will catch up.)'; }
   $('fNote').textContent = note.trim();
+  const fg = $('fGhost'); if (R.ghostRun) { const d = time - R.ghostRun.t; fg.hidden = false; fg.className = 'fghost ' + (d < 0 ? 'ahead' : 'behind'); fg.textContent = d < 0 ? `You beat ${nameOf(R.ghostRun.slot)}'s ghost by ${(-d).toFixed(2)} s` : `${nameOf(R.ghostRun.slot)}'s ghost was ${d.toFixed(2)} s faster`; } else fg.hidden = true;
   setTimeout(() => show('card'), 600);
 }
 
