@@ -1,7 +1,7 @@
 // Real places along the trails, built from Michael's photos:
 // Cedarville's Main Street with The Country Hearth, and the Gerlach welcome sign at the start.
 import * as THREE from 'three';
-import { M, canvasTex, ROAD_W } from './world.js?v=20261220-2011';
+import { M, canvasTex, ROAD_W } from './world.js?v=20261220-2014';
 
 const box = (w, h, d, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.castShadow = m.receiveShadow = true; return m; };
 const plane = (w, h, mat) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
@@ -307,4 +307,47 @@ export function buildMarker() {
     g2.fillStyle = '#8a8e94'; g2.beginPath(); g2.moveTo(36, 78); g2.lineTo(54, 52); g2.lineTo(64, 64); g2.lineTo(76, 46); g2.lineTo(94, 78); g2.closePath(); g2.fill(); text(g2, 'NEVADA', 64, 100, 13, '#55595e', '800', 'Arial'); });
   const seal = new THREE.Mesh(new THREE.CircleGeometry(.3, 28), M({ map: sealT, transparent: true, metalness: .3, roughness: .45 })); seal.position.set(.25, 1.55, .06); g.add(seal);
   g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g;
+}
+
+// ---------- Doobie Lane, Granite Mountain's hidden shortcut (from Michael's photos) ----------
+// Painted rock signs, the Gerlach Weather Station (a rock hanging from a dead branch), a stacked-stone cairn,
+// a brush-roofed rock shrine and a stick sculpture along the two-track.
+function slab(w, h, lines, size = 34) { const t = canvasTex(256, Math.round(256 * h / w), g2 => { const H = Math.round(256 * h / w); g2.fillStyle = '#3e3a37'; g2.beginPath(); g2.moveTo(10, H); g2.lineTo(4, 30); g2.quadraticCurveTo(20, 4, 128, 6); g2.quadraticCurveTo(240, 4, 252, 40); g2.lineTo(246, H); g2.closePath(); g2.fill();
+    for (let k = 0; k < 300; k++) { g2.fillStyle = `rgba(255,255,255,${Math.random() * .05})`; g2.fillRect(Math.random() * 256, Math.random() * H, 3, 3); }
+    lines.forEach((l, i) => text(g2, l, 128, (H / (lines.length + 1)) * (i + 1) + 4, size, '#f4f1ea', '700', 'Comic Sans MS,Marker Felt,Georgia,serif', 'center', 236)); });
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, .22), [M({ color: '#3e3a37' }), M({ color: '#3e3a37' }), M({ color: '#3e3a37' }), M({ color: '#3e3a37' }), M({ map: t, transparent: true, alphaTest: .5, roughness: .9 }), M({ color: '#3e3a37' })]);
+  m.position.y = h / 2 - .08; m.rotation.x = -.12; m.castShadow = true; return m; }
+function rock(r, col = '#8a8079') { const g = new THREE.IcosahedronGeometry(r, 0); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) * .6); g.computeVertexNormals(); const m = new THREE.Mesh(g, M({ color: col, roughness: 1, flatShading: true })); m.castShadow = true; return m; }
+function deadBranch(h) { const g = new THREE.Group(); const m = M({ color: '#a59a8a', roughness: 1 });
+  const t = new THREE.Mesh(new THREE.CylinderGeometry(.08, .16, h, 7), m); t.position.y = h / 2; t.rotation.z = .08; g.add(t);
+  for (const [y, a, l] of [[h * .55, 1, .9], [h * .8, -.9, 1.1], [h * .95, .6, .8]]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(.04, .07, l, 6), m); b.position.set(Math.sin(a) * l * .4, y + .3, 0); b.rotation.z = -a; g.add(b); } return g; }
+export function buildDoobieLane(scene, ground, short) {
+  const g = new THREE.Group(); scene.add(g); const n = short.SX.length - 1;
+  const at = (u, side, off) => { const k = Math.max(1, Math.min(n - 1, Math.round(u * n))); const hd = Math.atan2(short.SX[k + 1] - short.SX[k - 1], -(short.SZ[k + 1] - short.SZ[k - 1]));
+    const x = short.SX[k] + Math.cos(hd) * side * off, z = short.SZ[k] + Math.sin(hd) * side * off; return { x, z, y: ground(x, z), face: -hd + (side > 0 ? -Math.PI / 2 : Math.PI / 2) }; };
+  const put = (o, p, extra = 0) => { o.position.set(p.x, p.y, p.z); o.rotation.y = p.face + extra; g.add(o); return o; };
+  // the name rock at the turn-off
+  put(slab(1.5, .7, ['Doobie Lane'], 44), at(.05, 1, 3.2), .5);
+  // the weather station: a rock on a string from a dead branch, with its instructions
+  const ws = new THREE.Group(); put(ws, at(.27, -1, 4.5));
+  const br = deadBranch(3.4); ws.add(br);
+  const hang = new THREE.Group(); hang.position.set(.55, 3.55, 0); ws.add(hang); const str = new THREE.Mesh(new THREE.CylinderGeometry(.01, .01, .9, 4), M({ color: '#ddd' })); str.position.y = -.45; hang.add(str); const hr = rock(.18, '#7d736b'); hr.position.y = -.95; hang.add(hr);
+  const sl = slab(1.4, .95, ['IF ROCK ABOVE IS', 'MOVING  WINDS BLOWING', "WET  IT'S RAINING", 'WHITE  SNOWING'], 24); sl.position.set(0, 0, .5); ws.add(sl);
+  put(slab(1, .8, ['GERLACH', 'WEATHER', 'STATION'], 36), at(.22, -1, 3), -.3);
+  // stacked-stone cairn with plates and a hat
+  const cairn = new THREE.Group(); put(cairn, at(.5, 1, 5));
+  for (let i = 0; i < 16; i++) { const s = rock(.55 - i * .018, i % 3 ? '#7a6150' : '#8a7262'); s.position.set((Math.random() - .5) * .1, .18 + i * .15, (Math.random() - .5) * .1); s.rotation.y = Math.random() * 6; cairn.add(s); }
+  for (const [y, r] of [[1.2, .32], [1.75, .2]]) { const pl = new THREE.Mesh(new THREE.CylinderGeometry(r, r, .03, 20), M({ color: '#d9d2c4', roughness: .6 })); pl.rotation.x = Math.PI / 2; pl.position.set(0, y, .5); cairn.add(pl); }
+  const hat = new THREE.Mesh(new THREE.CylinderGeometry(.22, .3, .14, 14), M({ color: '#e8dcc0', roughness: 1 })); hat.position.y = 2.65; cairn.add(hat); const brim = new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, .03, 18), hat.material); brim.position.y = 2.58; cairn.add(brim);
+  // brush-roofed rock shrine with a garland
+  const sh = new THREE.Group(); put(sh, at(.7, -1, 6.5));
+  const postM = M({ color: '#8f8270', roughness: 1 }); for (const [x, z] of [[-1.4, -1], [1.4, -1], [-1.4, 1], [1.4, 1]]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.07, .08, 2.4, 6), postM); p.position.set(x, 1.2, z); sh.add(p); }
+  const thatch = new THREE.Mesh(new THREE.ConeGeometry(2.4, .9, 10), M({ color: '#b5a688', roughness: 1, flatShading: true })); thatch.position.y = 2.75; thatch.scale.z = .8; sh.add(thatch);
+  for (let i = 0; i < 14; i++) { const s = rock(.35, '#6f6158'); s.position.set(.6 + (i % 5) * .32, .2 + Math.floor(i / 5) * .3, .9 + (Math.random() - .5) * .3); sh.add(s); }
+  const gar = new THREE.Mesh(new THREE.TorusGeometry(.9, .045, 6, 18, Math.PI), M({ color: '#e8607a', roughness: .8 })); gar.position.set(-.2, 1.6, 1.05); sh.add(gar);
+  // stick sculpture: pale poles leaned together
+  const st = new THREE.Group(); put(st, at(.86, 1, 6)); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; const s = new THREE.Mesh(new THREE.CylinderGeometry(.035, .05, 3.4, 5), M({ color: '#cdbfa6', roughness: 1 })); s.position.set(Math.cos(a) * .55, 1.55, Math.sin(a) * .55); s.rotation.set(Math.sin(a) * .35, 0, -Math.cos(a) * .35); st.add(s); }
+  // small white rocks lining the lane here and there
+  for (let k = 0; k < 40; k++) { const p = at(.08 + Math.random() * .86, Math.random() < .5 ? -1 : 1, 2.3 + Math.random() * .6); const r = rock(.12 + Math.random() * .1, '#e4ded2'); r.position.set(p.x, p.y + .03, p.z); g.add(r); }
+  return { update(t, wind) { hang.rotation.z = Math.sin(t * 1.7) * (.05 + wind * .5); hang.rotation.x = Math.sin(t * 1.1 + 1) * wind * .2; } };
 }

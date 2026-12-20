@@ -1,8 +1,8 @@
 // The trail world: terrain, the dirt road, Gerlach at the start, the finish line,
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
-import { buildAspens, buildGraniteCliffs } from './nature.js?v=20261220-2011';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker } from './towns.js?v=20261220-2011';
+import { buildAspens, buildGraniteCliffs } from './nature.js?v=20261220-2014';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane } from './towns.js?v=20261220-2014';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -160,10 +160,7 @@ export function buildWorld(scene, trail, rnd) {
       if (k) { const a = (k - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
     const m = new THREE.Mesh(geo, M({ map: roadTex, color: '#d8cbb4', roughness: 1, transparent: true, opacity: .8, polygonOffset: true, polygonOffsetFactor: -2 })); m.receiveShadow = true; scene.add(m);
-    if (short.name) { const k = 5; const sx = short.SX[k] + 2.6, sz = short.SZ[k]; const sg = new THREE.Group(); sg.position.set(sx, ground(sx, sz), sz); scene.add(sg);
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(.06, .07, 1.6, 8), M({ color: '#5a4634', roughness: 1 })); post.position.y = .8; sg.add(post);
-      const st = canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#7a5a3c'; g.fillRect(0, 0, w, h); g.strokeStyle = '#3c2a1c'; g.lineWidth = 4; g.strokeRect(3, 3, w - 6, h - 6); g.fillStyle = '#f2e6cf'; g.font = '700 34px Georgia,serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(short.name.toUpperCase(), w / 2, h / 2 + 2); });
-      const board = new THREE.Mesh(new THREE.PlaneGeometry(1.2, .3), M({ map: st, side: THREE.DoubleSide, roughness: .9 })); board.position.y = 1.45; board.rotation.y = .8; sg.add(board); } }
+    if (short.name === 'Doobie Lane') short.decor = buildDoobieLane(scene, ground, short); }
 
   prof('before 3');
   // creek water, willows and cottonwoods

@@ -1,5 +1,5 @@
 // Game settings. The title is a placeholder until the family picks one.
-export const VERSION = '20261220-2011';
+export const VERSION = '20261220-2014';
 export const TITLE = 'Working Title';
 export const SUBTITLE = 'High desert runs out of Gerlach';
 
@@ -22,7 +22,7 @@ export const firebaseConfig = {
 export const TRAILS = [
   // Michael's order, easiest to hardest (Dec 20).
   { id: 'empire',    name: 'Empire',            len: 1500, seed: 37, side: -1, hills: .5, shortcut: true },
-  { id: 'granite',   name: 'Granite Mountain',  len: 1650, seed: 11, side: -1, hills: .6, creeks: [.32, .68], shortcut: 'Dooby Lane', secrets: ['fishin', 'campfire'] },
+  { id: 'granite',   name: 'Granite Mountain',  len: 1650, seed: 11, side: -1, hills: .6, creeks: [.32, .68], shortcut: 'Doobie Lane', secrets: ['fishin', 'campfire'] },
   { id: 'red',       name: 'Red Mountain',      len: 1800, seed: 23, side: 1,  hills: .8, creeks: [.5], secrets: ['mustang'] },
   { id: 'squaw',     name: 'Squaw Reservoir',   len: 2050, seed: 53, side: -1, hills: .7, creeks: [.45], shortcut: true },
   { id: 'stockade',  name: 'Stockade',          len: 2300, seed: 83, side: 1,  hills: .8 },
@@ -59,7 +59,7 @@ export const BADGES = [
   { id: 'fishin',   name: "Gone Fishin'",      field: '#24476e', icon: 'fish',  hint: 'Where the creek bends near Granite Mountain, somebody left a pole. Sit a spell.' },
   { id: 'mustang',  name: 'Mustang Run',       field: '#7a2e1a', icon: 'horse', hint: "Red Mountain's wild ones don't trust a hurry. Roll up easy." },
   { id: 'campfire', name: 'Campfire Stories',  field: '#7a2e1a', icon: 'fire',  hint: 'Near the end of the Granite Mountain trail, the coals wake up when the sun goes down.' },
-  { id: 'dooby',    name: 'Dooby Lane',        field: '#2f5a33', icon: 'road',  hint: 'Granite Mountain has a back way, if you know where the sage hides it.', secret: true },
+  { id: 'dooby',    name: 'Doobie Lane',       field: '#2f5a33', icon: 'road',  hint: 'Granite Mountain has a back way, if you know where the sage hides it.', secret: true },
   { id: 'scout',    name: 'Shortcut Hunter',   field: '#2f5a33', icon: 'map',   hint: 'Some trails hide a faster way. Find three of them.', goal: 3 },
   { id: 'jalisco',  name: "Jalisco's Is Open", field: '#4a3566', icon: 'horn',  hint: 'An old friend on Gerlach Main Street just needs a little noise.' },
   { id: 'creek',    name: 'Creek Crosser',     field: '#24476e', icon: 'wave',  hint: 'Hit a creek with some speed and keep Barrett happy.' },
