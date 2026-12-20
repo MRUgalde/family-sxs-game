@@ -31,12 +31,22 @@ const ghost = G.car.clone(true);
   ghost.traverse(o => { if (o.isMesh) { o.material = gm; o.castShadow = false; } if (o.isLight) o.visible = false; }); }
 
 // sky dome (same look as the concept render)
-const skyU = { zen: { value: C('#2f6fc0') }, hor: { value: C('#bcd0de') }, gnd: { value: C('#8a7a62') }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: C('#fff3d6') }, glow: { value: 1 } };
+const skyU = { zen: { value: C('#2f6fc0') }, hor: { value: C('#bcd0de') }, gnd: { value: C('#8a7a62') }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: C('#fff3d6') }, glow: { value: 1 },
+  mid: { value: C('#ffffff') }, midAmt: { value: 0 }, cloud: { value: 0 }, cloudCol: { value: C('#ffffff') }, cloudLit: { value: C('#ffffff') } };
 const skyMat = new THREE.ShaderMaterial({ uniforms: skyU, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
   vertexShader: `varying vec3 vD;void main(){vD=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader: `uniform vec3 zen,hor,gnd,sunDir,sunCol;uniform float glow;varying vec3 vD;
- void main(){vec3 d=normalize(vD);float h=d.y;vec3 c=h>0.?mix(hor,zen,pow(h,.55)):mix(hor,gnd,min(1.,-h*6.));
- float s=max(dot(d,normalize(sunDir)),0.);c+=sunCol*(pow(s,1400.)*30.*glow+pow(s,12.)*.35*glow+pow(s,3.)*.08*glow);
+  fragmentShader: `uniform vec3 zen,hor,gnd,sunDir,sunCol,mid,cloudCol,cloudLit;uniform float glow,midAmt,cloud;varying vec3 vD;
+ float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
+ float fbm(vec2 p){float a=.5,v=0.;for(int k=0;k<5;k++){v+=a*vn(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}
+ void main(){vec3 d=normalize(vD);float h=d.y;vec3 sd=normalize(sunDir);vec3 c=h>0.?mix(hor,zen,pow(h,midAmt>0.?.36:.55)):mix(hor,gnd,min(1.,-h*6.));
+ float s=max(dot(d,sd),0.);
+ if(h>0.){c=mix(c,mid,midAmt*exp(-pow((h-.14)/.11,2.))*(.55+.45*pow(s,2.)));}
+ c+=sunCol*(pow(s,1400.)*30.*glow+pow(s,12.)*.35*glow+pow(s,3.)*.08*glow);
+ if(cloud>0.&&h>.005){vec2 uv=d.xz/(h+.06)*.9;float n=fbm(uv*vec2(.55,2.2)+vec2(3.,1.));
+  float den=smoothstep(.44,.64,n)*cloud*smoothstep(.005,.06,h)*(1.-smoothstep(.35,.7,h));
+  float lit=clamp(pow(s,2.5)*1.6+.25*(1.-smoothstep(0.,.25,h)),0.,1.);
+  vec3 cc=mix(cloudCol,cloudLit,lit);c=mix(c,cc,min(1.,den*1.25));}
  gl_FragColor=vec4(pow(max(c,0.),vec3(1./2.2)),1.);}` });
 const sky = new THREE.Mesh(new THREE.SphereGeometry(12000, 32, 16), skyMat);
 const stars = (() => { const g = new THREE.BufferGeometry(), p = []; for (let i = 0; i < 1500; i++) { const th = Math.random() * 6.283, ph = Math.acos(1 - Math.random() * .95); p.push(Math.sin(ph) * Math.cos(th) * 11000, Math.cos(ph) * 11000, Math.sin(ph) * Math.sin(th) * 11000); }
@@ -230,15 +240,16 @@ let sun, hemi, dust, puffs, puffAge, puffI = 0;
 function lightScene(sc, wx) {
   const w = WEATHER[wx];
   skyU.zen.value.set(w.zen); skyU.hor.value.set(w.hor); skyU.gnd.value.set(w.gnd); skyU.sunDir.value.set(...w.sun).normalize(); skyU.sunCol.value.set(w.sunCol); skyU.glow.value = w.glow;
-  sc.add(sky); sky.material = skyMat; stars.visible = !!w.night; sc.add(stars);
+  skyU.mid.value.set(w.mid || w.hor); skyU.midAmt.value = w.midAmt || 0; skyU.cloud.value = w.cloud || 0; skyU.cloudCol.value.set(w.cloudCol || '#fff'); skyU.cloudLit.value.set(w.cloudLit || '#fff');
+  sc.add(sky); sky.material = skyMat; stars.visible = !!(w.night || w.stars); stars.material.transparent = true; stars.material.opacity = w.night ? 1 : (w.stars || 0); sc.add(stars);
   sc.fog = new THREE.Fog(w.fog, w.fogN, w.fogF);
-  hemi = new THREE.HemisphereLight(w.night ? 0x334466 : 0xcfe2ff, w.night ? 0x111111 : 0x8a7458, w.hemi * (w.night ? 1.2 : 1)); sc.add(hemi);
+  hemi = new THREE.HemisphereLight(w.hemiSky || (w.night ? 0x334466 : 0xcfe2ff), w.hemiGnd || (w.night ? 0x111111 : 0x8a7458), w.hemi * (w.night ? 1.2 : 1)); sc.add(hemi);
   sun = new THREE.DirectionalLight(w.sunCol, w.sunI); sun.castShadow = !w.night; sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 220 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; sc.add(sun, sun.target);
-  sun.userData.dir = new THREE.Vector3(...w.sun).normalize();
-  const night = w.night;
-  G.spots.forEach((s, i) => { s.intensity = night ? [60, 60, 150, 12][i] : 0; s.castShadow = false; });
-  G.barMat.emissiveIntensity = night ? 3 : 0; G.ledMat.emissiveIntensity = night ? 3 : 0; G.headMat.emissiveIntensity = night ? 3 : .05; G.tailGlow.intensity = night ? 2 : 0;
+  sun.userData.dir = new THREE.Vector3(w.sun[0], Math.max(w.sun[1], .07), w.sun[2]).normalize();   // a sun just under the horizon still lights from just above it
+  const night = w.night, lamps = night ? 1 : (w.lamps || 0);
+  G.spots.forEach((s, i) => { s.intensity = lamps ? [60, 60, night ? 150 : 0, 12][i] * lamps : 0; s.castShadow = false; });
+  G.barMat.emissiveIntensity = night ? 3 : 0; G.ledMat.emissiveIntensity = 3 * lamps; G.headMat.emissiveIntensity = lamps ? 3 * lamps : .05; G.tailGlow.intensity = 2 * lamps;
   // dust in the air
   const N = 1800, g = new THREE.BufferGeometry(), p = new Float32Array(N * 3); for (let i = 0; i < N; i++) { p[i * 3] = (Math.random() - .5) * 90; p[i * 3 + 1] = Math.random() * 16; p[i * 3 + 2] = (Math.random() - .5) * 90; }
   g.setAttribute('position', new THREE.BufferAttribute(p, 3));
@@ -423,11 +434,11 @@ function step(dt) {
   // --- secrets ---
   for (const sc of w.secrets) { if (R.secretsDone[sc.id]) continue; const d = Math.hypot(R.x - sc.x, R.z - sc.z);
     if (sc.need === 'stop') { if (d < sc.r && Math.abs(R.v) < .8) { R.stopT += dt; if (R.stopT > 1.2) { R.stopT = 0;
-          if (sc.dark && !(wx.night || R.wx === 'sunset')) { if (!R.warned[sc.id]) { R.warned[sc.id] = 1; toast('The campfire is cold', 'Come back around sunset or after dark'); } }
+          if (sc.dark && !(wx.night || wx.golden)) { if (!R.warned[sc.id]) { R.warned[sc.id] = 1; toast('The campfire is cold', 'Come back around sunset or after dark'); } }
           else { R.secretsDone[sc.id] = 1; if (sc.id === 'fishin' && w.trout) w.trout.t = 0; award(sc.id); } } } }
     if (sc.need === 'slow' && d < sc.r + 8) { if (Math.abs(R.v) < 6.5 && d < sc.r) { R.secretsDone[sc.id] = 1; R.mustangT = 0; for (const h of sc.herd) { h.state = 'gallop'; h.t = 0; } toast('The mustangs run with you', 'Keep it easy'); setTimeout(() => award('mustang'), 3500); }
       else if (Math.abs(R.v) > 9 && !R.warned[sc.id]) { R.warned[sc.id] = 1; R.secretsDone[sc.id] = 1; for (const h of sc.herd) { h.state = 'flee'; h.t = 0; h.fleeDir = Math.atan2(h.g.position.x - R.x, -(h.g.position.z - R.z)); } toast('Too fast, the horses spooked', 'Come back slow next time'); } } }
-  if (w.fire) { const on = wx.night || R.wx === 'sunset'; w.fire.light.intensity = on ? 9 + Math.sin(R.t * 13) * 2 + Math.sin(R.t * 7.3) * 1.5 : 0; w.fire.flame.visible = w.fire.inner.visible = on;
+  if (w.fire) { const on = wx.night || wx.golden; w.fire.light.intensity = on ? 9 + Math.sin(R.t * 13) * 2 + Math.sin(R.t * 7.3) * 1.5 : 0; w.fire.flame.visible = w.fire.inner.visible = on;
     w.fire.flame.scale.set(1 + Math.sin(R.t * 11) * .08, 2.1 + Math.sin(R.t * 9) * .25, 1 + Math.cos(R.t * 10) * .08); }
   if (w.trout) { const tr = w.trout; tr.t += dt; const p = tr.t % 5; tr.g.visible = p < .9; if (p < .9) { const u = p / .9; tr.g.position.set(tr.base.x, tr.base.y + Math.sin(u * Math.PI) * 1.1, tr.base.z - u * 1.2); tr.g.rotation.x = (u - .5) * 2.2; } }
   for (const wt of w.waters) wt.offset.y -= dt * .35;
@@ -542,6 +553,14 @@ function render(dt) {
   const k = 1 + Math.min(1, Math.abs(R.v) / 26) * .3; const portrait = innerWidth < innerHeight;
   const back = (portrait ? 7 : 5.5) * k, up = (portrait ? 12.5 : 10) * k;
   tmpV.copy(c.position).addScaledVector(fwd, -back); tmpV.y += up;
+  if (R.state === 'count' && WEATHER[R.wx].golden) {          // golden-hour runs open low, looking into the sun, then rise into the chase cam
+    const sd = sun.userData.dir, L = Math.hypot(sd.x, sd.z) || 1, hx = sd.x / L, hz = sd.z / L;
+    let u = Math.min(1, Math.max(0, (3.3 - R.countT) / 2.5)); u = u * u * (3 - 2 * u);
+    const p0 = new THREE.Vector3(c.position.x - hx * 9.5 + hz * 1.4, c.position.y + 2.6, c.position.z - hz * 9.5 - hx * 1.4);
+    const l0 = new THREE.Vector3(c.position.x + hx * 60, c.position.y + 9, c.position.z + hz * 60);
+    const l1 = c.position.clone().addScaledVector(fwd, (portrait ? 9 : 7) * k); l1.y += .6;
+    camera.position.copy(p0.lerp(tmpV, u)); camera.lookAt(l0.lerp(l1, u)); R.camPos = null;
+    sun.position.copy(c.position).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(c.position); renderer.render(scene, camera); return; }
   if (!R.camPos) R.camPos = tmpV.clone(); R.camPos.lerp(tmpV, 1 - Math.pow(.02, dt));
   camera.position.copy(R.camPos);
   if (R.shake > 0) { camera.position.x += (Math.random() - .5) * R.shake; camera.position.y += (Math.random() - .5) * R.shake * .5; R.shake = Math.max(0, R.shake - dt * 2); }
