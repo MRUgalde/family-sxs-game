@@ -1,9 +1,9 @@
 // The trail world: terrain, the dirt road, Gerlach at the start, the finish line,
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261220-2158';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake } from './nature.js?v=20261220-2158';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade } from './towns.js?v=20261220-2158';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261220-2205';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon } from './nature.js?v=20261220-2205';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade } from './towns.js?v=20261220-2205';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -300,6 +300,7 @@ export function buildWorld(scene, trail, rnd) {
   if (trail.id === 'alturas') finScene = buildAlturas(scene, ground, place);
   if (trail.id === 'empire') finScene = buildEmpire(scene, ground, place);
   if (trail.id === 'stockade') finScene = buildStockade(scene, ground, place);
+  if (trail.id === 'squaw') buildRockCanyon(scene, ground, place, 760, 470, (x, z) => { if (!short || x < short.minX || x > short.maxX || z < short.minZ || z > short.maxZ) return false; for (let k = 0; k < short.SX.length; k += 2) if (Math.hypot(x - short.SX[k], z - short.SZ[k]) < 16) return true; return false; }, (() => { let q = 991; return () => (q = q * 16807 % 2147483647) / 2147483647; })());
   if (trail.id === 'cedarville') {
     cedar = buildCedarville(scene, ground, place); cedar.lotS = info(cedar.lot.x, cedar.lot.z).s; }
 

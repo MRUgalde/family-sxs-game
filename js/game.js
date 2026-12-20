@@ -1,10 +1,10 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261220-2158';
-import { buildGeneral } from './general.js?v=20261220-2158';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261220-2158';
-import * as S from './store.js?v=20261220-2158';
-import * as A from './audio.js?v=20261220-2158';
+import { TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261220-2205';
+import { buildGeneral } from './general.js?v=20261220-2205';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261220-2205';
+import * as S from './store.js?v=20261220-2205';
+import * as A from './audio.js?v=20261220-2205';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -33,10 +33,10 @@ const ghost = G.car.clone(true);
 
 // sky dome (same look as the concept render)
 const skyU = { zen: { value: C('#2f6fc0') }, hor: { value: C('#bcd0de') }, gnd: { value: C('#8a7a62') }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: C('#fff3d6') }, glow: { value: 1 },
-  mid: { value: C('#ffffff') }, midAmt: { value: 0 }, cloud: { value: 0 }, cloudCol: { value: C('#ffffff') }, cloudLit: { value: C('#ffffff') } };
+  mid: { value: C('#ffffff') }, midAmt: { value: 0 }, cloud: { value: 0 }, cover: { value: 0 }, cloudCol: { value: C('#ffffff') }, cloudLit: { value: C('#ffffff') } };
 const skyMat = new THREE.ShaderMaterial({ uniforms: skyU, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
   vertexShader: `varying vec3 vD;void main(){vD=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader: `uniform vec3 zen,hor,gnd,sunDir,sunCol,mid,cloudCol,cloudLit;uniform float glow,midAmt,cloud;varying vec3 vD;
+  fragmentShader: `uniform vec3 zen,hor,gnd,sunDir,sunCol,mid,cloudCol,cloudLit;uniform float glow,midAmt,cloud,cover;varying vec3 vD;
  float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
  float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
  float fbm(vec2 p){float a=.5,v=0.;for(int k=0;k<5;k++){v+=a*vn(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}
@@ -45,7 +45,7 @@ const skyMat = new THREE.ShaderMaterial({ uniforms: skyU, side: THREE.BackSide, 
  if(h>0.){c=mix(c,mid,midAmt*exp(-pow((h-.14)/.11,2.))*(.55+.45*pow(s,2.)));}
  c+=sunCol*(pow(s,1400.)*30.*glow+pow(s,12.)*.35*glow+pow(s,3.)*.08*glow);
  if(cloud>0.&&h>.005){vec2 uv=d.xz/(h+.06)*.9;float n=fbm(uv*vec2(.55,2.2)+vec2(3.,1.));
-  float den=smoothstep(.44,.64,n)*cloud*smoothstep(.005,.06,h)*(1.-smoothstep(.35,.7,h));
+  float den=smoothstep(.44-cover,.64-cover,n)*cloud*smoothstep(.005,.06,h)*(1.-smoothstep(.35,.7,h));
   float lit=clamp(pow(s,2.5)*1.6+.25*(1.-smoothstep(0.,.25,h)),0.,1.);
   vec3 cc=mix(cloudCol,cloudLit,lit);c=mix(c,cc,min(1.,den*1.25));}
  gl_FragColor=vec4(pow(max(c,0.),vec3(1./2.2)),1.);}` });
@@ -262,7 +262,7 @@ let sun, hemi, dust, puffs, puffAge, puffI = 0;
 function lightScene(sc, wx) {
   const w = WEATHER[wx];
   skyU.zen.value.set(w.zen); skyU.hor.value.set(w.hor); skyU.gnd.value.set(w.gnd); skyU.sunDir.value.set(...w.sun).normalize(); skyU.sunCol.value.set(w.sunCol); skyU.glow.value = w.glow;
-  skyU.mid.value.set(w.mid || w.hor); skyU.midAmt.value = w.midAmt || 0; skyU.cloud.value = w.cloud || 0; skyU.cloudCol.value.set(w.cloudCol || '#fff'); skyU.cloudLit.value.set(w.cloudLit || '#fff');
+  skyU.mid.value.set(w.mid || w.hor); skyU.midAmt.value = w.midAmt || 0; skyU.cloud.value = w.cloud || 0; skyU.cover.value = w.cover || 0; skyU.cloudCol.value.set(w.cloudCol || '#fff'); skyU.cloudLit.value.set(w.cloudLit || '#fff');
   sc.add(sky); sky.material = skyMat; stars.visible = !!(w.night || w.stars); stars.material.transparent = true; stars.material.opacity = w.night ? 1 : (w.stars || 0); sc.add(stars);
   sc.fog = new THREE.Fog(w.fog, w.fogN, w.fogF);
   hemi = new THREE.HemisphereLight(w.hemiSky || (w.night ? 0x334466 : 0xcfe2ff), w.hemiGnd || (w.night ? 0x111111 : 0x8a7458), w.hemi * (w.night ? 1.2 : 1)); sc.add(hemi);
@@ -305,9 +305,10 @@ function placeCar(w, x, z, yaw) { const c = G.car; const y = w.ground(x, z); c.p
 // ---------- the run ----------
 async function startRun(trail, opts = {}) {
   cancelAnimationFrame(raf); $('hud').hidden = true; $('replayBar').hidden = true; await loading(opts.replay ? 'Loading the replay…' : `Heading to ${trail.name}…`); disposeScene(scene);
-  const wxKeys = Object.keys(WEATHER).filter(k => k !== app.lastWx); const wx = opts.replay?.wx || opts.wx || params.get('wx') || (trail.golden && Math.random() < trail.golden ? (Math.random() < .6 ? 'sunset' : 'dusk') : wxKeys[Math.floor(Math.random() * wxKeys.length)]); if (!opts.replay) app.lastWx = wx;
+  const wxKeys = Object.keys(WEATHER).filter(k => k !== app.lastWx); const wx = opts.replay?.wx || opts.wx || params.get('wx') || (trail.golden && Math.random() < trail.golden ? (Math.random() < .6 ? 'sunset' : 'dusk') : trail.overcast && app.lastWx !== 'overcast' && Math.random() < trail.overcast ? 'overcast' : wxKeys[Math.floor(Math.random() * wxKeys.length)]); if (!opts.replay) app.lastWx = wx;
   const sc = new THREE.Scene(); const w = buildWorld(sc, trail, seeded(trail.seed * 7919));
   lightScene(sc, wx); scene = sc; W = w;
+  if (w.lakeDecor?.setCalm) w.lakeDecor.setCalm(!!WEATHER[wx].calm || (WEATHER[wx].wind ?? .3) < .15);
   if (w.lakeDecor) w.lakeDecor.setSky(WEATHER[wx].golden ? WEATHER[wx].mid : WEATHER[wx].hor, WEATHER[wx].night ? .05 : WEATHER[wx].golden ? .16 : .07);
   { const lit = WEATHER[wx].night ? 1 : WEATHER[wx].golden ? .55 : 0; [...(w.town?.winMats || []), ...(w.cedar?.winMats || []), ...(w.finScene?.winMats || [])].forEach(m => m.emissiveIntensity = .9 * lit); }
   { const sl = opts.replay ? opts.replay.slot : app.driver; G.paint(ikOK(sl) && localStorage.getItem('sxs-paint-' + sl) === 'ikurrina' ? 'ikurrina' : 'stock'); }

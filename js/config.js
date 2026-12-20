@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261220-2158';
+export const VERSION = '20261220-2205';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -26,7 +26,7 @@ export const TRAILS = [
   { id: 'empire',    name: 'Empire',            len: 1500, seed: 37, side: -1, hills: .5, shortcut: true },
   { id: 'granite',   name: 'Granite Mountain',  len: 1650, seed: 11, side: -1, hills: .6, creeks: [.32, .68], shortcut: 'Doobie Lane', secrets: ['fishin', 'campfire'], fork: 'R' },
   { id: 'red',       name: 'Red Mountain',      len: 1800, seed: 23, side: 1,  hills: .8, creeks: [.5], secrets: ['mustang'], fork: 'R' },
-  { id: 'squaw',     name: 'Squaw Reservoir',   len: 2050, seed: 53, side: -1, hills: .7, creeks: [.45], shortcut: true, lake: 'lava', fork: 'L' },
+  { id: 'squaw',     name: 'Squaw Reservoir',   len: 2050, seed: 53, side: -1, hills: .7, creeks: [.45], shortcut: true, lake: 'lava', fork: 'L', overcast: .35 },
   { id: 'stockade',  name: 'Stockade',          len: 2300, seed: 83, side: 1,  hills: .8, fork: 'L' },
   { id: 'fox',       name: 'Fox Mountain',      len: 2550, seed: 41, side: 1,  hills: .9, fork: 'L' },
   { id: 'hole',      name: 'Hole in the Ground',len: 2800, seed: 71, side: -1, hills: 1, shortcut: true, creeks: [.975], fork: 'L' },
@@ -48,6 +48,7 @@ export const SLOTS = [
 
 export const WEATHER = {
   morning: { label: 'Morning',     zen: '#3f7fcf', hor: '#d9dfe2', gnd: '#8a7a62', sun: [ .6, .35, -.5], sunCol: '#ffe2b8', sunI: 2.6, hemi: .95, fog: '#cdd3d3', fogN: 400, fogF: 2600, glow: 1, night: 0, dust: 0, wind: .2, heat: .8 },
+  overcast: { label: 'Overcast',   zen: '#6c7482', hor: '#c2c5c6', gnd: '#6e6456', sun: [ .3, .62, -.4], sunCol: '#e4e4e2', sunI: 1.15, hemi: 1.45, fog: '#b3b6b8', fogN: 380, fogF: 2400, glow: .15, night: 0, dust: 0, wind: .05, heat: .6, cloud: 1, cover: .3, cloudCol: '#767a82', cloudLit: '#d2d3d3', calm: 1 },
   midday:  { label: 'Midday heat', zen: '#2f6fc0', hor: '#c3d4df', gnd: '#8a7a62', sun: [ .2, .9, -.3],  sunCol: '#fff3d6', sunI: 3.1, hemi: 1.0, fog: '#c9d4da', fogN: 450, fogF: 3000, glow: 1, night: 0, dust: 0, wind: .3, heat: 1.4 },
   sunset:  { label: 'Sunset',      zen: '#26346e', hor: '#ffb058', gnd: '#5a4232', mid: '#e0708a', midAmt: .55, cloud: .6, cloudCol: '#4c3058', cloudLit: '#ffbf78', sun: [-.55, .055, -.83], sunCol: '#ff9346', sunI: 3.0, hemi: .8, hemiSky: '#ffb38c', hemiGnd: '#4a3428', fog: '#e7956a', fogN: 140, fogF: 1500, glow: 1.7, night: 0, dust: 0, wind: .35, heat: .9, golden: 1 },
   dusk:    { label: 'Dusk',        zen: '#18204c', hor: '#f2866a', gnd: '#2c2430', mid: '#8a4c8c', midAmt: .7, cloud: .5, cloudCol: '#33264a', cloudLit: '#ff8a6c', sun: [-.6, -.035, -.8], sunCol: '#ff7c5c', sunI: 1.1, hemi: .55, hemiSky: '#b88aa8', hemiGnd: '#2a2228', fog: '#8c5f70', fogN: 100, fogF: 1150, glow: 1.3, night: 0, lamps: .6, stars: .35, dust: 0, wind: .25, heat: .75, golden: 1 },

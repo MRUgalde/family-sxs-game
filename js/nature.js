@@ -1,7 +1,8 @@
 // Granite Mountain's quaking aspens (from Michael's photos): white trunks with black eye scars,
 // bright green leaves that flutter in the wind, groves along the creeks, by the campfire, and leaning over the road.
 import * as THREE from 'three';
-import { M, canvasTex } from './world.js?v=20261220-2158';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+import { M, canvasTex } from './world.js?v=20261220-2205';
 
 const barkTex = () => canvasTex(128, 512, g => {
   g.fillStyle = '#e9e6dc'; g.fillRect(0, 0, 128, 512);
@@ -110,6 +111,15 @@ export function buildLake(scene, ground, L, rnd) {
   const at = (c, s, k = 1) => ({ x: L.cx + L.fx * L.A * c * k + L.lx * L.B * s * k, z: L.cz + L.fz * L.A * c * k + L.lz * L.B * s * k });
   const water = new THREE.Mesh(new THREE.CircleGeometry(1, 72), new THREE.MeshStandardMaterial({ color: lava ? '#2f5e5c' : '#3b6a84', roughness: .1, metalness: .3, transparent: true, opacity: .94, emissive: '#000000' }));
   water.rotation.x = -Math.PI / 2; water.scale.set(L.B * 1.08, L.A * 1.08, 1); water.rotation.z = Math.atan2(L.lx, L.lz) - Math.PI / 2; water.position.set(L.cx, L.y, L.cz); water.receiveShadow = true; g.add(water);
+  // Squaw: a real mirror under a tinted surface, so still days reflect the hills and clouds like Michael's photos
+  let mirror = null; if (lava) { mirror = new Reflector(new THREE.CircleGeometry(1, 72), { textureWidth: 512, textureHeight: 512, color: 0x7a8f8c, clipBias: .003 });
+    mirror.rotation.copy(water.rotation); mirror.scale.copy(water.scale); mirror.position.set(L.cx, L.y - .03, L.cz); g.add(mirror);
+    const draw = mirror.onBeforeRender; let fr = 0; mirror.onBeforeRender = function (r, sc, cam, ...rest) { if (cam.position.distanceTo(mirror.position) > Math.max(L.A, L.B) * 1.1 + 500) return; if ((fr++ & 1) === 0) draw.call(this, r, sc, cam, ...rest); };
+    water.material.opacity = .55;
+    const hm = M({ color: '#8a7862', roughness: 1, flatShading: true }); const hgeo = new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+    { const p = hgeo.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setY(i, y * (1 + (rnd() - .5) * .25)); } hgeo.computeVertexNormals(); }
+    for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283 + rnd() * .4; if (Math.sin(a) * L.sd < -.35) continue; const kk = 2.1 + rnd() * 1.2; const p = at(Math.cos(a), Math.sin(a), kk);
+      const h = new THREE.Mesh(hgeo, hm); const r = 70 + rnd() * 60; h.scale.set(r, 22 + rnd() * 26, r * (.6 + rnd() * .4)); h.position.set(p.x, L.y - 3, p.z); h.rotation.y = rnd() * 6; h.receiveShadow = true; g.add(h); } }
   // tule and cattail beds along the shore
   const rg = new THREE.ConeGeometry(.13, 1, 4); rg.translate(0, .5, 0); const NR = lava ? 2600 : 1400;
   const reeds = new THREE.InstancedMesh(rg, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .9 }), NR); const o = new THREE.Object3D(), col = new THREE.Color(); let ri = 0;
@@ -150,5 +160,23 @@ export function buildLake(scene, ground, L, rnd) {
     const neck = new THREE.Mesh(new THREE.CylinderGeometry(.08, .1, .7, 6), wm); neck.position.set(0, .4, .5); neck.rotation.x = -.3; pel.add(neck);
     const head = new THREE.Mesh(new THREE.SphereGeometry(.13, 8, 6), wm); head.position.set(0, .75, .6); pel.add(head);
     const bill = new THREE.Mesh(new THREE.ConeGeometry(.06, .55, 5), M({ color: '#f0a03a' })); bill.rotation.x = Math.PI / 2; bill.position.set(0, .72, .92); pel.add(bill); g.add(pel); }
-  return { water, setSky(col, k) { water.material.emissive.set(col).multiplyScalar(k); }, update(t) { if (pel) { const a = t * .03, p = at(Math.cos(a) * .5, Math.sin(a) * .4, 1); pel.position.set(p.x, L.y + .1, p.z); pel.rotation.y = Math.atan2(-Math.sin(a) * .5 * L.A, Math.cos(a) * .4 * L.B) + Math.sin(t) * .05; pel.position.y += Math.sin(t * 1.3) * .03; } } };
+  return { water, setCalm(calm) { if (mirror) water.material.opacity = calm ? .22 : .6; }, setSky(col, k) { water.material.emissive.set(col).multiplyScalar(k); }, update(t) { if (pel) { const a = t * .03, p = at(Math.cos(a) * .5, Math.sin(a) * .4, 1); pel.position.set(p.x, L.y + .1, p.z); pel.rotation.y = Math.atan2(-Math.sin(a) * .5 * L.A, Math.cos(a) * .4 * L.B) + Math.sin(t) * .05; pel.position.y += Math.sin(t * 1.3) * .03; } } };
+}
+
+// Squaw approach: a steep dark rock canyon with green willows down its floor (Michael's photo, Dec 20)
+export function buildRockCanyon(scene, ground, place, s0, s1, avoid, rnd) {
+  const g = new THREE.Group(); scene.add(g);
+  const cg = new THREE.BoxGeometry(1, 1, 1, 3, 5, 3); { const p = cg.attributes.position, cl = [], a = new THREE.Color('#7a736a'), b = new THREE.Color('#8f8a6c'), c2 = new THREE.Color('#86706a'), cc = new THREE.Color();
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setXYZ(i, p.getX(i) * (1 + (rnd() - .5) * .35), y + (rnd() - .5) * .08, p.getZ(i) * (1 + (rnd() - .5) * .45) - (y + .5) * .18);
+      const r = rnd(); cc.copy(a).lerp(r < .5 ? b : c2, rnd() * .7); cl.push(cc.r, cc.g, cc.b); } cg.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); cg.computeVertexNormals(); }
+  const rockM = M({ vertexColors: true, roughness: 1, flatShading: true }), screeM = M({ color: '#9a948a', roughness: 1, flatShading: true });
+  const wil = [M({ color: '#5a6e40', roughness: 1, flatShading: true }), M({ color: '#6c7c4e', roughness: 1, flatShading: true }), M({ color: '#8c9480', roughness: 1, flatShading: true })]; const bg = new THREE.IcosahedronGeometry(1, 1);
+  for (let sb = s0; sb > s1; sb -= 8) for (const sd of [-1, 1]) {
+    const off = 15 + rnd() * 7, p = place(sb, sd, off); if (avoid(p.x, p.z)) continue;
+    const h = 16 + rnd() * 22 + Math.sin(sb * .02) * 6; const m = new THREE.Mesh(cg, rockM); m.scale.set(11 + rnd() * 6, h, 9 + rnd() * 6);
+    m.position.set(p.x, ground(p.x, p.z) + h / 2 - 2, p.z); m.rotation.y = p.face + (rnd() - .5) * .3; m.castShadow = m.receiveShadow = true; g.add(m);
+    if (rnd() < .25) { const q = place(sb, sd, off - 5); const sc = new THREE.Mesh(new THREE.ConeGeometry(5 + rnd() * 3, 6 + rnd() * 4, 7), screeM); sc.position.set(q.x, ground(q.x, q.z) + 1.5, q.z); sc.scale.z = .6; sc.rotation.y = p.face; g.add(sc); }
+    for (let k = 0; k < 3; k++) { const wo = 5.5 + rnd() * 7, w = place(sb + (rnd() - .5) * 8, sd, wo); if (avoid(w.x, w.z)) continue; const s = 1 + rnd() * 1.4;
+      const b = new THREE.Mesh(bg, wil[Math.floor(rnd() * 3)]); b.position.set(w.x, ground(w.x, w.z) + s * .55, w.z); b.scale.set(s * 1.3, s * .9, s * 1.1); b.castShadow = true; g.add(b); } }
+  return g;
 }
