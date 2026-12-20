@@ -262,9 +262,19 @@ export function buildWorld(scene, trail, rnd) {
     let sn = 520 + rnd() * 300; while (sn < L - 100 && D > .1) { const i = Math.min(pts.length - 1, i0 + Math.round(sn / (total / N))); const lat = (rnd() - .5) * (ROAD_W - 2);
       const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat; animals.push(makeSnake(scene, x, z, ground(x, z), sn)); sn += 600 + rnd() * 500; } }
 
+  // geocache: an ammo can tucked beside a boulder, off the road
+  let cache = null;
+  { const i = atS(L * (.35 + rnd() * .4)); const sd = rnd() < .5 ? -1 : 1; const d = 16 + rnd() * 14; const x = PX[i] + Math.cos(PH[i]) * d * sd, z = PZ[i] + Math.sin(PH[i]) * d * sd;
+    const g = new THREE.Group(); g.position.set(x, ground(x, z), z); g.rotation.y = rnd() * 6; scene.add(g);
+    const rock = new THREE.Mesh(boulderGeo(), M({ color: '#6b5d52', roughness: .9 })); rock.scale.set(1.3, .9, 1.1); rock.position.set(.9, .35, 0); rock.castShadow = true; g.add(rock);
+    const olive = M({ color: '#4f5a33', roughness: .55, metalness: .3 }); const can = new THREE.Mesh(new THREE.CapsuleGeometry(.16, .32, 4, 8), olive); can.rotation.z = Math.PI / 2; can.scale.set(1, 1, 1.5); can.position.set(-.15, .2, 0); can.castShadow = true; g.add(can);
+    const lid = new THREE.Mesh(new THREE.TorusGeometry(.09, .015, 6, 12, Math.PI), M({ color: '#2d331d', metalness: .5, roughness: .4 })); lid.position.set(-.15, .4, 0); g.add(lid);
+    cache = { x, z, g }; }
+  // where this trail's Loose Hex starts, on the road edge
+  const hexSpot = (() => { const i = atS(L * .55); const sd = rnd() < .5 ? -1 : 1; const lat = (ROAD_W / 2 - 1.2) * sd; return { x: PX[i] + Math.cos(PH[i]) * lat, z: PZ[i] + Math.sin(PH[i]) * lat }; })();
   prof('before 6');
   for (const sc of secrets) if (sc.herd) animals.push(...sc.herd);
-  return { ground, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, animals, town, creeks, short, arrows, secrets, fire, trout, waters };
+  return { cache, hexSpot, ground, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, animals, town, creeks, short, arrows, secrets, fire, trout, waters };
 }
 
 // ---------- Gerlach ----------
@@ -407,4 +417,16 @@ function buildCamp(scene, ground, x, z) {
   for (const [cx, cz, ry, col] of [[1.8, .4, -1.8, '#8a2e3b'], [-1.6, .9, 1.4, '#2f7f86'], [.2, -1.9, 3.1, '#556070']]) { const ch = new THREE.Group(); ch.position.set(cx, 0, cz); ch.rotation.y = ry; g.add(ch); buildChair(ch, col); }
   const log2 = new THREE.Mesh(new THREE.CapsuleGeometry(.18, 1.6, 4, 10), logM); log2.rotation.z = Math.PI / 2; log2.position.set(.3, .18, 1.9); g.add(log2);
   return { flame, inner, light, lit: false };
+}
+
+// ---------- a Loose Hex token: bolted teal hex that glows and spins ----------
+export function makeHexToken(scene, x, z, y) {
+  const g = new THREE.Group(); g.position.set(x, y + .9, z); scene.add(g);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, .1, 6), M({ color: '#1f8f8a', emissive: '#29c4b8', emissiveIntensity: .5, metalness: .6, roughness: .3 })); body.rotation.x = Math.PI / 2; g.add(body);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(.42, .04, 6, 6), M({ color: '#e2b043', metalness: .8, roughness: .3 })); rim.rotation.z = Math.PI / 6; g.add(rim);
+  for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283 + Math.PI / 6; const b = new THREE.Mesh(new THREE.SphereGeometry(.035, 8, 6), M({ color: '#fff1b8', metalness: .8 })); b.position.set(Math.cos(a) * .34, Math.sin(a) * .34, .06); g.add(b); }
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(64, 64, c => { const r = c.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(80,255,230,.9)'); r.addColorStop(1, 'rgba(80,255,230,0)'); c.fillStyle = r; c.fillRect(0, 0, 64, 64); }), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  glow.scale.setScalar(2.4); g.add(glow);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(.08, .3, 6, 8, 1, true), new THREE.MeshBasicMaterial({ color: '#5fffe6', transparent: true, opacity: .18, depthWrite: false, side: THREE.DoubleSide })); beam.position.y = 2.6; g.add(beam);
+  return g;
 }

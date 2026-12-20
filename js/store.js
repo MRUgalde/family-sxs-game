@@ -63,7 +63,7 @@ export async function getProgress(slot) { return (await rget(fam(`progress/s${sl
 export async function markDone(slot, trailId) { const p = await getProgress(slot); p[trailId] = true; await rset(fam(`progress/s${slot}`), p); }
 
 export async function getBests() { return (await rget(fam('best'))) || {}; }
-export async function setBest(trailId, slot, t) { await rset(fam(`best/${trailId}_s${slot}`), { t, at: Date.now(), trail: trailId, slot }); }
+export async function setBest(trailId, slot, t, hex = []) { await rset(fam(`best/${trailId}_s${slot}`), { t, at: Date.now(), trail: trailId, slot, hex }); }
 export async function getRecord(trailId) { return await rget(fam(`record/${trailId}`)); }
 export async function setRecord(trailId, slot, t) { await rset(fam(`record/${trailId}`), { t, slot, at: Date.now() }); }
 export async function getGhost(trailId) { return await rget(fam(`ghost/${trailId}`)); }
@@ -88,3 +88,12 @@ export async function addBadge(slot, id) { const b = await getBadges(slot); if (
 // "Beaten" notices: when someone beats your best time, you see it on your home screen.
 export async function getBeaten(slot) { return (await rget(fam(`beaten/s${slot}`))) || []; }
 export async function pushBeaten(slot, entry) { const a = (await getBeaten(slot)).slice(-5); a.push(entry); await rset(fam(`beaten/s${slot}`), a); }
+
+// Geocache logbooks: family/caches/<trail> = { s1: time, ... }
+export async function getCaches() { return (await rget(fam('caches'))) || {}; }
+export async function signCache(trailId, slot) { const c = (await rget(fam(`caches/${trailId}`))) || {}; if (c['s' + slot]) return c; c['s' + slot] = Date.now(); await rset(fam(`caches/${trailId}`), c); return c; }
+// Loose Hexes: family/hexes/<id> = { holder: slot|0, trail, x, z, lostBy, at }; family/hexlock/<id>_s<slot> = runs left
+export async function getHexes() { return (await rget(fam('hexes'))) || {}; }
+export async function setHex(id, v) { await rset(fam(`hexes/${id}`), v); }
+export async function getHexLocks() { return (await rget(fam('hexlock'))) || {}; }
+export async function setHexLock(key, n) { await rset(fam(`hexlock/${key}`), n); }

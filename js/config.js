@@ -61,5 +61,23 @@ export const BADGES = [
   { id: 'scout',    name: 'Shortcut Hunter',   field: '#2f5a33', icon: 'map',   hint: 'Some trails hide a faster way. Find three of them.', goal: 3 },
   { id: 'jalisco',  name: "Jalisco's Is Open", field: '#4a3566', icon: 'horn',  hint: 'An old friend on Gerlach Main Street just needs a little noise.' },
   { id: 'creek',    name: 'Creek Crosser',     field: '#24476e', icon: 'wave',  hint: 'Hit a creek with some speed and keep Barrett happy.' },
+  { id: 'caches',   name: 'Cache Hunter',      field: '#4f5a33', icon: 'box',   hint: 'An ammo can hides off every trail. Sign five logbooks.', goal: 5 },
   { id: 'arrow',    name: 'Patch Job',         field: '#3a3a40', icon: 'arrow', hint: 'Lose a fight with an arrowhead, but cross the finish anyway.' }
+];
+
+// Geocaches: one ammo can hidden on every trail, with a family logbook and a prize from that place.
+export const CACHES = {
+  empire: 'Gypsum crystal', granite: 'Obsidian flake', red: 'Red jasper', squaw: 'Old fishing lure', stockade: 'Horseshoe nail',
+  fox: 'Fox Mountain pin', hole: 'Crater pebble', boulder: 'Reservoir agate', vya: 'Vya post office stamp', cedarville: 'Country Hearth pie token', alturas: 'Modoc County patch' };
+
+// Loose Hexes: six bolted teal tokens, each starting on its own trail. Whoever holds one gets its power.
+// A hard hit can knock one loose onto that trail; the next family member to run it can grab it, and whoever
+// lost it has to run that trail 3 more times before it shows up for them again.
+export const HEXES = [
+  { id: 'spark',     name: 'Spark Plug',      trail: 'empire',   power: 'Tap Boost once a run for 15 seconds of extra speed' },
+  { id: 'horseshoe', name: 'Lucky Horseshoe', trail: 'granite',  power: 'Take 25% less damage' },
+  { id: 'turquoise', name: 'Turquoise Stone', trail: 'red',      power: 'Pass through one animal a run with no damage' },
+  { id: 'feather',   name: 'Sage Hen Feather',trail: 'squaw',    power: 'Barrett shrugs off one hard hit a run' },
+  { id: 'dollar',    name: 'Silver Dollar',   trail: 'stockade', power: 'Fuel and water cans count double' },
+  { id: 'lantern',   name: 'Mine Lantern',    trail: 'fox',      power: 'Brighter lights at night that show hidden things' }
 ];

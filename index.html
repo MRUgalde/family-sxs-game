@@ -77,6 +77,8 @@
   <div id="trails" class="trails"></div>
   <h3 class="lbl">Trail Badges <span id="badgeCount" class="lbl-note"></span></h3>
   <button id="badgeRow" class="badgerow" aria-label="Open Trail Badges"></button>
+  <h3 class="lbl">Loose Hexes</h3>
+  <div id="hexTray" class="hextray"></div>
   <h3 class="lbl">Family board</h3>
   <div id="board" class="board"></div>
   <p class="foot muted small">Thumbs: steer on the left, gas and brake on the right. Add to Home Screen to play full screen.</p>
@@ -86,6 +88,8 @@
   <header class="top"><div><small class="kick">COLLECTION</small><h2 class="h2">Trail Badges</h2></div><button id="badgeBack" class="btn secondary sm">Back</button></header>
   <p class="muted small" id="badgeSum"></p>
   <div id="badgeGrid" class="bgrid"></div>
+  <h3 class="lbl">Geocaches <span id="cacheCount" class="lbl-note"></span></h3>
+  <div id="cacheList" class="cachelist"></div>
   <div id="badgeDetail" class="bdetail" hidden></div>
 </section>
 
@@ -104,12 +108,13 @@
     <div class="side"><button id="pauseBtn" class="round glass" aria-label="Pause">II</button><button id="cHorn" class="round glass" aria-label="Horn">Horn</button></div>
   </div>
   <div class="progress"><i id="pBar"></i><b id="pGhost"></b></div>
+  <div id="heldHex" class="heldhex"></div>
   <div class="speed"><b id="tSpeed">0</b><small>mph</small></div>
   <div id="alert" class="alert" aria-live="polite"></div>
   <div id="split" class="split" hidden><small id="splitLbl"></small><b id="splitVal"></b></div>
   <div class="controls">
     <div class="left"><button id="cL" class="pad" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="cR" class="pad" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-    <div class="right"><button id="cB" class="pad" aria-label="Brake">Brake</button><button id="cG" class="pad gas" aria-label="Gas">Gas</button></div>
+    <div class="right"><button id="cBoost" class="pad boost" aria-label="Spark Plug boost" hidden>Boost</button><button id="cB" class="pad" aria-label="Brake">Brake</button><button id="cG" class="pad gas" aria-label="Gas">Gas</button></div>
   </div>
 </div>
 
