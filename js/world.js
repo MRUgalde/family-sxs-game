@@ -308,7 +308,8 @@ function buildGerlach(scene, ground) {
 // Jalisco's on Gerlach Main Street: today's one-story false-front shape, dressed in its old neon front.
 // Dark until you honk out front; then every tube lights (with a little flicker, no burnt-out letters).
 function buildJaliscos(ground) {
-  const x = -13.5, z = -8, D = 13, W = 10, H = 3.6; const g = new THREE.Group(); g.position.set(x, ground(x, z), z); g.rotation.y = -.45;
+  // placed north of the start banner, so nothing stands in front of it
+  const x = -14, z = -26, D = 13, W = 10, H = 3.6; const g = new THREE.Group(); g.position.set(x, ground(x, z), z); g.rotation.y = -.45;
   const red = M({ color: '#9c2a22', roughness: .85 });
   const body = new THREE.Mesh(new THREE.BoxGeometry(D, H, W), red); body.position.set(-D / 2, H / 2, 0); body.castShadow = body.receiveShadow = true; g.add(body);
   const roofShape = new THREE.Shape([new THREE.Vector2(-W / 2 - .3, 0), new THREE.Vector2(W / 2 + .3, 0), new THREE.Vector2(0, 1.6)]);
@@ -320,7 +321,7 @@ function buildJaliscos(ground) {
     const X = m => (m + FW / 2) * k, Y = m => h - m * k;
     if (lit) { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); }   // opaque black, so faint glow edges don't turn into full-color fills
     const tube = (pts, col, wid = .09, close = false) => { c.lineJoin = 'round'; c.lineCap = 'round'; c.beginPath(); pts.forEach(([px, py], i) => i ? c.lineTo(X(px), Y(py)) : c.moveTo(X(px), Y(py))); if (close) c.closePath();
-      if (lit) { c.shadowColor = col; c.shadowBlur = 12; c.strokeStyle = col; c.lineWidth = wid * k * 2; c.globalAlpha = .6; c.stroke(); c.globalAlpha = 1; c.shadowBlur = 10; c.strokeStyle = '#fff6e0'; c.lineWidth = wid * k * .7; c.stroke(); c.shadowBlur = 0; }
+      if (lit) { c.shadowColor = col; c.shadowBlur = 16; c.strokeStyle = col; c.lineWidth = wid * k * 2.8; c.globalAlpha = .75; c.stroke(); c.globalAlpha = 1; c.shadowBlur = 10; c.strokeStyle = '#fff6e0'; c.lineWidth = wid * k * 1.0; c.stroke(); c.shadowBlur = 0; }
       else { c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = wid * k * .6; c.stroke(); } };
     const text = (str, px, py, size, col, font = '700', fam = 'Arial,sans-serif') => { c.font = `${font} ${size * k}px ${fam}`; c.textAlign = 'center'; c.textBaseline = 'middle';
       if (lit) { c.shadowColor = col; c.shadowBlur = 24; c.fillStyle = col; c.fillText(str, X(px), Y(py)); c.shadowBlur = 6; c.fillStyle = '#fff8e8'; c.globalAlpha = .7; c.fillText(str, X(px), Y(py)); c.globalAlpha = 1; c.shadowBlur = 0; }
@@ -355,13 +356,16 @@ function buildJaliscos(ground) {
   const mapT = draw(false), glowT = draw(true);
   const faceM = new THREE.MeshStandardMaterial({ map: mapT, emissive: '#ffffff', emissiveMap: glowT, emissiveIntensity: .04, transparent: true, alphaTest: .02, roughness: .8, side: THREE.DoubleSide });
   const face = new THREE.Mesh(new THREE.PlaneGeometry(FW, FH), faceM); face.position.set(.03, FH / 2, 0); face.rotation.y = Math.PI / 2; g.add(face);
+  // a glow layer in front of the tubes so the neon reads bright, even from the bird's-eye camera
+  const haloM = new THREE.MeshBasicMaterial({ map: glowT, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(FW * 1.04, FH * 1.04), haloM); halo.position.set(.12, FH / 2, 0); halo.rotation.y = Math.PI / 2; g.add(halo);
   // the old false-front parapet behind the sign boards
   const par = new THREE.Mesh(new THREE.BoxGeometry(.3, 1.8, W), red); par.position.set(-.16, H + .9, 0); par.castShadow = true; g.add(par);
-  const light = new THREE.PointLight(0xff5a3a, 0, 26, 1.5); light.position.set(3, 4, 0); g.add(light);
+  const light = new THREE.PointLight(0xff4a2a, 0, 34, 1.4); light.position.set(4, 4.5, 0); g.add(light);
   const light2 = new THREE.PointLight(0xffc070, 0, 12, 1.6); light2.position.set(1.5, 1.6, 0); g.add(light2);
   let lit = 0;
-  return { group: g, x, z, set(v) { lit = v; faceM.emissiveIntensity = .04 + .8 * v; light.intensity = 14 * v; light2.intensity = 5 * v; },
-    flicker(t) { if (!lit) return; const f = 1 + Math.sin(t * 37) * .03 + (Math.sin(t * 5.3) > .97 ? -.18 : 0); faceM.emissiveIntensity = (.04 + .8 * lit) * f; light.intensity = 14 * lit * f; }, get lit() { return lit; } };
+  return { group: g, x, z, set(v) { lit = v; faceM.emissiveIntensity = .04 + 1.2 * v; haloM.opacity = .9 * v; light.intensity = 30 * v; light2.intensity = 6 * v; },
+    flicker(t) { if (!lit) return; const f = 1 + Math.sin(t * 37) * .03 + (Math.sin(t * 5.3) > .97 ? -.18 : 0); faceM.emissiveIntensity = (.04 + 1.2 * lit) * f; haloM.opacity = .9 * lit * f; light.intensity = 30 * lit * f; }, get lit() { return lit; } };
 }
 
 // ---------- pickups ----------
