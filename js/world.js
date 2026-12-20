@@ -1,7 +1,8 @@
 // The trail world: terrain, the dirt road, Gerlach at the start, the finish line,
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker } from './towns.js?v=20261220-2005';
+import { buildAspens, buildGraniteCliffs } from './nature.js?v=20261220-2011';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker } from './towns.js?v=20261220-2011';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -219,7 +220,20 @@ export function buildWorld(scene, trail, rnd) {
     if (id === 'mustang') { const i = atS(L * .42); const sd = trail.side; const x = PX[i] + Math.cos(PH[i]) * 30 * sd, z = PZ[i] + Math.sin(PH[i]) * 30 * sd;
       const herd = []; for (let h = 0; h < 5; h++) { const hx = x + (rnd() - .5) * 12, hz = z + (rnd() - .5) * 12; const a = makeAnimal(scene, 'wild horses', hx, hz, ground(hx, hz), rnd() * 6, 1, 1e9, rnd); a.role = 'mustang'; a.state = 'graze'; herd.push(a); }
       secrets.push({ id, x, z, r: 16, need: 'slow', herd, label: 'Mustang Run' }); }
-  }
+  }  // Granite Mountain's quaking aspens: groves along each creek, a few leaning over the road, a stand by the campfire, granite outcrops
+  let aspens = null;
+  if (trail.id === 'granite') {
+    const spots = [], cliffs = [];
+    const offRoad = (x, z, edge) => { const n = info(x, z); const k = creekAt(x, z); return n.d > ROAD_W / 2 + (edge ? .9 : 2.5) && !(k && k.dd < 3); };
+    for (const c of creeks) { const i = c.i, lx = Math.cos(PH[i]), lz = Math.sin(PH[i]);
+      for (const sd of [-1, 1]) { spots.push({ x: PX[i] + lx * sd * (ROAD_W / 2 + 7), z: PZ[i] + lz * sd * (ROAD_W / 2 + 7), r: 7, n: 10 });
+        for (const ds of [-9, -3, 4, 10]) { const k = atS(PS[i] + ds); spots.push({ x: PX[k] + Math.cos(PH[k]) * sd * (ROAD_W / 2 + 1.4), z: PZ[k] + Math.sin(PH[k]) * sd * (ROAD_W / 2 + 1.4), r: .8, n: 1, lean: { x: PX[k], z: PZ[k], a: .22 } }); } } }
+    for (const s of secrets) if (s.id === 'campfire' || s.id === 'fishin') spots.push({ x: s.x + 6, z: s.z - 5, r: 8, n: 11 });
+    for (let k = 0; k < 8; k++) { const i = atS(L * (.08 + k * .11 + rnd() * .05)); const sd = rnd() < .5 ? -1 : 1, off = 14 + rnd() * 26;
+      spots.push({ x: PX[i] + Math.cos(PH[i]) * sd * off, z: PZ[i] + Math.sin(PH[i]) * sd * off, r: 7 + rnd() * 4, n: 9 + Math.floor(rnd() * 5) });
+      if (k % 2) cliffs.push({ x: PX[i] + Math.cos(PH[i]) * sd * (off + 30), z: PZ[i] + Math.sin(PH[i]) * sd * (off + 30) }); }
+    aspens = buildAspens(scene, ground, spots, rnd, offRoad); buildGraniteCliffs(scene, ground, cliffs, rnd); }
+
 
   // ---------- Gerlach: water tower, a few buildings, start banner ----------
   const town = buildGerlach(scene, ground);
@@ -293,7 +307,7 @@ export function buildWorld(scene, trail, rnd) {
   const hexSpot = (() => { const i = atS(L * .55); const sd = rnd() < .5 ? -1 : 1; const lat = (ROAD_W / 2 - 1.2) * sd; return { x: PX[i] + Math.cos(PH[i]) * lat, z: PZ[i] + Math.sin(PH[i]) * lat }; })();
   prof('before 6');
   for (const sc of secrets) if (sc.herd) animals.push(...sc.herd);
-  return { cedar, cache, hexSpot, ground, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, animals, town, creeks, short, arrows, secrets, fire, trout, waters };
+  return { aspens, cedar, cache, hexSpot, ground, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, animals, town, creeks, short, arrows, secrets, fire, trout, waters };
 }
 
 // ---------- Gerlach ----------
