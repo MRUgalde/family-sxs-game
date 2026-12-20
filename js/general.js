@@ -79,9 +79,12 @@ for(const x of [-.62,.62]){tube([x,.55,-2.14],[x,.82,-2.12],.03,bm);tube([x,.82,
 const ledMat=M({color:'#222',emissive:'#ffffff',emissiveIntensity:0,roughness:.2});const ledFront=box(.5,.07,.06,ledMat,0,.68,-2.16);
 box(.35,.14,.16,black,0,.48,-2.05);box(.04,.16,.02,M({color:'#f2c21b'}),0,.36,-2.15);
 // windshield, posts, roof
-const glass=new THREE.MeshPhysicalMaterial({color:'#bcc6cc',transparent:true,opacity:.18,roughness:.05,metalness:0,side:THREE.DoubleSide});
+const glass=new THREE.MeshPhysicalMaterial({color:'#bcc6cc',transparent:true,opacity:.24,roughness:.05,metalness:0,side:THREE.DoubleSide});
 // lower windshield, raked back toward the riders like the real General (Michael, Dec 20)
-const ws=new THREE.Mesh(new THREE.PlaneGeometry(1.36,.73),glass);ws.position.set(0,1.51,-.9);ws.rotation.x=.45;body.add(ws);
+{const y0=1.17,z0=-1.08,y1=1.85,z1=-.75,L=Math.hypot(y1-y0,z1-z0),ang=Math.atan2(z1-z0,y1-y0);
+const pane=new THREE.Group();pane.position.set(0,(y0+y1)/2,(z0+z1)/2);pane.rotation.x=ang;body.add(pane);
+const ws=new THREE.Mesh(new THREE.BoxGeometry(1.38,L,.012),glass);pane.add(ws);
+const fr=M({color:'#141414',roughness:.4});for(const [w,h,x,y] of [[1.42,.035,0,L/2],[1.42,.035,0,-L/2],[.035,L,-.7,0],[.035,L,.7,0]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,.03),fr);m.position.set(x,y,0);pane.add(m)}}
 box(1.36,.1,.35,black,0,1.15,-1.05);
 const post=(x,z,lean=0,top=1.86)=>tube([x,1.12,z],[x*.98,top,z+lean],.035,blackGloss);
 for(const s of [-1,1]){post(s*.7,-1.05,.31,1.84);post(s*.71,-.1);post(s*.71,.9)}
@@ -92,7 +95,7 @@ const barMat=M({color:'#1d1d1f',emissive:'#ffffff',emissiveIntensity:0,roughness
 box(1.12,.07,.08,black,0,1.97,-.7);const lightbar=box(1.08,.05,.02,barMat,0,1.97,-.745);
 for(const s of [-1,1])box(.03,.07,.06,black,s*.57,1.93,-.7);
 for(const s of [-1,1]){box(.06,.04,.12,black,s*.8,1.2,-.95);box(.2,.12,.05,black,s*.92,1.22,-.98)}
-tube([-.66,1.15,-1.1],[-.66,1.7,-.84],.006,black);
+
 // seats
 const seatO=M({color:'#d9561a',roughness:.7}),seatK=M({color:'#1b1b1c',roughness:.8}),seatG=M({color:'#8d8f92',roughness:.7});
 const seatPos=[[-.36,-.48],[.36,-.48],[-.36,.42],[.36,.42]];
