@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261220-2335';
+export const VERSION = '20261220-2354';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -100,6 +100,14 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'New gas and brake pedals, a slide pad that shows where you are steering, and a horn button that is easier to find.',
+    'A cleaner top bar: your time and the ghost gap on the left, Barrett in the middle, pause on the right.',
+    'The camera sits lower behind the General and looks further down the road.',
+    'The ghost fades when it is right behind you, so it never blocks the view.',
+    'The heart behind the Gerlach school has a new detail.',
+    'One big hit now throws Barrett out: hitting a rock or a cow head-on at about 45 mph or faster. Scraping past is much gentler.',
+    'New home-screen icon.' ] },
+  { v: '20261220-2335', items: [
     'The ghost is a see-through General that nothing touches. It only replays its run.',
     "Weather follows the phone's season: snow in winter, rain in spring, dust devils in summer, wind and gold aspens in fall.",
     'Holidays start two weeks ahead. Right now: Christmas lights on the General, Santa\'s sleigh in the sky and reindeer crossing the road.',
@@ -111,3 +119,6 @@ export const NEWS = [
   { v: '20261220-2226', items: ['Fox Mountain finish: aspen and mahogany camps, sage, rimrock'] },
   { v: '20261220-2211', items: ['Red Mountain: creek crossing under the red cliff, a crawdad, the summit'] },
   { v: '20261220-2205', items: ['Squaw Reservoir: mirror-still water, overcast skies, the willow canyon'] }];
+
+// Birthday surprises for the family (month, day only). Shown only on the day, only to that driver.
+export const BDAYS = { 2: [5, 29], 3: [10, 19], 4: [8, 3] };

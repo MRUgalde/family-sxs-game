@@ -14,7 +14,7 @@
 <title>Aurrera!</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261220-2335">
+<link rel="stylesheet" href="style.css?v=20261220-2354">
 </head>
 <body>
 <div id="stage"></div>
@@ -142,26 +142,28 @@
 <!-- race HUD -->
 <div id="hud" hidden>
   <div class="hud-top">
-    <div class="timer glass"><span id="tTime">0:00.00</span><b id="tGap" class="gap" hidden></b><small id="tGhost"></small></div>
-    <div class="meters glass">
-      <div class="meter big" id="mBarrett"><span>Barrett</span><i></i></div>
-      <div class="minis">
-        <div class="meter mini" id="mDamage" title="Damage"><span><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z" fill="currentColor"/></svg><em>Damage</em></span><i></i></div>
-        <div class="meter mini" id="mFuel" title="Fuel"><span><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM9 6v4h6V6z" fill="currentColor"/></svg><em>Fuel</em></span><i></i></div>
-        <div class="meter mini" id="mWater" title="Water"><span><svg viewBox="0 0 24 24"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z" fill="currentColor"/></svg><em>Water</em></span><i></i></div>
+    <div class="hudbar">
+      <div class="clock"><span id="tTime">0:00.00</span><b id="tGap" class="gap" hidden></b><small id="tGhost"></small></div>
+      <div class="vitals">
+        <div class="meter big" id="mBarrett"><span><svg viewBox="0 0 24 24"><path d="M5 8l2-4 2 3h5l2-3 2 4v5a7 7 0 0 1-14 0z" fill="currentColor"/></svg>Barrett</span><i></i></div>
+        <div class="minis">
+          <div class="meter mini" id="mDamage" title="Damage"><span><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z" fill="currentColor"/></svg><em>Damage</em></span><i></i></div>
+          <div class="meter mini" id="mFuel" title="Fuel"><span><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM9 6v4h6V6z" fill="currentColor"/></svg><em>Fuel</em></span><i></i></div>
+          <div class="meter mini" id="mWater" title="Water"><span><svg viewBox="0 0 24 24"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z" fill="currentColor"/></svg><em>Water</em></span><i></i></div>
+        </div>
       </div>
+      <button id="pauseBtn" class="iconbtn" aria-label="Pause"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg></button>
+      <div class="progress"><i id="pBar"></i><b id="pGhost"></b></div>
     </div>
-    <div class="side"><button id="pauseBtn" class="round glass" aria-label="Pause">II</button><button id="cHorn" class="round glass" aria-label="Horn">Horn</button></div>
   </div>
-  <div class="progress"><i id="pBar"></i><b id="pGhost"></b></div>
   <div id="heldHex" class="heldhex"></div>
   <div class="speed"><b id="tSpeed">0</b><small>mph</small></div>
   <div id="alert" class="alert" aria-live="polite"></div>
   <div id="gTag" class="gtag" hidden><i></i><b id="gTagName"></b><span id="gTagGap"></span></div>
   <div id="split" class="split" hidden><small id="splitLbl"></small><b id="splitVal"></b></div>
   <div class="controls">
-    <div class="left"><div id="steerZone" class="steerzone" aria-label="Slide to steer"><div class="track"><i id="steerKnob"></i></div><small>Slide to steer</small></div><button id="cL" class="pad" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="cR" class="pad" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-    <div class="right"><button id="cBoost" class="pad boost" aria-label="Spark Plug boost" hidden>Boost</button><button id="cB" class="pad" aria-label="Brake">Brake</button><button id="cG" class="pad gas" aria-label="Gas">Gas</button></div>
+    <div class="left"><div id="steerZone" class="steerzone" aria-label="Slide to steer"><div class="track"><span class="ticks"></span><span id="steerFill" class="fill"></span><i id="steerKnob"><svg viewBox="0 0 24 24"><path d="M9 7l-4 5 4 5M15 7l4 5-4 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></i></div><small id="steerHint">Slide to steer</small></div><button id="cL" class="pad" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="cR" class="pad" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+    <div class="right"><button id="cBoost" class="pad boost" aria-label="Spark Plug boost" hidden>Boost</button><div class="pedals"><button id="cHorn" class="iconbtn horn" aria-label="Horn"><svg viewBox="0 0 24 24"><path d="M4 9h3l6-4v14l-6-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="cB" class="pedal brake" aria-label="Brake"><span class="ribs"></span><b>Brake</b></button></div><button id="cG" class="pedal gas" aria-label="Gas"><span class="ribs"></span><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Gas</b></button></div>
   </div>
 </div>
 
@@ -190,6 +192,6 @@
 </section>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="js/game.js?v=20261220-2335"></script>
+<script type="module" src="js/game.js?v=20261220-2354"></script>
 </body>
 </html>

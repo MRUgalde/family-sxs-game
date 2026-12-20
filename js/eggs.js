@@ -1,7 +1,7 @@
 // Three family Easter eggs (Michael's picks, Dec 20):
 // "M + I" behind the Gerlach school at night, a wish on a star at the finish, and Barrett's rabbit.
 import * as THREE from 'three';
-import { M, canvasTex } from './world.js?v=20261220-2335';
+import { M, canvasTex } from './world.js?v=20261220-2354';
 
 // ---------- the Gerlach school, with an old cottonwood behind it carrying a carved heart ----------
 export function buildSchool(scene, ground) {
@@ -18,7 +18,7 @@ export function buildSchool(scene, ground) {
   const bark = M({ color: '#6e6258', roughness: 1, flatShading: true }); const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.55, .8, 5, 9), bark); trunk.position.y = 2.5; trunk.castShadow = true; tree.add(trunk);
   for (const [a, t] of [[.6, .5], [-.7, .4], [2.4, .55]]) { const lim = new THREE.Mesh(new THREE.CylinderGeometry(.18, .32, 4, 6), bark); lim.position.set(Math.cos(a) * 1.2, 5.6, Math.sin(a) * 1.2); lim.rotation.set(Math.sin(a) * t, 0, -Math.cos(a) * t); tree.add(lim); }
   const leaf = M({ color: '#7a8a4a', roughness: 1, flatShading: true }); for (let k = 0; k < 7; k++) { const c = new THREE.Mesh(new THREE.IcosahedronGeometry(1.8 + Math.random(), 1), leaf); c.position.set((Math.random() - .5) * 4, 7.2 + Math.random() * 1.5, (Math.random() - .5) * 4); tree.add(c); }
-  const heartTex = canvasTex(128, 128, c => { c.clearRect(0, 0, 128, 128); c.strokeStyle = '#ffd9a0'; c.lineWidth = 5; c.beginPath(); c.moveTo(64, 108); c.bezierCurveTo(10, 70, 14, 20, 64, 38); c.bezierCurveTo(114, 20, 118, 70, 64, 108); c.stroke(); c.font = '700 30px Georgia,serif'; c.fillStyle = '#ffd9a0'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('M + I', 64, 68); });
+  const heartTex = canvasTex(128, 128, c => { c.clearRect(0, 0, 128, 128); c.strokeStyle = '#ffd9a0'; c.lineWidth = 5; c.beginPath(); c.moveTo(64, 108); c.bezierCurveTo(10, 70, 14, 20, 64, 38); c.bezierCurveTo(114, 20, 118, 70, 64, 108); c.stroke(); c.font = '700 30px Georgia,serif'; c.fillStyle = '#ffd9a0'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('M + I', 64, 60); c.font = '700 22px Georgia,serif'; c.fillText('\u201999', 64, 84); });
   const hm = new THREE.MeshStandardMaterial({ map: heartTex, transparent: true, color: '#3a2e26', emissive: '#ffb860', emissiveMap: heartTex, emissiveIntensity: 0, depthWrite: false });
   const heart = new THREE.Mesh(new THREE.PlaneGeometry(.9, .9), hm); heart.position.set(0, 1.6, -.76); heart.rotation.y = Math.PI; tree.add(heart);
   const glow = new THREE.PointLight(0xffb860, 0, 6, 2); glow.position.set(0, 1.6, -1.4); tree.add(glow);
@@ -58,3 +58,31 @@ export function rabbitStep(R, w, dt, makeRabbit, cb) { const rb = R.rabbit;
   if (!rb.leaving) { if (Math.abs(rb.off) < 6) rb.pace += dt; else rb.pace = Math.max(0, rb.pace - dt * .5);
     if (rb.pace > 4) { rb.leaving = true; rb.leaveT = rb.t; cb.goodBoy(); } else if (rb.t > 14 || Math.abs(rb.off) > 24) { rb.leaving = true; rb.leaveT = rb.t; cb.gone(); } }
   else if (rb.t - rb.leaveT > 3) { a.visible = false; rb.done = true; rb.a = null; } }
+
+// ---------- birthday surprises: only on that player's birthday, only when they drive ----------
+export function buildBirthday(scene, w, name) {
+  const g = new THREE.Group(); scene.add(g); const N = w.PS.length;
+  const at = (s, off) => { let i = 0; while (i < N - 1 && w.PS[i] < s) i++; const j = Math.min(N - 1, i + 1); let tx = w.PX[j] - w.PX[i], tz = w.PZ[j] - w.PZ[i]; const n = Math.hypot(tx, tz) || 1; tx /= n; tz /= n; return { x: w.PX[i] - tz * off, z: w.PZ[i] + tx * off, rx: -tz, rz: tx }; };
+  const txt = `ZORIONAK, ${name.toUpperCase()}!`;
+  const banTex = canvasTex(1024, 160, c => { const gr = c.createLinearGradient(0, 0, 1024, 0); gr.addColorStop(0, '#d6336c'); gr.addColorStop(.5, '#f2b632'); gr.addColorStop(1, '#1f9aa6'); c.fillStyle = gr; c.fillRect(0, 0, 1024, 160); c.fillStyle = 'rgba(255,255,255,.18)'; for (let x = 0; x < 1024; x += 40) c.fillRect(x, 0, 18, 160);
+    c.font = '900 92px Georgia,serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 10; c.strokeStyle = '#2a1a22'; c.strokeText(txt, 512, 84, 980); c.fillStyle = '#fff'; c.fillText(txt, 512, 84, 980); });
+  const ban = (x, y, z, rotY, wdt) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(wdt, wdt * 160 / 1024), new THREE.MeshStandardMaterial({ map: banTex, side: THREE.DoubleSide, emissive: '#ffffff', emissiveMap: banTex, emissiveIntensity: .3 })); m.position.set(x, y, z); m.rotation.y = rotY; g.add(m); return m; };
+  ban(15, w.ground(15, -14) + 9.5, -11.6, .3, 9);   // across the Gerlach water tower
+  const f = at(w.finish.s, 0); ban(f.x, w.ground(f.x, f.z) + 6.6, f.z, Math.atan2(f.rx, f.rz) - Math.PI / 2, 8);
+  // balloons at the start
+  const cols = ['#d6336c', '#f2b632', '#1f9aa6', '#ffffff', '#8a5ad6']; const balloons = [];
+  for (let k = 0; k < 24; k++) { const sd = k % 2 ? 1 : -1, p = at(6 + k * 1.4, sd * (4.6 + Math.random() * 1.5)); const b = new THREE.Mesh(new THREE.SphereGeometry(.4, 12, 10), new THREE.MeshStandardMaterial({ color: cols[k % 5], roughness: .25 })); b.scale.y = 1.2; const h = 2.6 + Math.random() * 2.2; b.position.set(p.x, w.ground(p.x, p.z) + h, p.z); g.add(b); balloons.push({ b, h, ph: Math.random() * 6 });
+    const s = new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, h, 3), new THREE.MeshBasicMaterial({ color: '#ddd' })); s.position.set(p.x, w.ground(p.x, p.z) + h / 2, p.z); g.add(s); }
+  // confetti over the start
+  const CN = 500, cg = new THREE.BufferGeometry(), cp = new Float32Array(CN * 3), cc = new Float32Array(CN * 3), col = new THREE.Color();
+  for (let i = 0; i < CN; i++) { cp.set([(Math.random() - .5) * 26, Math.random() * 14, -Math.random() * 30 + 6], i * 3); col.set(cols[i % 5]); cc.set([col.r, col.g, col.b], i * 3); }
+  cg.setAttribute('position', new THREE.BufferAttribute(cp, 3)); cg.setAttribute('color', new THREE.BufferAttribute(cc, 3));
+  const conf = new THREE.Points(cg, new THREE.PointsMaterial({ size: .13, vertexColors: true })); conf.position.set(0, w.ground(0, 0), 0); conf.frustumCulled = false; g.add(conf);
+  // the birthday cake, halfway down the trail
+  const cake = new THREE.Group(); const icing = new THREE.MeshStandardMaterial({ color: '#fff4f8', roughness: .5 }), pink = new THREE.MeshStandardMaterial({ color: '#f48aa8', roughness: .5 });
+  const t1 = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, .35, 20), pink); t1.position.y = .18; cake.add(t1); const t2 = new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, .3, 20), icing); t2.position.y = .5; cake.add(t2);
+  for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283; const cnd = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .2, 6), new THREE.MeshStandardMaterial({ color: cols[k] })); cnd.position.set(Math.cos(a) * .25, .75, Math.sin(a) * .25); cake.add(cnd); const fl = new THREE.Mesh(new THREE.SphereGeometry(.035, 6, 4), new THREE.MeshBasicMaterial({ color: '#ffcf5a' })); fl.position.set(Math.cos(a) * .25, .88, Math.sin(a) * .25); cake.add(fl); }
+  const cpnt = at(w.finish.s * .5, 0); cake.position.set(cpnt.x, w.ground(cpnt.x, cpnt.z) + .4, cpnt.z); cake.scale.setScalar(1.4); g.add(cake);
+  return { cake: { x: cpnt.x, z: cpnt.z, taken: false, o: cake },
+    update(t, dt) { balloons.forEach(q => q.b.position.y += Math.sin(t * 1.4 + q.ph) * .003); const pa = cg.attributes.position; for (let i = 0; i < CN; i++) { let y = pa.getY(i) - dt * (1.2 + (i % 5) * .2); if (y < 0) y += 14; pa.setXYZ(i, pa.getX(i) + Math.sin(t * 2 + i) * .01, y, pa.getZ(i)); } pa.needsUpdate = true; cake.rotation.y += dt; } };
+}

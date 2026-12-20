@@ -1,12 +1,12 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261220-2335';
-import { buildGeneral } from './general.js?v=20261220-2335';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261220-2335';
-import * as S from './store.js?v=20261220-2335';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261220-2335';
-import { buildSchool, buildWish, rabbitStep } from './eggs.js?v=20261220-2335';
-import * as A from './audio.js?v=20261220-2335';
+import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261220-2354';
+import { buildGeneral } from './general.js?v=20261220-2354';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261220-2354';
+import * as S from './store.js?v=20261220-2354';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261220-2354';
+import { buildSchool, buildWish, rabbitStep, buildBirthday } from './eggs.js?v=20261220-2354';
+import * as A from './audio.js?v=20261220-2354';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -32,8 +32,9 @@ const G = buildGeneral();
 G.roofMat.opacity = .28; G.roofMat.depthWrite = false;      // see-through roof so the family and Barrett show
 const barrettHome = { parent: G.barrett.parent, pos: G.barrett.position.clone(), rot: G.barrett.rotation.clone() };
 const ghost = G.car.clone(true);
-{ const gm = new THREE.MeshStandardMaterial({ color: '#cfeaff', emissive: '#4a9ad6', emissiveIntensity: .45, roughness: .4, transparent: true, opacity: .34, depthWrite: false });   // the ghost: a see-through General that only replays its run
-  ghost.traverse(o => { if (o.isMesh) { o.material = gm; o.castShadow = false; } if (o.isLight) o.visible = false; }); }
+const ghostMat = new THREE.MeshStandardMaterial({ color: '#cfeaff', emissive: '#4a9ad6', emissiveIntensity: .45, roughness: .4, transparent: true, opacity: .34, depthWrite: false });
+// the ghost: a see-through General that only replays its run
+ghost.traverse(o => { if (o.isMesh) { o.material = ghostMat; o.castShadow = false; } if (o.isLight) o.visible = false; });
 
 // sky dome (same look as the concept render)
 const skyU = { zen: { value: C('#2f6fc0') }, hor: { value: C('#bcd0de') }, gnd: { value: C('#8a7a62') }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: C('#fff3d6') }, glow: { value: 1 },
@@ -258,7 +259,7 @@ const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 $('famBtn').onclick = () => { buildFamilyForm(); show('family'); };
 { const ps = $('pvSeason'), ph = $('pvHoliday'); const today = SEASONS[seasonOf()], hn = holidaysOn().map(id => HOLIDAYS.find(h => h.id === id).name).join(', ') || 'none';
   ps.innerHTML = `<option value="">By date (${today})</option>` + Object.entries(SEASONS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
-  ph.innerHTML = `<option value="">By date (${hn})</option><option value="none">No holiday</option>` + HOLIDAYS.map(h => `<option value="${h.id}">${h.name}</option>`).join('');
+  ph.innerHTML = `<option value="">By date (${hn})</option><option value="none">No holiday</option>` + HOLIDAYS.map(h => `<option value="${h.id}">${h.name}</option>`).join('') + '<option value="bday">Birthday surprise (preview for the driver)</option>';
   ps.value = localStorage.getItem('sxs-prev-season') || ''; ph.value = localStorage.getItem('sxs-prev-holiday') || '';
   ps.onchange = () => localStorage.setItem('sxs-prev-season', ps.value); ph.onchange = () => localStorage.setItem('sxs-prev-holiday', ph.value); }
 $('tbOn').onclick = () => { if (confirm('Turn on test drive mode? Your runs on this phone will stay in a test box and never reach the family board. Every trail opens for testing.')) { S.setSandbox(true); home(); } };
@@ -325,7 +326,7 @@ function placeCar(w, x, z, yaw) { const c = G.car; const y = w.ground(x, z); c.p
 async function startRun(trail, opts = {}) {
   cancelAnimationFrame(raf); $('hud').hidden = true; $('replayBar').hidden = true; if (opts.quick) { show(null); await new Promise(r => setTimeout(r, 0)); } else await loading(opts.replay ? 'Loading the replay…' : `Heading to ${trail.name}…`); disposeScene(scene);
   const now = new Date(); const prevS = S.sandbox || TEST ? (params.get('season') || localStorage.getItem('sxs-prev-season') || '') : '', prevH = S.sandbox || TEST ? (params.get('holiday') || localStorage.getItem('sxs-prev-holiday') || '') : '';
-  const season = SEASONS[prevS] ? prevS : seasonOf(now); const hols = prevH === 'none' ? [] : HOLIDAYS.some(h => h.id === prevH) ? [prevH] : holidaysOn(now);
+  const season = SEASONS[prevS] ? prevS : seasonOf(now); const hols = prevH === 'none' || prevH === 'bday' ? [] : HOLIDAYS.some(h => h.id === prevH) ? [prevH] : holidaysOn(now);
   const wxKeys = SEASON_WX[season].filter(k => k !== app.lastWx); const wx = opts.replay?.wx || opts.wx || params.get('wx') || (trail.golden && Math.random() < trail.golden ? (Math.random() < .6 ? 'sunset' : 'dusk') : trail.overcast && app.lastWx !== 'overcast' && season !== 'summer' && Math.random() < trail.overcast ? 'overcast' : wxKeys[Math.floor(Math.random() * wxKeys.length)]); if (!opts.replay) app.lastWx = wx;
   const sc = new THREE.Scene(); const w = buildWorld(sc, trail, seeded(trail.seed * 7919), { snow: WEATHER[wx].precip === 'snow', wet: !!WEATHER[wx].wet });
   if (w.aspens?.leaves) { if (season === 'winter') w.aspens.leaves.visible = false; else if (season === 'fall') { const c = new THREE.Color(), gold = ['#f2c21b', '#e8a21a', '#f4d03a', '#d8741a', '#f2b632']; for (let i = 0; i < w.aspens.leaves.count; i++) { c.set(gold[i % 5]); w.aspens.leaves.setColorAt(i, c); } w.aspens.leaves.instanceColor.needsUpdate = true; } }
@@ -369,8 +370,10 @@ async function startRun(trail, opts = {}) {
   if (powOn(app.driver) && held.has('lantern') && WEATHER[wx].night) G.spots.forEach((s, i) => s.intensity *= 1.6);
   const marks = []; if (powOn(app.driver) && held.has('lantern') && WEATHER[wx].night) for (const p of [...w.secrets, w.cache]) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: dustTex, color: '#ffe08a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.position.set(p.x, w.ground(p.x, p.z) + 2, p.z); m.scale.setScalar(3); sc.add(m); marks.push(m); }
   const school = buildSchool(sc, w.ground), wish = buildWish(sc, [1, 2, 3, 4].map(nameOf).concat('Barrett')); const rabbit = { at: trail.len * (.2 + Math.random() * .45), done: Math.random() < .45 };
+  const bd = BDAYS[app.driver]; const bday = !opts.replay && bd && ((bd[0] === now.getMonth() + 1 && bd[1] === now.getDate()) || ((S.sandbox || TEST) && (params.get('holiday') || localStorage.getItem('sxs-prev-holiday')) === 'bday')) ? buildBirthday(sc, w, nameOf(app.driver)) : null;
+  if (bday) G.paint('bday' + app.driver);
   const H = buildHolidays(sc, w, hols); const deco = decorateGeneral(G, hols, H.flagTex || (() => null));
-  run = { school, wish, rabbit, wished: false, wishT: 0, season, hols, H, deco, trail, wx, w, t: 0, x: 0, z: 2, yaw: 0, v: 0, steer: 0, slip: 0, dmg: 0, bar: 100, fuel: 100, water: 100, state: 'count', countT: opts.quick ? 1.7 : 3.6, rec: [], recT: 0, ghostRun, record, devils,
+  run = { bday, school, wish, rabbit, wished: false, wishT: 0, season, hols, H, deco, trail, wx, w, t: 0, x: 0, z: 2, yaw: 0, v: 0, steer: 0, slip: 0, dmg: 0, bar: 100, fuel: 100, water: 100, state: 'count', countT: opts.quick ? 1.7 : 3.6, rec: [], recT: 0, ghostRun, record, devils,
     held, powers: powOn(app.driver), tokens, marks, boost: 0, boostUsed: false, turqUsed: false, featherUsed: false, dropped: false, cacheT: 0, cacheDone: false, cup: opts.cup || null, cps: CP, gcp, cpI: 0, hearthT, hearthDone: false, blackHorse, slow: 0, hitCool: 0, barkCool: 0, flat: 0, inCreek: false, creekClean: true, creekV: 0, shortMin: 1, shortMax: 0, shortDone: false, stopT: 0, secretsDone: {}, mustangT: -1, warned: {}, shake: 0, bob: 0, bobV: 0, s: 0, dist: 0, lost: false, jal: false, camPos: null };
   $('hud').hidden = false; show(null); $('pBar').style.width = '0%'; $('pGhost').style.display = ghostRun ? 'block' : 'none';
   $('tGhost').textContent = ghostRun ? `vs ${nameOf(ghostRun.slot)} ${fmt(ghostRun.t)}` : (record ? `Record ${fmt(record.t)}` : 'No record yet'); $('tGap').hidden = true; $('gTag').hidden = true;
@@ -387,8 +390,9 @@ function bindPad(id, k) { const el = $(id); const on = e => { e.preventDefault()
 bindPad('cL', 'l'); bindPad('cR', 'r');
 // slide-to-steer pad: the farther your thumb slides from where it landed, the harder the General turns
 { const z = $('steerZone'), knob = $('steerKnob'); let id = null, x0 = 0; const range = () => Math.max(40, z.clientWidth * .32);
-  const set = v => { input.ax = v; knob.style.transform = v == null ? '' : `translateX(${v * range()}px)`; };
-  z.addEventListener('pointerdown', e => { e.preventDefault(); A.unlock(); id = e.pointerId; x0 = e.clientX; try { z.setPointerCapture(id); } catch {} z.classList.add('on'); set(0); });
+  const fill = $('steerFill'); if (localStorage.getItem('sxs-steer-used')) z.classList.add('used');
+  const set = v => { input.ax = v; knob.style.transform = v == null ? '' : `translateX(${v * range()}px)`; const px = (v || 0) * range(); fill.style.width = Math.abs(px) + 'px'; fill.style.left = `calc(50% + ${Math.min(0, px)}px)`; };
+  z.addEventListener('pointerdown', e => { e.preventDefault(); A.unlock(); id = e.pointerId; x0 = e.clientX; try { z.setPointerCapture(id); } catch {} z.classList.add('on', 'used'); localStorage.setItem('sxs-steer-used', '1'); set(0); });
   z.addEventListener('pointermove', e => { if (e.pointerId !== id) return; set(Math.max(-1, Math.min(1, (e.clientX - x0) / range()))); });
   const end = e => { if (e.pointerId !== id) return; id = null; z.classList.remove('on'); set(null); };
   z.addEventListener('pointerup', end); z.addEventListener('pointercancel', end); z.addEventListener('contextmenu', e => e.preventDefault()); } bindPad('cG', 'g'); bindPad('cB', 'b');
@@ -486,7 +490,7 @@ function step(dt) {
   // --- rocks ---
   for (const o of w.obstacles) { const dx = R.x - o.x, dz = R.z - o.z, d = Math.hypot(dx, dz); if (d < o.r + 1.0) {
       const push = (o.r + 1.0 - d); R.x += dx / d * push; R.z += dz / d * push;
-      if (R.hitCool <= 0 && Math.abs(R.v) > 3) { hit(Math.abs(R.v), 'rock'); R.v *= .35; }
+      if (R.hitCool <= 0 && Math.abs(R.v) > 3) { const into = Math.max(0, (Math.sin(R.yaw) * -dx + -Math.cos(R.yaw) * -dz) / d * R.v); hit(Math.max(into, Math.abs(R.v) * .35), 'rock'); R.v *= .35 + .5 * (1 - into / Math.max(3, Math.abs(R.v))); }   // a head-on hit hurts, a scrape mostly doesn't
       // only driving INTO the rock holds you back; backing or steering off it is free, so a rock can never pin the General
       else if ((Math.sin(R.yaw) * -dx + -Math.cos(R.yaw) * -dz) * Math.sign(R.v) > .2 * d) R.v *= Math.pow(.05, dt); } }
   // --- wildlife ---
@@ -573,6 +577,7 @@ function step(dt) {
   if (R.ghostRun && go) { const gs = R.ghostRun.s; const f = R.t * 10; const i = Math.min(gs.length - 1, Math.floor(f)), j = Math.min(gs.length - 1, i + 1), u = f - Math.floor(f);
     const gx = gs[i][0] + (gs[j][0] - gs[i][0]) * u, gz = gs[i][1] + (gs[j][1] - gs[i][1]) * u; let dy = gs[j][2] - gs[i][2]; if (dy > Math.PI) dy -= 6.283; if (dy < -Math.PI) dy += 6.283;
     ghost.position.set(gx, w.ground(gx, gz), gz); ghost.rotation.set(0, -(gs[i][2] + dy * u), 0);
+    { const ahead = (gx - R.x) * Math.sin(R.yaw) - (gz - R.z) * Math.cos(R.yaw), dd = Math.hypot(gx - R.x, gz - R.z); ghostMat.opacity = ahead < 0 ? Math.min(.34, .06 + dd / 45) : .34; }
     const gsI = w.info(gx, gz).s; $('pGhost').style.left = Math.min(100, Math.max(0, gsI / L * 100)) + '%';
     // time gap: when did the ghost pass the spot you're at now?
     const gm = R.ghostRun.gms; let lo = 0, hi = gm.length - 1; if (gm[hi] < R.s) lo = hi; else while (lo < hi) { const m = (lo + hi) >> 1; if (gm[m] < R.s) lo = m + 1; else hi = m; }
@@ -596,6 +601,7 @@ function step(dt) {
     pickup: (kind, n, of) => { A.click(); if (kind === 'shamrock') { R.boost = Math.max(R.boost, 6); toast('Shamrock!', 'Six seconds of luck'); } else if (kind === 'heart') { R.bar = Math.min(100, R.bar + 15); toast('A heart for Barrett', 'He settled right down'); } else toast(`Egg ${n} of ${of}`, n === of ? 'You found them all!' : 'Keep looking along the trail'); } });
   if (R.deco) R.deco.update(R.t, Math.abs(R.v));
   // family Easter eggs
+  if (R.bday) { R.bday.update(R.t, dt); const ck = R.bday.cake; if (!ck.taken && Math.hypot(R.x - ck.x, R.z - ck.z) < 2.4) { ck.taken = true; ck.o.visible = false; A.click(); R.boost = Math.max(R.boost, 6); toast(`Happy birthday, ${nameOf(app.driver)}!`, 'Zorionak! Cake makes you faster'); } }
   if (R.school) R.school.update(dt);
   if (R.wish) { R.wish.update(dt); if (!R.wished && R.state === 'go' && wx.night && !wx.cloud && !wx.precip && L - R.s < 45 && Math.abs(R.v) < .4) { R.wishT += dt; if (R.wishT > 4) { R.wished = true; R.wish.start(R.x, w.ground(R.x, R.z), R.z, R.yaw); setTimeout(() => toast('Make a wish', 'The whole family is up there tonight'), 1800); } } else if (Math.abs(R.v) >= .4) R.wishT = 0; }
   if (R.rabbit && R.state === 'go') rabbitStep(R, w, dt, () => makeAnimal(scene, 'jackrabbit', R.x, R.z, w.ground(R.x, R.z), 0, 1, 1e9, Math.random), {
@@ -659,9 +665,9 @@ function splash(R) { if (!splashPts) return; const pa = splashPts.geometry.attri
   for (let k = 0; k < n; k++) { const sd = Math.random() < .5 ? -1 : 1; pa.setXYZ(splashI, R.x - Math.cos(R.yaw) * .9 * sd + (Math.random() - .5), y + Math.random() * .3, R.z - Math.sin(R.yaw) * .9 * sd + (Math.random() - .5)); splashAge[splashI] = 0; splashI = (splashI + 1) % splashAge.length; } }
 function setM(id, v) { const i = $(id).firstElementChild.nextElementSibling; i.style.width = Math.max(0, Math.min(100, id === 'mDamage' ? v : v)) + '%'; }
 
-function hit(power, what) {
+function hit(power, what) { if (TEST) (run.hits = run.hits || []).push([what, +power.toFixed(1), +run.t.toFixed(1), run._av || 0, W.obstacles.map(o => [+(o.x - run.x).toFixed(1), +(o.z - run.z).toFixed(1), o.r]).filter(a => Math.hypot(a[0], a[1]) < 6), +run.yaw.toFixed(2)]);
   const R = run; R.hitCool = .6; R.dmg = Math.min(100, R.dmg + (2 + power * .6) * (hasPow(R, 'horseshoe') ? .75 : 1));
-  const barLoss = 4 + power * 1.0; if (barLoss > 12 && hasPow(R, 'feather') && !R.featherUsed) { R.featherUsed = true; toast('Sage Hen Feather', 'Barrett shrugged it off'); } else { R.bar -= barLoss; if (R.bar <= 0 && R.bar + barLoss > 25 && !R.lastChance) { R.lastChance = true; R.bar = 6; alertMsg('Barrett is hanging on! Ease off'); } }
+  const barLoss = 4 + power * 1.0; if (barLoss > 12 && hasPow(R, 'feather') && !R.featherUsed) { R.featherUsed = true; toast('Sage Hen Feather', 'Barrett shrugged it off'); } else { R.bar -= barLoss; if (power >= 20) R.bar = 0; }   // one big hit (about 45 mph into a rock or a cow) throws Barrett out
   if (power > 15 && R.held.size && !R.dropped) dropHex(R); R.shake = Math.min(1, .2 + power * .03); A.thump(power / 8);
   if (power > 8) alertMsg(what === 'rock' ? 'Rock!' : 'Look out!');
 }
@@ -693,7 +699,7 @@ const tagV = new THREE.Vector3();
 function ghostTag(R) { const el = $('gTag'); if (!R.ghostRun || R.state !== 'go' || R.gap == null || R.t < 2) { el.hidden = true; return; }
   camera.updateMatrixWorld(); tagV.copy(ghost.position); tagV.y += 2.4; tagV.project(camera); const W2 = innerWidth, H2 = innerHeight; let x = (tagV.x + 1) / 2 * W2, y = (1 - tagV.y) / 2 * H2;
   const behindCam = tagV.z > 1; if (behindCam) { x = W2 - x; y = H2 * 2; }
-  const mx = 70, top = 150, bot = H2 - 200; const off = behindCam || x < mx || x > W2 - mx || y < top || y > bot;
+  const mx = 70, top = 120, bot = H2 - 210; const off = behindCam || x < mx || x > W2 - mx || y < top || y > bot;
   const cx = W2 / 2, cy = (top + bot) / 2; if (off) { const dx = x - cx, dy = y - cy; const sx = dx ? ((dx > 0 ? W2 - mx : mx) - cx) / dx : 1e9, sy = dy ? ((dy > 0 ? bot : top) - cy) / dy : 1e9; const k2 = Math.min(Math.abs(sx), Math.abs(sy)); x = cx + dx * k2; y = cy + dy * k2; }
   el.hidden = false; el.style.left = x + 'px'; el.style.top = y + 'px'; el.className = 'gtag ' + (R.gap <= 0 ? 'ahead' : 'behind');
   el.firstElementChild.style.setProperty('--a', (off ? Math.atan2(y - cy, x - cx) * 180 / Math.PI + 90 : 180) + 'deg');
@@ -709,20 +715,20 @@ function render(dt) {
     else pos = new THREE.Vector3(p.x - fwd.x * 4 + fwd.z * 3.2, p.y + 1.3, p.z - fwd.z * 4 - fwd.x * 3.2);           // low and close
     camera.position.copy(pos); camera.lookAt(p.x, p.y + 1, p.z); sun.position.copy(p).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(p); renderer.render(scene, camera); return; }
   const k = 1 + Math.min(1, Math.abs(R.v) / 26) * .3; const portrait = innerWidth < innerHeight;
-  const back = (portrait ? 7 : 5.5) * k, up = (portrait ? 12.5 : 10) * k;
+  const back = (portrait ? 8.6 : 7.4) * k, up = (portrait ? 4.6 : 3.7) * k;   // classic chase view, low behind the General (Michael, Dec 20)
   tmpV.copy(c.position).addScaledVector(fwd, -back); tmpV.y += up;
   if (R.state === 'count' && WEATHER[R.wx].golden) {          // golden-hour runs open low, looking into the sun, then rise into the chase cam
     const sd = sun.userData.dir, L = Math.hypot(sd.x, sd.z) || 1, hx = sd.x / L, hz = sd.z / L;
     let u = Math.min(1, Math.max(0, (3.3 - R.countT) / 2.5)); u = u * u * (3 - 2 * u);
     const p0 = new THREE.Vector3(c.position.x - hx * 9.5 + hz * 1.4, c.position.y + 2.6, c.position.z - hz * 9.5 - hx * 1.4);
     const l0 = new THREE.Vector3(c.position.x + hx * 60, c.position.y + 9, c.position.z + hz * 60);
-    const l1 = c.position.clone().addScaledVector(fwd, (portrait ? 9 : 7) * k); l1.y += .6;
+    const l1 = c.position.clone().addScaledVector(fwd, (portrait ? 13 : 12) * k); l1.y += 1.5;
     camera.position.copy(p0.lerp(tmpV, u)); camera.lookAt(l0.lerp(l1, u)); R.camPos = null;
     sun.position.copy(c.position).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(c.position); renderer.render(scene, camera); return; }
   if (!R.camPos) R.camPos = tmpV.clone(); R.camPos.lerp(tmpV, 1 - Math.pow(.02, dt));
   camera.position.copy(R.camPos);
   if (R.shake > 0) { camera.position.x += (Math.random() - .5) * R.shake; camera.position.y += (Math.random() - .5) * R.shake * .5; R.shake = Math.max(0, R.shake - dt * 2); }
-  const look = c.position.clone().addScaledVector(fwd, (portrait ? 9 : 7) * k); look.y += .6; camera.lookAt(look); ghostTag(R);
+  const look = c.position.clone().addScaledVector(fwd, (portrait ? 13 : 12) * k); look.y += 1.5; camera.lookAt(look); ghostTag(R);
   sun.position.copy(c.position).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(c.position);
   renderer.render(scene, camera);
 }
@@ -780,8 +786,12 @@ async function endRun(finished) {
 
 // ---------- test hooks (only with ?test) ----------
 let autoDrive = false;
-function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, inf.i + 8); const want = Math.atan2(w.PX[i] - R.x, -(w.PZ[i] - R.z));
-  let d = want - R.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); input.l = d < -.03 ? 1 : 0; input.r = d > .03 ? 1 : 0; input.g = 1; input.b = 0; }
+function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, inf.i + 8); let tx = w.PX[i], tz = w.PZ[i];
+  { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); let best = null; for (const o of w.obstacles) { const ox = o.x - R.x, oz = o.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 40 && Math.abs(lat) < o.r + 2 && (!best || ah < best.ah)) best = { ah, lat, o }; }
+    if (best) { const sd = best.lat > 0 ? -1 : 1, k = best.o.r + 2.6; tx = best.o.x + fz * sd * k + fx * 4; tz = best.o.z - fx * sd * k + fz * 4; R._av = (R._av || 0) + 1; } }   // test autopilot only: swerve around rocks
+  const want = Math.atan2(tx - R.x, -(tz - R.z));
+  let d = want - R.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); input.l = d < -.03 ? 1 : 0; input.r = d > .03 ? 1 : 0; input.g = 1; input.b = 0;
+  { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of w.animals) { if (a.gone || a.r < .8 || a.kind === 'rattlesnake') continue; const ox = a.g.position.x - R.x, oz = a.g.position.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 30 && Math.abs(lat) < 4 && R.v > 9) { input.g = 0; input.b = 1; } } } }   // test autopilot only: brake for big animals
 if (TEST) { window.__game = { set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: id => startRun(TRAILS.find(t => t.id === id) || TRAILS[0]), input, home, endRun, S }; }
 
 boot().catch(e => { console.error(e); $('bootMsg').textContent = 'Something went wrong loading the game. Pull down to reload.'; });
