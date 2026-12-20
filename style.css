@@ -49,7 +49,7 @@ input:focus{border-color:var(--org)}
 .chip{display:inline-block;margin-top:3px;font:600 11px var(--bd);letter-spacing:.08em;text-transform:uppercase;color:var(--sand);opacity:.85}
 .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 .logo{display:flex;gap:10px;align-items:center}
-.lbl{font:700 13px var(--bd);text-transform:uppercase;letter-spacing:.18em;color:var(--sand);margin:22px 0 10px;display:flex;gap:8px;align-items:baseline}
+.lbl{font:700 13px var(--bd);text-transform:uppercase;letter-spacing:.18em;color:var(--sand);margin:22px auto 10px;display:flex;gap:8px;align-items:baseline}
 .lbl-note{color:var(--mut);letter-spacing:.06em}
 .drivers{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .tile{display:grid;justify-items:center;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r2);padding:10px 4px;color:var(--ink);font:700 16px var(--hd);letter-spacing:.03em;cursor:pointer;min-height:84px}
@@ -149,7 +149,7 @@ body.sandbox #hud::after{content:'Test drive · not saved';position:fixed;left:5
 .funlock{margin-top:14px;padding:10px;border:1px dashed var(--org);border-radius:var(--r2);font:800 18px var(--hd);text-transform:uppercase;letter-spacing:.08em}
 .fcard .row{display:flex;gap:10px;justify-content:center;margin-top:18px}
 @media (prefers-reduced-motion:reduce){.tcard,.toast{animation-duration:.01s}.spin{animation:none}}
-@media (orientation:landscape) and (max-height:500px){.pad{width:68px;height:66px}.pad.gas{width:78px;height:92px}.speed{bottom:calc(110px + var(--sab))}.progress{top:calc(70px + var(--sat))}.alert{top:calc(84px + var(--sat))}}
+@media (orientation:landscape) and (max-height:500px){.pad{width:72px;height:66px;font-size:16px}.pad.gas{width:80px;height:92px;font-size:18px}.speed{bottom:calc(110px + var(--sab))}.progress{top:calc(70px + var(--sat))}.alert{top:calc(84px + var(--sat))}}
 
 /* ghosts and splits */
 .ghostpick{display:grid;gap:6px}.ghostpick small{font:700 10px var(--bd);letter-spacing:.2em;color:var(--mut)}
@@ -243,3 +243,6 @@ body.sandbox #hud::after{content:'Test drive · not saved';position:fixed;left:5
 .replaybar div{flex:1}.replaybar small{display:block;font:700 11px var(--bd);letter-spacing:.28em;color:#ff5a4a}
 .replaybar b{font:800 20px var(--hd);text-transform:uppercase;letter-spacing:.03em}
 .fcard .row{flex-wrap:wrap}
+
+/* iPhone 16 Pro (402 pt) and smaller: keep the Family Cup title to two lines */
+@media (max-width:420px){.cup b{font-size:17px}.cup .go{font-size:12px}.cup{gap:10px;padding:12px}}

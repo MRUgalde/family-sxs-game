@@ -1,10 +1,10 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261220-2046';
-import { buildGeneral } from './general.js?v=20261220-2046';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261220-2046';
-import * as S from './store.js?v=20261220-2046';
-import * as A from './audio.js?v=20261220-2046';
+import { TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261220-2109';
+import { buildGeneral } from './general.js?v=20261220-2109';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261220-2109';
+import * as S from './store.js?v=20261220-2109';
+import * as A from './audio.js?v=20261220-2109';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -15,7 +15,7 @@ const TEST = params.has('test');            // used by automated screenshots
 // ---------- renderer ----------
 const stage = $('stage');
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));   // iPhone 16 Pro / Pro Max (A18 Pro) handle 2x well; 3x would cost frame rate for little gain
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 stage.appendChild(renderer.domElement);

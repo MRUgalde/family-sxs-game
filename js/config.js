@@ -1,5 +1,5 @@
 // Game settings. The title is a placeholder until the family picks one.
-export const VERSION = '20261220-2046';
+export const VERSION = '20261220-2109';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Working Title';
