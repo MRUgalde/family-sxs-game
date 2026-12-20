@@ -1,9 +1,9 @@
 // The trail world: terrain, the dirt road, Gerlach at the start, the finish line,
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261220-2211';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon } from './nature.js?v=20261220-2211';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit } from './towns.js?v=20261220-2211';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261220-2226';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon } from './nature.js?v=20261220-2226';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildFoxMountain } from './towns.js?v=20261220-2226';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -268,6 +268,11 @@ export function buildWorld(scene, trail, rnd) {
     aspens = buildAspens(scene, ground, spots, rnd, offRoad); buildGraniteCliffs(scene, ground, cliffs, rnd);
     const nearRoad = (x, z) => nearest(x, z, 3)?.d ?? 99; nearRoad.dir = (x, z) => { const n = nearest(x, z, 3); return Math.atan2(PX[n.i] - x, -(PZ[n.i] - z)); };
     aspens.carvings = buildCarvings(scene, aspens.list, nearRoad, rnd); }
+  if (trail.id === 'fox') {   // Fox Mountain: quaking aspen groves around the camp spots at the finish (own random stream so the trail layout stays the same)
+    const fr = (() => { let q = 777; return () => (q = q * 16807 % 2147483647) / 2147483647; })(); const offRoad = (x, z) => info(x, z).d > ROAD_W / 2 + 3;
+    const pl = (sb, sd, off) => { const i = atS(L - sb); const lx = Math.cos(PH[i]), lz = Math.sin(PH[i]); return { x: PX[i] + lx * sd * off, z: PZ[i] + lz * sd * off }; };
+    const spots = [[46, 1, 20], [24, 1, 22], [84, -1, 22], [64, -1, 26], [0, -1, 24], [130, 1, 26], [-30, 1, 30]].map(([sb, sd, off]) => ({ ...pl(sb, sd, off), r: 9, n: 12 }));
+    aspens = buildAspens(scene, ground, spots, fr, offRoad); }
   // stone boys on every trail's skyline, and sheep bands on the open range
   const stoneBoys = buildStoneBoys(scene, ground, { atS, L, PX, PZ, PH, PS }, rnd);
   const sheep = ['granite', 'red', 'stockade', 'fox', 'vya', 'boulder'].includes(trail.id) ? buildSheepBand(scene, ground, { atS, L, PX, PZ, PH, PS }, trail.id === 'granite' ? .2 : .44, rnd) : null;
@@ -300,6 +305,7 @@ export function buildWorld(scene, trail, rnd) {
   if (trail.id === 'alturas') finScene = buildAlturas(scene, ground, place);
   if (trail.id === 'empire') finScene = buildEmpire(scene, ground, place);
   if (trail.id === 'stockade') finScene = buildStockade(scene, ground, place);
+  if (trail.id === 'fox') finScene = buildFoxMountain(scene, ground, place, (() => { let q = 515; return () => (q = q * 16807 % 2147483647) / 2147483647; })());
   let crawdad = null; if (trail.id === 'red') { const rr = (() => { let q = 4242; return () => (q = q * 16807 % 2147483647) / 2147483647; })(); finScene = buildRedSummit(scene, ground, place, rr); if (creeks[0]) crawdad = buildRedCreek(scene, ground, creeks[0], rr, place, L - creeks[0].s).crawdad; }
   if (trail.id === 'squaw') buildRockCanyon(scene, ground, place, 760, 470, (x, z) => { if (!short || x < short.minX || x > short.maxX || z < short.minZ || z > short.maxZ) return false; for (let k = 0; k < short.SX.length; k += 2) if (Math.hypot(x - short.SX[k], z - short.SZ[k]) < 16) return true; return false; }, (() => { let q = 991; return () => (q = q * 16807 % 2147483647) / 2147483647; })());
   if (trail.id === 'cedarville') {

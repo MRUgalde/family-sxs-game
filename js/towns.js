@@ -1,7 +1,7 @@
 // Real places along the trails, built from Michael's photos:
 // Cedarville's Main Street with The Country Hearth, and the Gerlach welcome sign at the start.
 import * as THREE from 'three';
-import { M, canvasTex, ROAD_W } from './world.js?v=20261220-2211';
+import { M, canvasTex, ROAD_W } from './world.js?v=20261220-2226';
 
 const box = (w, h, d, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.castShadow = m.receiveShadow = true; return m; };
 const plane = (w, h, mat) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
@@ -721,4 +721,38 @@ export function buildRedSummit(scene, ground, place, rnd = rnd0) {
   for (let k = 0; k < 500; k++) { const p = place(-20 + rnd() * 130, rnd() < .5 ? -1 : 1, 3.8 + rnd() * 30); o.position.set(p.x, ground(p.x, p.z) - .05, p.z); o.scale.set(.6 + rnd() * .6, .4 + rnd() * .7, .6 + rnd() * .6); o.rotation.y = rnd() * 6; o.updateMatrix(); grass.setMatrixAt(gi, o.matrix); col.set(['#7e8a52', '#9a9a62', '#6e7e4a', '#a8a070'][Math.floor(rnd() * 4)]); grass.setColorAt(gi++, col); }
   grass.count = gi; g.add(grass);
   return {};
+}
+
+// Fox Mountain (Michael's photo and words, Dec 20): a normal high desert range. Red-brown two-track through tall sage toward a rimrock ridge,
+// camp spots nestled in quaking aspens and mountain mahogany groves at the finish
+function mahogany(h, rnd = rnd0) { const g = new THREE.Group(); const bark = M({ color: '#5e5048', roughness: 1, flatShading: true }), leaf = M({ color: '#3f5236', roughness: 1, flatShading: true }), leaf2 = M({ color: '#4c5e3e', roughness: 1, flatShading: true });
+  const n = 3 + Math.floor(rnd() * 3); for (let k = 0; k < n; k++) { const a = rnd() * 6.283, tilt = .3 + rnd() * .35; const t = new THREE.Mesh(new THREE.CylinderGeometry(.06 * h / 4, .14 * h / 4, h * .7, 6), bark);
+    t.position.set(Math.cos(a) * .4, h * .3, Math.sin(a) * .4); t.rotation.set(Math.sin(a) * tilt, 0, Math.cos(a) * tilt); t.castShadow = true; g.add(t); }
+  const geo = new THREE.IcosahedronGeometry(1, 1); for (let k = 0; k < 9; k++) { const c = new THREE.Mesh(geo, rnd() < .5 ? leaf : leaf2); const a = rnd() * 6.283, r = rnd() * h * .35;
+    c.position.set(Math.cos(a) * r, h * (.55 + rnd() * .35), Math.sin(a) * r); c.scale.set(h * (.16 + rnd() * .08), h * (.1 + rnd() * .06), h * (.16 + rnd() * .08)); c.castShadow = true; g.add(c); }
+  return g; }
+function campSite(rnd, lit) { const g = new THREE.Group(); const fire = fireRing(false); g.add(fire.group);
+  const logM = M({ color: '#7a6450', roughness: 1, flatShading: true });
+  for (const a of [.3, 2.2, 4.1]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.22, .25, 2.2, 7), logM); l.rotation.set(0, a + Math.PI / 2, Math.PI / 2); l.position.set(Math.cos(a) * 2.2, .22, Math.sin(a) * 2.2); l.castShadow = true; g.add(l); }
+  const pad = new THREE.Mesh(new THREE.CircleGeometry(4.5, 16), M({ color: '#8a6a4e', roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 })); pad.rotation.x = -Math.PI / 2; pad.position.y = .04; g.add(pad);
+  return { group: g, fire, lit }; }
+export function buildFoxMountain(scene, ground, place, rnd = rnd0) {
+  const t = new THREE.Group(); scene.add(t);
+  const put = (o, sb, sd, off, rot = 0) => { const p = place(sb, sd, off); o.position.set(p.x, ground(p.x, p.z) - .05, p.z); o.rotation.y = p.face + rot; t.add(o); return p; };
+  // mahogany groves wrapping the camp spots
+  for (const [sb, sd, off] of [[40, 1, 18], [70, -1, 20], [10, -1, 28], [110, 1, 30], [-20, 1, 26]]) for (let k = 0; k < 9; k++) { const m = mahogany(3.5 + rnd() * 2.5, rnd); put(m, sb + (rnd() - .5) * 26, sd, off + (rnd() - .5) * 16, rnd() * 6); }
+  // camp spots: one fire going at sunset and after dark, the others cold
+  const camps = [campSite(rnd, true), campSite(rnd, false), campSite(rnd, false)];
+  put(camps[0].group, 34, 1, 11); put(camps[1].group, 76, -1, 12); put(camps[2].group, 6, -1, 15);
+  // tall sage crowding the two-track near the finish
+  const sg = new THREE.IcosahedronGeometry(1, 1); const sage = new THREE.InstancedMesh(sg, M({ color: '#ffffff', roughness: 1, flatShading: true }), 700); const o = new THREE.Object3D(), c = new THREE.Color(); let gi = 0;
+  for (let k = 0; k < 700; k++) { const p = place(-30 + rnd() * 260, rnd() < .5 ? -1 : 1, 3.4 + rnd() * 30); o.position.set(p.x, ground(p.x, p.z) + .3, p.z); const s = .4 + rnd() * .55; o.scale.set(s * 1.2, s * .85, s * 1.2); o.rotation.y = rnd() * 6; o.updateMatrix(); sage.setMatrixAt(gi, o.matrix); c.set(['#8a9a6e', '#9aa67c', '#7e8c64', '#a4a888'][Math.floor(rnd() * 4)]); sage.setColorAt(gi++, c); }
+  sage.count = gi; t.add(sage);
+  // a low ridge ahead capped with dark rimrock
+  const hg = new THREE.SphereGeometry(1, 40, 12, 0, Math.PI * 2, 0, Math.PI / 2); { const p = hg.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setY(i, Math.min(y, .78) * (1 + Math.sin(p.getX(i) * 11) * .02)); } hg.computeVertexNormals(); }
+  const ridge = new THREE.Mesh(hg, M({ color: '#8a8a62', roughness: 1 })); ridge.receiveShadow = true; put(ridge, -260, 1, 40); ridge.scale.set(240, 45, 120); ridge.position.y -= 4;
+  const rimM = M({ color: '#3a3532', roughness: 1, flatShading: true }); const up = new THREE.Vector3(0, 1, 0);
+  for (let k = 0; k < 90; k++) { const a = rnd() * 6.283; const r = .62 + rnd() * .03; const v = new THREE.Vector3(Math.cos(a) * r * 240, .78 * 45 - 1.5, Math.sin(a) * r * 120).applyAxisAngle(up, ridge.rotation.y).add(ridge.position);
+    const b = rock(3 + rnd() * 3, '#3a3532'); b.material = rimM; b.position.copy(v); b.scale.y = 1.2 + rnd(); b.rotation.y = rnd() * 6; t.add(b); }
+  return { update(time, lit) { camps[0].fire.set(lit, time); camps[1].fire.set(false, time); camps[2].fire.set(false, time); } };
 }
