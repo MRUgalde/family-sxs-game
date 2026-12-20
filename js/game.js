@@ -326,7 +326,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && run
 
 function honk() { A.horn(); if (!run || !W) return;
   const cp = G.car.position; const jal = W.town.jal;
-  if (!run.jal && Math.hypot(cp.x - jal.x, cp.z - jal.z) < 45) { run.jal = true; jal.set(1); toast("Jalisco's is open", 'You honked out front'); setTimeout(() => award('jalisco'), 1200); }
+  if (!run.jal && Math.hypot(cp.x - jal.x, cp.z - jal.z) < 45) { run.jal = true; jal.set(1); if (app.badges.jalisco) toast("Jalisco's is open", 'You honked out front'); else setTimeout(() => award('jalisco'), 900); }
   for (const a of W.animals) if (a.kind !== 'rattlesnake' && !a.gone && Math.hypot(a.g.position.x - cp.x, a.g.position.z - cp.z) < 35) { a.state = 'flee'; a.fleeDir = Math.atan2(a.g.position.x - cp.x, -(a.g.position.z - cp.z)); }
 }
 
@@ -431,6 +431,7 @@ function step(dt) {
     w.fire.flame.scale.set(1 + Math.sin(R.t * 11) * .08, 2.1 + Math.sin(R.t * 9) * .25, 1 + Math.cos(R.t * 10) * .08); }
   if (w.trout) { const tr = w.trout; tr.t += dt; const p = tr.t % 5; tr.g.visible = p < .9; if (p < .9) { const u = p / .9; tr.g.position.set(tr.base.x, tr.base.y + Math.sin(u * Math.PI) * 1.1, tr.base.z - u * 1.2); tr.g.rotation.x = (u - .5) * 2.2; } }
   for (const wt of w.waters) wt.offset.y -= dt * .35;
+  w.town.jal.flicker(R.t);
   // --- dust devils ---
   for (const d of R.devils) { d.t += dt; const i = d.roadI; d.x += Math.cos(w.PH[i]) * d.dir * 2.2 * dt + Math.sin(d.t * .7) * .5 * dt; d.z += Math.sin(w.PH[i]) * d.dir * 2.2 * dt;
     const dd = Math.hypot(R.x - d.x, R.z - d.z); if (dd < 9 && go) { const k = (9 - dd) / 9; R.x += (R.x - d.x) / dd * 5 * k * dt + Math.cos(R.t * 9) * 2 * k * dt; R.slip += (Math.random() - .5) * 2 * k * dt; R.bar -= 4 * k * dt; R.shake = Math.max(R.shake, .25 * k); alertMsg('Dust devil!'); } }
@@ -532,6 +533,7 @@ function animal(a, dt, R) {
 // ---------- camera ----------
 function render(dt) {
   const R = run, c = G.car; fwd.set(Math.sin(R.yaw), 0, -Math.cos(R.yaw));
+  if (TEST && R.camOverride) { camera.position.set(...R.camOverride[0]); camera.lookAt(...R.camOverride[1]); renderer.render(scene, camera); return; }
   if (R.state === 'replay' && R.camMode !== 0) { const p = c.position; let pos;
     if (R.camMode === 1) pos = R.trackCam;                                                        // trackside, fixed
     else if (R.camMode === 2) { const a = R.rt * .25; pos = new THREE.Vector3(p.x + Math.sin(a) * 16, p.y + 14, p.z + Math.cos(a) * 16); } // helicopter orbit

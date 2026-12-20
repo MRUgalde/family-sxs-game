@@ -305,24 +305,63 @@ function buildGerlach(scene, ground) {
   return { winMats, jal };
 }
 
+// Jalisco's on Gerlach Main Street: today's one-story false-front shape, dressed in its old neon front.
+// Dark until you honk out front; then every tube lights (with a little flicker, no burnt-out letters).
 function buildJaliscos(ground) {
-  const x = -12.5, z = -8, w = 9, d = 12, h = 3.8; const g = new THREE.Group(); g.position.set(x, ground(x, z), z); g.rotation.y = -.6;
-  const wall = M({ color: '#d9b98c', roughness: .95 }); const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wall); b.position.y = h / 2; b.castShadow = b.receiveShadow = true; g.add(b);
-  const trim = M({ color: '#2f6b4f', roughness: .8 });
-  const par = new THREE.Mesh(new THREE.BoxGeometry(.4, 1.3, d), wall); par.position.set(w / 2 - .2, h + .65, 0); g.add(par);
-  const glow = [];
-  const signTex = canvasTex(1024, 192, (c, W, H) => { c.fillStyle = '#1f1a16'; c.fillRect(0, 0, W, H); c.strokeStyle = '#e8621c'; c.lineWidth = 8; c.strokeRect(10, 10, W - 20, H - 20); c.fillStyle = '#ffd27a'; c.font = 'italic 900 118px Georgia,serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText("JALISCO'S", W / 2, H / 2 + 6); });
-  const signM = M({ map: signTex, emissive: '#ffffff', emissiveMap: signTex, emissiveIntensity: .05, roughness: .6 }); glow.push([signM, .05, 3.2]);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.2), signM); sign.position.set(w / 2 + .02, h + .62, 0); sign.rotation.y = Math.PI / 2; g.add(sign);
-  const winM = M({ color: '#3b3226', emissive: '#ffb860', emissiveIntensity: .02, roughness: .15 }); glow.push([winM, .02, 2.6]);
-  for (const zz of [-3.4, 3.4]) { const fr = new THREE.Mesh(new THREE.BoxGeometry(.08, 1.7, 2.4), trim); fr.position.set(w / 2 + .02, 1.9, zz); g.add(fr); const gl = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.45), winM); gl.position.set(w / 2 + .07, 1.9, zz); gl.rotation.y = Math.PI / 2; g.add(gl); }
-  const openTex = canvasTex(256, 96, (c, W, H) => { c.fillStyle = '#120c0c'; c.fillRect(0, 0, W, H); c.strokeStyle = '#3fa9ff'; c.lineWidth = 6; c.strokeRect(6, 6, W - 12, H - 12); c.fillStyle = '#ff3b3b'; c.font = '900 58px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('OPEN', W / 2, H / 2); });
-  const openM = M({ map: openTex, emissive: '#ffffff', emissiveMap: openTex, emissiveIntensity: 0, roughness: .5 }); glow.push([openM, 0, 3.5]);
-  const op = new THREE.Mesh(new THREE.PlaneGeometry(.95, .36), openM); op.position.set(w / 2 + .08, 1.95, -2.0); op.rotation.y = Math.PI / 2; g.add(op);
-  const aw = new THREE.Mesh(new THREE.BoxGeometry(1.4, .08, 9), trim); aw.position.set(w / 2 + .7, 2.95, 0); aw.rotation.z = -.12; g.add(aw);
-  const light = new THREE.PointLight(0xffb060, 0, 16, 1.6); light.position.set(w / 2 + 2.2, 2.4, 0); g.add(light);
+  const x = -13.5, z = -8, D = 13, W = 10, H = 3.6; const g = new THREE.Group(); g.position.set(x, ground(x, z), z); g.rotation.y = -.45;
+  const red = M({ color: '#9c2a22', roughness: .85 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(D, H, W), red); body.position.set(-D / 2, H / 2, 0); body.castShadow = body.receiveShadow = true; g.add(body);
+  const roofShape = new THREE.Shape([new THREE.Vector2(-W / 2 - .3, 0), new THREE.Vector2(W / 2 + .3, 0), new THREE.Vector2(0, 1.6)]);
+  const roof = new THREE.Mesh(new THREE.ExtrudeGeometry(roofShape, { depth: D - .6, bevelEnabled: false }), M({ color: '#5e5650', roughness: .9 }));
+  roof.rotation.y = Math.PI / 2; roof.position.set(-D + .1, H, 0); roof.castShadow = true; g.add(roof);
+  // the false front: one flat plane with the whole old storefront painted and the neon on top
+  const FW = 14, FH = 8.2, S = 128;   // texture pixels per meter
+  const draw = (lit) => canvasTex(FW * S / 2, FH * S / 2, (c, w, h) => { const k = w / FW;  // px per meter
+    const X = m => (m + FW / 2) * k, Y = m => h - m * k;
+    if (lit) { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); }   // opaque black, so faint glow edges don't turn into full-color fills
+    const tube = (pts, col, wid = .09, close = false) => { c.lineJoin = 'round'; c.lineCap = 'round'; c.beginPath(); pts.forEach(([px, py], i) => i ? c.lineTo(X(px), Y(py)) : c.moveTo(X(px), Y(py))); if (close) c.closePath();
+      if (lit) { c.shadowColor = col; c.shadowBlur = 12; c.strokeStyle = col; c.lineWidth = wid * k * 2; c.globalAlpha = .6; c.stroke(); c.globalAlpha = 1; c.shadowBlur = 10; c.strokeStyle = '#fff6e0'; c.lineWidth = wid * k * .7; c.stroke(); c.shadowBlur = 0; }
+      else { c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = wid * k * .6; c.stroke(); } };
+    const text = (str, px, py, size, col, font = '700', fam = 'Arial,sans-serif') => { c.font = `${font} ${size * k}px ${fam}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      if (lit) { c.shadowColor = col; c.shadowBlur = 24; c.fillStyle = col; c.fillText(str, X(px), Y(py)); c.shadowBlur = 6; c.fillStyle = '#fff8e8'; c.globalAlpha = .7; c.fillText(str, X(px), Y(py)); c.globalAlpha = 1; c.shadowBlur = 0; }
+      else { c.strokeStyle = 'rgba(255,255,255,.3)'; c.lineWidth = 2; c.strokeText(str, X(px), Y(py)); } };
+    const star = (px, py, r, col) => { const p = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; p.push([px + Math.cos(a) * rr, py - Math.sin(a) * rr]); } tube(p, col, .06, true); };
+    if (!lit) { // the painted wall itself (only on the color map)
+      c.fillStyle = '#a52c22'; c.fillRect(X(-W / 2), Y(5.4), W * k, 5.4 * k);
+      const gr = c.createLinearGradient(0, Y(5.4), 0, Y(0)); gr.addColorStop(0, 'rgba(0,0,0,.05)'); gr.addColorStop(1, 'rgba(0,0,0,.25)'); c.fillStyle = gr; c.fillRect(X(-W / 2), Y(5.4), W * k, 5.4 * k);
+      for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(0,0,0,${Math.random() * .08})`; c.fillRect(X(-W / 2 + Math.random() * W), Y(Math.random() * 5.4), 2 + Math.random() * 30, 2 + Math.random() * 30); }
+      // pennant sign boards and the GAMING box (painted red boards)
+      c.fillStyle = '#8e231d'; for (const sd of [-1, 1]) { c.beginPath(); c.moveTo(X(sd * 6.6), Y(6.6)); c.lineTo(X(sd * 1.6), Y(6.6)); c.lineTo(X(sd * 6.2), Y(4.2)); c.closePath(); c.fill(); }
+      c.fillRect(X(-2.1), Y(7.9), 4.2 * k, 1.1 * k);
+      c.fillStyle = '#2a1a16'; c.fillRect(X(-.55), Y(2.25), 1.1 * k, 2.25 * k);                         // door
+      c.fillStyle = '#1a1210'; c.fillRect(X(-4.3), Y(2.4), 3.1 * k, 1.5 * k); c.fillRect(X(1.2), Y(2.4), 3.1 * k, 1.5 * k);   // windows
+    } else { // warm light in the windows and door glass
+      c.fillStyle = 'rgba(255,170,120,.5)'; c.fillRect(X(-4.3), Y(2.4), 3.1 * k, 1.5 * k); c.fillRect(X(1.2), Y(2.4), 3.1 * k, 1.5 * k);
+      c.fillStyle = 'rgba(255,240,220,.9)'; for (const [cx, cy] of [[-3.4, 1.7], [2.4, 1.75]]) { c.beginPath(); c.arc(X(cx), Y(cy), .28 * k, 0, 7); c.fill(); }
+      c.fillStyle = 'rgba(255,170,120,.5)'; c.fillRect(X(-.4), Y(2.1), .8 * k, 1.9 * k); }
+    // neon: the big gable outline, double tube, red with a yellow inner line
+    tube([[-W / 2 + .1, 2.65], [0, 5.25], [W / 2 - .1, 2.65], [-W / 2 + .1, 2.65]], '#ff2a1a', .1, true);
+    tube([[-W / 2 + .7, 2.9], [0, 4.85], [W / 2 - .7, 2.9], [-W / 2 + .7, 2.9]], '#ffd23a', .07, true);
+    text('JALISCO', 0, 3.95, .62, '#ffd23a', '700', '"Arial Narrow",Arial,sans-serif');
+    text('Club', -.4, 3.25, .62, '#9cff7a', 'italic 700', 'Georgia,serif');
+    tube([[.55, 3.6], [1.15, 3.6], [.85, 3.25], [.55, 3.6]], '#ffffff', .05, true); tube([[.85, 3.25], [.85, 2.98], [.65, 2.98], [1.05, 2.98]], '#ffffff', .05);   // goblet
+    // CAFE and BAR pennants with stars, and the GAMING box
+    for (const sd of [-1, 1]) { tube([[sd * 6.6, 6.6], [sd * 1.6, 6.6], [sd * 6.2, 4.2], [sd * 6.6, 6.6]], '#c8ff9a', .06, true); }
+    text('CAFE', -5.2, 6.05, .5, '#ff5a3a', '700'); star(-3.9, 6.0, .32, '#e8ffd0');
+    text('BAR', 5.0, 5.85, .5, '#ff5a3a', '700'); star(3.75, 6.05, .32, '#e8ffd0');
+    tube([[-2.1, 6.8], [2.1, 6.8], [2.1, 7.9], [-2.1, 7.9]], '#ffd23a', .07, true); text('GAMING', 0, 7.35, .55, '#ffb14a', '700');
+    star(.15, 5.75, .25, '#ffffff');
+  });
+  const mapT = draw(false), glowT = draw(true);
+  const faceM = new THREE.MeshStandardMaterial({ map: mapT, emissive: '#ffffff', emissiveMap: glowT, emissiveIntensity: .04, transparent: true, alphaTest: .02, roughness: .8, side: THREE.DoubleSide });
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(FW, FH), faceM); face.position.set(.03, FH / 2, 0); face.rotation.y = Math.PI / 2; g.add(face);
+  // the old false-front parapet behind the sign boards
+  const par = new THREE.Mesh(new THREE.BoxGeometry(.3, 1.8, W), red); par.position.set(-.16, H + .9, 0); par.castShadow = true; g.add(par);
+  const light = new THREE.PointLight(0xff5a3a, 0, 26, 1.5); light.position.set(3, 4, 0); g.add(light);
+  const light2 = new THREE.PointLight(0xffc070, 0, 12, 1.6); light2.position.set(1.5, 1.6, 0); g.add(light2);
   let lit = 0;
-  return { group: g, x, z, set(v) { lit = v; for (const [m, a, b] of glow) m.emissiveIntensity = a + (b - a) * v; light.intensity = 6 * v; }, get lit() { return lit; } };
+  return { group: g, x, z, set(v) { lit = v; faceM.emissiveIntensity = .04 + .8 * v; light.intensity = 14 * v; light2.intensity = 5 * v; },
+    flicker(t) { if (!lit) return; const f = 1 + Math.sin(t * 37) * .03 + (Math.sin(t * 5.3) > .97 ? -.18 : 0); faceM.emissiveIntensity = (.04 + .8 * lit) * f; light.intensity = 14 * lit * f; }, get lit() { return lit; } };
 }
 
 // ---------- pickups ----------
