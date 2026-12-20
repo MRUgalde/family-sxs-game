@@ -53,6 +53,8 @@
     <div class="logo"><div class="hex sm"></div><div><div class="title sm">Working Title</div><div class="chip" id="netTag"></div></div></div>
     <button id="famBtn" class="btn secondary sm" aria-label="Edit family names">Family</button>
   </header>
+  <button id="cup" class="cup" hidden></button>
+  <button id="challenge" class="beaten" hidden></button>
   <button id="beaten" class="beaten" hidden></button>
   <h3 class="lbl">Driver</h3>
   <div id="drivers" class="drivers" role="group" aria-label="Who's driving"></div>
@@ -77,6 +79,10 @@
   <div id="trails" class="trails"></div>
   <h3 class="lbl">Trail Badges <span id="badgeCount" class="lbl-note"></span></h3>
   <button id="badgeRow" class="badgerow" aria-label="Open Trail Badges"></button>
+  <h3 class="lbl">Rivalries</h3>
+  <div id="rivals" class="rivals"></div>
+  <h3 class="lbl">Family Cup trophies</h3>
+  <div id="trophies" class="trophies"></div>
   <h3 class="lbl">Loose Hexes</h3>
   <div id="hexTray" class="hextray"></div>
   <h3 class="lbl">Family board</h3>
@@ -119,6 +125,7 @@
 </div>
 
 <!-- big moments: title card, finish card, pause -->
+<div id="replayBar" class="replaybar" hidden><div><small>REPLAY</small><b id="rpName"></b></div><button id="rpSpeed" class="btn secondary sm">1x</button><button id="rpExit" class="btn primary sm">Done</button></div>
 <div id="titleCard" class="tcard" hidden><small id="tcWhere">GERLACH</small><b id="tcName"></b><span id="tcSky"></span></div>
 <div id="count" class="count" hidden></div>
 <div id="earn" class="earn" hidden><div class="rays"></div><div class="medalwrap" id="earnMedal"></div><small>TRAIL BADGE EARNED</small><b id="earnName"></b><span id="earnSub"></span></div>
@@ -131,7 +138,7 @@
     <p id="fNote" class="fnote"></p>
     <div id="fGhost" class="fghost" hidden></div>
     <div id="fUnlock" class="funlock" hidden></div>
-    <div class="row"><button id="fAgain" class="btn primary">Run it again</button><button id="fHome" class="btn ghost">Home</button></div>
+    <div class="row"><button id="fAgain" class="btn primary">Run it again</button><button id="fWatch" class="btn secondary">Watch replay</button><button id="fHome" class="btn secondary">Home</button></div>
   </div>
 </section>
 <section id="pause" class="screen overlay">

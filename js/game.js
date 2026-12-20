@@ -45,7 +45,7 @@ const dustTex = canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32
 
 // ---------- state ----------
 let scene = null, W = null, run = null, raf = 0, last = 0;
-const app = { caches: {}, hexes: {}, hexLocks: {}, ghostPick: localStorage.getItem('sxs-ghost') || 'record', beaten: [], badges: {}, allBadges: {}, players: {}, driver: +localStorage.getItem('sxs-driver') || 1, trail: localStorage.getItem('sxs-trail') || TRAILS[0].id, progress: {}, bests: {}, lastWx: '' };
+const app = { cup: {}, challenges: [], caches: {}, hexes: {}, hexLocks: {}, ghostPick: localStorage.getItem('sxs-ghost') || 'record', beaten: [], badges: {}, allBadges: {}, players: {}, driver: +localStorage.getItem('sxs-driver') || 1, trail: localStorage.getItem('sxs-trail') || TRAILS[0].id, progress: {}, bests: {}, lastWx: '' };
 
 // ---------- screens ----------
 function show(id) { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('show', s.id === id); }
@@ -104,6 +104,7 @@ async function home() {
   app.progress = await S.getProgress(app.driver).catch(() => ({}));
   app.bests = await S.getBests().catch(() => ({}));
   app.allBadges = await S.getAllBadges().catch(() => ({})); app.badges = app.allBadges['s' + app.driver] || {}; app.beaten = await S.getBeaten(app.driver).catch(() => []);
+  app.cup = await S.getCup().catch(() => ({})); app.challenges = await S.getChallenges(app.driver).catch(() => []);
   app.caches = await S.getCaches().catch(() => ({})); app.hexes = await S.getHexes().catch(() => ({})); app.hexLocks = await S.getHexLocks().catch(() => ({}));
   drawHome(); show('home');
   if (!scene) idleScene();
@@ -152,7 +153,7 @@ $('badgeRow').onclick = () => { drawBadges(); drawCaches(); show('badgeScreen');
 
 function drawHome() {
   $('drivers').innerHTML = SLOTS.map(s => `<button class="tile" data-slot="${s.slot}" aria-pressed="${s.slot === app.driver}"><span class="face" style="background:${FACE[s.slot]}">${esc(nameOf(s.slot)).charAt(0)}</span>${esc(nameOf(s.slot))}</button>`).join('');
-  document.querySelectorAll('#drivers .tile').forEach(b => b.onclick = async () => { app.driver = +b.dataset.slot; localStorage.setItem('sxs-driver', app.driver); app.progress = await S.getProgress(app.driver).catch(() => ({})); app.badges = app.allBadges['s' + app.driver] || {}; app.beaten = await S.getBeaten(app.driver).catch(() => []); G.seat(app.driver); drawHome(); });
+  document.querySelectorAll('#drivers .tile').forEach(b => b.onclick = async () => { app.driver = +b.dataset.slot; localStorage.setItem('sxs-driver', app.driver); app.progress = await S.getProgress(app.driver).catch(() => ({})); app.badges = app.allBadges['s' + app.driver] || {}; app.beaten = await S.getBeaten(app.driver).catch(() => []); app.challenges = await S.getChallenges(app.driver).catch(() => []); G.seat(app.driver); drawHome(); });
   const open = unlockedCount(app.progress);
   if (TRAILS.findIndex(t => t.id === app.trail) >= open) app.trail = TRAILS[open - 1].id;
   const t = TRAILS.find(t => t.id === app.trail);
@@ -181,11 +182,37 @@ function drawHome() {
   const seen = +localStorage.getItem('sxs-seen-s' + app.driver) || 0; const nb = (app.beaten || []).filter(x => x.at > seen).at(-1); const bb = $('beaten');
   if (nb) { const tr = TRAILS.find(x => x.id === nb.trail); bb.hidden = false; bb.innerHTML = `<span><b>${esc(nameOf(nb.by))} beat your time</b>${tr ? tr.name : ''} by ${(nb.theirs - nb.t).toFixed(2)} s</span><span class="go">Race the ghost ›</span>`;
     bb.onclick = () => { localStorage.setItem('sxs-seen-s' + app.driver, Date.now()); app.trail = nb.trail; app.ghostPick = 's' + nb.by; drawHome(); document.getElementById('home').scrollTo(0, 0); }; } else bb.hidden = true;
+  // Family Cup card
+  const cup = cupInfo(); const lead = cupLeader(cup.key); const mineCup = app.cup[`${cup.key}_s${app.driver}`]?.t; const daysLeft = Math.max(0, Math.ceil((cup.ends - Date.now()) / 864e5));
+  $('cup').hidden = false; $('cup').innerHTML = `${CUP_SVG}<span><small>FAMILY CUP · THIS WEEK</small><b>${cup.trail.name} · ${WEATHER[cup.wx].label}</b><span class="sub">${lead ? `Leader: ${esc(nameOf(lead.slot))} ${fmt(lead.t)}` : 'No times yet. Set the first one.'}${mineCup ? ` · Yours ${fmt(mineCup)}` : ''} · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left</span></span><span class="go">Run the Cup ›</span>`;
+  $('cup').onclick = () => { A.unlock(); startRun(cup.trail, { cup: cup.key, wx: cup.wx }); };
+  // a challenge waiting for this driver
+  const ch = (app.challenges || []).at(-1); const cb = $('challenge');
+  if (ch) { const tr = TRAILS.find(x => x.id === ch.trail); cb.hidden = false; cb.innerHTML = `<span><b>${esc(nameOf(ch.from))} challenged you</b>${tr ? tr.name : ''}: beat ${fmt(ch.t)}</span><span class="go">Take it ›</span>`;
+    cb.onclick = () => { app.trail = ch.trail; app.ghostPick = 's' + ch.from; drawHome(); document.getElementById('home').scrollTo(0, 0); }; } else cb.hidden = true;
+  // rivalries: head-to-head trail wins against each family member
+  $('rivals').innerHTML = SLOTS.filter(x => x.slot !== app.driver).map(x => { const [w2, l2] = headToHead(app.driver, x.slot); const cls = w2 > l2 ? 'lead' : w2 < l2 ? 'trail' : '';
+    return `<div class="rival"><b>vs ${esc(nameOf(x.slot))}</b><span class="score ${cls}">${w2} – ${l2}</span><small>${w2 + l2 ? (w2 > l2 ? `You lead on ${w2} of ${w2 + l2} shared trails` : w2 < l2 ? `${esc(nameOf(x.slot))} leads on ${l2} of ${w2 + l2} shared trails` : 'Dead even') : 'No shared trails yet'}</small></div>`; }).join('');
+  const wins = cupWins(); $('trophies').innerHTML = SLOTS.map(x => `<div class="trophy"><b>${wins[x.slot] || 0}</b><small>${esc(nameOf(x.slot))}</small></div>`).join('');
   // family board for this trail
   const rowsB = SLOTS.map(s => ({ s: s.slot, t: app.bests[`${t.id}_s${s.slot}`]?.t })).sort((a, b) => (a.t ?? 1e9) - (b.t ?? 1e9));
-  $('board').innerHTML = rowsB.map((r, i) => `<div><span>${i === 0 && r.t ? '<span class="crown">★</span> ' : ''}${esc(nameOf(r.s))}</span><b>${fmt(r.t)}${app.bests[`${t.id}_s${r.s}`]?.hex?.length ? '<span class="hexmark" title="Set while holding a Loose Hex">⬢</span>' : ''}</b></div>`).join('');
+  const myT = app.bests[`${t.id}_s${app.driver}`]?.t;
+  $('board').innerHTML = rowsB.map((r, i) => `<div><span>${i === 0 && r.t ? '<span class="crown">★</span> ' : ''}${esc(nameOf(r.s))}</span><span><b>${fmt(r.t)}${app.bests[`${t.id}_s${r.s}`]?.hex?.length ? '<span class="hexmark" title="Set while holding a Loose Hex">⬢</span>' : ''}</b>${r.t ? `<button class="mini" data-watch="${r.s}">Watch</button>` : ''}${r.s !== app.driver && myT ? `<button class="mini" data-ch="${r.s}">Challenge</button>` : ''}</span></div>`).join('');
+  document.querySelectorAll('#board [data-ch]').forEach(b => b.onclick = () => sendChallenge(+b.dataset.ch, t));
+  document.querySelectorAll('#board [data-watch]').forEach(b => b.onclick = async () => { const g = await S.getGhost(`${t.id}_s${b.dataset.watch}`).catch(() => null); if (!g?.d) { toast('No replay saved', 'Run it again to record one'); return; } startRun(t, { replay: { t: g.t, slot: g.slot, s: S.unpackGhost(g.d), wx: g.wx } }); });
   drawHexTray();
 }
+// ---------- Weekly Family Cup ----------
+function cupInfo(at = new Date()) { const day = (at.getDay() + 6) % 7; const mon = new Date(at.getFullYear(), at.getMonth(), at.getDate() - day); const ends = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 7);
+  const key = 'W' + mon.getFullYear() + String(mon.getMonth() + 1).padStart(2, '0') + String(mon.getDate()).padStart(2, '0'); const n = Math.floor((mon.getTime() + 3 * 864e5) / 6048e5);
+  return { key, trail: TRAILS[n % 6], wx: ['sunset', 'night', 'morning', 'dust', 'midday', 'wind'][n % 6], ends, mon }; }
+function cupLeader(key) { let best = null; for (const [k, v] of Object.entries(app.cup)) { if (!k.startsWith(key + '_s')) continue; const slot = +k.split('_s')[1]; if (!best || v.t < best.t) best = { slot, t: v.t }; } return best; }
+function cupWins() { const cur = cupInfo().key; const keys = new Set(Object.keys(app.cup).map(k => k.split('_s')[0]).filter(k => k < cur)); const wins = {}; for (const k of keys) { const l = cupLeader(k); if (l) wins[l.slot] = (wins[l.slot] || 0) + 1; } return wins; }
+const CUP_SVG = '<svg class="cupic" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 6h20v10a10 10 0 0 1-20 0z" fill="#f2b632"/><path d="M14 9H7v4a7 7 0 0 0 8 7M34 9h7v4a7 7 0 0 1-8 7" fill="none" stroke="#f2b632" stroke-width="3"/><path d="M21 26h6v8h-6z" fill="#c98a2a"/><rect x="14" y="34" width="20" height="6" rx="2" fill="#e2b043"/><path d="M19 10l2 4 4 .5-3 3 1 4-4-2-4 2 1-4-3-3 4-.5z" fill="#fff4c8" opacity=".8"/></svg>';
+// ---------- rivalries ----------
+function headToHead(a, b) { let w = 0, l = 0; for (const t of TRAILS) { const x = app.bests[`${t.id}_s${a}`]?.t, y = app.bests[`${t.id}_s${b}`]?.t; if (x && y) { if (x < y) w++; else if (y < x) l++; } } return [w, l]; }
+async function sendChallenge(to, trail) { const mine = app.bests[`${trail.id}_s${app.driver}`]?.t; if (!mine) return; const list = await S.getChallenges(to).catch(() => []);
+  list.push({ from: app.driver, trail: trail.id, t: mine, at: Date.now() }); await S.setChallenges(to, list).catch(() => {}); toast('Challenge sent', `${nameOf(to)} has to beat ${fmt(mine)} on ${trail.name}`); }
 const heldBy = slot => HEXES.filter(h => app.hexes[h.id]?.holder === slot).map(h => h.id);
 function drawHexTray() { $('hexTray').innerHTML = HEXES.map(h => { const r = app.hexes[h.id]; const holder = r?.holder; const tr = TRAILS.find(t => t.id === (r?.trail || h.trail));
   const where = holder ? `Held by ${esc(nameOf(holder))}` : `Loose on ${tr ? tr.name : 'a trail'}`; const lock = app.hexLocks[`${h.id}_s${app.driver}`] || 0;
@@ -231,7 +258,7 @@ function idleScene() {
   scene = sc; W = w; run = null; cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(idleLoop);
 }
 let idleT = 0;
-function idleLoop(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; idleT += dt;
+function idleLoop(now) { const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = Math.max(last, now); idleT += dt;
   const cp = G.car.position; const a = idleT * .12; camera.position.set(cp.x + Math.sin(a) * 11, cp.y + 6.5, cp.z + Math.cos(a) * 11); camera.lookAt(cp.x, cp.y + 1, cp.z);
   sun.position.copy(cp).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(cp);
   renderer.render(scene, camera); if (!run) raf = requestAnimationFrame(idleLoop); }
@@ -243,12 +270,14 @@ function disposeScene(sc) { if (!sc) return; resetBarrett(); sc.remove(G.car); s
 function placeCar(w, x, z, yaw) { const c = G.car; const y = w.ground(x, z); c.position.set(x, y, z); c.rotation.set(0, -yaw, 0); }
 
 // ---------- the run ----------
-async function startRun(trail) {
-  cancelAnimationFrame(raf); $('hud').hidden = true; await loading(`Heading to ${trail.name}…`); disposeScene(scene);
-  const wxKeys = Object.keys(WEATHER).filter(k => k !== app.lastWx); const wx = params.get('wx') || wxKeys[Math.floor(Math.random() * wxKeys.length)]; app.lastWx = wx;
+async function startRun(trail, opts = {}) {
+  cancelAnimationFrame(raf); $('hud').hidden = true; $('replayBar').hidden = true; await loading(opts.replay ? 'Loading the replay…' : `Heading to ${trail.name}…`); disposeScene(scene);
+  const wxKeys = Object.keys(WEATHER).filter(k => k !== app.lastWx); const wx = opts.replay?.wx || opts.wx || params.get('wx') || wxKeys[Math.floor(Math.random() * wxKeys.length)]; if (!opts.replay) app.lastWx = wx;
   const sc = new THREE.Scene(); const w = buildWorld(sc, trail, seeded(trail.seed * 7919));
   lightScene(sc, wx); scene = sc; W = w;
-  G.seat(app.driver); resetBarrett(); sc.add(G.car); placeCar(w, 0, 2, 0);
+  G.seat(opts.replay ? opts.replay.slot : app.driver); resetBarrett(); sc.add(G.car); placeCar(w, 0, 2, 0);
+  if (opts.replay) { run = { replay: opts.replay.s, info: opts.replay, rt: 0, speedX: 1, trail, wx, w, state: 'replay', x: 0, z: 2, yaw: 0, v: 0, camMode: 0, camT: 0, slow: 0, shake: 0, camPos: null, end: 0, steer: 0 };
+    $('rpName').textContent = `${nameOf(opts.replay.slot)} · ${trail.name} · ${fmt(opts.replay.t)}`; $('rpSpeed').textContent = '1x'; $('replayBar').hidden = false; show(null); last = performance.now(); raf = requestAnimationFrame(loop); return; }
   // wildlife and pickup state are fresh for each run
   // dust devils for windy weather
   const devils = [];
@@ -270,7 +299,7 @@ async function startRun(trail) {
   if (held.has('lantern') && WEATHER[wx].night) G.spots.forEach((s, i) => s.intensity *= 1.6);
   const marks = []; if (held.has('lantern') && WEATHER[wx].night) for (const p of [...w.secrets, w.cache]) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: dustTex, color: '#ffe08a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.position.set(p.x, w.ground(p.x, p.z) + 2, p.z); m.scale.setScalar(3); sc.add(m); marks.push(m); }
   run = { trail, wx, w, t: 0, x: 0, z: 2, yaw: 0, v: 0, steer: 0, slip: 0, dmg: 0, bar: 100, fuel: 100, water: 100, state: 'count', countT: 3.6, rec: [], recT: 0, ghostRun, record, devils,
-    held, tokens, marks, boost: 0, boostUsed: false, turqUsed: false, featherUsed: false, dropped: false, cacheT: 0, cacheDone: false, cps: CP, gcp, cpI: 0, slow: 0, hitCool: 0, barkCool: 0, flat: 0, inCreek: false, creekClean: true, creekV: 0, shortMin: 1, shortMax: 0, shortDone: false, stopT: 0, secretsDone: {}, mustangT: -1, warned: {}, shake: 0, bob: 0, bobV: 0, s: 0, dist: 0, lost: false, jal: false, camPos: null };
+    held, tokens, marks, boost: 0, boostUsed: false, turqUsed: false, featherUsed: false, dropped: false, cacheT: 0, cacheDone: false, cup: opts.cup || null, cps: CP, gcp, cpI: 0, slow: 0, hitCool: 0, barkCool: 0, flat: 0, inCreek: false, creekClean: true, creekV: 0, shortMin: 1, shortMax: 0, shortDone: false, stopT: 0, secretsDone: {}, mustangT: -1, warned: {}, shake: 0, bob: 0, bobV: 0, s: 0, dist: 0, lost: false, jal: false, camPos: null };
   $('hud').hidden = false; show(null); $('pBar').style.width = '0%'; $('pGhost').style.display = ghostRun ? 'block' : 'none';
   $('tGhost').textContent = ghostRun ? `Ghost: ${nameOf(ghostRun.slot)} ${fmt(ghostRun.t)}` : (record ? `Record ${fmt(record.t)}` : 'No record yet');
   const tc = $('titleCard'); $('tcName').textContent = trail.name; $('tcSky').textContent = WEATHER[wx].label; tc.hidden = false; tc.style.animation = 'none'; tc.offsetHeight; tc.style.animation = '';
@@ -317,7 +346,7 @@ function makeDevil(sc, w, sAt) {
 // ---------- main loop ----------
 const fwd = new THREE.Vector3(), tmpV = new THREE.Vector3();
 function loop(now) {
-  let dt = Math.min(.05, (now - last) / 1000); last = now;
+  let dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = Math.max(last, now);
   if (run && run.slow > 0) { run.slow -= dt; dt *= .35; }
   if (run && !run.paused) step(dt);
   if (run) render(dt);
@@ -325,6 +354,7 @@ function loop(now) {
 }
 
 function step(dt) {
+  if (run.state === 'replay') return replayStep(dt);
   const R = run, w = W, wx = WEATHER[R.wx];
   if (R.state === 'count') { R.countT -= dt; const c = $('count'); const n = Math.ceil(R.countT - .6);
     if (R.countT > .6 && R.countT < 3.1) { c.hidden = false; c.textContent = n; } else if (R.countT <= .6 && R.countT > 0) { c.textContent = 'GO'; } else if (R.countT <= 0) { c.hidden = true; R.state = 'go'; } }
@@ -502,6 +532,11 @@ function animal(a, dt, R) {
 // ---------- camera ----------
 function render(dt) {
   const R = run, c = G.car; fwd.set(Math.sin(R.yaw), 0, -Math.cos(R.yaw));
+  if (R.state === 'replay' && R.camMode !== 0) { const p = c.position; let pos;
+    if (R.camMode === 1) pos = R.trackCam;                                                        // trackside, fixed
+    else if (R.camMode === 2) { const a = R.rt * .25; pos = new THREE.Vector3(p.x + Math.sin(a) * 16, p.y + 14, p.z + Math.cos(a) * 16); } // helicopter orbit
+    else pos = new THREE.Vector3(p.x - fwd.x * 4 + fwd.z * 3.2, p.y + 1.3, p.z - fwd.z * 4 - fwd.x * 3.2);           // low and close
+    camera.position.copy(pos); camera.lookAt(p.x, p.y + 1, p.z); sun.position.copy(p).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(p); renderer.render(scene, camera); return; }
   const k = 1 + Math.min(1, Math.abs(R.v) / 26) * .3; const portrait = innerWidth < innerHeight;
   const back = (portrait ? 7 : 5.5) * k, up = (portrait ? 12.5 : 10) * k;
   tmpV.copy(c.position).addScaledVector(fwd, -back); tmpV.y += up;
@@ -513,12 +548,27 @@ function render(dt) {
   renderer.render(scene, camera);
 }
 
+// ---------- replays: the ghost data played back with cinematic cameras ----------
+function replayStep(dt) { const R = run, w = W, S2 = R.replay; R.rt = Math.max(0, R.rt + dt * R.speedX); const f = R.rt * 10; const i = Math.min(S2.length - 1, Math.floor(f)), j = Math.min(S2.length - 1, i + 1), u = f - Math.floor(f);
+  const x = S2[i][0] + (S2[j][0] - S2[i][0]) * u, z = S2[i][1] + (S2[j][1] - S2[i][1]) * u; let dy = S2[j][2] - S2[i][2]; if (dy > Math.PI) dy -= 6.283; if (dy < -Math.PI) dy += 6.283;
+  const v = Math.hypot(S2[j][0] - S2[i][0], S2[j][1] - S2[i][1]) * 10; if (R.v - v > 5 && R.slow <= 0) R.slow = 1.2; R.v = v; R.x = x; R.z = z; R.yaw = S2[i][2] + dy * u;
+  const c = G.car; const y = w.ground(x, z); c.position.set(x, y, z); c.rotation.set(0, -R.yaw, 0);
+  for (const wh of G.wheels) wh.spin.rotation.x -= v * dt / .385;
+  R.camT -= dt; if (R.camT <= 0) { R.camMode = (R.camMode + 1) % 4; R.camT = 4.5; R.camPos = null;
+    if (R.camMode === 1) { const k = Math.min(S2.length - 1, i + 35); const sx = S2[k][0], sz = S2[k][1], hd = S2[k][2]; R.trackCam = new THREE.Vector3(sx + Math.cos(hd) * 9, w.ground(sx, sz) + 2.4, sz + Math.sin(hd) * 9); } }
+  if (i >= S2.length - 1) { R.end += dt; if (R.end > 1.5) { R.rt = 0; R.end = 0; } }
+  $('tTime').textContent = fmt(Math.min(R.rt, R.info.t)); }
+$('rpSpeed').onclick = () => { if (!run || run.state !== 'replay') return; run.speedX = run.speedX === 1 ? 2 : run.speedX === 2 ? .5 : 1; $('rpSpeed').textContent = run.speedX + 'x'; };
+$('rpExit').onclick = () => { $('replayBar').hidden = true; home(); };
+
 // ---------- end of a run ----------
 async function endRun(finished) {
   const R = run; A.mute(); $('count').hidden = true;
   const t = R.trail; const slot = app.driver; const idx = TRAILS.findIndex(x => x.id === t.id);
   $('fAgain').onclick = () => { A.unlock(); startRun(t); };
   $('fHome').onclick = () => home();
+  const recCopy = R.rec.slice(), rt = R.t, rslot = app.driver, rwx = R.wx; $('fWatch').hidden = !finished || !recCopy.length;
+  $('fWatch').onclick = () => startRun(t, { replay: { t: rt, slot: rslot, s: recCopy, wx: rwx } });
   $('fUnlock').hidden = true; $('fGhost').hidden = true; $('split').hidden = true;
   if (!finished) {
     $('fKind').textContent = 'RUN OVER'; $('fName').textContent = 'Barrett hopped out!'; $('fTime').textContent = fmt(R.t);
@@ -533,14 +583,17 @@ async function endRun(finished) {
   const rec = R.record;
   try {
     if (!myBest || time < myBest) { await S.setBest(t.id, slot, time, [...R.held]); app.bests[`${t.id}_s${slot}`] = { t: time, hex: [...R.held] }; note = myBest ? `New personal best by ${(myBest - time).toFixed(2)} s.` : 'First finish on this trail.';
-      if (R.rec.length) await S.setGhost(`${t.id}_s${slot}`, slot, time, S.packGhost(R.rec));
+      if (R.rec.length) await S.setGhost(`${t.id}_s${slot}`, slot, time, S.packGhost(R.rec), R.wx);
       for (const sl of SLOTS) { if (sl.slot === slot) continue; const theirs = app.bests[`${t.id}_s${sl.slot}`]?.t; if (theirs && time < theirs && (!myBest || myBest >= theirs)) await S.pushBeaten(sl.slot, { by: slot, trail: t.id, t: time, theirs, at: Date.now() }); } }
     else note = `Your best is ${fmt(myBest)}.`;
-    if (!rec || time < rec.t) { await S.setRecord(t.id, slot, time); if (R.rec.length) await S.setGhost(t.id, slot, time, S.packGhost(R.rec)); note = `New family record! ${note}`; }
+    if (!rec || time < rec.t) { await S.setRecord(t.id, slot, time); if (R.rec.length) await S.setGhost(t.id, slot, time, S.packGhost(R.rec), R.wx); note = `New family record! ${note}`; }
     else note += ` Family record: ${nameOf(rec.slot)} ${fmt(rec.t)}.`;
     if (!app.progress[t.id]) { await S.markDone(slot, t.id); app.progress[t.id] = true; const next = TRAILS[idx + 1];
       if (next) { $('fUnlock').hidden = false; $('fUnlock').textContent = `Unlocked: ${next.name}`; app.trail = next.id; localStorage.setItem('sxs-trail', next.id); } }
   } catch (e) { console.warn(e); note += ' (Saved on this phone; the family board will catch up.)'; }
+  if (R.cup) { const k = `${R.cup}_s${slot}`; const prev = app.cup[k]?.t; if (!prev || time < prev) { app.cup[k] = { t: time }; await S.setCup(R.cup, slot, time).catch(() => {}); } const l = cupLeader(R.cup); note += l && l.slot === slot ? ' You lead the Family Cup this week.' : ` Cup leader: ${nameOf(l.slot)} ${fmt(l.t)}.`; }
+  const won = (app.challenges || []).filter(c => c.trail === t.id && time < c.t);
+  if (won.length) { app.challenges = app.challenges.filter(c => !won.includes(c)); await S.setChallenges(slot, app.challenges).catch(() => {}); note += ` Challenge won against ${won.map(c => nameOf(c.from)).join(' and ')}!`; }
   $('fNote').textContent = note.trim();
   const fg = $('fGhost'); if (R.ghostRun) { const d = time - R.ghostRun.t; fg.hidden = false; fg.className = 'fghost ' + (d < 0 ? 'ahead' : 'behind'); fg.textContent = d < 0 ? `You beat ${nameOf(R.ghostRun.slot)}'s ghost by ${(-d).toFixed(2)} s` : `${nameOf(R.ghostRun.slot)}'s ghost was ${d.toFixed(2)} s faster`; } else fg.hidden = true;
   setTimeout(() => show('card'), 600);

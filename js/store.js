@@ -67,7 +67,7 @@ export async function setBest(trailId, slot, t, hex = []) { await rset(fam(`best
 export async function getRecord(trailId) { return await rget(fam(`record/${trailId}`)); }
 export async function setRecord(trailId, slot, t) { await rset(fam(`record/${trailId}`), { t, slot, at: Date.now() }); }
 export async function getGhost(trailId) { return await rget(fam(`ghost/${trailId}`)); }
-export async function setGhost(trailId, slot, t, data) { await rset(fam(`ghost/${trailId}`), { t, slot, d: data }); }
+export async function setGhost(trailId, slot, t, data, wx = '') { await rset(fam(`ghost/${trailId}`), { t, slot, d: data, wx }); }
 
 // Ghost runs: x, z, heading every 0.1 s, packed as 16-bit numbers.
 export function packGhost(samples) {
@@ -97,3 +97,10 @@ export async function getHexes() { return (await rget(fam('hexes'))) || {}; }
 export async function setHex(id, v) { await rset(fam(`hexes/${id}`), v); }
 export async function getHexLocks() { return (await rget(fam('hexlock'))) || {}; }
 export async function setHexLock(key, n) { await rset(fam(`hexlock/${key}`), n); }
+
+// Challenges: family/challenges/s<slot> = [{ from, trail, t, at }]
+export async function getChallenges(slot) { return (await rget(fam(`challenges/s${slot}`))) || []; }
+export async function setChallenges(slot, list) { await rset(fam(`challenges/s${slot}`), list.slice(-8)); }
+// Weekly Family Cup: family/cup/<weekKey>_s<slot> = { t, at }
+export async function getCup() { return (await rget(fam('cup'))) || {}; }
+export async function setCup(key, slot, t) { await rset(fam(`cup/${key}_s${slot}`), { t, at: Date.now() }); }
