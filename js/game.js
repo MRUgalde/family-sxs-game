@@ -1,10 +1,10 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261220-2025';
-import { buildGeneral } from './general.js?v=20261220-2025';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken } from './world.js?v=20261220-2025';
-import * as S from './store.js?v=20261220-2025';
-import * as A from './audio.js?v=20261220-2025';
+import { TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261220-2030';
+import { buildGeneral } from './general.js?v=20261220-2030';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken } from './world.js?v=20261220-2030';
+import * as S from './store.js?v=20261220-2030';
+import * as A from './audio.js?v=20261220-2030';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -175,7 +175,7 @@ function drawHome() {
   $('heroName').textContent = t.name;
   const mine = app.bests[`${t.id}_s${app.driver}`]?.t; let rec = null; for (const sl of SLOTS) { const v = app.bests[`${t.id}_s${sl.slot}`]?.t; if (v && (!rec || v < rec.t)) rec = { t: v, s: sl.slot }; }
   $('heroStats').innerHTML = `<div class="stat"><small>DISTANCE</small><b>${(t.len / 1609).toFixed(1)} mi</b></div><div class="stat"><small>YOUR BEST</small><b>${fmt(mine)}</b></div><div class="stat"><small>RECORD</small><b>${rec ? fmt(rec.t) : '–'}</b></div>`;
-  const tags = []; if (t.creeks) tags.push(t.creeks.length > 1 ? `${t.creeks.length} creek crossings` : 'Creek crossing'); if (t.shortcut) tags.push('Rumored shortcut'); if (t.secrets) tags.push(`${t.secrets.length} hidden ${t.secrets.length > 1 ? 'secrets' : 'secret'}`);
+  const tags = []; if (t.fork) tags.push(t.fork === 'L' ? 'Left at the Y' : 'Right at the Y'); if (t.creeks) tags.push(t.creeks.length > 1 ? `${t.creeks.length} creek crossings` : 'Creek crossing'); if (t.shortcut) tags.push('Rumored shortcut'); if (t.secrets) tags.push(`${t.secrets.length} hidden ${t.secrets.length > 1 ? 'secrets' : 'secret'}`);
   $('heroSecrets').innerHTML = tags.map(x => `<span class="secret">${x}</span>`).join('');
   // finish lines: open ones, the next locked one, and a count of the rest
   const rows = TRAILS.slice(0, Math.min(TRAILS.length, open + 1)).map((tr, i) => { const locked = i >= open; const b = app.bests[`${tr.id}_s${app.driver}`]?.t;
@@ -389,7 +389,11 @@ function step(dt) {
   const go = R.state === 'go';
   if (go) R.t += dt;
   // --- driving ---
-  const inf = w.info(R.x, R.z); const offroad = !inf.onShort && inf.d > ROAD_W / 2 + .6;
+  const inf = w.info(R.x, R.z); const offroad = !inf.onShort && !inf.onSpur && inf.d > ROAD_W / 2 + .6;
+  // the Y north of Gerlach: a heads-up on the way out, and a closed gate at the end of the wrong arm
+  if (R.trail.fork && go) { if (!R.forkHint && R.s > 55) { R.forkHint = true; toast(`${R.trail.fork === 'L' ? 'Left' : 'Right'} at the Y`, `${R.trail.name} is ${R.trail.fork === 'L' ? 'left' : 'right'} at the fork ahead`); }
+    if (inf.onSpur) { if (inf.spurU > .3) alertMsg('Wrong fork! Turn back');
+      if (inf.spurU > .9 && R.v > 1) { if (R.v > 6) { A.thump(.5); R.shake = .4; } R.v = Math.min(R.v, 1); } } }
   const overheat = R.water <= 0, empty = R.fuel <= 0;
   let maxV = 29.5 * (offroad ? .55 : 1) * (1 - R.dmg / 100 * .4) * (overheat ? .6 : 1) * (R.water < 25 && !overheat ? .85 : 1) * (R.fuel < 15 && !empty ? .85 : 1);
   if (R.flat > 0) { maxV *= .68; R.flat -= go ? dt : 0; if (R.flat <= 0) toast('Tire plugged', 'Back up to speed'); }

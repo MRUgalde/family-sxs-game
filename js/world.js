@@ -1,8 +1,8 @@
 // The trail world: terrain, the dirt road, Gerlach at the start, the finish line,
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake } from './nature.js?v=20261220-2025';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane } from './towns.js?v=20261220-2025';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake } from './nature.js?v=20261220-2030';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate } from './towns.js?v=20261220-2030';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -28,6 +28,9 @@ export function buildWorld(scene, trail, rnd) {
   // ---------- the trail line ----------
   const ctrl = [new THREE.Vector3(0, 0, 60), new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -START_STRAIGHT * .5), new THREE.Vector3(0, 0, -START_STRAIGHT)];
   let x = 0, z = -START_STRAIGHT, head = 0, len = START_STRAIGHT;
+  // the Y north of Gerlach: every trail but Empire takes its side of the fork
+  const fs = trail.fork === 'L' ? -1 : trail.fork === 'R' ? 1 : 0;
+  if (fs) { z -= 30; ctrl.push(new THREE.Vector3(0, 0, z)); len += 30; head = fs * .8; for (let k = 0; k < 2; k++) { x += Math.sin(head) * 45; z -= Math.cos(head) * 45; len += 45; ctrl.push(new THREE.Vector3(x, 0, z)); } }
   while (len < L + 200) {
     head += (rnd() - .5) * 1.1; head = Math.max(-1.25, Math.min(1.25, head)); // keep it heading mostly north
     const step = 70 + rnd() * 70; x += Math.sin(head) * step; z -= Math.cos(head) * step; len += step;
@@ -76,7 +79,7 @@ export function buildWorld(scene, trail, rnd) {
   // ---------- hidden shortcut: a two-track that cuts a long bend ----------
   let short = null;
   if (trail.shortcut) { let best = null;
-    for (let a = atS(220); a < atS(L - 320); a += 5) for (let b = a + 60; b < Math.min(atS(L - 80), a + 420); b += 3) {
+    for (let a = atS(330); a < atS(L - 320); a += 5) for (let b = a + 60; b < Math.min(atS(L - 80), a + 420); b += 3) {
       const arc = (b - a) * sp, ch = Math.hypot(PX[b] - PX[a], PZ[b] - PZ[a]), save = arc - ch; if (save < Math.min(30, L * .02) || save > L * .08) continue;
       let ok = true; for (const u of [.3, .5, .7]) { const x = PX[a] + (PX[b] - PX[a]) * u, z = PZ[a] + (PZ[b] - PZ[a]) * u; let dm = 1e9; for (let j = a; j <= b; j += 3) dm = Math.min(dm, Math.hypot(PX[j] - x, PZ[j] - z)); if (dm < 16) ok = false; }
       if (ok && (!best || save > best.save)) best = { a, b, save }; }
@@ -85,6 +88,12 @@ export function buildWorld(scene, trail, rnd) {
       short = { a, b, SX, SZ, save: best.save, name: typeof trail.shortcut === 'string' ? trail.shortcut : null, minX: Math.min(...SX) - 20, maxX: Math.max(...SX) + 20, minZ: Math.min(...SZ) - 20, maxZ: Math.max(...SZ) + 20 }; } }
   function nearShort(x, z) { if (!short || x < short.minX || x > short.maxX || z < short.minZ || z > short.maxZ) return null; let bi = 0, bd = 1e12;
     for (let k = 0; k < short.SX.length; k++) { const d = (short.SX[k] - x) ** 2 + (short.SZ[k] - z) ** 2; if (d < bd) { bd = d; bi = k; } } return { k: bi, d: Math.sqrt(bd), u: bi / (short.SX.length - 1) }; }
+  // the other arm of the Y: a dead-end stretch to a closed gate, so taking the wrong side costs time
+  let spur = null;
+  if (fs) { const SX = [], SZ = []; let sx = 0, sz = -START_STRAIGHT - 30, sh = 0; for (let k = 0; k <= 50; k++) { SX.push(sx); SZ.push(sz); sh += (-fs * .85 - sh) * .12; sx += Math.sin(sh) * 2; sz -= Math.cos(sh) * 2; }
+    spur = { SX, SZ, side: -fs, y: PY[atS(START_STRAIGHT + 30)], minX: Math.min(...SX) - 20, maxX: Math.max(...SX) + 20, minZ: Math.min(...SZ) - 20, maxZ: Math.max(...SZ) + 20 }; }
+  function nearSpur(x, z) { if (!spur || x < spur.minX || x > spur.maxX || z < spur.minZ || z > spur.maxZ) return null; let bi = 0, bd = 1e12;
+    for (let k = 0; k < spur.SX.length; k++) { const d = (spur.SX[k] - x) ** 2 + (spur.SZ[k] - z) ** 2; if (d < bd) { bd = d; bi = k; } } return { k: bi, d: Math.sqrt(bd), u: bi / (spur.SX.length - 1) }; }
   const townFlat = (x, z) => 1 - ss(120, 200, Math.hypot(x, z - 10));
   // a reservoir beside the finish line (Squaw, Boulder): ground sinks inside its shoreline
   let lake = null;
@@ -100,14 +109,15 @@ export function buildWorld(scene, trail, rnd) {
       if (n.d < ROAD_W * .5 + .5) h += (fbm(x * .9, z * .9, 2) - .5) * .12; }      // ruts and washboard
     const sc = nearShort(x, z);
     if (sc && sc.d < 14) { const ya = PY[short.a], yb = PY[short.b]; const yS = ya + (yb - ya) * sc.u + Math.sin(sc.u * Math.PI) * (raw(x, z) - (ya + yb) / 2) * .6; const w = ss(2, 12, sc.d); h = yS * (1 - w) + h * w; }
+    const sp = nearSpur(x, z); if (sp && sp.d < 16) { const w = ss(ROAD_W * .5 + 1, ROAD_W * .5 + 14, sp.d); h = spur.y * (1 - w) + h * w; }
     h -= creekDip(x, z);
     if (lake) { const e = lakeE(x, z); if (e < 1.35) { const bottom = lake.y - 3 * (1 - Math.min(1, e)) - .3; const w = ss(.82, 1.3, e); h = Math.min(h, bottom * (1 - w) + h * w); } }
     return h;
   }
-  function info(x, z) { const n = nearest(x, z, 3); const sc = nearShort(x, z); const onShort = !!(sc && sc.d < 2.6);
+  function info(x, z) { const n = nearest(x, z, 3); const sc0 = nearShort(x, z), sp = nearSpur(x, z); const onSpur = !!(sp && sp.d < ROAD_W / 2 + .4 && sp.u > .12); const sc = sc0; const onShort = !!(sc && sc.d < 2.6) || onSpur;
     const ck = creekAt(x, z); const inCreek = !!(ck && ck.dd < 3.8 && Math.abs(ck.t) < 150);
-    if (!n) return { d: onShort ? 0 : 999, s: 0, i: 0, head: 0, onShort, shortU: sc ? sc.u : 0, inCreek };
-    return { d: onShort ? Math.min(n.d, 0) : n.d, s: PS[n.i], i: n.i, head: PH[n.i], onShort, shortU: sc ? sc.u : 0, inCreek }; }
+    if (!n) return { d: onShort ? 0 : 999, s: 0, i: 0, head: 0, onShort: onShort && !onSpur, onSpur, spurU: onSpur ? sp.u : 0, shortU: sc ? sc.u : 0, inCreek };
+    return { d: onShort ? Math.min(n.d, 0) : n.d, s: PS[n.i], i: n.i, head: PH[n.i], onShort: onShort && !onSpur, onSpur, spurU: onSpur ? sp.u : 0, shortU: sc ? sc.u : 0, inCreek }; }
 
   // ---------- textures ----------
   const grit = canvasTex(256, 256, (g, w, h) => { const d = g.createImageData(w, h); for (let i = 0; i < w * h; i++) { const v = 170 + Math.random() * 85; d.data[i * 4] = v; d.data[i * 4 + 1] = v; d.data[i * 4 + 2] = v; d.data[i * 4 + 3] = 255; } g.putImageData(d, 0, 0);
@@ -169,6 +179,16 @@ export function buildWorld(scene, trail, rnd) {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
     const m = new THREE.Mesh(geo, M({ map: roadTex, color: '#d8cbb4', roughness: 1, transparent: true, opacity: .8, polygonOffset: true, polygonOffsetFactor: -2 })); m.receiveShadow = true; scene.add(m);
     if (short.name === 'Doobie Lane') short.decor = buildDoobieLane(scene, ground, short); }
+
+  // the Y: road for the other arm, a closed ranch gate at its end, and the signpost in the middle of the fork
+  if (spur) { const pos = [], uv = [], idx = []; const hw = ROAD_W / 2; let acc = 0; const n = spur.SX.length;
+    for (let k = 0; k < n; k++) { const k0 = Math.max(0, k - 1), k1 = Math.min(n - 1, k + 1); const hd = Math.atan2(spur.SX[k1] - spur.SX[k0], -(spur.SZ[k1] - spur.SZ[k0]));
+      if (k) acc += 2; for (const sd of [-1, 1]) { const X = spur.SX[k] + Math.cos(hd) * hw * sd, Z = spur.SZ[k] + Math.sin(hd) * hw * sd; pos.push(X, ground(X, Z) + .05, Z); uv.push(sd < 0 ? 0 : 1, acc / 14); }
+      if (k) { const a = (k - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, M({ map: roadTex, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 })); m.receiveShadow = true; scene.add(m);
+    spur.gate = buildForkGate(spur, ground); scene.add(spur.gate);
+    const sp = buildForkSign(); const fx = 0, fz = -START_STRAIGHT - 58; sp.position.set(fx, ground(fx, fz), fz); scene.add(sp); }
 
   prof('before 3');
   // creek water, willows and cottonwoods
@@ -315,7 +335,7 @@ export function buildWorld(scene, trail, rnd) {
   const hexSpot = (() => { const i = atS(L * .55); const sd = rnd() < .5 ? -1 : 1; const lat = (ROAD_W / 2 - 1.2) * sd; return { x: PX[i] + Math.cos(PH[i]) * lat, z: PZ[i] + Math.sin(PH[i]) * lat }; })();
   prof('before 6');
   for (const sc of secrets) if (sc.herd) animals.push(...sc.herd);
-  return { lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, ground, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, animals, town, creeks, short, arrows, secrets, fire, trout, waters };
+  return { spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, ground, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, animals, town, creeks, short, arrows, secrets, fire, trout, waters };
 }
 
 // ---------- Gerlach ----------

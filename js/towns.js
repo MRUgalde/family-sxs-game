@@ -1,7 +1,7 @@
 // Real places along the trails, built from Michael's photos:
 // Cedarville's Main Street with The Country Hearth, and the Gerlach welcome sign at the start.
 import * as THREE from 'three';
-import { M, canvasTex, ROAD_W } from './world.js?v=20261220-2025';
+import { M, canvasTex, ROAD_W } from './world.js?v=20261220-2030';
 
 const box = (w, h, d, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.castShadow = m.receiveShadow = true; return m; };
 const plane = (w, h, mat) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
@@ -350,4 +350,34 @@ export function buildDoobieLane(scene, ground, short) {
   // small white rocks lining the lane here and there
   for (let k = 0; k < 40; k++) { const p = at(.08 + Math.random() * .86, Math.random() < .5 ? -1 : 1, 2.3 + Math.random() * .6); const r = rock(.12 + Math.random() * .1, '#e4ded2'); r.position.set(p.x, p.y + .03, p.z); g.add(r); }
   return { update(t, wind) { hang.rotation.z = Math.sin(t * 1.7) * (.05 + wind * .5); hang.rotation.x = Math.sin(t * 1.1 + 1) * wind * .2; } };
+}
+
+// ---------- the Y north of Gerlach ----------
+// A weathered signpost in the middle of the fork, arms pointing to each side's trails.
+export function buildForkSign() {
+  const g = new THREE.Group(); const wood = M({ color: '#6b5640', roughness: 1 });
+  const post = box(.24, 4.2, .24, wood); post.position.y = 2.1; g.add(post);
+  const sides = [[-1, ['CEDARVILLE', 'ALTURAS', 'HOLE IN THE GROUND', 'SQUAW RESERVOIR', 'STOCKADE', 'FOX MOUNTAIN']], [1, ['VYA', 'FLY GEYSER', 'RED MOUNTAIN', 'GRANITE MOUNTAIN', 'BOULDER RESERVOIR']]];
+  for (const [sd, names] of sides) {
+    const H = .4 + names.length * .26; const t = canvasTex(512, Math.round(512 * H / 2.6), c => { const W = 512, HH = c.canvas.height;
+      c.fillStyle = '#a88660'; c.beginPath(); if (sd < 0) { c.moveTo(0, HH / 2); c.lineTo(50, 0); c.lineTo(W, 0); c.lineTo(W, HH); c.lineTo(50, HH); } else { c.moveTo(W, HH / 2); c.lineTo(W - 50, 0); c.lineTo(0, 0); c.lineTo(0, HH); c.lineTo(W - 50, HH); } c.closePath(); c.fill();
+      for (let k = 0; k < 40; k++) { c.fillStyle = `rgba(${Math.random() < .5 ? '255,240,210' : '40,25,10'},.08)`; c.fillRect(0, Math.random() * HH, W, 1.5); }
+      names.forEach((n, i) => text(c, n, W / 2 + sd * -14, (HH / (names.length + 1)) * (i + 1), 40, '#fffaf0', '900', 'Georgia,serif', 'center', 410)); c.strokeStyle = 'rgba(40,25,10,.6)'; c.lineWidth = 6; c.stroke(); });
+    const arm = plane(2.6, H, M({ map: t, transparent: true, alphaTest: .5, roughness: .9, side: THREE.DoubleSide })); arm.position.set(sd * 1.35, 2.6 - (sd > 0 ? .1 : 0), .14); arm.rotation.y = sd * -.15; g.add(arm);
+    const back = box(2.6, H, .06, wood); back.position.set(sd * 1.35, 2.6 - (sd > 0 ? .1 : 0), .08); back.rotation.y = sd * -.15; back.scale.x = .9; g.add(back); }
+  const top = signBoard(1.6, .45, 320, c => { c.fillStyle = '#5a4634'; c.fillRect(0, 0, 320, 90); text(c, 'THE Y', 160, 48, 52, '#f4ead4', '900', 'Georgia,serif'); }); top.position.set(0, 4, .13); g.add(top);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g;
+}
+// A closed ranch gate where the wrong arm of the Y ends, with a sign naming that side's trails
+export function buildForkGate(spur, ground) {
+  const g = new THREE.Group(); const n = spur.SX.length - 1; const x = spur.SX[n - 2], z = spur.SZ[n - 2]; const hd = Math.atan2(spur.SX[n] - spur.SX[n - 4], -(spur.SZ[n] - spur.SZ[n - 4]));
+  g.position.set(x, ground(x, z), z); g.rotation.y = -hd; const wood = M({ color: '#7a6448', roughness: 1 }), steel = M({ color: '#8b9095', metalness: .6, roughness: .4 });
+  for (const sx of [-4.4, 4.4]) { const p = box(.3, 2, .3, wood); p.position.set(sx, 1, 0); g.add(p); }
+  for (const y of [.45, .8, 1.15, 1.5]) { const r = box(8.4, .07, .07, steel); r.position.set(0, y, 0); g.add(r); }
+  for (const s of [-1, 1]) { const d = box(.07, 1.4, .07, steel); d.position.set(s * 2, .95, 0); d.rotation.z = s * .6; g.add(d); }
+  const names = spur.side < 0 ? 'CEDARVILLE · ALTURAS · SQUAW · STOCKADE · FOX · HOLE IN THE GROUND' : 'VYA · RED MTN · GRANITE MTN · BOULDER RES.';
+  const sg = signBoard(4.4, 1.25, 640, c => { c.fillStyle = '#f1e9d6'; c.fillRect(0, 0, 640, 180); c.strokeStyle = '#7a2a20'; c.lineWidth = 8; c.strokeRect(4, 4, 632, 172);
+    text(c, 'WRONG FORK', 320, 52, 60, '#7a2a20', '900', 'Georgia,serif'); text(c, names, 320, 120, 28, '#2b2018', '700', 'Arial', 'center', 600); text(c, 'TURN BACK', 320, 158, 26, '#7a2a20', '800', 'Arial'); });
+  sg.position.set(0, 1.55, .14); g.add(sg);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g;
 }

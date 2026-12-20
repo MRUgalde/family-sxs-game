@@ -1,5 +1,7 @@
 // Game settings. The title is a placeholder until the family picks one.
-export const VERSION = '20261220-2025';
+export const VERSION = '20261220-2030';
+// Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
+export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Working Title';
 export const SUBTITLE = 'High desert runs out of Gerlach';
 
@@ -22,16 +24,16 @@ export const firebaseConfig = {
 export const TRAILS = [
   // Michael's order, easiest to hardest (Dec 20).
   { id: 'empire',    name: 'Empire',            len: 1500, seed: 37, side: -1, hills: .5, shortcut: true },
-  { id: 'granite',   name: 'Granite Mountain',  len: 1650, seed: 11, side: -1, hills: .6, creeks: [.32, .68], shortcut: 'Doobie Lane', secrets: ['fishin', 'campfire'] },
-  { id: 'red',       name: 'Red Mountain',      len: 1800, seed: 23, side: 1,  hills: .8, creeks: [.5], secrets: ['mustang'] },
-  { id: 'squaw',     name: 'Squaw Reservoir',   len: 2050, seed: 53, side: -1, hills: .7, creeks: [.45], shortcut: true, lake: 'lava' },
-  { id: 'stockade',  name: 'Stockade',          len: 2300, seed: 83, side: 1,  hills: .8 },
-  { id: 'fox',       name: 'Fox Mountain',      len: 2550, seed: 41, side: 1,  hills: .9 },
-  { id: 'hole',      name: 'Hole in the Ground',len: 2800, seed: 71, side: -1, hills: 1, shortcut: true },
-  { id: 'boulder',   name: 'Boulder Reservoir', len: 3050, seed: 67, side: 1,  hills: .7, lake: 'pond', golden: .5 },
-  { id: 'vya',       name: 'Vya',               len: 3350, seed: 97, side: -1, hills: .9, creeks: [.6], shortcut: true, secrets: ['geyser'] },
-  { id: 'cedarville',name: 'Cedarville',        len: 3650, seed: 101,side: 1,  hills: 1 },
-  { id: 'alturas',   name: 'Alturas',           len: 3900, seed: 113,side: -1, hills: .8, creeks: [.3], shortcut: true }
+  { id: 'granite',   name: 'Granite Mountain',  len: 1650, seed: 11, side: -1, hills: .6, creeks: [.32, .68], shortcut: 'Doobie Lane', secrets: ['fishin', 'campfire'], fork: 'R' },
+  { id: 'red',       name: 'Red Mountain',      len: 1800, seed: 23, side: 1,  hills: .8, creeks: [.5], secrets: ['mustang'], fork: 'R' },
+  { id: 'squaw',     name: 'Squaw Reservoir',   len: 2050, seed: 53, side: -1, hills: .7, creeks: [.45], shortcut: true, lake: 'lava', fork: 'L' },
+  { id: 'stockade',  name: 'Stockade',          len: 2300, seed: 83, side: 1,  hills: .8, fork: 'L' },
+  { id: 'fox',       name: 'Fox Mountain',      len: 2550, seed: 41, side: 1,  hills: .9, fork: 'L' },
+  { id: 'hole',      name: 'Hole in the Ground',len: 2800, seed: 71, side: -1, hills: 1, shortcut: true, fork: 'L' },
+  { id: 'boulder',   name: 'Boulder Reservoir', len: 3050, seed: 67, side: 1,  hills: .7, lake: 'pond', golden: .5, fork: 'R' },
+  { id: 'vya',       name: 'Vya',               len: 3350, seed: 97, side: -1, hills: .9, creeks: [.6], shortcut: true, secrets: ['geyser'], fork: 'R' },
+  { id: 'cedarville',name: 'Cedarville',        len: 3650, seed: 101,side: 1,  hills: 1, fork: 'L' },
+  { id: 'alturas',   name: 'Alturas',           len: 3900, seed: 113,side: -1, hills: .8, creeks: [.3], shortcut: true, fork: 'L' }
 ];
 
 // Family slots. Real names are typed in once and saved in the family database.

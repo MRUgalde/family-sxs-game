@@ -1,6 +1,6 @@
 // Family data: Firebase Realtime Database behind the family code, with a local
 // fallback so the game still plays if the phone is offline.
-import { firebaseConfig } from './config.js?v=20261220-2025';
+import { firebaseConfig, LAYOUT_AT } from './config.js?v=20261220-2030';
 
 const V = '10.12.2';
 let fb = null, db = null, auth = null, uid = null;
@@ -85,12 +85,14 @@ export async function setPlayer(slot, name) { await rset(fam(`players/s${slot}`)
 export async function getProgress(slot) { return (await rget(fam(`progress/s${slot}`))) || {}; }
 export async function markDone(slot, trailId) { const p = await getProgress(slot); p[trailId] = true; await rset(fam(`progress/s${slot}`), p); }
 
-export async function getBests() { return (await rget(fam('best'))) || {}; }
+// runs from before the Y went in were driven on other roads (Empire is unchanged)
+const fresh = (trail, at) => String(trail).startsWith('empire') || (at || 0) >= LAYOUT_AT;
+export async function getBests() { const b = (await rget(fam('best'))) || {}; for (const k of Object.keys(b)) if (!fresh(k, b[k]?.at)) delete b[k]; return b; }
 export async function setBest(trailId, slot, t, hex = []) { await rset(fam(`best/${trailId}_s${slot}`), { t, at: Date.now(), trail: trailId, slot, hex }); }
-export async function getRecord(trailId) { return await rget(fam(`record/${trailId}`)); }
+export async function getRecord(trailId) { const r = await rget(fam(`record/${trailId}`)); return r && fresh(trailId, r.at) ? r : undefined; }
 export async function setRecord(trailId, slot, t) { await rset(fam(`record/${trailId}`), { t, slot, at: Date.now() }); }
-export async function getGhost(trailId) { return await rget(fam(`ghost/${trailId}`)); }
-export async function setGhost(trailId, slot, t, data, wx = '') { await rset(fam(`ghost/${trailId}`), { t, slot, d: data, wx }); }
+export async function getGhost(trailId) { const g = await rget(fam(`ghost/${trailId}`)); return g && fresh(trailId, g.at) ? g : undefined; }
+export async function setGhost(trailId, slot, t, data, wx = '') { await rset(fam(`ghost/${trailId}`), { t, slot, d: data, wx, at: Date.now() }); }
 
 // Ghost runs: x, z, heading every 0.1 s, packed as 16-bit numbers.
 export function packGhost(samples) {
@@ -122,7 +124,7 @@ export async function getHexLocks() { return (await rget(fam('hexlock'))) || {};
 export async function setHexLock(key, n) { await rset(fam(`hexlock/${key}`), n); }
 
 // Challenges: family/challenges/s<slot> = [{ from, trail, t, at }]
-export async function getChallenges(slot) { return (await rget(fam(`challenges/s${slot}`))) || []; }
+export async function getChallenges(slot) { return ((await rget(fam(`challenges/s${slot}`))) || []).filter(c => fresh(c.trail, c.at)); }
 export async function setChallenges(slot, list) { await rset(fam(`challenges/s${slot}`), list.slice(-8)); }
 // Weekly Family Cup: family/cup/<weekKey>_s<slot> = { t, at }
 export async function getCup() { return (await rget(fam('cup'))) || {}; }
