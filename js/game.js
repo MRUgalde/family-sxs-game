@@ -1,10 +1,10 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261220-2205';
-import { buildGeneral } from './general.js?v=20261220-2205';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261220-2205';
-import * as S from './store.js?v=20261220-2205';
-import * as A from './audio.js?v=20261220-2205';
+import { TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261220-2211';
+import { buildGeneral } from './general.js?v=20261220-2211';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261220-2211';
+import * as S from './store.js?v=20261220-2211';
+import * as A from './audio.js?v=20261220-2211';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -482,6 +482,9 @@ function step(dt) {
   // --- the hidden shortcut ---
   if (inf.onShort && w.short) { R.shortSeen = R.shortSeen || new Set(); R.shortSeen.add(Math.floor(inf.shortU * 10)); if (R.v > 12) R.bar -= .6 * dt;
     if (!R.shortDone && [2, 3, 4, 5, 6, 7].every(k => R.shortSeen.has(k))) { R.shortDone = true; toast(w.short.name || 'Shortcut', 'You found a hidden shortcut'); foundShortcut(R.trail, w.short); } }
+  // --- the Red Mountain crawdad: slow down at the creek and it shows itself, then backs under its rock ---
+  const cw = w.crawdad; if (cw && cw.t < 0 && Math.hypot(R.x - cw.x, R.z - cw.z) < 11 && Math.abs(R.v) < 5) { cw.t = 0; toast('Crawdad in the creek!', 'It backed under its rock'); }
+  if (cw && cw.t >= 0 && cw.t < 1.6) { cw.t += dt; const u = Math.min(1, cw.t / 1.6); cw.obj.position.y = cw.y - u * .35; cw.obj.rotation.y += dt * 2; }
   // --- secrets ---
   for (const sc of w.secrets) { if (R.secretsDone[sc.id]) continue; const d = Math.hypot(R.x - sc.x, R.z - sc.z);
     if (sc.need === 'stop') { if (d < sc.r && Math.abs(R.v) < .8) { R.stopT += dt; if (R.stopT > 1.2) { R.stopT = 0;

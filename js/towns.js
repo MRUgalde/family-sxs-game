@@ -1,7 +1,7 @@
 // Real places along the trails, built from Michael's photos:
 // Cedarville's Main Street with The Country Hearth, and the Gerlach welcome sign at the start.
 import * as THREE from 'three';
-import { M, canvasTex, ROAD_W } from './world.js?v=20261220-2205';
+import { M, canvasTex, ROAD_W } from './world.js?v=20261220-2211';
 
 const box = (w, h, d, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.castShadow = m.receiveShadow = true; return m; };
 const plane = (w, h, mat) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
@@ -665,5 +665,60 @@ export function buildStockade(scene, ground, place) {
   const gg = new THREE.ConeGeometry(.3, .6, 5); gg.translate(0, .25, 0); const grass = new THREE.InstancedMesh(gg, M({ color: '#ffffff', roughness: 1 }), 900); const o = new THREE.Object3D(), c = new THREE.Color(); let gi = 0;
   for (let k = 0; k < 900; k++) { const p = place(-20 + rnd0() * 110, rnd0() < .5 ? -1 : 1, 3.6 + rnd0() * 40); o.position.set(p.x, ground(p.x, p.z) - .05, p.z); o.scale.set(.6 + rnd0() * .6, .35 + rnd0() * .5, .6 + rnd0() * .6); o.rotation.y = rnd0() * 6; o.updateMatrix(); grass.setMatrixAt(gi, o.matrix); c.set(['#5e7a3a', '#6d8642', '#7c8a4c', '#8a8a5a'][Math.floor(rnd0() * 4)]); grass.setColorAt(gi++, c); }
   grass.count = gi; t.add(grass);
+  return {};
+}
+
+// Red Mountain (Michael's photos, Dec 20): the creek crossing in a narrow willow draw under a red-brown rock cliff,
+// a crawdad on a rock for anyone who slows down, and a summit of dark boulders and junipers looking over a wide valley
+export function buildRedCreek(scene, ground, c, rnd = rnd0, place = null, csb = 0) {
+  const g = new THREE.Group(); scene.add(g); const mid = t => Math.sin(t * .025 + c.ph) * 7 * Math.min(1, Math.max(0, (Math.abs(t) - 10) / 30));
+  const pt = (t, q) => { const m = mid(t); const x = c.cx + c.ux * t + c.nx * (m + q), z = c.cz + c.uz * t + c.nz * (m + q); return [x, ground(x, z), z]; };
+  // red-brown cliff on one bank, away from the road
+  const cg = new THREE.BoxGeometry(1, 1, 1, 3, 4, 2); { const p = cg.attributes.position, cl = [], a = new THREE.Color('#7a4a38'), b = new THREE.Color('#9a6a4e'), d = new THREE.Color('#5e4034'), cc = new THREE.Color();
+    for (let i = 0; i < p.count; i++) { p.setXYZ(i, p.getX(i) * (1 + (rnd() - .5) * .3), p.getY(i) + (rnd() - .5) * .1, p.getZ(i) * (1 + (rnd() - .5) * .5)); cc.copy(a).lerp(rnd() < .5 ? b : d, rnd() * .8); cl.push(cc.r, cc.g, cc.b); }
+    cg.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); cg.computeVertexNormals(); }
+  const cm = M({ vertexColors: true, roughness: 1, flatShading: true });
+  for (const dir of [-1, 1]) for (let t = 16; t < 90; t += 7) { const tt = dir * t; const [x, y, z] = pt(tt, 10 + rnd() * 3); const h = 9 + rnd() * 9 + (t < 40 ? 4 : 0);
+    const m = new THREE.Mesh(cg, cm); m.scale.set(9, h, 6 + rnd() * 4); m.position.set(x, y + h / 2 - 1.5, z); m.rotation.y = Math.atan2(c.ux, c.uz) + Math.PI / 2 + (rnd() - .5) * .3; m.castShadow = m.receiveShadow = true; g.add(m); }
+  // the road drops into the draw right under the red cliff, with willows pressing in on both sides
+  if (place) { for (let sb = csb - 30; sb < csb + 40; sb += 5) { if (Math.abs(sb - csb) < 7) continue; const p = place(sb, 1, 8 + rnd() * 3); const h = 10 + rnd() * 9;
+      const m = new THREE.Mesh(cg, cm); m.scale.set(7, h, 6); m.position.set(p.x, ground(p.x, p.z) + h / 2 - 1.5, p.z); m.rotation.y = p.face + (rnd() - .5) * .3; m.castShadow = m.receiveShadow = true; g.add(m); }
+    const wm0 = M({ color: '#6e8a44', roughness: 1, flatShading: true }); const bg0 = new THREE.IcosahedronGeometry(1, 1);
+    for (let k = 0; k < 40; k++) { const sb = csb - 25 + rnd() * 50, sd = rnd() < .6 ? -1 : 1; const p = place(sb, sd, 4.6 + rnd() * (sd > 0 ? 2.5 : 6)); const s2 = 1 + rnd() * 1.2;
+      const b = new THREE.Mesh(bg0, wm0); b.position.set(p.x, ground(p.x, p.z) + s2 * .6, p.z); b.scale.set(s2 * 1.2, s2, s2 * 1.2); b.castShadow = true; g.add(b); } }
+  // willow thickets crowding both banks, with gray dead stems
+  const wm = [M({ color: '#6e8a44', roughness: 1, flatShading: true }), M({ color: '#88a050', roughness: 1, flatShading: true }), M({ color: '#5a7038', roughness: 1, flatShading: true })]; const bg = new THREE.IcosahedronGeometry(1, 1);
+  const stemM = M({ color: '#b8b0a4', roughness: 1 });
+  for (let k = 0; k < 120; k++) { const t = (rnd() < .5 ? -1 : 1) * (7 + rnd() * 95), sd = rnd() < .5 ? -1 : 1; if (sd > 0 && Math.abs(t) > 16 && rnd() < .5) continue; const [x, y, z] = pt(t, sd * (3.8 + rnd() * 3)); const s = 1 + rnd() * 1.3;
+    const b = new THREE.Mesh(bg, wm[Math.floor(rnd() * 3)]); b.position.set(x, y + s * .6, z); b.scale.set(s * 1.2, s, s * 1.2); b.castShadow = true; g.add(b);
+    if (rnd() < .5) for (let j = 0; j < 4; j++) { const st = new THREE.Mesh(new THREE.CylinderGeometry(.02, .04, s * 2, 4), stemM); st.position.set(x + (rnd() - .5) * s, y + s * .7, z + (rnd() - .5) * s); st.rotation.set((rnd() - .5) * 1.2, 0, (rnd() - .5) * 1.2); g.add(st); } }
+  // rounded stones in the creek bed and along its edges
+  const stoneCols = ['#7d7a76', '#5e5c5a', '#8a6a5a', '#9a948c', '#6a5048'];
+  for (let k = 0; k < 140; k++) { const t = (rnd() - .5) * 120; if (Math.abs(t) < 4) continue; const [x, y, z] = pt(t, (rnd() - .5) * 8); const s = rock(.18 + rnd() * .35, stoneCols[Math.floor(rnd() * 5)]); s.position.set(x, y + .45, z); s.rotation.y = rnd() * 6; g.add(s); }
+  // green grass along the water
+  const gg = new THREE.ConeGeometry(.25, .7, 5); gg.translate(0, .3, 0); const grass = new THREE.InstancedMesh(gg, M({ color: '#ffffff', roughness: 1 }), 400); const o = new THREE.Object3D(), col = new THREE.Color(); let gi = 0;
+  for (let k = 0; k < 400; k++) { const t = (rnd() - .5) * 150; if (Math.abs(t) < 5) continue; const [x, y, z] = pt(t, (rnd() < .5 ? -1 : 1) * (2.6 + rnd() * 2.5)); o.position.set(x, y + .1, z); o.scale.set(.7 + rnd() * .6, .6 + rnd() * .8, .7 + rnd() * .6); o.rotation.y = rnd() * 6; o.updateMatrix(); grass.setMatrixAt(gi, o.matrix); col.set(rnd() < .6 ? '#7a9a3e' : '#94ad4c'); grass.setColorAt(gi++, col); }
+  grass.count = gi; g.add(grass);
+  // the crawdad, on a flat rock just upstream of the crossing
+  const cd = new THREE.Group(); const shell = M({ color: '#8a4a2a', roughness: .6 }), claw = M({ color: '#b5582e', roughness: .6 });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(.07, .22, 4, 8), shell); body.rotation.x = Math.PI / 2; body.position.y = .08; cd.add(body);
+  for (let k = 0; k < 4; k++) { const seg = new THREE.Mesh(new THREE.SphereGeometry(.055 - k * .008, 8, 6), shell); seg.scale.set(1.2, .6, 1); seg.position.set(0, .07, .17 + k * .055); cd.add(seg); }
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(.07, .06, 5), shell); tail.rotation.x = -Math.PI / 2; tail.position.set(0, .06, .4); tail.scale.x = 1.6; cd.add(tail);
+  for (const sd of [-1, 1]) { const arm = new THREE.Mesh(new THREE.CylinderGeometry(.015, .02, .16, 5), shell); arm.rotation.set(Math.PI / 2, 0, sd * .6); arm.position.set(sd * .07, .08, -.2); cd.add(arm);
+    const pin = new THREE.Mesh(new THREE.SphereGeometry(.045, 8, 6), claw); pin.scale.set(.7, .5, 1.6); pin.position.set(sd * .12, .09, -.32); cd.add(pin);
+    const ant = new THREE.Mesh(new THREE.CylinderGeometry(.004, .006, .4, 3), shell); ant.rotation.set(Math.PI / 2 - .3, 0, sd * .4); ant.position.set(sd * .06, .14, -.38); cd.add(ant);
+    for (let j = 0; j < 3; j++) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, .14, 3), shell); leg.rotation.z = sd * 1.1; leg.position.set(sd * .08, .05, -.02 + j * .07); cd.add(leg); } }
+  const [rx, ry, rz] = pt(7, 1.2); const slab = rock(.5, '#8a8580'); slab.scale.y = .45; slab.position.set(rx, ry + .42, rz); g.add(slab);
+  cd.position.set(rx, ry + .66, rz); cd.scale.setScalar(1.6); cd.rotation.y = rnd() * 6; g.add(cd);
+  return { g, crawdad: { x: rx, z: rz, y: ry + .66, obj: cd, t: -1 } };
+}
+export function buildRedSummit(scene, ground, place, rnd = rnd0) {
+  const g = new THREE.Group(); scene.add(g);
+  const bcol = ['#3e3a36', '#4a4440', '#34302c', '#55504a'];
+  for (let k = 0; k < 70; k++) { const sd = rnd() < .5 ? -1 : 1, p = place(-30 + rnd() * 160, sd, 4.5 + rnd() * 45); const b = rock(.6 + rnd() * 1.6, bcol[k % 4]); b.position.set(p.x, ground(p.x, p.z) + .2, p.z); b.rotation.y = rnd() * 6; b.scale.y = .7 + rnd() * .5; g.add(b); }
+  for (let k = 0; k < 40; k++) { const sd = rnd() < .5 ? -1 : 1, p = place(-40 + rnd() * 200, sd, 12 + rnd() * 70); const j = juniper(3.5 + rnd() * 3, rnd); j.position.set(p.x, ground(p.x, p.z), p.z); j.rotation.y = rnd() * 6; g.add(j); }
+  const gg = new THREE.ConeGeometry(.25, .6, 5); gg.translate(0, .25, 0); const grass = new THREE.InstancedMesh(gg, M({ color: '#ffffff', roughness: 1 }), 500); const o = new THREE.Object3D(), col = new THREE.Color(); let gi = 0;
+  for (let k = 0; k < 500; k++) { const p = place(-20 + rnd() * 130, rnd() < .5 ? -1 : 1, 3.8 + rnd() * 30); o.position.set(p.x, ground(p.x, p.z) - .05, p.z); o.scale.set(.6 + rnd() * .6, .4 + rnd() * .7, .6 + rnd() * .6); o.rotation.y = rnd() * 6; o.updateMatrix(); grass.setMatrixAt(gi, o.matrix); col.set(['#7e8a52', '#9a9a62', '#6e7e4a', '#a8a070'][Math.floor(rnd() * 4)]); grass.setColorAt(gi++, col); }
+  grass.count = gi; g.add(grass);
   return {};
 }
