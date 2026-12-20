@@ -1,7 +1,7 @@
 // Basque Nevada: stone boys on the skylines, sheepherder carvings in the aspens, sheep bands with their dog,
 // and a sheep wagon camp with bread in the dutch oven. Sheep always move off unharmed.
 import * as THREE from 'three';
-import { M, canvasTex } from './world.js?v=20261220-2137';
+import { M, canvasTex } from './world.js?v=20261220-2152';
 
 // ---------- stone boys (harri mutilak): tall stacked-rock cairns on the high ground ----------
 function stoneBoy(rnd) {
@@ -59,7 +59,8 @@ export function buildSheepBand(scene, ground, T, f, rnd) {
       const target = band.state === 'cross' ? (band.hurry > 0 ? 3.2 : 1.4) : 0; band.speed += (target - band.speed) * Math.min(1, dt * 2); band.hurry = Math.max(0, band.hurry - dt);
       band.prog += band.speed * dt; if (band.prog > 70) { band.state = 'gone'; }
       for (const s of flock) { const [x, z] = band.pos(s); const y = ground(x, z); s.g.position.set(x, y, z); s.g.rotation.y = -across;
-        if (car && Math.hypot(car.x - x, car.z - z) < 2.4) { const a = Math.atan2(x - car.x, z - car.z); s.hx += Math.sin(a) * 3.5; s.hz += Math.cos(a) * 3.5; s.hop = .5; band.bumped = (band.bumped || 0) + 1; }
+        if (car && Math.hypot(car.x - x, car.z - z) < 2.4) {   // the sheep part around the General: step aside along the road so they don't walk back into it
+          const sd = Math.sign((x - car.x) * fx + (z - car.z) * fz) || (s.oz < 0 ? -1 : 1); s.hx += fx * sd * 3.5; s.hz += fz * sd * 3.5; s.hop = .5; if (Math.abs(car.v) > 2) band.bumped = (band.bumped || 0) + 1; }
         s.hop = Math.max(0, s.hop - dt); s.g.position.y += s.hop > 0 ? Math.sin(s.hop * 12) * .25 : 0;
         const sw = Math.sin(band.t * 9 * Math.max(.2, band.speed) + s.ph) * .5 * Math.min(1, band.speed); s.legs.forEach((l, k) => l.rotation.x = k % 2 ? sw : -sw); s.g.visible = band.state !== 'gone' || band.prog < 90; }
       // the dog works back and forth behind the band

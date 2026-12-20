@@ -1,10 +1,10 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261220-2137';
-import { buildGeneral } from './general.js?v=20261220-2137';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261220-2137';
-import * as S from './store.js?v=20261220-2137';
-import * as A from './audio.js?v=20261220-2137';
+import { TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261220-2152';
+import { buildGeneral } from './general.js?v=20261220-2152';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261220-2152';
+import * as S from './store.js?v=20261220-2152';
+import * as A from './audio.js?v=20261220-2152';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -397,9 +397,9 @@ const fwd = new THREE.Vector3(), tmpV = new THREE.Vector3();
 function loop(now) {
   let dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = Math.max(last, now);
   if (run && run.slow > 0) { run.slow -= dt; dt *= .35; }
-  if (run && !run.paused) step(dt);
-  if (run) render(dt);
-  if (run) raf = requestAnimationFrame(loop);
+  if (run) raf = requestAnimationFrame(loop);   // schedule first, so one bad frame can never freeze a run
+  try { if (run && !run.paused) step(dt); } catch (e) { console.error('step', e); }
+  try { if (run) render(dt); } catch (e) { console.error('render', e); }
 }
 
 function step(dt) {
@@ -452,7 +452,9 @@ function step(dt) {
   // --- rocks ---
   for (const o of w.obstacles) { const dx = R.x - o.x, dz = R.z - o.z, d = Math.hypot(dx, dz); if (d < o.r + 1.0) {
       const push = (o.r + 1.0 - d); R.x += dx / d * push; R.z += dz / d * push;
-      if (R.hitCool <= 0 && Math.abs(R.v) > 3) hit(Math.abs(R.v), 'rock'); R.v *= .35; } }
+      if (R.hitCool <= 0 && Math.abs(R.v) > 3) { hit(Math.abs(R.v), 'rock'); R.v *= .35; }
+      // only driving INTO the rock holds you back; backing or steering off it is free, so a rock can never pin the General
+      else if ((Math.sin(R.yaw) * -dx + -Math.cos(R.yaw) * -dz) * Math.sign(R.v) > .2 * d) R.v *= Math.pow(.05, dt); } }
   // --- wildlife ---
   for (const a of w.animals) animal(a, dt, R);
   // --- pickups ---
@@ -585,7 +587,8 @@ function basqueStep(R, w, dt, go) {
   R.weave = (R.weave || []).filter(t => R.t - t < 14);
   if (R.v > 10 && R.weave.length >= 14 && !R.picon) { R.picon = true; award('picon'); }
   const band = w.sheep; if (band) { band.update(dt, R, w.ground);
-    if (band.bumped) { band.bumped = 0; R.v *= .75; alertMsg('Easy, sheep crossing!'); }
+    R.sheepCool = Math.max(0, (R.sheepCool || 0) - dt);
+    if (band.bumped) { band.bumped = 0; if (R.sheepCool <= 0) { R.sheepCool = .8; R.v *= .7; alertMsg('Easy, sheep crossing!'); } }
     if (band.state === 'cross') { const [cx, cz] = band.center(); const d = Math.hypot(R.x - cx, R.z - cz);
       if (d < 30 && d > 5 && Math.abs(R.v) < 10) { R.herd = (R.herd || []).filter(t => R.t - t < 10); if (sgn && sgn !== R.herdSgn) { if (R.herdSgn) R.herd.push(R.t); R.herdSgn = sgn; }
         if (R.herd.length >= 6 && !R.dogged) { R.dogged = true; band.hurry = 8; award('sheepdog'); } } } }
