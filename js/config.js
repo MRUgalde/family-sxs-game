@@ -1,5 +1,5 @@
 // Game settings. The title is a placeholder until the family picks one.
-export const VERSION = '20261220-2014';
+export const VERSION = '20261220-2017';
 export const TITLE = 'Working Title';
 export const SUBTITLE = 'High desert runs out of Gerlach';
 
@@ -29,7 +29,7 @@ export const TRAILS = [
   { id: 'fox',       name: 'Fox Mountain',      len: 2550, seed: 41, side: 1,  hills: .9 },
   { id: 'hole',      name: 'Hole in the Ground',len: 2800, seed: 71, side: -1, hills: 1, shortcut: true },
   { id: 'boulder',   name: 'Boulder Reservoir', len: 3050, seed: 67, side: 1,  hills: .7 },
-  { id: 'vya',       name: 'Vya',               len: 3350, seed: 97, side: -1, hills: .9, creeks: [.6], shortcut: true },
+  { id: 'vya',       name: 'Vya',               len: 3350, seed: 97, side: -1, hills: .9, creeks: [.6], shortcut: true, secrets: ['geyser'] },
   { id: 'cedarville',name: 'Cedarville',        len: 3650, seed: 101,side: 1,  hills: 1 },
   { id: 'alturas',   name: 'Alturas',           len: 3900, seed: 113,side: -1, hills: .8, creeks: [.3], shortcut: true }
 ];
@@ -64,6 +64,7 @@ export const BADGES = [
   { id: 'jalisco',  name: "Jalisco's Is Open", field: '#4a3566', icon: 'horn',  hint: 'An old friend on Gerlach Main Street just needs a little noise.' },
   { id: 'creek',    name: 'Creek Crosser',     field: '#24476e', icon: 'wave',  hint: 'Hit a creek with some speed and keep Barrett happy.' },
   { id: 'caches',   name: 'Cache Hunter',      field: '#4f5a33', icon: 'box',   hint: 'An ammo can hides off every trail. Sign five logbooks.', goal: 5 },
+  { id: 'geyser',   name: 'Fly Geyser',        field: '#24476e', icon: 'geyser', hint: 'On the road to Vya, something paints itself orange and green and never stops spraying. Pull over and look.' },
   { id: 'hearth',   name: 'The Country Hearth', field: '#4a3566', icon: 'hearth', hint: "In Cedarville, beat the family record to the front porch and they'll open just for you.", secret: true },
   { id: 'arrow',    name: 'Patch Job',         field: '#3a3a40', icon: 'arrow', hint: 'Lose a fight with an arrowhead, but cross the finish anyway.' }
 ];

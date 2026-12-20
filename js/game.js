@@ -1,10 +1,10 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261220-2014';
-import { buildGeneral } from './general.js?v=20261220-2014';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken } from './world.js?v=20261220-2014';
-import * as S from './store.js?v=20261220-2014';
-import * as A from './audio.js?v=20261220-2014';
+import { TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261220-2017';
+import { buildGeneral } from './general.js?v=20261220-2017';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken } from './world.js?v=20261220-2017';
+import * as S from './store.js?v=20261220-2017';
+import * as A from './audio.js?v=20261220-2017';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -132,6 +132,7 @@ const ICON = {
   horn: '<path d="M3 10v4h4l7 5V5L7 10zm14-2a5 5 0 0 1 0 8" fill="none" stroke="#fff" stroke-width="2"/>',
   wave: '<path d="M2 9c3-3 5 3 8 0s5 3 8 0 4 0 4 0M2 15c3-3 5 3 8 0s5 3 8 0 4 0 4 0" fill="none" stroke="#fff" stroke-width="2.4"/>',
   box: '<rect x="3" y="8" width="18" height="11" rx="2" fill="none" stroke="#fff" stroke-width="2"/><path d="M8 8V5h8v3M3 12h18" fill="none" stroke="#fff" stroke-width="2"/>',
+  geyser: '<path d="M6 21l2-5.5h8L18 21Z M10.6 15.5V10c-1.6-1.4-3.4-1.4-4.5-.5.4-2 2.4-3 4.5-2.1V3h2.8v4.4c2.1-.9 4.1.1 4.5 2.1-1.1-.9-2.9-.9-4.5.5v5.5Z" fill="#fff"/><circle cx="7.2" cy="5" r="1" fill="#fff"/><circle cx="16.8" cy="5" r="1" fill="#fff"/>',
   hearth: '<path d="M3.5 11.5L12 4l8.5 7.5h-2V20h-13v-8.5Z M15.3 5.5h2.2v3.35L15.3 6.9Z M10.3 20v-4.6h3.4V20Z M6.6 13h2.6v2.4H6.6Z M14.8 13h2.6v2.4h-2.6Z" fill="#fff" fill-rule="evenodd"/>',
   arrow: '<path d="M12 2 18 16l-6-3-6 3z" fill="#fff"/><path d="M12 13v9" stroke="#fff" stroke-width="2"/>' };
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k] || ''}</svg>`;
@@ -463,7 +464,7 @@ function step(dt) {
     w.fire.flame.scale.set(1 + Math.sin(R.t * 11) * .08, 2.1 + Math.sin(R.t * 9) * .25, 1 + Math.cos(R.t * 10) * .08); }
   if (w.trout) { const tr = w.trout; tr.t += dt; const p = tr.t % 5; tr.g.visible = p < .9; if (p < .9) { const u = p / .9; tr.g.position.set(tr.base.x, tr.base.y + Math.sin(u * Math.PI) * 1.1, tr.base.z - u * 1.2); tr.g.rotation.x = (u - .5) * 2.2; } }
   for (const wt of w.waters) wt.offset.y -= dt * .35;
-  w.town.jal.flicker(R.t); if (w.aspens) w.aspens.update(R.t + (wx.wind || .3) * R.t * .6); if (w.short?.decor) w.short.decor.update(R.t, wx.wind || .2);
+  w.town.jal.flicker(R.t); if (w.aspens) w.aspens.update(R.t + (wx.wind || .3) * R.t * .6); if (w.short?.decor) w.short.decor.update(R.t, wx.wind || .2); if (w.geyser) w.geyser.update(R.t);
   // --- dust devils ---
   for (const d of R.devils) { d.t += dt; const i = d.roadI; d.x += Math.cos(w.PH[i]) * d.dir * 2.2 * dt + Math.sin(d.t * .7) * .5 * dt; d.z += Math.sin(w.PH[i]) * d.dir * 2.2 * dt;
     const dd = Math.hypot(R.x - d.x, R.z - d.z); if (dd < 9 && go) { const k = (9 - dd) / 9; R.x += (R.x - d.x) / dd * 5 * k * dt + Math.cos(R.t * 9) * 2 * k * dt; R.slip += (Math.random() - .5) * 2 * k * dt; R.bar -= 4 * k * dt; R.shake = Math.max(R.shake, .25 * k); alertMsg('Dust devil!'); } }

@@ -1,8 +1,8 @@
 // The trail world: terrain, the dirt road, Gerlach at the start, the finish line,
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
-import { buildAspens, buildGraniteCliffs } from './nature.js?v=20261220-2014';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane } from './towns.js?v=20261220-2014';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser } from './nature.js?v=20261220-2017';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane } from './towns.js?v=20261220-2017';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -207,13 +207,15 @@ export function buildWorld(scene, trail, rnd) {
       arrows.push({ x, z, g, sp, hit: false, ph: rnd() * 6 }); } }
 
   // hidden secrets
-  const secrets = []; let fire = null, trout = null;
+  const secrets = []; let fire = null, trout = null, geyser = null;
   for (const id of trail.secrets || []) {
     if (id === 'fishin' && creeks[0]) { const c = creeks[0]; const t = 18; const m = Math.sin(t * .025 + c.ph) * 7 * ss(10, 40, t); const off = 5.2;
       const x = c.cx + c.ux * t + c.nx * (m + off), z = c.cz + c.uz * t + c.nz * (m + off); const fs = buildFishingSpot(scene, ground, x, z, c); trout = fs.trout;
       secrets.push({ id, x, z, r: 7, need: 'stop', label: "Gone Fishin'" }); }
     if (id === 'campfire') { const i = atS(L - 210); const sd = -trail.side; const x = PX[i] + Math.cos(PH[i]) * 24 * sd, z = PZ[i] + Math.sin(PH[i]) * 24 * sd;
       fire = buildCamp(scene, ground, x, z); secrets.push({ id, x, z, r: 9, need: 'stop', dark: true, label: 'Campfire Stories' }); }
+    if (id === 'geyser') { const i = atS(L * .36); const sd = -trail.side; const x = PX[i] + Math.cos(PH[i]) * 34 * sd, z = PZ[i] + Math.sin(PH[i]) * 34 * sd;
+      geyser = buildFlyGeyser(scene, ground, x, z); secrets.push({ id, x, z, r: 16, need: 'stop', label: 'Fly Geyser' }); }
     if (id === 'mustang') { const i = atS(L * .42); const sd = trail.side; const x = PX[i] + Math.cos(PH[i]) * 30 * sd, z = PZ[i] + Math.sin(PH[i]) * 30 * sd;
       const herd = []; for (let h = 0; h < 5; h++) { const hx = x + (rnd() - .5) * 12, hz = z + (rnd() - .5) * 12; const a = makeAnimal(scene, 'wild horses', hx, hz, ground(hx, hz), rnd() * 6, 1, 1e9, rnd); a.role = 'mustang'; a.state = 'graze'; herd.push(a); }
       secrets.push({ id, x, z, r: 16, need: 'slow', herd, label: 'Mustang Run' }); }
@@ -304,7 +306,7 @@ export function buildWorld(scene, trail, rnd) {
   const hexSpot = (() => { const i = atS(L * .55); const sd = rnd() < .5 ? -1 : 1; const lat = (ROAD_W / 2 - 1.2) * sd; return { x: PX[i] + Math.cos(PH[i]) * lat, z: PZ[i] + Math.sin(PH[i]) * lat }; })();
   prof('before 6');
   for (const sc of secrets) if (sc.herd) animals.push(...sc.herd);
-  return { aspens, cedar, cache, hexSpot, ground, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, animals, town, creeks, short, arrows, secrets, fire, trout, waters };
+  return { geyser, aspens, cedar, cache, hexSpot, ground, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, animals, town, creeks, short, arrows, secrets, fire, trout, waters };
 }
 
 // ---------- Gerlach ----------
