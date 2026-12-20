@@ -14,7 +14,7 @@
 <title>Aurrera!</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261220-2249">
+<link rel="stylesheet" href="style.css?v=20261220-2255">
 </head>
 <body>
 <div id="stage"></div>
@@ -59,6 +59,7 @@
     <div class="row"><button id="tbReset" class="btn secondary sm">Reset test data</button><button id="tbOff" class="btn secondary sm">Turn off</button></div>
     <button id="tbWipe" class="linkbtn">Clear earlier runs from the family board</button>
   </div>
+  <div class="tabpane" data-pane="drive">
   <button id="cup" class="cup" hidden></button>
   <button id="challenge" class="beaten" hidden></button>
   <button id="beaten" class="beaten" hidden></button>
@@ -84,18 +85,29 @@
   </div>
   <h3 class="lbl">Finish lines</h3>
   <div id="trails" class="trails"></div>
+  </div>
+  <div class="tabpane" data-pane="badges" hidden>
   <h3 class="lbl">Trail Badges <span id="badgeCount" class="lbl-note"></span></h3>
   <button id="badgeRow" class="badgerow" aria-label="Open Trail Badges"></button>
+  <h3 class="lbl">Loose Hexes</h3>
+  <div id="hexTray" class="hextray"></div>
+  </div>
+  <div class="tabpane" data-pane="family" hidden>
   <h3 class="lbl">Rivalries</h3>
   <div id="rivals" class="rivals"></div>
   <h3 class="lbl">Family Cup trophies</h3>
   <div id="trophies" class="trophies"></div>
-  <h3 class="lbl">Loose Hexes</h3>
-  <div id="hexTray" class="hextray"></div>
   <h3 class="lbl">Family board</h3>
   <div id="board" class="board"></div>
-  <p class="foot muted small">Thumbs: steer on the left, gas and brake on the right. Add to Home Screen to play full screen.<br><button id="tbOn" class="linkbtn">Test drive mode</button> · <button id="aboutOn" class="linkbtn">About</button><br><span id="verTag"></span></p>
+  </div>
+  <p class="foot muted small">Slide your left thumb to steer. Gas and brake are on the right. Add to Home Screen to play full screen.<br><button id="tbOn" class="linkbtn">Test drive mode</button> · <button id="aboutOn" class="linkbtn">About</button><br><span id="verTag"></span></p>
 </section>
+
+<nav id="tabbar" class="tabbar" role="tablist" aria-label="Home sections">
+  <button class="tab on" data-tab="drive" role="tab"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 3a6 6 0 0 1 5.7 4.1H6.3A6 6 0 0 1 12 6zm-1 12a6 6 0 0 1-4.9-5h3.4l1.5 1.5zm2 0v-3.5l1.5-1.5h3.4a6 6 0 0 1-4.9 5z" fill="currentColor"/></svg>Drive</button>
+  <button class="tab" data-tab="badges" role="tab"><svg viewBox="0 0 24 24"><path d="M12 2 20.7 7v10L12 22 3.3 17V7z" fill="currentColor"/></svg>Badges</button>
+  <button class="tab" data-tab="family" role="tab"><svg viewBox="0 0 24 24"><path d="M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 19c0-3 3-5 6-5s6 2 6 5zm12.5 0c0-1.6-.6-3-1.7-4 .9-.6 2-1 3.2-1 3 0 6 2 6 5z" fill="currentColor"/></svg>Family</button>
+</nav>
 
 <section id="badgeScreen" class="screen">
   <header class="top"><div><small class="kick">COLLECTION</small><h2 class="h2">Trail Badges</h2></div><button id="badgeBack" class="btn secondary sm">Back</button></header>
@@ -124,12 +136,14 @@
 <!-- race HUD -->
 <div id="hud" hidden>
   <div class="hud-top">
-    <div class="timer glass"><span id="tTime">0:00.00</span><small id="tGhost"></small></div>
+    <div class="timer glass"><span id="tTime">0:00.00</span><b id="tGap" class="gap" hidden></b><small id="tGhost"></small></div>
     <div class="meters glass">
-      <div class="meter" id="mDamage"><span>Damage</span><i></i></div>
-      <div class="meter" id="mBarrett"><span>Barrett</span><i></i></div>
-      <div class="meter" id="mFuel"><span>Fuel</span><i></i></div>
-      <div class="meter" id="mWater"><span>Water</span><i></i></div>
+      <div class="meter big" id="mBarrett"><span>Barrett</span><i></i></div>
+      <div class="minis">
+        <div class="meter mini" id="mDamage" title="Damage"><span><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z" fill="currentColor"/></svg><em>Damage</em></span><i></i></div>
+        <div class="meter mini" id="mFuel" title="Fuel"><span><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM9 6v4h6V6z" fill="currentColor"/></svg><em>Fuel</em></span><i></i></div>
+        <div class="meter mini" id="mWater" title="Water"><span><svg viewBox="0 0 24 24"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z" fill="currentColor"/></svg><em>Water</em></span><i></i></div>
+      </div>
     </div>
     <div class="side"><button id="pauseBtn" class="round glass" aria-label="Pause">II</button><button id="cHorn" class="round glass" aria-label="Horn">Horn</button></div>
   </div>
@@ -137,9 +151,10 @@
   <div id="heldHex" class="heldhex"></div>
   <div class="speed"><b id="tSpeed">0</b><small>mph</small></div>
   <div id="alert" class="alert" aria-live="polite"></div>
+  <div id="gTag" class="gtag" hidden><i></i><b id="gTagName"></b><span id="gTagGap"></span></div>
   <div id="split" class="split" hidden><small id="splitLbl"></small><b id="splitVal"></b></div>
   <div class="controls">
-    <div class="left"><button id="cL" class="pad" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="cR" class="pad" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+    <div class="left"><div id="steerZone" class="steerzone" aria-label="Slide to steer"><div class="track"><i id="steerKnob"></i></div><small>Slide to steer</small></div><button id="cL" class="pad" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="cR" class="pad" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
     <div class="right"><button id="cBoost" class="pad boost" aria-label="Spark Plug boost" hidden>Boost</button><button id="cB" class="pad" aria-label="Brake">Brake</button><button id="cG" class="pad gas" aria-label="Gas">Gas</button></div>
   </div>
 </div>
@@ -164,10 +179,11 @@
 <section id="pause" class="screen overlay">
   <div class="card"><h2>Paused</h2>
     <button id="pResume" class="btn primary">Keep driving</button>
+    <button id="pRestart" class="btn secondary">Restart the run</button>
     <button id="pQuit" class="btn ghost">Back to home</button></div>
 </section>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="js/game.js?v=20261220-2249"></script>
+<script type="module" src="js/game.js?v=20261220-2255"></script>
 </body>
 </html>

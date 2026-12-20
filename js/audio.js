@@ -53,3 +53,9 @@ export function click() {
   if (!ctx) return; const t = ctx.currentTime; const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(880, t); o.frequency.setValueAtTime(1320, t + .06);
   g.gain.setValueAtTime(.08, t); g.gain.exponentialRampToValueAtTime(.001, t + .18); o.connect(g); g.connect(master); o.start(t); o.stop(t + .2);
 }
+
+export function split(ahead) {   // a short two-note chime at each checkpoint: rising when you're ahead of the ghost, falling when behind
+  if (!ctx) return; const t = ctx.currentTime; const notes = ahead ? [660, 990] : [620, 410];
+  notes.forEach((f, k) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f, t + k * .11);
+    g.gain.setValueAtTime(0, t + k * .11); g.gain.linearRampToValueAtTime(.11, t + k * .11 + .01); g.gain.exponentialRampToValueAtTime(.001, t + k * .11 + .2); o.connect(g); g.connect(master); o.start(t + k * .11); o.stop(t + k * .11 + .24); });
+}

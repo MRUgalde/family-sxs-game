@@ -250,3 +250,35 @@ body.sandbox #hud::after{content:'Test drive · not saved';position:fixed;left:5
 .about{margin-top:12px}
 .about p{margin:0 0 12px;line-height:1.45}
 .about .lbl{margin-top:20px}
+
+/* race screen built around the race (Dec 20 review) */
+.timer .gap{display:block;font:800 26px/1.05 var(--hd);letter-spacing:.01em}
+.timer .gap.ahead{color:#7fe08a}.timer .gap.behind{color:#ff7a6a}
+.meters{display:flex;flex-direction:column;gap:6px}
+.meter.big{height:22px;border-radius:11px}.meter.big span{font:800 12px/22px var(--bd)}.meter.big i{border-radius:11px}
+.minis{display:flex;gap:6px}
+.meter.mini{flex:1;height:14px;border-radius:7px;transition:flex .3s,height .3s}
+.meter.mini span{display:flex;align-items:center;gap:3px;left:5px;font:700 9px/14px var(--bd);opacity:.85}
+.meter.mini svg{width:10px;height:10px}
+.meter.mini.warn{flex:2.2;height:18px}.meter.mini.warn span{font-size:11px;line-height:18px;opacity:1}.meter.mini.warn svg{width:12px;height:12px}
+.meter.big.warn{box-shadow:0 0 0 2px #ff7a3a,0 0 18px rgba(255,122,58,.7);animation:pulse .7s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 2px #ffb25a,0 0 26px rgba(255,170,80,.9)}}
+.gtag{position:absolute;left:0;top:0;transform:translate(-50%,-100%);display:flex;align-items:center;gap:6px;padding:4px 10px 4px 6px;border-radius:14px;background:rgba(10,8,6,.72);border:1px solid rgba(143,212,255,.6);font:700 13px/1 var(--bd);color:#fff;pointer-events:none;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.gtag i{width:0;height:0;border:6px solid transparent;border-bottom-color:var(--sky);transform:rotate(var(--a,180deg))}
+.gtag span{font:800 14px var(--hd)}.gtag.ahead span{color:#7fe08a}.gtag.behind span{color:#ff7a6a}
+.steerzone{pointer-events:auto;touch-action:none;width:min(46vw,200px);height:78px;border-radius:20px;border:1px solid rgba(255,255,255,.22);background:rgba(14,12,10,.45);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px}
+.steerzone .track{position:relative;width:78%;height:6px;border-radius:3px;background:rgba(255,255,255,.22)}
+.steerzone .track i{position:absolute;top:50%;left:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.5);transition:transform .08s}
+.steerzone small{font:700 10px var(--bd);letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
+.steerzone.on{border-color:var(--org2)}.steerzone.on small{visibility:hidden}
+#cL,#cR{display:none}
+@media (orientation:landscape) and (max-height:500px){.steerzone{height:66px;width:min(30vw,220px)}}
+
+.meter.mini em{display:none;font-style:normal}.meter.mini.warn em{display:inline}
+/* home tabs: Drive, Badges, Family */
+#home{padding-bottom:calc(92px + var(--sab))}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:none;justify-content:space-around;padding:8px calc(10px + var(--sar)) calc(8px + var(--sab)) calc(10px + var(--sal));background:rgba(16,13,10,.92);border-top:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+body.on-home .tabbar{display:flex}
+.tab{flex:1;max-width:140px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;border:0;background:none;color:var(--mut);font:700 11px var(--bd);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+.tab svg{width:24px;height:24px}.tab.on{color:var(--org2)}
+@media (orientation:landscape) and (max-height:500px){.tabbar{padding-top:4px;padding-bottom:calc(4px + var(--sab))}.tab{flex-direction:row;justify-content:center;gap:8px;padding:6px 0}.tab svg{width:20px;height:20px}#home{padding-bottom:calc(60px + var(--sab))}}
