@@ -1,7 +1,7 @@
 // Granite Mountain's quaking aspens (from Michael's photos): white trunks with black eye scars,
 // bright green leaves that flutter in the wind, groves along the creeks, by the campfire, and leaning over the road.
 import * as THREE from 'three';
-import { M, canvasTex } from './world.js?v=20261220-2017';
+import { M, canvasTex } from './world.js?v=20261220-2025';
 
 const barkTex = () => canvasTex(128, 512, g => {
   g.fillStyle = '#e9e6dc'; g.fillRect(0, 0, 128, 512);
@@ -100,4 +100,55 @@ export function buildFlyGeyser(scene, ground, x, z) {
   return { x, z, update(t) { for (let j = 0; j < JN; j++) { const J = jets[j]; for (let i = 0; i < PN; i++) { const u = (ph[j * PN + i] + t * .55) % 1, tt = u * 1.4, sp = .85 + (i % 7) * .03;
         pos[(j * PN + i) * 3] = J.o.x + J.dir[0] * tt * 2.2 * sp; pos[(j * PN + i) * 3 + 1] = J.o.y + J.v * tt * sp - 4.9 * tt * tt; pos[(j * PN + i) * 3 + 2] = J.o.z + J.dir[1] * tt * 2.2 * sp; } }
       geo.attributes.position.needsUpdate = true; } };
+}
+
+// Reservoirs at the finish (from Michael's photos).
+// lava: Squaw Reservoir, long blue-green water in a red-brown lava basin, cliffs with a green waterline, tule beds, willows, a pelican, a fishing ledge.
+// pond: Boulder Reservoir, a calm pond in open sage with low reeds, one rust willow, a gray buck-and-rail fence and long flat mesas behind.
+export function buildLake(scene, ground, L, rnd) {
+  const g = new THREE.Group(); scene.add(g); const lava = L.kind === 'lava';
+  const at = (c, s, k = 1) => ({ x: L.cx + L.fx * L.A * c * k + L.lx * L.B * s * k, z: L.cz + L.fz * L.A * c * k + L.lz * L.B * s * k });
+  const water = new THREE.Mesh(new THREE.CircleGeometry(1, 72), new THREE.MeshStandardMaterial({ color: lava ? '#2f5e5c' : '#3b6a84', roughness: .1, metalness: .3, transparent: true, opacity: .94, emissive: '#000000' }));
+  water.rotation.x = -Math.PI / 2; water.scale.set(L.B * 1.08, L.A * 1.08, 1); water.rotation.z = Math.atan2(L.lx, L.lz) - Math.PI / 2; water.position.set(L.cx, L.y, L.cz); water.receiveShadow = true; g.add(water);
+  // tule and cattail beds along the shore
+  const rg = new THREE.ConeGeometry(.13, 1, 4); rg.translate(0, .5, 0); const NR = lava ? 2600 : 1400;
+  const reeds = new THREE.InstancedMesh(rg, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .9 }), NR); const o = new THREE.Object3D(), col = new THREE.Color(); let ri = 0;
+  for (let k = 0; k < NR; k++) { const a = rnd() * 6.283; if (!lava && rnd() < .5) continue; const kk = .9 + rnd() * .12; const p = at(Math.cos(a), Math.sin(a), kk); const y = Math.max(ground(p.x, p.z), L.y - .3);
+    if (lava && Math.sin(a) * L.sd > .55) continue;                                    // the cliff side has no reeds
+    o.position.set(p.x, y, p.z); o.rotation.set((rnd() - .5) * .3, 0, (rnd() - .5) * .3); o.scale.set(1, (lava ? 1.4 : .9) + rnd() * 1, 1); o.updateMatrix(); reeds.setMatrixAt(ri, o.matrix);
+    col.set(rnd() < .7 ? '#7f9442' : '#a49a52'); col.offsetHSL(0, 0, (rnd() - .5) * .06); reeds.setColorAt(ri++, col); }
+  reeds.count = ri; g.add(reeds);
+  const bushM = M({ color: '#6f8f3c', roughness: 1, flatShading: true }); const bg = new THREE.IcosahedronGeometry(1, 1);
+  const willow = (p, s, m = bushM) => { for (let k = 0; k < 4; k++) { const b = new THREE.Mesh(bg, m); b.position.set(p.x + (rnd() - .5) * s, ground(p.x, p.z) + s * .5 + rnd() * s * .4, p.z + (rnd() - .5) * s); b.scale.set(s * .7, s * .9, s * .7); b.castShadow = true; g.add(b); } };
+  if (lava) {
+    // red-brown lava cliffs on the far shore, a green algae line where they meet the water
+    const cg = new THREE.BoxGeometry(1, 1, 1, 4, 3, 2); { const p = cg.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setXYZ(i, p.getX(i) * (1 + (rnd() - .5) * .18), y + (y > .4 ? (rnd() - .5) * .08 : 0), p.getZ(i) * (1 + (rnd() - .5) * .35)); } cg.computeVertexNormals(); }
+    const cm = M({ color: '#6a3f33', roughness: 1, flatShading: true }), am = M({ color: '#5d7a3a', roughness: .9 });
+    // a lava rim wall along the far shore: blocky columns stepping up from the waterline
+    for (let k = 0; k < 64; k++) { const a = (k / 64) * 6.283; if (Math.sin(a) * L.sd < .05) continue; const p = at(Math.cos(a), Math.sin(a), 1.03 + rnd() * .05), q = at(Math.cos(a + .1), Math.sin(a + .1), 1.03);
+      const h = 4 + rnd() * 6; const m = new THREE.Mesh(cg, cm); m.position.set(p.x, L.y + h / 2 - .4, p.z); m.scale.set(Math.hypot(q.x - p.x, q.z - p.z) + 3, h, 5 + rnd() * 4); m.rotation.y = Math.atan2(q.x - p.x, q.z - p.z) - Math.PI / 2; m.castShadow = m.receiveShadow = true; g.add(m);
+      const al = new THREE.Mesh(cg, am); al.position.set(p.x, L.y + .2, p.z); al.scale.set(m.scale.x, .35, m.scale.z + .4); al.rotation.y = m.rotation.y; g.add(al); }
+    for (let k = 0; k < 9; k++) { const a = rnd() * 6.283; if (Math.sin(a) * L.sd > .3) continue; willow(at(Math.cos(a), Math.sin(a), 1.04), 1.4 + rnd()); }
+    // the fishing ledge on the near shore, with a pole propped on a rock
+    const lp = at(.35, -.98 * L.sd, 1); const ledge = new THREE.Mesh(cg, cm); ledge.position.set(lp.x, L.y + .5, lp.z); ledge.scale.set(4, 1.4, 3); g.add(ledge);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.015, .03, 2.6, 5), M({ color: '#2b2b2b' })); pole.position.set(lp.x, L.y + 1.8, lp.z); pole.rotation.set(.9, Math.atan2(L.lx * L.sd, L.lz * L.sd), 0); g.add(pole);
+  } else {
+    // one rust-colored willow, sage right to the water, a buck-and-rail fence along the near shore, flat mesas behind
+    willow(at(.55, .95 * L.sd, 1.04), 2.4, M({ color: '#9a5a2e', roughness: 1, flatShading: true }));
+    for (let k = 0; k < 5; k++) { const a = rnd() * 6.283; willow(at(Math.cos(a), Math.sin(a), 1.05), 1.1 + rnd() * .6); }
+    const fm = M({ color: '#8c857a', roughness: 1 }); const tp = M({ color: '#3f4a3a', metalness: .5, roughness: .6 });
+    for (let k = 0; k < 16; k++) { const c = -.75 + k * .1, p0 = at(c, -1.14 * L.sd, 1), p1 = at(c + .1, -1.14 * L.sd, 1); const y0 = ground(p0.x, p0.z), y1 = ground(p1.x, p1.z);
+      for (const s of [-1, 1]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(.07, .08, 1.9, 6), fm); leg.position.set(p0.x, y0 + .8, p0.z); leg.rotation.set(0, Math.atan2(p1.x - p0.x, p1.z - p0.z), s * .5); g.add(leg); }
+      const len = Math.hypot(p1.x - p0.x, p1.z - p0.z); for (const hh of [.75, 1.15]) { const rail = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, len, 6), fm); rail.position.set((p0.x + p1.x) / 2, (y0 + y1) / 2 + hh, (p0.z + p1.z) / 2); rail.rotation.set(Math.PI / 2, 0, 0); rail.lookAt(p1.x, (y0 + y1) / 2 + hh, p1.z); rail.rotateX(Math.PI / 2); g.add(rail); }
+      if (k % 2) { const t = new THREE.Mesh(new THREE.BoxGeometry(.06, 1.3, .06), tp); t.position.set((p0.x + p1.x) / 2, y0 + .6, (p0.z + p1.z) / 2); g.add(t); } }
+    const mm = M({ color: '#8a7a68', roughness: 1, flatShading: true });
+    for (const [c, w, h] of [[-2, 520, 55], [3, 420, 45]]) { const p = at(c, 16 * L.sd, 1); const m = new THREE.Mesh(new THREE.CylinderGeometry(w * .4, w * .5, h, 10), mm); m.position.set(p.x, L.y + h / 2 - 6, p.z); m.scale.z = .3; m.rotation.y = Math.atan2(L.fx, L.fz); g.add(m); }
+  }
+  // a white pelican drifting on Squaw
+  let pel = null; if (lava) { pel = new THREE.Group(); const wm = M({ color: '#f4f2ec', roughness: .7 });
+    const body = new THREE.Mesh(new THREE.SphereGeometry(.45, 12, 8), wm); body.scale.set(1, .6, 1.6); pel.add(body);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(.08, .1, .7, 6), wm); neck.position.set(0, .4, .5); neck.rotation.x = -.3; pel.add(neck);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(.13, 8, 6), wm); head.position.set(0, .75, .6); pel.add(head);
+    const bill = new THREE.Mesh(new THREE.ConeGeometry(.06, .55, 5), M({ color: '#f0a03a' })); bill.rotation.x = Math.PI / 2; bill.position.set(0, .72, .92); pel.add(bill); g.add(pel); }
+  return { water, setSky(col, k) { water.material.emissive.set(col).multiplyScalar(k); }, update(t) { if (pel) { const a = t * .03, p = at(Math.cos(a) * .5, Math.sin(a) * .4, 1); pel.position.set(p.x, L.y + .1, p.z); pel.rotation.y = Math.atan2(-Math.sin(a) * .5 * L.A, Math.cos(a) * .4 * L.B) + Math.sin(t) * .05; pel.position.y += Math.sin(t * 1.3) * .03; } } };
 }

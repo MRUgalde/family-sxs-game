@@ -1,8 +1,8 @@
 // The trail world: terrain, the dirt road, Gerlach at the start, the finish line,
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser } from './nature.js?v=20261220-2017';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane } from './towns.js?v=20261220-2017';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake } from './nature.js?v=20261220-2025';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane } from './towns.js?v=20261220-2025';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -86,6 +86,13 @@ export function buildWorld(scene, trail, rnd) {
   function nearShort(x, z) { if (!short || x < short.minX || x > short.maxX || z < short.minZ || z > short.maxZ) return null; let bi = 0, bd = 1e12;
     for (let k = 0; k < short.SX.length; k++) { const d = (short.SX[k] - x) ** 2 + (short.SZ[k] - z) ** 2; if (d < bd) { bd = d; bi = k; } } return { k: bi, d: Math.sqrt(bd), u: bi / (short.SX.length - 1) }; }
   const townFlat = (x, z) => 1 - ss(120, 200, Math.hypot(x, z - 10));
+  // a reservoir beside the finish line (Squaw, Boulder): ground sinks inside its shoreline
+  let lake = null;
+  if (trail.lake) { const i = finishI, j = Math.min(PX.length - 1, i + 1); let fx = PX[j] - PX[i], fz = PZ[j] - PZ[i]; const nn = Math.hypot(fx, fz) || 1; fx /= nn; fz /= nn; const lx = -fz, lz = fx, sd = trail.side || 1;
+    const lava = trail.lake === 'lava', A = lava ? 140 : 75, B = lava ? 44 : 40, off = B + 10; const cx = PX[i] + lx * sd * off + fx * (lava ? 30 : 5), cz = PZ[i] + lz * sd * off + fz * (lava ? 30 : 5);
+    let rim = 0; for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283; rim += raw(cx + fx * A * Math.cos(a) + lx * B * Math.sin(a), cz + fz * A * Math.cos(a) + lz * B * Math.sin(a)); }
+    lake = { kind: trail.lake, cx, cz, fx, fz, lx, lz, A, B, sd, y: Math.min(rim / 24, PY[i]) - 1.6 }; }
+  const lakeE = (x, z) => { const dx = x - lake.cx, dz = z - lake.cz, u = (dx * lake.fx + dz * lake.fz) / lake.A, v = (dx * lake.lx + dz * lake.lz) / lake.B; return u * u + v * v; };
   function ground(x, z) {
     let h = raw(x, z) * (1 - townFlat(x, z));
     const n = nearest(x, z);
@@ -94,6 +101,7 @@ export function buildWorld(scene, trail, rnd) {
     const sc = nearShort(x, z);
     if (sc && sc.d < 14) { const ya = PY[short.a], yb = PY[short.b]; const yS = ya + (yb - ya) * sc.u + Math.sin(sc.u * Math.PI) * (raw(x, z) - (ya + yb) / 2) * .6; const w = ss(2, 12, sc.d); h = yS * (1 - w) + h * w; }
     h -= creekDip(x, z);
+    if (lake) { const e = lakeE(x, z); if (e < 1.35) { const bottom = lake.y - 3 * (1 - Math.min(1, e)) - .3; const w = ss(.82, 1.3, e); h = Math.min(h, bottom * (1 - w) + h * w); } }
     return h;
   }
   function info(x, z) { const n = nearest(x, z, 3); const sc = nearShort(x, z); const onShort = !!(sc && sc.d < 2.6);
@@ -246,6 +254,7 @@ export function buildWorld(scene, trail, rnd) {
     const ban = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.6), M({ map: flagTex, side: THREE.DoubleSide, roughness: .9, emissive: '#ffffff', emissiveMap: flagTex, emissiveIntensity: .15 })); ban.position.set(0, 4.7, 0); gfin.add(ban);
     const line = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W, 1.2), new THREE.MeshBasicMaterial({ map: canvasTex(256, 32, (g) => { for (let x = 0; x < 16; x++) for (let y = 0; y < 2; y++) { g.fillStyle = (x + y) % 2 ? '#111' : '#eee'; g.fillRect(x * 16, y * 16, 16, 16); } }), polygonOffset: true, polygonOffsetFactor: -4 }));
     line.rotation.x = -Math.PI / 2; line.position.y = .12; gfin.add(line); }
+  const lakeDecor = lake ? buildLake(scene, ground, lake, rnd) : null;
   // Cedarville's Main Street lines the last stretch of its trail, with The Country Hearth's hidden finish
   let cedar = null;
   if (trail.id === 'cedarville') { const place = (sBack, side, setback) => { const i = atS(L - sBack), j = Math.min(PX.length - 1, i + 1); let tx = PX[j] - PX[i], tz = PZ[j] - PZ[i]; const n = Math.hypot(tx, tz) || 1; tx /= n; tz /= n;
@@ -306,7 +315,7 @@ export function buildWorld(scene, trail, rnd) {
   const hexSpot = (() => { const i = atS(L * .55); const sd = rnd() < .5 ? -1 : 1; const lat = (ROAD_W / 2 - 1.2) * sd; return { x: PX[i] + Math.cos(PH[i]) * lat, z: PZ[i] + Math.sin(PH[i]) * lat }; })();
   prof('before 6');
   for (const sc of secrets) if (sc.herd) animals.push(...sc.herd);
-  return { geyser, aspens, cedar, cache, hexSpot, ground, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, animals, town, creeks, short, arrows, secrets, fire, trout, waters };
+  return { lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, ground, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, animals, town, creeks, short, arrows, secrets, fire, trout, waters };
 }
 
 // ---------- Gerlach ----------
