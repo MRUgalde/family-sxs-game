@@ -1,9 +1,9 @@
 // The trail world: terrain, the dirt road, Gerlach at the start, the finish line,
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261220-2126';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake } from './nature.js?v=20261220-2126';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas } from './towns.js?v=20261220-2126';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261220-2137';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake } from './nature.js?v=20261220-2137';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire } from './towns.js?v=20261220-2137';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -297,6 +297,7 @@ export function buildWorld(scene, trail, rnd) {
     const bb = new THREE.Box3().setFromObject(a.g), top = bb.max.y - a.g.position.y; const bl = new THREE.Mesh(new THREE.BoxGeometry(.95, .14, 1.05), M({ color: '#2f5f9a', roughness: .9 })); bl.position.set(0, top - .32, 0); a.g.add(bl);
     for (const [px, pz] of [[.3, .3], [-.32, -.5]]) { const sp = new THREE.Mesh(new THREE.SphereGeometry(.28, 10, 8), M({ color: '#6b3e22', roughness: .9 })); sp.scale.set(.6, .8, 1); sp.position.set(px, top - .7, pz); a.g.add(sp); } return a; });
   if (trail.id === 'alturas') finScene = buildAlturas(scene, ground, place);
+  if (trail.id === 'empire') finScene = buildEmpire(scene, ground, place);
   if (trail.id === 'cedarville') {
     cedar = buildCedarville(scene, ground, place); cedar.lotS = info(cedar.lot.x, cedar.lot.z).s; }
 

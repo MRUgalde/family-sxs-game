@@ -1,7 +1,7 @@
 // Real places along the trails, built from Michael's photos:
 // Cedarville's Main Street with The Country Hearth, and the Gerlach welcome sign at the start.
 import * as THREE from 'three';
-import { M, canvasTex, ROAD_W } from './world.js?v=20261220-2126';
+import { M, canvasTex, ROAD_W } from './world.js?v=20261220-2137';
 
 const box = (w, h, d, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.castShadow = m.receiveShadow = true; return m; };
 const plane = (w, h, mat) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
@@ -483,4 +483,121 @@ export function buildAlturas(scene, ground, place) {
   put(hotelNiles(), 70, -1, 5); put(brassRail(), 45, 1, 12);
   put(brickBlock({ w: 14, h: 6, d: 12, brick: '#8a4a36', sign: 'MODOC MERCANTILE' }), 95, -1, 5); put(storefront(9, 5, '#d8d2c4', 'ALTURAS HARDWARE'), 100, 1, 6); put(storefront(8, 4.6, '#e2cfa8', 'CAFE'), 115, 1, 6);
   return { winMats };
+}
+
+// Empire: the Empire Store, the "Welcome To Nowhere" station and the old gypsum plant looming behind (Michael's photos, Dec 20)
+function stuccoTex(base) { const t = canvasTex(256, 256, c => { c.fillStyle = base; c.fillRect(0, 0, 256, 256); for (let k = 0; k < 2600; k++) { const v = Math.random() * 26 - 13; c.fillStyle = `rgba(${v > 0 ? '255,250,240' : '60,50,40'},${Math.abs(v) / 120})`; c.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); } }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
+function buffBrickTex() { const t = canvasTex(256, 256, c => { c.fillStyle = '#5e5448'; c.fillRect(0, 0, 256, 256); for (let y = 0; y < 256; y += 16) for (let x = (y / 16) % 2 * -24; x < 256; x += 48) { const v = Math.random() * 18 - 9; c.fillStyle = `rgb(${214 + v},${196 + v},${158 + v})`; c.fillRect(x + 1.5, y + 1.5, 45, 13); } }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
+function glassBlockTex() { return canvasTex(128, 64, c => { c.fillStyle = '#8b8e86'; c.fillRect(0, 0, 128, 64); for (let y = 0; y < 64; y += 16) for (let x = 0; x < 128; x += 16) { const g = c.createRadialGradient(x + 8, y + 8, 1, x + 8, y + 8, 9); g.addColorStop(0, '#5c6662'); g.addColorStop(1, '#a3a69c'); c.fillStyle = g; c.fillRect(x + 1, y + 1, 14, 14); } }); }
+function corrTex(base, dirt = true) { const t = canvasTex(256, 256, c => { c.fillStyle = base; c.fillRect(0, 0, 256, 256); for (let x = 0; x < 256; x += 8) { c.fillStyle = 'rgba(0,0,0,.13)'; c.fillRect(x, 0, 3, 256); c.fillStyle = 'rgba(255,255,240,.12)'; c.fillRect(x + 4, 0, 2, 256); }
+  if (dirt) for (let k = 0; k < 30; k++) { const x = Math.random() * 256, g = c.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, 'rgba(120,100,70,0)'); g.addColorStop(1, 'rgba(120,100,70,.25)'); c.fillStyle = g; c.fillRect(x, 0, 4 + Math.random() * 14, 256); } }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
+function gable(w, h, d, mat) { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(0, h); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); g.translate(0, 0, -d / 2); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m; }
+function shed(w, h, d, wallMat, roofMat, pitch = .35) { const g = new THREE.Group(); const b = box(w, h, d, wallMat); b.position.y = h / 2; g.add(b);
+  const r = gable(w + .4, w * pitch, d + .4, wallMat); r.position.y = h; g.add(r);
+  for (const sd of [-1, 1]) { const len = Math.hypot(w / 2, w * pitch) + .3; const p = box(len, .18, d + .6, roofMat); p.position.set(sd * w / 4, h + w * pitch / 2 + .08, 0); p.rotation.z = -sd * Math.atan2(w * pitch, w / 2); g.add(p); } return g; }
+
+function empireStore() { const g = new THREE.Group(); const W = 30, D = 12;
+  const st = stuccoTex('#e6d2aa'); st.repeat.set(6, 2); const sm = M({ map: st, roughness: .95, emissive: '#6a5638', emissiveIntensity: .55 }); const trim = M({ color: '#6e655b', roughness: .8 });
+  const body = box(W, 4.9, D, sm); body.position.set(0, 2.45, -D / 2); g.add(body);
+  const bt = buffBrickTex(); bt.repeat.set(9, 1.4); const brick = box(W - .2, 3.5, .3, M({ map: bt, roughness: .95, emissive: '#6a5638', emissiveIntensity: .45 })); brick.position.set(0, 1.75, .1); g.add(brick);
+  // stepped false front, trimmed in dark gray like the photo
+  for (const [x0, x1, top] of [[-15, -12.5, 6.1], [-12.5, -8.2, 6.7], [-8.2, -3.6, 7.5], [-3.6, 3.6, 8.3], [3.6, 8.2, 7.5], [8.2, 12.5, 6.7], [12.5, 15, 6.1]]) {
+    const w = x1 - x0, h = top - 4.9; const p = box(w, h, .5, sm); p.position.set((x0 + x1) / 2, 4.9 + h / 2, -.1); g.add(p);
+    const cap = box(w + .06, .2, .62, trim); cap.position.set((x0 + x1) / 2, top + .1, -.1); g.add(cap);
+    for (const xe of [x0, x1]) if (Math.abs(xe) > 3) { const e = box(.2, h + .2, .62, trim); e.position.set(xe, 4.9 + h / 2, -.1); g.add(e); } }
+  const band = box(W + .1, .16, .62, trim); band.position.set(0, 4.9, -.1); g.add(band);
+  for (const x of [-15, 15]) { const post = box(.6, 1.2, .6, sm); post.position.set(x, 6.7, -.1); g.add(post); }
+  // windows up top: small panes on the left, glass block on the right, two little ones at the ends
+  const wins = [winBox(g, 2.6, 1.4, -7.5, 6.1, '#6e655b'), winBox(g, .9, .9, -13.2, 5.9, '#6e655b'), winBox(g, .9, .9, 13.2, 5.9, '#6e655b')]; wins.forEach(m => m.color?.set('#3e4648'));
+  const gbm = M({ map: glassBlockTex(), roughness: .4, emissive: '#ffcf8a', emissiveIntensity: 0 }); wins.push(gbm);
+  { const f = box(2.9, 1.6, .1, trim); f.position.set(7.5, 6.1, .2); g.add(f); const p = plane(2.6, 1.35, gbm); p.position.set(7.5, 6.1, .27); g.add(p); }
+  for (const x of [-12, -6.3, 6.3, 12]) { const p = plane(3.2, 1.2, gbm); p.position.set(x, 2.5, .27); g.add(p); }
+  // recessed entry with glass double doors and the old screen grilles beside them
+  const rec = box(7.2, 3.3, .2, M({ color: '#5e5a56', roughness: .9 })); rec.position.set(0, 1.65, .28); g.add(rec);
+  const dm = M({ color: '#2a3134', roughness: .15, metalness: .3, emissive: '#ffd59a', emissiveIntensity: 0 }); wins.push(dm);
+  for (const x of [-.62, .62]) { const fr = box(1.2, 2.6, .08, M({ color: '#d9d4c8' })); fr.position.set(x, 1.3, .4); g.add(fr); const gl = plane(1, 2.35, dm); gl.position.set(x, 1.35, .45); g.add(gl); }
+  const openT = canvasTex(64, 24, c => { c.fillStyle = '#111'; c.fillRect(0, 0, 64, 24); text(c, 'OPEN', 32, 13, 18, '#ff3a2a', '900', 'Arial'); }); const open = plane(.5, .19, M({ map: openT, emissive: '#ff3a2a', emissiveIntensity: .6, emissiveMap: openT })); open.position.set(-.62, 2.2, .47); g.add(open);
+  // porch roof on dark posts
+  const porch = box(W + .6, .22, 3.2, M({ color: '#968d80', roughness: .9 })); porch.position.set(0, 3.6, 1.6); porch.rotation.x = .04; g.add(porch);
+  for (const x of [-14.6, -9.4, -2.8, 2.8, 9.4, 14.6]) { const p = box(.2, 3.6, .2, M({ color: '#4a2e26', roughness: .8 })); p.position.set(x, 1.8, 3.05); g.add(p); }
+  // the sign: EMPIRE STORE on cream with the red banner (family version: gas, deli, water, ice)
+  const sign = signBoard(5.6, 2.3, 700, c => { c.fillStyle = '#efe7d6'; c.fillRect(0, 0, 700, 288); c.strokeStyle = '#7a7068'; c.lineWidth = 14; c.strokeRect(7, 7, 686, 274);
+    for (const [s, y] of [['EMPIRE', 80], ['STORE', 160]]) { c.font = '900 76px Georgia,serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 7; c.strokeStyle = '#2b2422'; c.strokeText(s, 350, y); c.fillStyle = '#e8342a'; c.fillText(s, 350, y); }
+    c.fillStyle = '#d42a24'; c.fillRect(22, 214, 656, 52); text(c, 'GAS  DELI  WATER  ICE', 350, 241, 40, '#fff', '800', 'Arial', 'center', 620); });
+  sign.position.set(0, 6.55, .2); g.add(sign); sign.material.emissive = new THREE.Color('#ffffff'); sign.material.emissiveMap = sign.material.map; sign.material.emissiveIntensity = 0;
+  // whiskey barrels by the door, picnic tables at each end
+  const bm = M({ color: '#7a4a2a', roughness: .8 }), hoop = M({ color: '#2c2a28', roughness: .6, metalness: .4 });
+  for (const x of [-2.6, 2.6]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(.36, .36, .9, 14), bm); b.position.set(x, .45, 1); b.castShadow = true; g.add(b); for (const y of [.15, .75]) { const h = new THREE.Mesh(new THREE.TorusGeometry(.37, .025, 4, 16), hoop); h.rotation.x = Math.PI / 2; h.position.set(x, y, 1); g.add(h); } }
+  const tm = M({ color: '#6e6259', roughness: .9 });
+  for (const x of [-11.5, 11.5]) { const top = box(2.6, .1, .9, tm); top.position.set(x, .8, 1.8); g.add(top); for (const z of [1.05, 2.55]) { const bn = box(2.6, .08, .3, tm); bn.position.set(x, .45, z); g.add(bn); } for (const dx of [-1, 1]) { const l = box(.1, .8, 1.6, tm); l.position.set(x + dx, .4, 1.8); g.add(l); } }
+  return { group: g, wins, signM: sign.material, facade: [sm, brick.material] }; }
+
+function nowhereStation() { const g = new THREE.Group(); const green = M({ color: '#1f6a3c', roughness: .7 });
+  const bt = canvasTex(256, 256, c => { c.fillStyle = '#bfbcb4'; c.fillRect(0, 0, 256, 256); for (let y = 0; y < 256; y += 32) for (let x = (y / 32) % 2 * -32; x < 256; x += 64) { c.fillStyle = `rgb(${240 + Math.random() * 10},${240 + Math.random() * 10},${236 + Math.random() * 10})`; c.fillRect(x + 2, y + 2, 60, 28); } }); bt.wrapS = bt.wrapT = THREE.RepeatWrapping; bt.repeat.set(3, 1.4);
+  const wm = M({ map: bt, roughness: .9 }); const b = box(11, 4.4, 9, wm); b.position.set(0, 2.2, -4.5); g.add(b);
+  const roof = box(11.6, .3, 9.6, M({ color: '#5d564e', roughness: 1 })); roof.position.set(0, 4.5, -4.5); g.add(roof);
+  const base = box(11.1, .45, 9.1, green); base.position.set(0, .22, -4.5); g.add(base); const cap = box(11.2, .25, .3, green); cap.position.set(0, 4.3, .05); g.add(cap);
+  const rd = canvasTex(128, 128, c => { c.fillStyle = '#e9e8e2'; c.fillRect(0, 0, 128, 128); c.fillStyle = 'rgba(0,0,0,.14)'; for (let y = 4; y < 128; y += 9) c.fillRect(0, y, 128, 2); });
+  for (const x of [.5, 3.9]) { const fr = box(3.1, 3.6, .14, green); fr.position.set(x, 1.8, .03); g.add(fr); const d = plane(2.7, 3.3, M({ map: rd, roughness: .7 })); d.position.set(x, 1.65, .12); g.add(d); }
+  const door = box(.95, 2.2, .1, green); door.position.set(-2.1, 1.1, .05); g.add(door);
+  const wins = [winBox(g, 1.3, 1.6, -4, 2.1, '#1f6a3c')];
+  // the old pump on its island
+  const isl = box(3.2, .3, 1.3, M({ color: '#aaa69d', roughness: 1 })); isl.position.set(1, .15, 5.5); g.add(isl);
+  const pump = box(.7, 1.7, .5, M({ color: '#8e8c86', roughness: .6, metalness: .3 })); pump.position.set(1, 1.15, 5.5); g.add(pump);
+  const dial = new THREE.Mesh(new THREE.CylinderGeometry(.32, .32, .1, 18), M({ color: '#e8e6e0' })); dial.rotation.x = Math.PI / 2; dial.position.set(1, 2.25, 5.5); g.add(dial);
+  return { group: g, wins }; }
+
+function nowhereSign() { const g = new THREE.Group(); const wm = M({ color: '#f4f3ef', roughness: .5 });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.14, .17, 8.4, 10), wm); pole.position.y = 4.2; pole.castShadow = true; g.add(pole);
+  const draw = c => { c.fillStyle = '#f7f6f1'; c.beginPath(); c.roundRect(4, 4, 632, 274, 26); c.fill(); c.lineWidth = 12; c.strokeStyle = '#4a4a48'; c.stroke(); c.lineWidth = 5; c.strokeStyle = '#1f6a3c'; c.beginPath(); c.roundRect(22, 22, 596, 238, 18); c.stroke();
+    text(c, 'Welcome To', 320, 98, 86, '#1f6a3c', 'italic 800', 'Georgia,serif'); text(c, 'Nowhere', 320, 196, 92, '#1f6a3c', 'italic 800', 'Georgia,serif'); };
+  const sign = signBoard(4.2, 1.85, 640, draw); sign.position.set(0, 8.8, .12); g.add(sign);
+  const back = new THREE.Mesh(sign.geometry, sign.material); back.rotation.y = Math.PI; back.position.set(0, 8.8, -.12); g.add(back);
+  const edge = box(4.3, 1.95, .2, M({ color: '#4a4a48', roughness: .6 })); edge.position.set(0, 8.8, 0); g.add(edge);
+  sign.material.emissive = new THREE.Color('#ffffff'); sign.material.emissiveMap = sign.material.map; sign.material.emissiveIntensity = 0;
+  const p2 = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 4.2, 8), wm); p2.position.set(1.6, 2.1, 0); g.add(p2);
+  const gas = signBoard(2.3, 1.15, 360, c => { c.fillStyle = '#fff'; c.fillRect(0, 0, 360, 180); c.fillStyle = '#1f6a3c'; c.fillRect(0, 0, 360, 84); text(c, 'UNLEADED', 180, 44, 52, '#fff', '900', 'Arial'); text(c, 'GASOLINE', 180, 124, 44, '#1f6a3c', '900', 'Arial'); c.strokeStyle = '#333'; c.lineWidth = 6; c.strokeRect(3, 3, 354, 174); });
+  gas.position.set(.3, 3.4, .1); g.add(gas); const gb = new THREE.Mesh(gas.geometry, gas.material); gb.rotation.y = Math.PI; gb.position.set(.3, 3.4, -.02); g.add(gb);
+  return { group: g, signM: sign.material }; }
+
+function gypsumPlant() { const g = new THREE.Group(); const ct = corrTex('#cdbb8e'); ct.repeat.set(4, 3); const tan = M({ map: ct, roughness: .9 });
+  const ct2 = corrTex('#c7c0b0'); ct2.repeat.set(4, 2); const gray = M({ map: ct2, roughness: .9 }); const roofM = M({ color: '#d9d3c4', roughness: .8 }); const blueRoof = M({ color: '#5f7392', roughness: .7, metalness: .2 });
+  const steel = M({ color: '#6b6a66', roughness: .6, metalness: .5 }), yellow = M({ color: '#e0b52c', roughness: .6 });
+  const add = (o, x, y, z, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; g.add(o); return o; };
+  add(shed(10, 24, 9, tan, roofM, .45), -8, 0, -6);        // tall head house
+  add(shed(14, 17, 12, tan, roofM, .4), 4, 0, -4);         // main mill
+  add(shed(16, 12, 14, gray, roofM, .25), 18, 0, -6);      // concrete-gray mill wing
+  add(shed(8, 9, 8, tan, roofM, .35), 1, 0, 8);            // small front shed
+  add(shed(26, 6, 14, tan, blueRoof, .18), -12, 0, 20);    // long low warehouse, blue roof
+  add(shed(12, 8, 10, M({ color: '#cfd6df', roughness: .7 }), blueRoof, .2), 30, 0, 8);
+  const tower = box(6, 30, 6, tan); add(tower, 24, 15, -16); add(gable(6.4, 2, 6.4, roofM), 24, 30, -16);
+  for (const [x, z, h] of [[-6, -8, 31], [6, -4, 23], [8, -2, 22], [20, -8, 18]]) add(new THREE.Mesh(new THREE.CylinderGeometry(.35, .4, h, 10), M({ color: '#4a3e36', roughness: .7 })), x, h / 2, z);
+  for (const [x, z] of [[12, 5], [15, 5]]) { add(new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 9, 18), M({ color: '#dedbd2', roughness: .6, metalness: .2 })), x, 7.5, z); add(new THREE.Mesh(new THREE.ConeGeometry(2, 2, 18), M({ color: '#dedbd2' })), x, 2, z).rotation.x = Math.PI; }
+  // long inclined covered conveyor up to the head house, on steel trestles
+  const len = 60, rise = 21, ang = Math.atan2(rise, len); const conv = box(Math.hypot(len, rise), 2.6, 3.2, tan); conv.rotation.z = ang; add(conv, -12.5 - len / 2, rise / 2 + 2, -6);
+  for (let k = 1; k < 5; k++) { const x = -12.5 - len + k * len / 5, h = rise * k / 5 + 1; for (const dz of [-1.3, 1.3]) add(box(.25, h, .25, steel), x, h / 2, -6 + dz); add(box(.2, .2, 3, steel), x, h * .6, -6); }
+  // yellow stairs and catwalks
+  add(box(2, .2, 4, yellow), 2, 2, 13).rotation.x = -.6; add(box(3, .15, 1.6, yellow), 9, 12, 2.5); add(box(3, .9, .08, yellow), 9, 12.5, 3.3);
+  // white gypsum stockpiles
+  const pileM = M({ color: '#ebe8e1', roughness: 1, flatShading: true });
+  for (const [x, z, r, h] of [[-30, 10, 13, 7], [-50, 12, 16, 8], [38, 16, 9, 5], [-22, 18, 8, 4], [48, -6, 15, 8]]) { const geo = new THREE.ConeGeometry(r, h, 11, 2); const p = geo.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < h / 2 - .1) { p.setX(i, p.getX(i) * (.85 + Math.random() * .3)); p.setZ(i, p.getZ(i) * (.85 + Math.random() * .3)); } geo.computeVertexNormals(); const m = new THREE.Mesh(geo, pileM); m.receiveShadow = true; add(m, x, h / 2 - .3, z); }
+  // chain-link fence along the road side, with power poles
+  const fl = canvasTex(64, 64, c => { c.strokeStyle = 'rgba(190,190,185,.85)'; c.lineWidth = 2; for (let k = -64; k < 128; k += 10) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k + 64, 64); c.stroke(); c.beginPath(); c.moveTo(k + 64, 0); c.lineTo(k, 64); c.stroke(); } }); fl.wrapS = fl.wrapT = THREE.RepeatWrapping; fl.repeat.set(30, 1.2);
+  const fm = M({ map: fl, transparent: true, alphaTest: .2, side: THREE.DoubleSide, roughness: .8 }); add(plane(120, 2.2, fm), 0, 1.1, 26);
+  for (let x = -60; x <= 60; x += 4) add(new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.4, 6), steel), x, 1.2, 26);
+  const poleM = M({ color: '#6a4a32', roughness: 1 }); const pts = [];
+  for (let x = -60; x <= 60; x += 30) { add(new THREE.Mesh(new THREE.CylinderGeometry(.16, .2, 11, 8), poleM), x, 5.5, 30); add(box(3, .18, .18, poleM), x, 10.2, 30); pts.push(x); }
+  for (const dx of [-1.3, 0, 1.3]) for (let k = 0; k < pts.length - 1; k++) { const a = pts[k], b = pts[k + 1]; const w = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, b - a, 4), M({ color: '#222' })); w.rotation.z = Math.PI / 2; add(w, (a + b) / 2, 10.1, 30 + dx); }
+  return g; }
+
+export function buildEmpire(scene, ground, place) {
+  const t = new THREE.Group(); scene.add(t); const winMats = [], signMats = [], facade = [];
+  const put = (o, sb, sd, off, rot = 0) => { const p = place(sb, sd, off); const grp = o.group || o; grp.position.set(p.x, ground(p.x, p.z) - .1, p.z); grp.rotation.y = p.face + rot; t.add(grp); if (o.wins) winMats.push(...o.wins); if (o.signM) signMats.push(o.signM); if (o.facade) facade.push(...o.facade); return p; };
+  // gravel lot in front of the store
+  { const p = place(28, -1, 1.5), q = place(28, -1, 9.5); const lot = new THREE.Mesh(new THREE.PlaneGeometry(34, 9), M({ color: '#8f8b83', roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 })); lot.rotation.x = -Math.PI / 2; lot.rotation.z = p.face; lot.position.set((p.x + q.x) / 2, ground((p.x + q.x) / 2, (p.z + q.z) / 2) + .08, (p.z + q.z) / 2); t.add(lot); }
+  put(empireStore(), 28, -1, 11);
+  put(nowhereStation(), 62, 1, 10); put(nowhereSign(), 50, 1, 2.2, Math.PI / 2);
+  { const pl = gypsumPlant(); pl.scale.setScalar(1.25); put({ group: pl }, -120, 1, 48); }
+  const base = facade.map(m => m.emissiveIntensity);
+  return { winMats, update(tm, lit) { for (const m of signMats) m.emissiveIntensity = lit ? .55 : 0; facade.forEach((m, i) => m.emissiveIntensity = lit ? base[i] * .15 : base[i]); } };
 }
