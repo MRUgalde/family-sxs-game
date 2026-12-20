@@ -1,8 +1,8 @@
 // The trail world: terrain, the dirt road, Gerlach at the start, the finish line,
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake } from './nature.js?v=20261220-2030';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate } from './towns.js?v=20261220-2030';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake } from './nature.js?v=20261220-2034';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas } from './towns.js?v=20261220-2034';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -277,8 +277,17 @@ export function buildWorld(scene, trail, rnd) {
   const lakeDecor = lake ? buildLake(scene, ground, lake, rnd) : null;
   // Cedarville's Main Street lines the last stretch of its trail, with The Country Hearth's hidden finish
   let cedar = null;
-  if (trail.id === 'cedarville') { const place = (sBack, side, setback) => { const i = atS(L - sBack), j = Math.min(PX.length - 1, i + 1); let tx = PX[j] - PX[i], tz = PZ[j] - PZ[i]; const n = Math.hypot(tx, tz) || 1; tx /= n; tz /= n;
-      const rx = -tz, rz = tx, off = side * (ROAD_W / 2 + setback); return { x: PX[i] + rx * off, z: PZ[i] + rz * off, face: Math.atan2(-rx * side, -rz * side) }; };
+  const place = (sBack, side, setback) => { const i = atS(L - sBack), j = Math.min(PX.length - 1, i + 1); let tx = PX[j] - PX[i], tz = PZ[j] - PZ[i]; const n = Math.hypot(tx, tz) || 1; tx /= n; tz /= n;
+    const rx = -tz, rz = tx, off = side * (ROAD_W / 2 + setback); return { x: PX[i] + rx * off, z: PZ[i] + rz * off, face: Math.atan2(-rx * side, -rz * side) }; };
+  // finish scenes from Michael's photos
+  let finScene = null;
+  if (trail.id === 'hole') finScene = buildHoleCamp(scene, ground, place);
+  if (trail.id === 'vya') finScene = buildVyaRanch(scene, ground, place, (x, z, y, face) => { const a = makeAnimal(scene, 'wild horses', x, z, y, 0, 1, 1e9, rnd); a.g.rotation.y = face + Math.PI / 2;
+    a.g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); if (o.material.color.getHSL({}).l > .25) o.material.color.set('#f1ebe0'); } });
+    const bb = new THREE.Box3().setFromObject(a.g), top = bb.max.y - a.g.position.y; const bl = new THREE.Mesh(new THREE.BoxGeometry(.95, .14, 1.05), M({ color: '#2f5f9a', roughness: .9 })); bl.position.set(0, top - .32, 0); a.g.add(bl);
+    for (const [px, pz] of [[.3, .3], [-.32, -.5]]) { const sp = new THREE.Mesh(new THREE.SphereGeometry(.28, 10, 8), M({ color: '#6b3e22', roughness: .9 })); sp.scale.set(.6, .8, 1); sp.position.set(px, top - .7, pz); a.g.add(sp); } return a; });
+  if (trail.id === 'alturas') finScene = buildAlturas(scene, ground, place);
+  if (trail.id === 'cedarville') {
     cedar = buildCedarville(scene, ground, place); cedar.lotS = info(cedar.lot.x, cedar.lot.z).s; }
 
   prof('before 4');
@@ -335,7 +344,7 @@ export function buildWorld(scene, trail, rnd) {
   const hexSpot = (() => { const i = atS(L * .55); const sd = rnd() < .5 ? -1 : 1; const lat = (ROAD_W / 2 - 1.2) * sd; return { x: PX[i] + Math.cos(PH[i]) * lat, z: PZ[i] + Math.sin(PH[i]) * lat }; })();
   prof('before 6');
   for (const sc of secrets) if (sc.herd) animals.push(...sc.herd);
-  return { spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, ground, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, animals, town, creeks, short, arrows, secrets, fire, trout, waters };
+  return { finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, ground, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, animals, town, creeks, short, arrows, secrets, fire, trout, waters };
 }
 
 // ---------- Gerlach ----------

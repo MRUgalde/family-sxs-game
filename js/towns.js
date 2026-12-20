@@ -1,7 +1,7 @@
 // Real places along the trails, built from Michael's photos:
 // Cedarville's Main Street with The Country Hearth, and the Gerlach welcome sign at the start.
 import * as THREE from 'three';
-import { M, canvasTex, ROAD_W } from './world.js?v=20261220-2030';
+import { M, canvasTex, ROAD_W } from './world.js?v=20261220-2034';
 
 const box = (w, h, d, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.castShadow = m.receiveShadow = true; return m; };
 const plane = (w, h, mat) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
@@ -380,4 +380,107 @@ export function buildForkGate(spur, ground) {
     text(c, 'WRONG FORK', 320, 52, 60, '#7a2a20', '900', 'Georgia,serif'); text(c, names, 320, 120, 28, '#2b2018', '700', 'Arial', 'center', 600); text(c, 'TURN BACK', 320, 158, 26, '#7a2a20', '800', 'Arial'); });
   sg.position.set(0, 1.55, .14); g.add(sg);
   g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g;
+}
+
+// ---------- finish scenes from Michael's photos ----------
+// place(sBack, side, setback) gives a spot beside the trail, sBack meters before the finish, facing the road.
+const rnd0 = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+// big shaggy junipers with twisted, peeling trunks
+function juniper(h, rnd = rnd0) { const g = new THREE.Group(); const bark = M({ color: '#7a6a5a', roughness: 1, flatShading: true });
+  const n = 2 + Math.floor(rnd() * 2); for (let k = 0; k < n; k++) { const a = rnd() * 6.283, tilt = .15 + rnd() * .25; const t = new THREE.Mesh(new THREE.CylinderGeometry(.18 * h / 6, .34 * h / 6, h * .55, 7), bark);
+    t.position.set(Math.cos(a) * .3, h * .25, Math.sin(a) * .3); t.rotation.set(Math.sin(a) * tilt, rnd(), Math.cos(a) * tilt); t.castShadow = true; g.add(t); }
+  const fol = M({ color: '#3d5a34', roughness: 1, flatShading: true }); const geo = new THREE.IcosahedronGeometry(1, 1);
+  for (let k = 0; k < 7; k++) { const c = new THREE.Mesh(geo, fol); c.position.set((rnd() - .5) * h * .45, h * (.5 + rnd() * .38), (rnd() - .5) * h * .45); c.scale.setScalar(h * (.14 + rnd() * .1)); c.castShadow = true; g.add(c); }
+  return g; }
+function fireRing(lava = true) { const g = new THREE.Group(); const st = M({ color: lava ? '#3a3330' : '#6e655c', roughness: 1, flatShading: true });
+  for (let k = 0; k < 11; k++) { const a = k / 11 * 6.283; const r = new THREE.Mesh(new THREE.DodecahedronGeometry(.22 + (k % 3) * .05, 0), st); r.position.set(Math.cos(a) * .85, .12, Math.sin(a) * .85); r.scale.y = .7; r.castShadow = true; g.add(r); }
+  const logM = M({ color: '#4a3526', roughness: 1 }); for (let k = 0; k < 4; k++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.07, .08, .9, 6), logM); l.rotation.set(Math.PI / 2 - .55, k * 1.6, 0); l.position.y = .2; g.add(l); }
+  const fm = new THREE.MeshBasicMaterial({ color: '#ff9a3a', transparent: true, opacity: .9 }); const flame = new THREE.Mesh(new THREE.ConeGeometry(.3, 1, 8), fm); flame.position.y = .55; g.add(flame);
+  const inner = new THREE.Mesh(new THREE.ConeGeometry(.15, .6, 8), new THREE.MeshBasicMaterial({ color: '#fff0a8' })); inner.position.y = .42; g.add(inner);
+  const light = new THREE.PointLight(0xff8a3a, 0, 20, 1.6); light.position.y = 1; g.add(light);
+  return { group: g, set(on, t) { flame.visible = inner.visible = on; light.intensity = on ? 8 + Math.sin(t * 13) * 2 : 0; if (on) { flame.scale.set(1 + Math.sin(t * 17) * .08, 1 + Math.sin(t * 11) * .18, 1); } } }; }
+
+// Hole in the Ground: a creekside camp under old junipers, a lava-rock fire ring, a fallen trunk across the creek
+export function buildHoleCamp(scene, ground, place) {
+  const t = new THREE.Group(); scene.add(t); const at = (sb, sd, off) => { const p = place(sb, sd, off); return [p.x, ground(p.x, p.z), p.z, p.face]; };
+  for (const [sb, sd, off, h] of [[30, 1, 6, 9], [42, 1, 11, 11], [20, 1, 15, 8], [55, -1, 7, 10], [36, -1, 13, 12], [12, -1, 9, 9], [65, 1, 8, 10], [8, 1, 9, 8]]) { const [x, y, z] = at(sb, sd, off); const j = juniper(h); j.position.set(x, y - .2, z); j.rotation.y = sb; t.add(j); }
+  const [fx, fy, fz] = at(26, 1, 4.5); const fire = fireRing(true); fire.group.position.set(fx, fy, fz); t.add(fire.group);
+  // the fallen trunk across the creek channel, and green grass along it
+  const [lx, ly, lz, lf] = at(6, -1, 8); const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.35, .45, 9, 9), M({ color: '#8a7a6a', roughness: 1, flatShading: true })); trunk.position.set(lx, ly + .5, lz); trunk.rotation.set(0, lf + .6, Math.PI / 2 - .08); trunk.castShadow = true; t.add(trunk);
+  const gg = new THREE.ConeGeometry(.3, .6, 5); gg.translate(0, .25, 0); const grass = new THREE.InstancedMesh(gg, M({ color: '#ffffff', roughness: 1 }), 600); const o = new THREE.Object3D(), c = new THREE.Color(); let gi = 0;
+  for (let k = 0; k < 600; k++) { const sb = rnd0() * 80, sd = rnd0() < .5 ? -1 : 1; const p = place(sb, sd, 4.2 + rnd0() * 14); o.position.set(p.x, ground(p.x, p.z) - .05, p.z); o.scale.set(1 + rnd0(), .5 + rnd0() * .9, 1 + rnd0()); o.rotation.y = rnd0() * 6; o.updateMatrix(); grass.setMatrixAt(gi, o.matrix); c.set(rnd0() < .6 ? '#6f9a3a' : '#9aae4a'); grass.setColorAt(gi++, c); }
+  grass.count = gi; t.add(grass);
+  return { update(time, lit) { fire.set(lit, time); } };
+}
+
+// Vya: an old homestead. Weathered gray plank barns with rusty roofs, wood corrals, a split-rail fence,
+// a paint horse in a blanket, and a log ranch house with a green metal roof.
+function barn(w, h, d) { const g = new THREE.Group(); const pt = plankTex('#8a8379'); pt.wrapS = pt.wrapT = THREE.RepeatWrapping; pt.repeat.set(w / 4, h / 4);
+  const b = box(w, h, d, M({ map: pt, roughness: 1 })); b.position.y = h / 2; g.add(b);
+  const rust = canvasTex(128, 128, c => { c.fillStyle = '#8a4a2a'; c.fillRect(0, 0, 128, 128); for (let x = 0; x < 128; x += 8) { c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(x, 0, 2, 128); } for (let k = 0; k < 200; k++) { c.fillStyle = `rgba(${Math.random() < .5 ? '200,120,60' : '60,40,30'},.3)`; c.fillRect(Math.random() * 128, Math.random() * 128, 4, 4); } });
+  const rm = M({ map: rust, roughness: .8, metalness: .3 }); const pitch = .45, half = w / 2 + .4, rl = half / Math.cos(pitch);
+  for (const s of [-1, 1]) { const r = box(rl, .08, d + .8, rm); r.position.set(s * half / 2, h + Math.tan(pitch) * half / 2, 0); r.rotation.z = -s * pitch; r.castShadow = true; g.add(r); }
+  const gs = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(0, Math.tan(pitch) * w / 2)]); const gm = new THREE.Mesh(new THREE.ShapeGeometry(gs), M({ map: pt, roughness: 1, side: THREE.DoubleSide }));
+  gm.position.set(0, h, d / 2 + .01); g.add(gm); const gm2 = gm.clone(); gm2.position.z = -d / 2 - .01; g.add(gm2);
+  const door = box(2, 2.4, .08, M({ color: '#4a4440' })); door.position.set(0, 1.2, d / 2 + .02); g.add(door); return g; }
+function railFence(len, posts = true) { const g = new THREE.Group(); const m = M({ color: '#8c7558', roughness: 1 }); const n = Math.max(1, Math.round(len / 3));
+  for (let k = 0; k <= n; k++) { const p = box(.2, 1.5, .2, m); p.position.set(-len / 2 + k * len / n, .75, 0); g.add(p); }
+  for (const y of [.55, 1.05, 1.4]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(.07, .08, len, 6), m); r.rotation.z = Math.PI / 2; r.position.y = y; r.castShadow = true; g.add(r); } return g; }
+function logHouse() { const g = new THREE.Group(); const lt = canvasTex(128, 128, c => { for (let y = 0; y < 128; y += 16) { const gr = c.createLinearGradient(0, y, 0, y + 16); gr.addColorStop(0, '#b07a44'); gr.addColorStop(.5, '#c58e52'); gr.addColorStop(1, '#7a4f2a'); c.fillStyle = gr; c.fillRect(0, y, 128, 16); } });
+  lt.wrapS = lt.wrapT = THREE.RepeatWrapping; lt.repeat.set(3, 1.4); const lm = M({ map: lt, roughness: .9 }); const b = box(14, 4, 9, lm); b.position.y = 2; g.add(b);
+  const gr = M({ color: '#2f6b3f', roughness: .5, metalness: .4 }); for (const s of [-1, 1]) { const r = box(5.6, .1, 15.4, gr); r.position.set(s * 2.4, 5.1, 0); r.rotation.z = -s * .5; r.rotation.y = Math.PI / 2; r.castShadow = true; g.add(r); }
+  const gs = new THREE.Shape([new THREE.Vector2(-4.5, 0), new THREE.Vector2(4.5, 0), new THREE.Vector2(0, 2.4)]); for (const s of [-1, 1]) { const gm = new THREE.Mesh(new THREE.ShapeGeometry(gs), lm); gm.position.set(s * 7.01, 4, 0); gm.rotation.y = s * Math.PI / 2; g.add(gm); }
+  const porch = box(14, .2, 2.6, M({ color: '#7a5634' })); porch.position.set(0, .3, 5.8); g.add(porch); const pr = box(14.4, .1, 3, gr); pr.position.set(0, 3.3, 5.9); pr.rotation.x = .15; g.add(pr);
+  for (const x of [-6.5, -2, 2, 6.5]) { const p = box(.25, 3, .25, lm); p.position.set(x, 1.8, 7); g.add(p); }
+  const front = new THREE.Group(); front.position.z = 4.5; g.add(front); const wins = [winBox(front, 1.4, 1.2, -4, 2.2), winBox(front, 1.4, 1.2, 4, 2.2), winBox(front, 1, 2, 0, 1.3, '#5a3a20')];
+  return { group: g, wins }; }
+export function buildVyaRanch(scene, ground, place, makeHorse) {
+  const t = new THREE.Group(); scene.add(t); const winMats = [];
+  const put = (o, sb, sd, off, rot = 0) => { const p = place(sb, sd, off); o.position.set(p.x, ground(p.x, p.z) - .1, p.z); o.rotation.y = p.face + rot; t.add(o); return p; };
+  put(barn(10, 4.4, 8), 70, 1, 14); put(barn(7, 3.6, 7), 52, 1, 24, .3);
+  const house = logHouse(); put(house.group, 30, -1, 26); winMats.push(...house.wins);
+  // corral beside the barns, split-rail along the road
+  for (const [sb, off, rot, len] of [[60, 8, 0, 18], [60, 26, 0, 18], [69, 17, Math.PI / 2, 18], [51, 17, Math.PI / 2, 18]]) put(railFence(len), sb, 1, off, rot);
+  put(railFence(30), 20, -1, 6); put(railFence(30), 48, -1, 6);
+  // the paint horse in a blue blanket, at the fence
+  if (makeHorse) { const p = place(40, -1, 9); const h = makeHorse(p.x, p.z, ground(p.x, p.z), p.face); }
+  // big sage-and-juniper hill behind the house
+  const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), M({ color: '#a08a5a', roughness: 1, flatShading: true })); put(hill, -10, -1, 180); hill.scale.set(170, 55, 120); hill.position.y -= 18;
+  for (let k = 0; k < 40; k++) { const j = juniper(5 + rnd0() * 3); put(j, -60 + rnd0() * 140, -1, 90 + rnd0() * 120); }
+  return { winMats };
+}
+
+// Alturas: the Brass Rail Basque restaurant and the Hotel Niles near the finish
+function brassRail() { const g = new THREE.Group(); const bt = brickTex('#b9a07e'); bt.wrapS = bt.wrapT = THREE.RepeatWrapping; bt.repeat.set(5, 1.5);
+  const b = box(16, 3.6, 14, M({ map: bt, roughness: .9 })); b.position.set(0, 1.8, -7); g.add(b);
+  const shT = canvasTex(256, 128, c => { c.fillStyle = '#4a3c30'; c.fillRect(0, 0, 256, 128); for (let y = 0; y < 128; y += 10) for (let x = (y / 10) % 2 * 8; x < 256; x += 16) { c.fillStyle = `rgb(${70 + Math.random() * 30},${56 + Math.random() * 20},${44 + Math.random() * 15})`; c.fillRect(x, y, 15, 9); } });
+  shT.wrapS = shT.wrapT = THREE.RepeatWrapping; shT.repeat.set(4, 1); const sm = M({ map: shT, roughness: 1 });
+  const mans = new THREE.Mesh(new THREE.CylinderGeometry(7.4, 9.6, 2.2, 4, 1, false, Math.PI / 4), sm); mans.scale.set(1.15, 1, .98); mans.position.set(0, 4.7, -7); mans.castShadow = true; g.add(mans);
+  const chim = box(1, 3, 1, M({ map: brickTex('#8a4a36') })); chim.position.set(5, 5.5, -9); g.add(chim);
+  const sign = signBoard(8, 1.2, 800, c => { c.fillStyle = '#f2d23a'; c.fillRect(0, 0, 800, 120); c.strokeStyle = '#2a2a2a'; c.lineWidth = 6; c.strokeRect(3, 3, 794, 114); text(c, 'BASQUE RESTAURANT', 400, 64, 82, '#c42a1e', '900', 'Georgia,serif'); });
+  sign.position.set(0, 4.6, 2.12); sign.rotation.x = -.35; g.add(sign);
+  const top = signBoard(1.6, 1, 200, c => { c.fillStyle = '#f2ece0'; c.fillRect(0, 0, 200, 125); text(c, 'Brass', 100, 40, 40, '#7a2a20', 'italic 800', 'Georgia,serif'); text(c, 'Rail', 100, 88, 40, '#7a2a20', 'italic 800', 'Georgia,serif'); });
+  top.position.set(-2, 6.6, -3); g.add(top);
+  const port = box(9, .25, 7, M({ color: '#5a4636' })); port.position.set(-12, 3.2, -2); g.add(port); for (const [x, z] of [[-16, 1], [-8, 1], [-16, -5], [-8, -5]]) { const p = box(.22, 3.2, .22, M({ color: '#6a5444' })); p.position.set(x, 1.6, z); g.add(p); }
+  const wins = [winBox(g, 2, 1.2, -4, 1.9, '#3a2c22'), winBox(g, 2, 1.2, 4, 1.9, '#3a2c22')];
+  return { group: g, wins }; }
+function hotelNiles() { const g = new THREE.Group(); const W = 22, H = 11, D = 16; const wm = M({ color: '#efe6cf', roughness: .8 });
+  const b = box(W, H, D, wm); b.position.set(0, H / 2, -D / 2); g.add(b); const base = box(W + .1, 1, D + .1, M({ map: brickTex('#8a4a36') })); base.position.set(0, .5, -D / 2); g.add(base);
+  const cor = box(W + .6, .5, .6, wm); cor.position.set(0, H, .1); g.add(cor);
+  const wins = []; for (const y of [5, 8.2]) for (let k = 0; k < 7; k++) wins.push(winBox(g, 1.1, 1.8, -W / 2 + 1.8 + k * (W - 3.6) / 6, y, '#d8cfb8'));
+  for (let k = 0; k < 5; k++) wins.push(winBox(g, 2.2, 2.2, -W / 2 + 2.5 + k * (W - 5) / 4, 1.9, '#d8cfb8'));
+  // two-level white porch with railings and flags
+  const pm = M({ color: '#f6f2ea', roughness: .7 }); const deck = box(W, .22, 3.2, pm); deck.position.set(0, 3.4, 1.6); g.add(deck); const roof = box(W, .2, 3.2, pm); roof.position.set(0, 6.6, 1.6); g.add(roof);
+  for (let k = 0; k <= 8; k++) { const x = -W / 2 + k * W / 8; const p = new THREE.Mesh(new THREE.CylinderGeometry(.12, .14, 6.6, 8), pm); p.position.set(x, 3.3, 3); g.add(p);
+    if (k % 2) { const f = signBoard(.7, .45, 140, c => { for (let i = 0; i < 7; i++) { c.fillStyle = i % 2 ? '#fff' : '#b8312f'; c.fillRect(0, i * 13, 140, 13); } c.fillStyle = '#3c3b6e'; c.fillRect(0, 0, 56, 52); }); f.position.set(x + .4, 2.7, 3.1); g.add(f); } }
+  for (const y of [3.5, 6.7]) { const r = box(W, .08, .08, pm); r.position.set(0, y + .9, 3); g.add(r); for (let x = -W / 2; x <= W / 2; x += .3) { const s = box(.05, .85, .05, pm); s.position.set(x, y + .45, 3); g.add(s); } }
+  const sign = signBoard(6, 2.2, 600, c => { c.clearRect(0, 0, 600, 220); text(c, 'HOTEL', 300, 60, 90, '#d8251c', '900', 'Arial Black,Arial'); text(c, 'NILES', 300, 160, 110, '#d8251c', '900', 'Arial Black,Arial'); });
+  sign.material.transparent = true; sign.material.alphaTest = .3; sign.material.emissive = new THREE.Color('#d8251c'); sign.material.emissiveIntensity = .3; sign.position.set(0, H + 1.4, -2); g.add(sign);
+  return { group: g, wins }; }
+export function buildAlturas(scene, ground, place) {
+  const t = new THREE.Group(); scene.add(t); const winMats = [];
+  const put = (o, sb, sd, off) => { const p = place(sb, sd, off); o.group.position.set(p.x, ground(p.x, p.z) - .1, p.z); o.group.rotation.y = p.face; t.add(o.group); winMats.push(...(o.wins || [o.winM])); };
+  put(hotelNiles(), 70, -1, 5); put(brassRail(), 45, 1, 12);
+  put(brickBlock({ w: 14, h: 6, d: 12, brick: '#8a4a36', sign: 'MODOC MERCANTILE' }), 95, -1, 5); put(storefront(9, 5, '#d8d2c4', 'ALTURAS HARDWARE'), 100, 1, 6); put(storefront(8, 4.6, '#e2cfa8', 'CAFE'), 115, 1, 6);
+  return { winMats };
 }

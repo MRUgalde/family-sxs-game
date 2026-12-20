@@ -1,5 +1,5 @@
 // Game settings. The title is a placeholder until the family picks one.
-export const VERSION = '20261220-2030';
+export const VERSION = '20261220-2034';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Working Title';
@@ -29,7 +29,7 @@ export const TRAILS = [
   { id: 'squaw',     name: 'Squaw Reservoir',   len: 2050, seed: 53, side: -1, hills: .7, creeks: [.45], shortcut: true, lake: 'lava', fork: 'L' },
   { id: 'stockade',  name: 'Stockade',          len: 2300, seed: 83, side: 1,  hills: .8, fork: 'L' },
   { id: 'fox',       name: 'Fox Mountain',      len: 2550, seed: 41, side: 1,  hills: .9, fork: 'L' },
-  { id: 'hole',      name: 'Hole in the Ground',len: 2800, seed: 71, side: -1, hills: 1, shortcut: true, fork: 'L' },
+  { id: 'hole',      name: 'Hole in the Ground',len: 2800, seed: 71, side: -1, hills: 1, shortcut: true, creeks: [.975], fork: 'L' },
   { id: 'boulder',   name: 'Boulder Reservoir', len: 3050, seed: 67, side: 1,  hills: .7, lake: 'pond', golden: .5, fork: 'R' },
   { id: 'vya',       name: 'Vya',               len: 3350, seed: 97, side: -1, hills: .9, creeks: [.6], shortcut: true, secrets: ['geyser'], fork: 'R' },
   { id: 'cedarville',name: 'Cedarville',        len: 3650, seed: 101,side: 1,  hills: 1, fork: 'L' },
