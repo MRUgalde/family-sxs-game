@@ -1,10 +1,10 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261220-2109';
-import { buildGeneral } from './general.js?v=20261220-2109';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261220-2109';
-import * as S from './store.js?v=20261220-2109';
-import * as A from './audio.js?v=20261220-2109';
+import { TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261220-2126';
+import { buildGeneral } from './general.js?v=20261220-2126';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261220-2126';
+import * as S from './store.js?v=20261220-2126';
+import * as A from './audio.js?v=20261220-2126';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -169,6 +169,8 @@ function badgeDetail(id) { const b = BADGES.find(x => x.id === id); const mine =
   d.innerHTML = `${medal(b, has)}<h3>${b.secret && !has ? 'Secret badge' : esc(b.name)}</h3><p>${esc(b.hint)}</p>${g > 1 ? `<div class="prog"><i style="width:${p / g * 100}%"></i></div>` : ''}<div class="who">${who}</div><button class="btn secondary">Close</button>`;
   d.querySelector('button').onclick = () => d.hidden = true; }
 $('badgeBack').onclick = () => { $('badgeDetail').hidden = true; show('home'); };
+$('aboutOn').onclick = () => { show('aboutScreen'); window.scrollTo(0, 0); };
+$('aboutBack').onclick = () => show('home');
 $('badgeRow').onclick = () => { drawBadges(); drawCaches(); show('badgeScreen'); };
 
 function drawHome() {

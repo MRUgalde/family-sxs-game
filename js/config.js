@@ -1,8 +1,8 @@
-// Game settings. The title is a placeholder until the family picks one.
-export const VERSION = '20261220-2109';
+// Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
+export const VERSION = '20261220-2126';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
-export const TITLE = 'Working Title';
+export const TITLE = 'Aurrera!';
 export const SUBTITLE = 'High desert runs out of Gerlach';
 
 // Public Firebase web config. Firebase says these keys are meant to be in app code;

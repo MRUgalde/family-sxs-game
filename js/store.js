@@ -1,6 +1,6 @@
 // Family data: Firebase Realtime Database behind the family code, with a local
 // fallback so the game still plays if the phone is offline.
-import { firebaseConfig, LAYOUT_AT } from './config.js?v=20261220-2109';
+import { firebaseConfig, LAYOUT_AT } from './config.js?v=20261220-2126';
 
 const V = '10.12.2';
 let fb = null, db = null, auth = null, uid = null;

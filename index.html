@@ -9,19 +9,19 @@
 <meta name="theme-color" content="#14110e">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
-<meta name="apple-mobile-web-app-title" content="SxS Game">
+<meta name="apple-mobile-web-app-title" content="Aurrera!">
 <link rel="manifest" href="manifest.webmanifest">
-<title>Working Title</title>
+<title>Aurrera!</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261220-2109">
+<link rel="stylesheet" href="style.css?v=20261220-2126">
 </head>
 <body>
 <div id="stage"></div>
 
 <!-- loading -->
 <section id="boot" class="screen show">
-  <div class="brand"><div class="hex"></div><h1 class="title">Working Title</h1><p class="sub">High desert runs out of Gerlach</p></div>
+  <div class="brand"><div class="hex"></div><h1 class="title">Aurrera!</h1><p class="sub">High desert runs out of Gerlach</p></div>
   <div class="bar"><i></i></div><p id="bootMsg" class="muted small">Loading…</p>
 </section>
 
@@ -50,7 +50,7 @@
 <!-- home -->
 <section id="home" class="screen">
   <header class="top">
-    <div class="logo"><div class="hex sm"></div><div><div class="title sm">Working Title</div><div class="chip" id="netTag"></div></div></div>
+    <div class="logo"><div class="hex sm"></div><div><div class="title sm">Aurrera!</div><div class="chip" id="netTag"></div></div></div>
     <button id="famBtn" class="btn secondary sm" aria-label="Edit family names">Family</button>
   </header>
   <div id="testBanner" class="testbanner" hidden>
@@ -94,7 +94,7 @@
   <div id="hexTray" class="hextray"></div>
   <h3 class="lbl">Family board</h3>
   <div id="board" class="board"></div>
-  <p class="foot muted small">Thumbs: steer on the left, gas and brake on the right. Add to Home Screen to play full screen.<br><button id="tbOn" class="linkbtn">Test drive mode</button><br><span id="verTag"></span></p>
+  <p class="foot muted small">Thumbs: steer on the left, gas and brake on the right. Add to Home Screen to play full screen.<br><button id="tbOn" class="linkbtn">Test drive mode</button> · <button id="aboutOn" class="linkbtn">About</button><br><span id="verTag"></span></p>
 </section>
 
 <section id="badgeScreen" class="screen">
@@ -104,6 +104,19 @@
   <h3 class="lbl">Geocaches <span id="cacheCount" class="lbl-note"></span></h3>
   <div id="cacheList" class="cachelist"></div>
   <div id="badgeDetail" class="bdetail" hidden></div>
+</section>
+
+<section id="aboutScreen" class="screen">
+  <header class="top"><div><small class="kick">ABOUT</small><h2 class="h2">Aurrera!</h2></div><button id="aboutBack" class="btn secondary sm">Back</button></header>
+  <div class="about">
+    <p>A family game about the General, Barrett in the back, and the dirt roads out of Gerlach. Made for Michael, Irene, Payton and Landon.</p>
+    <h3 class="lbl">About the name</h3>
+    <p><b>Aurrera!</b> is Basque for "Forward!" or "Onward!"</p>
+    <p><b>How to say it:</b> ow-RREH-rah. Say "au" like the "ow" in cow, and roll the double r.</p>
+    <p>Basque, called Euskara, is one of the oldest languages in Europe. "Aurrera!" is the cheer to push on, the word you hear from family, at festivals and at Basque sports.</p>
+    <p>Basque sheepherders came to Nevada's high desert in the late 1800s and early 1900s, and their families are still here. Our family is Basque, and our kids are fifth-generation Nevadans.</p>
+    <p>So the name fits a family pushing forward together, down the dirt roads out of Gerlach. Aurrera!</p>
+  </div>
 </section>
 
 <section id="loading" class="screen overlay"><div class="loadbox"><div class="hex sm spin"></div><b id="loadMsg">Building the trail…</b></div></section>
@@ -155,6 +168,6 @@
 </section>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="js/game.js?v=20261220-2109"></script>
+<script type="module" src="js/game.js?v=20261220-2126"></script>
 </body>
 </html>

@@ -246,3 +246,7 @@ body.sandbox #hud::after{content:'Test drive · not saved';position:fixed;left:5
 
 /* iPhone 16 Pro (402 pt) and smaller: keep the Family Cup title to two lines */
 @media (max-width:420px){.cup b{font-size:17px}.cup .go{font-size:12px}.cup{gap:10px;padding:12px}}
+
+.about{margin-top:12px}
+.about p{margin:0 0 12px;line-height:1.45}
+.about .lbl{margin-top:20px}
