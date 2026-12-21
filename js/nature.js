@@ -2,8 +2,8 @@
 // bright green leaves that flutter in the wind, groves along the creeks, by the campfire, and leaning over the road.
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { M, canvasTex } from './world.js?v=20261221-2213';
-import * as MD from './models.js?v=20261221-2213';
+import { M, canvasTex } from './world.js?v=20261221-2331';
+import * as MD from './models.js?v=20261221-2331';
 
 const barkTex = () => canvasTex(128, 512, g => {
   g.fillStyle = '#e9e6dc'; g.fillRect(0, 0, 128, 512);

@@ -1,15 +1,15 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-2213';
-import { buildGeneral, upgradeGeneral } from './general.js?v=20261221-2213';
-import * as M3 from './models.js?v=20261221-2213';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-2213';
-import * as S from './store.js?v=20261221-2213';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-2213';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-2213';
-import * as A from './audio.js?v=20261221-2213';
-import { licenseFront, licenseBack } from './license.js?v=20261221-2213';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-2213';
+import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-2331';
+import { buildGeneral, upgradeGeneral } from './general.js?v=20261221-2331';
+import * as M3 from './models.js?v=20261221-2331';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-2331';
+import * as S from './store.js?v=20261221-2331';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-2331';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-2331';
+import * as A from './audio.js?v=20261221-2331';
+import { licenseFront, licenseBack } from './license.js?v=20261221-2331';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-2331';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -42,8 +42,9 @@ renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.A
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 stage.appendChild(renderer.domElement);
 const camera = new THREE.PerspectiveCamera(55, 1, .1, 16000);
+let curLift = -1, dashPx = 0;
 let baseFov = 66; const dustScaleU = { value: 400 };
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = baseFov = w < h ? 66 : 50; camera.updateProjectionMatrix(); dustScaleU.value = renderer.domElement.height / (2 * Math.tan(baseFov * Math.PI / 360)); }
+function resize() { const w = innerWidth, h = innerHeight; curLift = -1; dashPx = 0; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = baseFov = w < h ? 66 : 50; camera.updateProjectionMatrix(); dustScaleU.value = renderer.domElement.height / (2 * Math.tan(baseFov * Math.PI / 360)); }
 addEventListener('resize', resize); resize();
 
 // ---------- the parts that live across runs ----------
@@ -270,6 +271,8 @@ function drawAppIcon() { const box = $('appIconBox'); box.hidden = !inApp; if (!
 $('aboutBack').onclick = () => show('home');
 $('badgeRow').onclick = () => { drawBadges(); drawCaches(); show('badgeScreen'); };
 
+// bring the open finish line, Start button included, into view
+function showOpenFL(at = 'nearest') { requestAnimationFrame(() => { const el = document.querySelector('#trails .trailopen'); if (el) el.scrollIntoView({ block: at, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }); }
 function drawHome() {
   $('drivers').innerHTML = SLOTS.map(s => `<button class="tile" data-slot="${s.slot}" aria-pressed="${s.slot === app.driver}"><span class="face" style="background:${FACE[s.slot]}">${esc(nameOf(s.slot)).charAt(0)}</span>${esc(nameOf(s.slot))}</button>`).join('');
   { const ik = ikOK(app.driver), bb = bbOK(app.driver), hx = heldBy(app.driver).length > 0, pr = $('paintRow'); pr.hidden = !(ik || bb || hx); const cur = paintFor(app.driver); let h = '';
@@ -291,8 +294,11 @@ function drawHome() {
   const rows = TRAILS.slice(0, Math.min(TRAILS.length, open + 1)).map((tr, i) => { const locked = i >= open; const b = app.bests[`${tr.id}_s${app.driver}`]?.t;
     return `<button class="trail ${locked ? 'locked' : ''}" data-id="${tr.id}" aria-pressed="${tr.id === app.trail}" ${locked ? 'disabled' : ''}><span><span class="num">${String(i + 1).padStart(2, '0')}</span><span><b>${tr.name}</b><small>${locked ? 'Finish the trail above to open it' : (b ? 'Your best ' + fmt(b) : 'Not run yet')}</small></span></span>${locked ? '<span class="lock">Locked</span>' : ''}</button>`; });
   const rest = TRAILS.length - open - 1; if (rest > 0) rows.push(`<div class="more">${rest} more finish lines to unlock</div>`);
-  $('trails').innerHTML = rows.join('');
-  document.querySelectorAll('#trails .trail:not(.locked)').forEach(b => b.onclick = () => { app.trail = b.dataset.id; localStorage.setItem('sxs-trail', app.trail); drawHome(); });
+  // the chosen finish line opens in place: its details and the Start button sit right under its name
+  const hero = $('hero'), fresh = app.openFL !== t.id; app.openFL = t.id;
+  $('trails').innerHTML = rows.map(r => r.includes(`data-id="${t.id}"`) ? `<div class="trailopen">${r}</div>` : r).join('');
+  const box = document.querySelector('#trails .trailopen'); if (box) { box.appendChild(hero); hero.classList.toggle('anim', fresh); }
+  document.querySelectorAll('#trails .trail:not(.locked)').forEach(b => b.onclick = () => { if (b.dataset.id === app.trail) return; app.trail = b.dataset.id; localStorage.setItem('sxs-trail', app.trail); drawHome(); showOpenFL(); });
   // badges: earned first, then the ones still to hunt
   const got = BADGES.filter(b => app.badges[b.id]).length; $('badgeCount').textContent = `${got} of ${BADGES.length}`;
   const order = [...BADGES].sort((a, b) => (app.badges[b.id] ? 1 : 0) - (app.badges[a.id] ? 1 : 0));
@@ -305,7 +311,7 @@ function drawHome() {
   // someone beat your time
   const seen = +localStorage.getItem('sxs-seen-s' + app.driver) || 0; const nb = (app.beaten || []).filter(x => x.at > seen).at(-1); const bb = $('beaten');
   if (nb) { const tr = TRAILS.find(x => x.id === nb.trail); bb.hidden = false; bb.innerHTML = `<span><b>${esc(nameOf(nb.by))} beat your time</b>${tr ? tr.name : ''} by ${(nb.theirs - nb.t).toFixed(2)} s</span><span class="go">Race the ghost ›</span>`;
-    bb.onclick = () => { localStorage.setItem('sxs-seen-s' + app.driver, Date.now()); app.trail = nb.trail; app.ghostPick = 's' + nb.by; drawHome(); document.getElementById('home').scrollTo(0, 0); }; } else bb.hidden = true;
+    bb.onclick = () => { localStorage.setItem('sxs-seen-s' + app.driver, Date.now()); app.trail = nb.trail; app.ghostPick = 's' + nb.by; drawHome(); showOpenFL('center'); }; } else bb.hidden = true;
   // Family Cup card
   const cup = cupInfo(); const lead = cupLeader(cup.key); const mineCup = app.cup[`${cup.key}_s${app.driver}`]?.t; const daysLeft = Math.max(0, Math.ceil((cup.ends - Date.now()) / 864e5));
   $('cup').hidden = false; $('cup').innerHTML = `${CUP_SVG}<span><small>FAMILY CUP · THIS WEEK</small><b>${cup.trail.name} · ${WEATHER[cup.wx].label}</b><span class="sub">${lead ? `Leader: ${esc(nameOf(lead.slot))} ${fmt(lead.t)}` : 'No times yet. Set the first one.'}${mineCup ? ` · Yours ${fmt(mineCup)}` : ''} · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left</span></span><span class="go">Run the Cup ›</span>`;
@@ -313,7 +319,7 @@ function drawHome() {
   // a challenge waiting for this driver
   const ch = (app.challenges || []).at(-1); const cb = $('challenge');
   if (ch) { const tr = TRAILS.find(x => x.id === ch.trail); cb.hidden = false; cb.innerHTML = `<span><b>${esc(nameOf(ch.from))} challenged you</b>${tr ? tr.name : ''}: beat ${fmt(ch.t)}</span><span class="go">Take it ›</span>`;
-    cb.onclick = () => { app.trail = ch.trail; app.ghostPick = 's' + ch.from; drawHome(); document.getElementById('home').scrollTo(0, 0); }; } else cb.hidden = true;
+    cb.onclick = () => { app.trail = ch.trail; app.ghostPick = 's' + ch.from; drawHome(); showOpenFL('center'); }; } else cb.hidden = true;
   // rivalries: head-to-head trail wins against each family member
   $('rivals').innerHTML = SLOTS.filter(x => x.slot !== app.driver).map(x => { const [w2, l2] = headToHead(app.driver, x.slot); const cls = w2 > l2 ? 'lead' : w2 < l2 ? 'trail' : '';
     return `<div class="rival"><b>vs ${esc(nameOf(x.slot))}</b><span class="score ${cls}">${w2} – ${l2}</span><small>${w2 + l2 ? (w2 > l2 ? `You lead on ${w2} of ${w2 + l2} shared trails` : w2 < l2 ? `${esc(nameOf(x.slot))} leads on ${l2} of ${w2 + l2} shared trails` : 'Dead even') : 'No shared trails yet'}</small></div>`; }).join('');
@@ -376,7 +382,7 @@ function lightScene(sc, wx) {
   G.barMat.emissiveIntensity = 0; G.ledMat.emissiveIntensity = 3 * lamps; G.headMat.emissiveIntensity = lamps ? 3 * lamps : .05; G.tailGlow.intensity = 2 * lamps;
   G.glows.forEach((g, i) => { const on = i === 2 ? 0 : lamps; g.visible = on > 0; g.material.opacity = Math.min(1, on) * (night ? .9 : .35); });
   // the roof light bar has its own switch (Michael, Dec 21); it starts on for night and dusk runs, as before, and the button turns it on or off
-  barWx = { night, lamps }; setBar(night || lamps >= .9);
+  barWx = { night, lamps }; setBar(night || lamps >= .9); document.body.classList.toggle('nightrun', !!night);
   // dust in the air
   const N = 1800, g = new THREE.BufferGeometry(), p = new Float32Array(N * 3); for (let i = 0; i < N; i++) { p[i * 3] = (Math.random() - .5) * 90; p[i * 3 + 1] = Math.random() * 16; p[i * 3 + 2] = (Math.random() - .5) * 90; }
   g.setAttribute('position', new THREE.BufferAttribute(p, 3));
@@ -428,7 +434,7 @@ function idleScene() {
 }
 let idleT = 0;
 function idleLoop(now) { const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = Math.max(last, now); idleT += dt;
-  const cp = G.car.position; const a = idleT * .12; camera.position.set(cp.x + Math.sin(a) * 11, cp.y + 6.5, cp.z + Math.cos(a) * 11); camera.lookAt(cp.x, cp.y + 1, cp.z);
+  setLift(0); const cp = G.car.position; const a = idleT * .12; camera.position.set(cp.x + Math.sin(a) * 11, cp.y + 6.5, cp.z + Math.cos(a) * 11); camera.lookAt(cp.x, cp.y + 1, cp.z);
   sun.position.copy(cp).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(cp);
   renderer.render(scene, camera); if (!run) raf = requestAnimationFrame(idleLoop); }
 
@@ -832,7 +838,7 @@ function step(dt) {
     if (show !== el.classList.contains('show')) el.classList.toggle('show', show); if (show) el.firstElementChild.style.transform = `rotate(${ang.toFixed(3)}rad)`; }
   // HUD
   if (go || R.state === 'count') { $('tTime').textContent = fmt(R.t); }
-  $('tSpeed').textContent = Math.round(Math.abs(R.v) * 2.237);
+  { const mph = Math.round(Math.abs(R.v) * 2.237); if (mph !== R.mphShown) { R.mphShown = mph; $('tSpeed').textContent = mph; $('mphArc').setAttribute('d', mphArc(mph)); } }
   setM('mDamage', R.dmg); setM('mBarrett', R.bar); setM('mFuel', R.fuel); setM('mWater', R.water);
   A.update(Math.abs(R.v), thr, offroad, wx.wind, R.state !== 'lost' || R.lostT < 1, Math.abs(R.drift || 0) + (offroad ? .04 : 0));
   // the world dust follows the camera
@@ -922,7 +928,10 @@ function splash(R) { if (!splashPts) return; const pa = splashPts.geometry.attri
   for (let k = 0; k < n; k++) { const sd = Math.random() < .5 ? -1 : 1, fr = Math.random() < .5 ? 1.4 : -1.4; pa.setXYZ(splashI, R.x + rx * .85 * sd + fx * fr + (Math.random() - .5) * .3, y + Math.random() * .15, R.z + rz * .85 * sd + fz * fr + (Math.random() - .5) * .3);
     const out = 1.5 + Math.random() * 2.5 + Math.abs(R.v) * .12; sv[splashI * 3] = rx * sd * out + fx * R.v * .25; sv[splashI * 3 + 1] = 3 + Math.random() * 2.6 + Math.abs(R.v) * .1; sv[splashI * 3 + 2] = rz * sd * out + fz * R.v * .25;
     splashAge[splashI] = 0; splashI = (splashI + 1) % splashAge.length; } }
-function setM(id, v) { const i = $(id).firstElementChild.nextElementSibling; i.style.width = Math.max(0, Math.min(100, id === 'mDamage' ? v : v)) + '%'; }
+// the dash speed gauge: an orange sweep from 0 to 60 mph around the ring
+function mphArc(mph) { const f = Math.min(1, mph / 60); if (f < .01) return ''; const a0 = -120 * Math.PI / 180, a1 = a0 + f * 240 * Math.PI / 180, r = 43.5;
+  const p = a => `${(50 + Math.sin(a) * r).toFixed(2)} ${(50 - Math.cos(a) * r).toFixed(2)}`; return `M${p(a0)} A${r} ${r} 0 ${f * 240 > 180 ? 1 : 0} 1 ${p(a1)}`; }
+function setM(id, v) { const i = $(id).firstElementChild.nextElementSibling; i.style.width = Math.max(0, Math.min(100, id === 'mDamage' ? 100 - v : v)) + '%'; }
 
 function hit(power, what) { haptic('hit', power / 25); if (TEST) (run.hits = run.hits || []).push([what, +power.toFixed(1), +run.t.toFixed(1), run._av || 0, W.obstacles.map(o => [+(o.x - run.x).toFixed(1), +(o.z - run.z).toFixed(1), o.r]).filter(a => Math.hypot(a[0], a[1]) < 6), +run.yaw.toFixed(2)]);
   const R = run; R.hitCool = .6; R.dmg = Math.min(100, R.dmg + (2 + power * .6) * (hasPow(R, 'horseshoe') ? .75 : 1));
@@ -975,8 +984,11 @@ function cullStep(R) { if (!R.cull) R.cull = buildCull(scene); const C = R.cull,
   for (let j = 0; j < per; j++) { const e = C.list[C.k]; C.k = (C.k + 1) % n; if (e.c) _cv.copy(e.c); else _cv.setFromMatrixPosition(e.o.matrixWorld); const dd = Math.hypot(_cv.x - cp.x, _cv.z - cp.z); const on = dd < Math.min(far * 1.02, e.d); if (on) e.o.layers.enable(0); else e.o.layers.disable(0); } }
 
 // ---------- camera ----------
+// the dash strip covers the bottom of the screen, so the picture is lifted to frame the General in the space above it
+function setLift(px) { px = Math.round(px); if (px === curLift) return; curLift = px; if (px) camera.setViewOffset(innerWidth, innerHeight, 0, px, innerWidth, innerHeight); else camera.clearViewOffset(); }
 function render(dt) {
   const R = run, c = G.car; fwd.set(Math.sin(R.yaw), 0, -Math.cos(R.yaw)); if (scene) try { cullStep(R); } catch (e) { console.warn('cull', e); }
+  if (R.camOverride || R.state === 'replay' || R.state === 'unload') setLift(0);
   if (TEST && R.camOverride) { camera.position.set(...R.camOverride[0]); camera.lookAt(...R.camOverride[1]); renderer.render(scene, camera); return; }
   if (R.state === 'replay' && R.camMode !== 0) { const p = c.position; let pos;
     if (R.camMode === 1) pos = R.trackCam;                                                        // trackside, fixed
@@ -986,6 +998,7 @@ function render(dt) {
   if (R.state === 'unload') { const cp = c.position, a = Math.min(1, R.unT / 5);   // low, ahead and off to the side, watching the General come down the ramp
     camera.position.set(-8.2 + a * 1.2, R.rig.groundY + 2.4 - a * .4, -.6 + a * .4); camera.lookAt(cp.x * .5, cp.y + .9 - a * .2, cp.z + (1 - a) * 1.5);
     sun.position.copy(cp).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(cp); renderer.render(scene, camera); return; }
+  if (!dashPx) dashPx = $('dash').offsetHeight; setLift(dashPx * (innerWidth > innerHeight ? 1.2 : .55));
   const k = 1 + Math.min(1, Math.abs(R.v) / 26) * .3; const portrait = innerWidth < innerHeight;
   const back = (portrait ? 8.6 : 7.4) * k, up = (portrait ? 4.6 : 3.7) * k;   // classic chase view, low behind the General (Michael, Dec 20)
   tmpV.copy(c.position).addScaledVector(fwd, -back); tmpV.y += up;
@@ -1077,6 +1090,6 @@ function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, in
   const want = Math.atan2(tx - R.x, -(tz - R.z));
   let d = want - R.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); input.l = d < -.03 ? 1 : 0; input.r = d > .03 ? 1 : 0; input.g = 1; input.b = 0;
   { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of w.animals) { if (a.gone || a.r < .8 || a.kind === 'rattlesnake') continue; const ox = a.g.position.x - R.x, oz = a.g.position.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 30 && Math.abs(lat) < 4) { if (R.v > 9) { input.g = 0; input.b = 1; } if (!R._hk || R.t - R._hk > 2) { R._hk = R.t; honk(); } } } } }   // test autopilot only: brake for big animals
-if (TEST) { window.__game = { set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun(TRAILS.find(t => t.id === id) || TRAILS[0], o || {}), input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
+if (TEST) { window.__game = { carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun(TRAILS.find(t => t.id === id) || TRAILS[0], o || {}), input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
 
 boot().catch(e => { console.error(e); $('bootMsg').textContent = 'Something went wrong loading the game. Pull down to reload.'; });

@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261221-2213';
+export const VERSION = '20261221-2331';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -100,6 +100,13 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'A new dashboard along the bottom holds every control, so nothing covers the General. The light bar and horn are lit rocker switches, and MPH is a round gauge with an orange ring.',
+    'Tap a finish line and it opens right there, with its details and the Start button inside.',
+    'All the bars at the top start full and drain. The wrench bar is now the General\'s condition and drops with each hit.',
+    'Barrett\'s bar has a dog bone on it.',
+    'The flat-tire and badge banners are half again as big.',
+    'Arrowheads stand upright, point up, about as tall as a fuel can.' ] },
+  { v: '20261221-2213', items: [
     'New LIGHT BAR button above the horn turns the long roof light bar on and off. The headlights stay the same; the light bar lights the trail far ahead at night.',
     'Fixed the flat patches that popped up on the road ahead: the ground poked through the road next to banks. It now stays under the road everywhere.',
     'Drive a little way off the trail and an orange arrow at the top points you back to it. It stays hidden on the secret shortcuts and at the Y.',

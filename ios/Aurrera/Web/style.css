@@ -76,6 +76,14 @@ input:focus{border-color:var(--org)}
 .trail .num{font:800 15px var(--hd);color:var(--mut);width:22px}
 .trail[aria-pressed=true]{border-color:var(--org);background:linear-gradient(90deg,rgba(232,98,28,.22),var(--panel))}
 .trail.locked{opacity:.45}
+.trailopen{border:1px solid var(--org);border-radius:var(--r2);overflow:hidden;box-shadow:var(--shadow);scroll-margin:14px}
+.trailopen .trail{border:0;border-radius:0}
+.hero.inrow{margin:0;border:0;border-radius:0;box-shadow:none;background:linear-gradient(180deg,rgba(232,98,28,.10),var(--panel) 60%)}
+.hero.inrow .art,.hero.inrow #heroKicker,.hero.inrow #heroName{display:none}
+.hero.inrow .hero-body{margin-top:0;padding:4px 14px 14px}
+.hero.inrow.anim .hero-body{animation:flOpen .26s ease-out}
+@keyframes flOpen{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.hero.inrow.anim .hero-body{animation:none}}
 .trail .lock{font:700 11px var(--bd);color:var(--mut);text-transform:uppercase;letter-spacing:.12em}
 .more{color:var(--mut);font-size:13px;text-align:center;padding:4px}
 .badges{display:flex;flex-wrap:wrap;gap:4px 2px;padding:8px 0 0 18px}
@@ -513,3 +521,69 @@ body.unloading #hud{visibility:hidden}
 .backarrow.show{opacity:1}.backarrow svg{width:46px;height:46px;transition:transform .15s linear}
 .backarrow small{font:800 10px var(--hd);letter-spacing:.2em;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.9)}
 @media (orientation:landscape) and (max-height:500px){.backarrow{top:calc(100px + var(--sat))}}
+
+/* ---------- the dashboard (Michael, Dec 21): every control sits in one low strip along the bottom, so nothing ever covers the General.
+   Dark textured plastic like his General's dash, a raised center switch panel with lit rocker switches, and an orange-ringed round gauge for MPH. */
+:root{--dashH:142px}
+#hud .controls.dash{left:0;right:0;bottom:0;height:calc(var(--dashH) + var(--sab));padding:8px calc(8px + var(--sar)) calc(8px + var(--sab)) calc(8px + var(--sal));display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr;grid-template-areas:'console right' 'left right';align-items:end;column-gap:8px;row-gap:8px;pointer-events:auto;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"),linear-gradient(180deg,#2a2723 0,#1b1916 34%,#121110 100%);
+  clip-path:polygon(0 10px,8px 0,calc(100% - 8px) 0,100% 10px,100% 100%,0 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07)}
+#hud .controls.dash::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,transparent,rgba(80,140,255,.35) 18%,rgba(80,140,255,.35) 82%,transparent);pointer-events:none}
+body.nightrun #hud .controls.dash::before{background:linear-gradient(90deg,transparent,rgba(70,130,255,.85) 15%,rgba(70,130,255,.85) 85%,transparent);box-shadow:0 0 12px rgba(60,120,255,.7)}
+#hud .dash .left{grid-area:left;justify-self:stretch;display:flex;align-items:center;justify-content:center;height:100%;min-height:62px}
+#hud .dash .right{grid-area:right;justify-self:end;align-self:end;display:flex;gap:4px;align-items:flex-end}
+#hud .dash .steerzone{width:100%;max-width:none;height:64px}
+#hud .dash .steerzone small{margin-top:16px}
+/* center switch panel */
+#hud .dash .console{grid-area:console;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:10px;justify-self:stretch}
+#hud .dash .switches{display:flex;gap:5px;padding:5px;border-radius:9px;background:linear-gradient(180deg,#0e0d0c,#1d1b19);box-shadow:inset 0 1px 3px rgba(0,0,0,.8),0 1px 0 rgba(255,255,255,.06)}
+.rocker{position:relative;pointer-events:auto;touch-action:manipulation;width:40px;height:52px;border-radius:6px;border:1px solid #000;color:#cfd6e4;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 2px 3px;
+  background:linear-gradient(180deg,#34322f 0,#24221f 48%,#151413 52%,#1e1c1a 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 2px 3px rgba(0,0,0,.6);transition:transform .08s}
+.rocker svg{width:20px;height:20px}
+.rocker small{font:800 7.5px/1.05 var(--bd);letter-spacing:.08em;text-align:center;color:rgba(200,215,240,.85)}
+.rocker .led{position:absolute;top:4px;right:4px;width:4px;height:4px;border-radius:50%;background:#2b3442}
+body.nightrun .rocker small,body.nightrun .rocker svg{color:#7fb0ff;text-shadow:0 0 6px rgba(90,150,255,.7)}
+.rocker:active{transform:scale(.94)}
+.rocker.on{background:linear-gradient(180deg,#151413 0,#1e1c1a 48%,#2e2c29 52%,#3a3734 100%);box-shadow:inset 0 2px 4px rgba(0,0,0,.7)}
+.rocker.on svg,.rocker.on small{color:#ffd27a;text-shadow:0 0 8px rgba(255,190,90,.85)}
+.rocker.on .led{background:#ffc35a;box-shadow:0 0 6px #ffb340}
+.rocker.boostsw svg,.rocker.boostsw small{color:#5fffe6}
+#hud .rocker::after{content:none}
+/* round speed gauge with an orange ring, like the one under his switches */
+.mphgauge{position:relative;width:66px;height:66px;flex:none}
+.mphgauge svg{position:absolute;inset:0;width:100%;height:100%}
+.mphgauge .ring{fill:none;stroke:#e8621c;stroke-width:5;filter:drop-shadow(0 0 3px rgba(232,98,28,.6))}
+.mphgauge .face{fill:#0b0c0e;stroke:#3a3d42;stroke-width:1.5}
+.mphgauge .ticks line{stroke:rgba(255,255,255,.5);stroke-width:1.6}
+.mphgauge .arc{fill:none;stroke:#ff8a3d;stroke-width:3;stroke-linecap:round}
+.mphgauge .read{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:4px}
+.mphgauge .read b{font:800 22px/1 var(--hd);font-variant-numeric:tabular-nums;color:#fff}
+.mphgauge .read small{font:700 7px var(--bd);letter-spacing:.2em;color:rgba(255,255,255,.6)}
+body.nightrun .mphgauge .face{fill:#08101f}body.nightrun .mphgauge .read b{color:#d9e7ff;text-shadow:0 0 8px rgba(90,150,255,.6)}
+/* pedals sit in the strip */
+#hud .dash .pedal.brake{width:64px;height:86px}
+#hud .dash .pedal.gas{width:72px;height:112px}
+#hud .dash .pedal.brake .padart{width:58px;height:51px;top:6px}
+#hud .dash .pedal.gas .padart{width:58px;height:84px;top:2px}
+#hud .dash .pedal::after{bottom:3px}
+#mDamage i{background:linear-gradient(90deg,#c9772a,#f0a24a)}
+/* the flat-tire and badge strips, half again as big */
+.earnmini{--ems:1.5;transform:translateX(-50%) scale(var(--ems));transform-origin:50% 0;max-width:calc((100% - 32px) / var(--ems));animation-name:emini2}
+@keyframes emini2{0%{opacity:0;transform:translate(-50%,-10px) scale(var(--ems))}8%{opacity:1;transform:translate(-50%,0) scale(var(--ems))}86%{opacity:1;transform:translate(-50%,0) scale(var(--ems))}100%{opacity:0;transform:translate(-50%,0) scale(var(--ems))}}
+@media (orientation:landscape) and (max-height:500px){
+  :root{--dashH:86px}
+  #hud .controls.dash{padding-top:6px;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:1fr;grid-template-areas:'left console right'}
+  #hud .dash .steerzone{height:64px;max-width:300px}
+  #hud .dash .steerzone small{margin-top:12px}
+  #hud .dash .switches{padding:4px}.rocker{height:46px}
+  .mphgauge{width:56px;height:56px}
+  #hud .dash .pedal.brake{width:58px;height:62px}#hud .dash .pedal.gas{width:60px;height:74px}
+  #hud .dash .pedal.brake .padart{width:44px;height:38px}#hud .dash .pedal.gas .padart{width:40px;height:56px}
+  .earnmini{--ems:1.25}
+}
+/* the bigger banner sits at the top; the split time and the back-to-trail arrow sit just under it */
+.split{top:calc(180px + var(--sat))}
+.backarrow{top:calc(184px + var(--sat))}
+@media (orientation:landscape) and (max-height:500px){.split{top:calc(120px + var(--sat))}.backarrow{top:calc(110px + var(--sat))}}
+.alert{top:calc(236px + var(--sat))}@media (orientation:landscape) and (max-height:500px){.alert{top:calc(84px + var(--sat))}}

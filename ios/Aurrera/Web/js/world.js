@@ -2,10 +2,10 @@
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as MD from './models.js?v=20261221-2213';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261221-2213';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon } from './nature.js?v=20261221-2213';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildFoxMountain } from './towns.js?v=20261221-2213';
+import * as MD from './models.js?v=20261221-2331';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261221-2331';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon } from './nature.js?v=20261221-2331';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildFoxMountain } from './towns.js?v=20261221-2331';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -415,13 +415,14 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       const y = Math.max(ribY, topY(x, z), topY(x + .5, z), topY(x - .5, z), topY(x, z + .5), topY(x, z - .5));
       const kind = k % 3, g = new THREE.Group(); g.position.set(x, y + .03, z); scene.add(g);
       const j = Math.min(PX.length - 1, i + 1), face = Math.atan2(PX[j] - PX[i], PZ[j] - PZ[i]) + (rnd() - .5) * 1.4;
-      const AN = ['white', 'red', 'dark'][kind], mdl = MD.has('props/arrowhead-' + AN) ? MD.mesh('props/arrowhead-' + AN, .24) : null;   // Michael's three Meshy arrowheads, about twice real size
-      const a = mdl || new THREE.Mesh(geos[kind], am); a.rotation.set((rnd() - .5) * .25, face, (rnd() - .5) * .25); a.position.y = mdl ? 0 : .02; a.castShadow = true; g.add(a);
+      const AN = ['white', 'red', 'dark'][kind], mdl = MD.has('props/arrowhead-' + AN) ? MD.mesh('props/arrowhead-' + AN, .6) : null;   // Michael's three Meshy arrowheads, as tall as a fuel can
+      // standing on its base, point straight up, about the size of a fuel can, flat face toward the oncoming General (Michael, Dec 21)
+      const a = mdl || new THREE.Mesh(geos[kind], am); if (!mdl) a.scale.setScalar(4); a.rotation.set(-Math.PI / 2, 0, 0); a.castShadow = true;
+      const up = new THREE.Group(); up.rotation.set(0, face - Math.PI, (rnd() - .5) * .12); up.position.y = mdl ? .29 : .02; up.add(a); g.add(up);
       let glowM = null; if (mdl) { glowM = mdl.material = mdl.material.clone(); if (!glowM.emissiveMap && glowM.map) { glowM.emissiveMap = glowM.map; glowM.emissive = new THREE.Color('#ffffff'); } glowM.emissiveIntensity = .3; }
       const hm = new THREE.MeshBasicMaterial({ map: halo, transparent: true, depthWrite: false, opacity: .4, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, fog: true });
       const h = new THREE.Mesh(hg, hm); h.position.y = .02; h.renderOrder = 3; g.add(h);
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glint, color: '#fff1d6', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sp.position.set(0, .16, 0); sp.scale.setScalar(.55); g.add(sp);
-      if (mdl) sp.scale.setScalar(.4);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glint, color: '#fff1d6', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sp.position.set(0, .62, 0); sp.scale.setScalar(.55); g.add(sp);
       arrows.push({ x, z, g, sp, halo: hm, glowM, kind, meshy: !!mdl, hit: false, ph: rnd() * 6 }); }
     // a picture of each kind, for the flat-tire strip (the Meshy arrowheads come with their own pictures)
     if (MD.has('props/arrowhead-white')) arrows.pics = ['white', 'red', 'dark'].map(n => new URL('../models/props/arrowhead-' + n + '-icon.png', import.meta.url).href);
