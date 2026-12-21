@@ -1,7 +1,7 @@
 // Three family Easter eggs (Michael's picks, Dec 20):
 // "M + I" behind the Gerlach school at night, a wish on a star at the finish, and Barrett's rabbit.
 import * as THREE from 'three';
-import { M, canvasTex } from './world.js?v=20261221-0243';
+import { M, canvasTex } from './world.js?v=20261221-0254';
 
 // ---------- the Gerlach school, with an old cottonwood behind it carrying a carved heart ----------
 export function buildSchool(scene, ground, south = false) {
@@ -109,9 +109,9 @@ export function buildJackalope(scene, w, makeRabbit) {
     if (!this.a) { if (R.state !== 'go' || R.s < at) return; const side = Math.random() < .5 ? -1 : 1; const p = roadAt(w, R.s + 32, side * 13);
       const a = makeRabbit(p.x, p.z); this.a = a; this.side = side; this.p0 = p; this.t = 0;
       const ant = new THREE.MeshStandardMaterial({ color: '#cdbb98', roughness: .8 });
-      for (const sx of [-1, 1]) { const horn = new THREE.Group(); const main = new THREE.Mesh(new THREE.CylinderGeometry(.018, .03, .34, 5), ant); main.position.y = .17; main.rotation.z = sx * .35; horn.add(main);
-        for (const [h, r] of [[.15, .9], [.26, -.7]]) { const tine = new THREE.Mesh(new THREE.CylinderGeometry(.012, .018, .14, 4), ant); tine.position.set(sx * (.06 + h * .3), h, 0); tine.rotation.z = sx * r; horn.add(tine); }
-        horn.position.set(sx * .05, .5, .2); a.g.add(horn); }
+      for (const sx of [-1, 1]) { const horn = new THREE.Group(); const main = new THREE.Mesh(new THREE.CylinderGeometry(.009, .015, .2, 5), ant); main.position.set(sx * .035, .095, 0); main.rotation.z = -sx * .35; horn.add(main);
+        for (const [h, r] of [[.09, -.95], [.15, .6]]) { const tine = new THREE.Mesh(new THREE.CylinderGeometry(.006, .01, .08, 4), ant); tine.position.set(sx * (.035 + h * .34) + (r < 0 ? sx * .025 : -sx * .01), h + .03, 0); tine.rotation.z = sx * r; horn.add(tine); }
+        horn.position.set(sx * .03, .33, -.3); horn.rotation.x = .25; a.g.add(horn); }   // on the head, between the ears (the head sits at the -z end)
       a.g.scale.setScalar(1.15); return; }
     this.t += dt; const a = this.a, p = this.p0, sd = this.side; const k = Math.min(1, this.t / 3.4);   // hops across the road ahead, then off into the sage
     const cx = p.x + p.tz * sd * 13, cz = p.z - p.tx * sd * 13, lat = sd * 13 - sd * 26 * k; const x = cx - p.tz * lat, z = cz + p.tx * lat;

@@ -1,14 +1,14 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-0243';
-import { buildGeneral } from './general.js?v=20261221-0243';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-0243';
-import * as S from './store.js?v=20261221-0243';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-0243';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-0243';
-import * as A from './audio.js?v=20261221-0243';
-import { licenseFront, licenseBack } from './license.js?v=20261221-0243';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-0243';
+import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-0254';
+import { buildGeneral } from './general.js?v=20261221-0254';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-0254';
+import * as S from './store.js?v=20261221-0254';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-0254';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-0254';
+import * as A from './audio.js?v=20261221-0254';
+import { licenseFront, licenseBack } from './license.js?v=20261221-0254';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-0254';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -478,13 +478,18 @@ function honk() { A.horn(); haptic('light'); if (run?.tut) run.tut.honked = true
 
 // ---------- sunset postcards ----------
 let lastSnap = 0;
+const W_ground = (x, z) => W.ground(x, z);
 async function snapPostcard() { const R = run; if (!R || R.state === 'replay' || R.paused || performance.now() - lastSnap < 2500) return; lastSnap = performance.now();
-  renderer.render(scene, camera); const src = renderer.domElement; const W = 600, H = 440, ph = 400, pw = 560;
+  const src = renderer.domElement; const W = 600, H = 440, ph = 400, pw = 560;
+  const sw = src.width, sh = src.height, want = pw / (ph - 40), cw = Math.min(sw, sh * want), ch = cw / want;
+  // a postcard camera of its own: three-quarter view of the General with the low sun behind it, framed for the card
+  const cp = G.car.position, sd = sun.userData.dir, L = Math.hypot(sd.x, sd.z) || 1, a = .55, ux = sd.x / L, uz = sd.z / L, ax = ux * Math.cos(a) - uz * Math.sin(a), az = ux * Math.sin(a) + uz * Math.cos(a);
+  const px = cp.x - ax * 8.5, pz = cp.z - az * 8.5, pc = camera.clone(); pc.position.set(px, Math.max(W_ground(px, pz) + 1.5, cp.y + 1.7), pz); pc.lookAt(cp.x + ux * 3, cp.y + 1.3, cp.z + uz * 3);
+  pc.aspect = sw / sh; pc.fov = 2 * Math.atan(Math.tan(28 * Math.PI / 180) / want * sh / ch) * 180 / Math.PI; pc.updateProjectionMatrix(); renderer.render(scene, pc);
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
-  x.fillStyle = '#f4ecdc'; x.fillRect(0, 0, W, H);
-  const sw = src.width, sh = src.height, want = pw / (ph - 40), cw = Math.min(sw, sh * want), ch = cw / want; x.drawImage(src, (sw - cw) / 2, (sh - ch) * .42, cw, ch, 20, 20, pw, ph - 40);
-  x.fillStyle = '#2a231c'; x.font = 'italic 700 26px "Barlow Condensed", Arial'; x.fillText(`Greetings from ${R.trail.name}`, 22, H - 24);
-  x.font = '600 13px Barlow, Arial'; x.fillStyle = '#7a6a58'; x.textAlign = 'right'; x.fillText(`AURRERA! · ${nameOf(app.driver).toUpperCase()} · ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase()}`, W - 22, H - 26);
+  x.fillStyle = '#f4ecdc'; x.fillRect(0, 0, W, H); x.drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 20, 20, pw, ph - 40);
+  x.fillStyle = '#2a231c'; x.font = 'italic 700 26px "Barlow Condensed", Arial'; x.fillText(`Greetings from ${R.trail.name}`, 22, H - 28, W - 44);
+  x.font = '600 12px Barlow, Arial'; x.fillStyle = '#7a6a58'; x.fillText(`AURRERA! · ${nameOf(app.driver).toUpperCase()} · ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase()}`, 23, H - 10);
   const img = c.toDataURL('image/jpeg', .74);
   const f = $('flash'); f.hidden = false; f.style.animation = 'none'; f.offsetHeight; f.style.animation = ''; setTimeout(() => f.hidden = true, 460); A.click(); haptic('medium');
   try { await S.addPostcard(app.driver, R.trail.id, img); toast('Postcard saved', 'Find it in the Family tab'); } catch { toast('Postcard not saved', 'Try again in a moment'); } }
