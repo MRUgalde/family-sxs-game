@@ -1,0 +1,139 @@
+// Family data: Firebase Realtime Database behind the family code, with a local
+// fallback so the game still plays if the phone is offline.
+import { firebaseConfig, LAYOUT_AT } from './config.js?v=20261221-0020';
+
+const V = '10.12.2';
+let fb = null, db = null, auth = null, uid = null;
+export let mode = 'local';           // 'online' once signed in to Firebase
+
+const LS = 'sxs-family-v1';
+const local = (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch { return {}; } })();
+const saveLocal = () => { try { localStorage.setItem(LS, JSON.stringify(local)); } catch {} };
+const lget = p => p.split('/').reduce((o, k) => (o && k in o ? o[k] : undefined), local);
+function lset(p, v) { const ks = p.split('/'); let o = local; for (const k of ks.slice(0, -1)) o = o[k] = (o[k] && typeof o[k] === 'object') ? o[k] : {}; o[ks.at(-1)] = v; saveLocal(); }
+
+export function normCode(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 24); }
+
+export async function init() {
+  if (navigator.onLine === false) { mode = 'local'; return mode; }   // no signal: play from this phone right away
+  try {
+    const [app, a, d] = await Promise.race([
+      Promise.all([
+        import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`),
+        import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`),
+        import(`https://www.gstatic.com/firebasejs/${V}/firebase-database.js`)
+      ]),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 9000))
+    ]);
+    fb = { ...a, ...d };
+    const appI = app.initializeApp(firebaseConfig);
+    try { auth = a.initializeAuth(appI, { persistence: [a.indexedDBLocalPersistence, a.browserLocalPersistence] }); } catch { auth = a.getAuth(appI); }   // initializeAuth: the iPhone app's web view hangs on getAuth's popup helper db = d.getDatabase(appI);
+    const cred = await a.signInAnonymously(auth); uid = cred.user.uid;
+    mode = 'online';
+  } catch (e) { console.warn('Playing offline:', e); mode = 'local'; }
+  return mode;
+}
+
+// Test drive mode: runs, badges and unlocks stay in a separate box on this phone and never touch the family board.
+// Family names still come from the real board so the drivers look right.
+const SBK = 'sxs-sandbox-v1';
+export let sandbox = localStorage.getItem('sxs-test') === '1';
+let sb = (() => { try { return JSON.parse(localStorage.getItem(SBK)) || {}; } catch { return {}; } })();
+const saveSb = () => { try { localStorage.setItem(SBK, JSON.stringify(sb)); } catch {} };
+const sget = p => p.split('/').reduce((o, k) => (o && k in o ? o[k] : undefined), sb);
+function sset(p, v) { const ks = p.split('/'); let o = sb; for (const k of ks.slice(0, -1)) o = o[k] = (o[k] && typeof o[k] === 'object') ? o[k] : {}; o[ks.at(-1)] = v; saveSb(); }
+const boxed = p => sandbox && p.startsWith('family/') && !p.startsWith('family/players');
+export function setSandbox(on) { sandbox = !!on; localStorage.setItem('sxs-test', on ? '1' : '0'); }
+export function resetSandbox() { sb = {}; saveSb(); }
+// Clears every run, time, ghost, badge and unlock from the family board (names stay). For wiping test runs before the family plays.
+export async function clearFamilyRuns() {
+  const secs = ['progress', 'best', 'record', 'ghost', 'badges', 'beaten', 'caches', 'hexes', 'hexlock', 'challenges', 'cup', 'license', 'stats'];
+  let n = 0;
+  for (const sec of secs) {
+    if (local.family) delete local.family[sec];
+    if (mode === 'online') { const s = await fb.get(ref(`family/${sec}`)); const v = s.exists() ? s.val() : {};
+      for (const k of Object.keys(v)) { await fb.remove(ref(`family/${sec}/${k}`)); n++; } }
+  }
+  saveLocal(); return n;
+}
+
+const ref = p => fb.ref(db, p);
+async function rget(p) { if (boxed(p)) return sget(p); if (mode !== 'online') return lget(p); const s = await fb.get(ref(p)); return s.exists() ? s.val() : undefined; }
+async function rset(p, v) { if (boxed(p)) { sset(p, v); return; } lset(p, v); if (mode === 'online') await fb.set(ref(p), v); }
+
+export async function isMember() {
+  if (mode !== 'online') return !!local.joined;
+  try { return (await rget(`members/${uid}`)) !== undefined; } catch { return false; }
+}
+// Join with the family code. Returns true when the code matches.
+export async function join(code) {
+  code = normCode(code); if (code.length < 4) return false;
+  if (mode !== 'online') { local.joined = true; saveLocal(); return true; }
+  try { await fb.set(ref(`members/${uid}`), code); local.joined = true; saveLocal(); return true; } catch { return false; }
+}
+// First phone only: make the family code. Fails if a code already exists.
+export async function createCode(code) {
+  code = normCode(code); if (code.length < 4) return 'short';
+  if (mode !== 'online') { local.joined = true; saveLocal(); return 'ok'; }
+  try { await fb.set(ref(`joinCodes/${code}`), true); } catch { return 'taken'; }
+  return (await join(code)) ? 'ok' : 'error';
+}
+
+const fam = p => `family/${p}`;
+export async function getPlayers() { return (await rget(fam('players'))) || {}; }
+export async function setPlayer(slot, name) { await rset(fam(`players/s${slot}`), { name: String(name).slice(0, 20) }); }
+
+export async function getProgress(slot) { return (await rget(fam(`progress/s${slot}`))) || {}; }
+export async function markDone(slot, trailId) { const p = await getProgress(slot); p[trailId] = true; await rset(fam(`progress/s${slot}`), p); }
+
+// runs from before the Y went in were driven on other roads (Empire is unchanged)
+const fresh = (trail, at) => String(trail).startsWith('empire') || (at || 0) >= LAYOUT_AT;
+export async function getBests() { const b = (await rget(fam('best'))) || {}; for (const k of Object.keys(b)) if (!fresh(k, b[k]?.at)) delete b[k]; return b; }
+export async function setBest(trailId, slot, t, hex = []) { await rset(fam(`best/${trailId}_s${slot}`), { t, at: Date.now(), trail: trailId, slot, hex }); }
+export async function getRecord(trailId) { const r = await rget(fam(`record/${trailId}`)); return r && fresh(trailId, r.at) ? r : undefined; }
+export async function setRecord(trailId, slot, t) { await rset(fam(`record/${trailId}`), { t, slot, at: Date.now() }); }
+export async function getGhost(trailId) { const g = await rget(fam(`ghost/${trailId}`)); return g && fresh(trailId, g.at) ? g : undefined; }
+export async function setGhost(trailId, slot, t, data, wx = '') { await rset(fam(`ghost/${trailId}`), { t, slot, d: data, wx, at: Date.now() }); }
+
+// Ghost runs: x, z, heading every 0.1 s, packed as 16-bit numbers.
+export function packGhost(samples) {
+  const a = new Int16Array(samples.length * 3);
+  samples.forEach((s, i) => { a[i * 3] = Math.round(s[0] * 4); a[i * 3 + 1] = Math.round(s[1] * 4); a[i * 3 + 2] = Math.round(s[2] * 5000); });
+  let bin = ''; const u = new Uint8Array(a.buffer); for (let i = 0; i < u.length; i++) bin += String.fromCharCode(u[i]); return btoa(bin);
+}
+export function unpackGhost(str) {
+  const bin = atob(str); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  const a = new Int16Array(u.buffer); const out = []; for (let i = 0; i < a.length; i += 3) out.push([a[i] / 4, a[i + 1] / 4, a[i + 2] / 5000]); return out;
+}
+
+// Trail Badges, per family member: family/badges/s<slot> = { badgeId: time, sc_<trail>: time }
+export async function getBadges(slot) { return (await rget(fam(`badges/s${slot}`))) || {}; }
+export async function getAllBadges() { return (await rget(fam('badges'))) || {}; }
+export async function addBadge(slot, id) { const b = await getBadges(slot); if (b[id]) return false; b[id] = Date.now(); await rset(fam(`badges/s${slot}`), b); return true; }
+
+// "Beaten" notices: when someone beats your best time, you see it on your home screen.
+export async function getBeaten(slot) { return (await rget(fam(`beaten/s${slot}`))) || []; }
+export async function pushBeaten(slot, entry) { const a = (await getBeaten(slot)).slice(-5); a.push(entry); await rset(fam(`beaten/s${slot}`), a); }
+
+// Geocache logbooks: family/caches/<trail> = { s1: time, ... }
+export async function getCaches() { return (await rget(fam('caches'))) || {}; }
+export async function signCache(trailId, slot) { const c = (await rget(fam(`caches/${trailId}`))) || {}; if (c['s' + slot]) return c; c['s' + slot] = Date.now(); await rset(fam(`caches/${trailId}`), c); return c; }
+// Loose Hexes: family/hexes/<id> = { holder: slot|0, trail, x, z, lostBy, at }; family/hexlock/<id>_s<slot> = runs left
+export async function getHexes() { return (await rget(fam('hexes'))) || {}; }
+export async function setHex(id, v) { await rset(fam(`hexes/${id}`), v); }
+export async function getHexLocks() { return (await rget(fam('hexlock'))) || {}; }
+export async function setHexLock(key, n) { await rset(fam(`hexlock/${key}`), n); }
+
+// Challenges: family/challenges/s<slot> = [{ from, trail, t, at }]
+export async function getChallenges(slot) { return ((await rget(fam(`challenges/s${slot}`))) || []).filter(c => fresh(c.trail, c.at)); }
+export async function setChallenges(slot, list) { await rset(fam(`challenges/s${slot}`), list.slice(-8)); }
+// Weekly Family Cup: family/cup/<weekKey>_s<slot> = { t, at }
+// ---------- Trail Licenses and driving records ----------
+export async function getLicenses() { return (await rget(fam('license'))) || {}; }
+export async function setLicense(slot, issued) { await rset(fam(`license/s${slot}`), { issued }); }
+export async function getStats() { return (await rget(fam('stats'))) || {}; }
+export async function addRun(slot, trailId, finished, miles) { const st = (await rget(fam(`stats/s${slot}`))) || {}; st.runs = (st.runs || 0) + 1; if (finished) st.fin = (st.fin || 0) + 1;
+  st.miles = Math.round(((st.miles || 0) + miles) * 10) / 10; st.tr = st.tr || {}; st.tr[trailId] = (st.tr[trailId] || 0) + 1; await rset(fam(`stats/s${slot}`), st); return st; }
+
+export async function getCup() { return (await rget(fam('cup'))) || {}; }
+export async function setCup(key, slot, t) { await rset(fam(`cup/${key}_s${slot}`), { t, at: Date.now() }); }

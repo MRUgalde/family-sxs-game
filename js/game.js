@@ -1,13 +1,14 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-0012';
-import { buildGeneral } from './general.js?v=20261221-0012';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-0012';
-import * as S from './store.js?v=20261221-0012';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-0012';
-import { buildSchool, buildWish, rabbitStep, buildBirthday } from './eggs.js?v=20261221-0012';
-import * as A from './audio.js?v=20261221-0012';
-import { licenseFront, licenseBack } from './license.js?v=20261221-0012';
+import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-0020';
+import { buildGeneral } from './general.js?v=20261221-0020';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-0020';
+import * as S from './store.js?v=20261221-0020';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-0020';
+import { buildSchool, buildWish, rabbitStep, buildBirthday } from './eggs.js?v=20261221-0020';
+import * as A from './audio.js?v=20261221-0020';
+import { licenseFront, licenseBack } from './license.js?v=20261221-0020';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-0020';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -70,7 +71,7 @@ function tab(name) { document.querySelectorAll('#tabbar .tab').forEach(b => { b.
   document.querySelectorAll('#home .tabpane').forEach(p => p.hidden = p.dataset.pane !== name); $('home').scrollTop = 0; }
 document.querySelectorAll('#tabbar .tab').forEach(b => b.onclick = () => tab(b.dataset.tab));
 function toast(a, b) { if (run?.tut) return; const t = $('toast'); $('toT1').textContent = a; $('toT2').textContent = b || ''; t.hidden = false; t.style.animation = 'none'; t.offsetHeight; t.style.animation = ''; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 3000); }
-async function award(id) { const slot = app.driver; if (app.badges[id] || run?.tut) return; app.badges[id] = Date.now();
+async function award(id) { const slot = app.driver; if (app.badges[id] || run?.tut) return; app.badges[id] = Date.now(); haptic('success');
   const b = BADGES.find(x => x.id === id); try { await S.addBadge(slot, id); } catch (e) { console.warn(e); }
   if (b) { badgeToast(b); A.click(); } }
 function badgeToast(b) { const e = $('earn'); $('earnMedal').innerHTML = medal(b, true); $('earnName').textContent = b.name; $('earnSub').textContent = 'Added to your Trail Badges';
@@ -177,7 +178,7 @@ function tutStep(R, dt) { const T = R.tut; if (T.end) return; R.bar = Math.max(R
   if (st.wait ? T.at > st.wait : st.done(R, T)) tutNext(R); }
 async function tutDone(R) { const T = R.tut; T.end = true; tutHi.forEach(e => e.classList.remove('tut-hi')); tutHi = [];
   $('coach').classList.add('done'); $('coSkip').hidden = true; $('coStep').textContent = 'TRAINING COMPLETE'; $('coT').textContent = 'Nice driving'; $('coS').textContent = 'Your Trail License is ready.'; $('coNext').hidden = true; $('coDots').innerHTML = '';
-  A.split(true); const slot = app.driver; if (!app.licenses['s' + slot]) { const issued = Date.now(); app.licenses['s' + slot] = { issued }; await S.setLicense(slot, issued).catch(() => {}); }
+  A.split(true); haptic('success'); const slot = app.driver; if (!app.licenses['s' + slot]) { const issued = Date.now(); app.licenses['s' + slot] = { issued }; await S.setLicense(slot, issued).catch(() => {}); }
   setTimeout(() => { if (run !== R) return; $('coach').hidden = true; stopRun(); $('hud').hidden = true; openLicense(slot, true); }, 1800); }
 function unlockedCount(prog) { if (S.sandbox) return TRAILS.length; let n = 1; for (const t of TRAILS) { if (prog[t.id]) n++; else break; } return Math.min(n, TRAILS.length); }
 const FACE = { 1: '#3b4148', 2: '#2f7f86', 3: '#8a2e3b', 4: '#556070' };
@@ -227,7 +228,11 @@ function badgeDetail(id) { const b = BADGES.find(x => x.id === id); const mine =
   d.innerHTML = `${medal(b, has)}<h3>${b.secret && !has ? 'Secret badge' : esc(b.name)}</h3><p>${esc(b.hint)}</p>${g > 1 ? `<div class="prog"><i style="width:${p / g * 100}%"></i></div>` : ''}<div class="who">${who}</div><button class="btn secondary">Close</button>`;
   d.querySelector('button').onclick = () => d.hidden = true; }
 $('badgeBack').onclick = () => { $('badgeDetail').hidden = true; show('home'); };
-$('aboutOn').onclick = () => { show('aboutScreen'); window.scrollTo(0, 0); };
+$('aboutOn').onclick = () => { drawAppIcon(); show('aboutScreen'); window.scrollTo(0, 0); };
+function drawAppIcon() { const box = $('appIconBox'); box.hidden = !inApp; if (!inApp) return; const cur = appInfo?.icon || 'sundown';
+  $('appIconPick').innerHTML = [['sundown', 'Sundown', 'icon-180.png'], ['hex', 'Hex badge', 'icon-hex-180.png']].map(([k, l, src]) => `<button class="iconpick" data-icon="${k}" aria-pressed="${k === cur}"><img src="${src}" alt=""><span>${l}</span></button>`).join('');
+  document.querySelectorAll('#appIconPick [data-icon]').forEach(b => b.onclick = () => { setAppIcon(b.dataset.icon); drawAppIcon(); });
+  $('appVer').textContent = appInfo ? `App ${appInfo.version} (${appInfo.build})` : ''; }
 $('aboutBack').onclick = () => show('home');
 $('badgeRow').onclick = () => { drawBadges(); drawCaches(); show('badgeScreen'); };
 
@@ -460,7 +465,7 @@ $('pRestart').onclick = () => { if (!run || run.state === 'replay') return; cons
 function pause(v) { if (!run) return; run.paused = v; show(v ? 'pause' : null); if (v) A.mute(); last = performance.now(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden && run && run.state === 'go') pause(true); });
 
-function honk() { A.horn(); if (run?.tut) run.tut.honked = true; if (!run || !W) return;
+function honk() { A.horn(); haptic('light'); if (run?.tut) run.tut.honked = true; if (!run || !W) return;
   const cp = G.car.position; const jal = W.town.jal;
   if (!run.jal && Math.hypot(cp.x - jal.x, cp.z - jal.z) < 45) { run.jal = true; jal.set(1); if (app.badges.jalisco) toast("Jalisco's is open", 'You honked out front'); else setTimeout(() => award('jalisco'), 900); }
   const sch = run.school; if (sch && !sch.lit && (WEATHER[run.wx].night || WEATHER[run.wx].lamps) && Math.hypot(cp.x - sch.x, cp.z - sch.z) < 22) { sch.light(true); setTimeout(() => toast('M + I', 'Where it all started'), 900); }
@@ -495,7 +500,7 @@ function step(dt) {
   if (run.state === 'replay') return replayStep(dt);
   const R = run, w = W, wx = WEATHER[R.wx];
   if (R.state === 'count') { R.countT -= dt; const c = $('count'); const n = Math.ceil(R.countT - .6);
-    if (R.countT > .6 && R.countT < 3.1) { c.hidden = false; c.textContent = n; } else if (R.countT <= .6 && R.countT > 0) { c.textContent = 'GO'; } else if (R.countT <= 0) { c.hidden = true; R.state = 'go'; } }
+    if (R.countT > .6 && R.countT < 3.1) { c.hidden = false; c.textContent = n; } else if (R.countT <= .6 && R.countT > 0) { c.textContent = 'GO'; } else if (R.countT <= 0) { c.hidden = true; haptic('medium'); R.state = 'go'; } }
   const go = R.state === 'go';
   if (go) R.t += dt;
   // --- driving ---
@@ -591,7 +596,7 @@ function step(dt) {
   // Barrett warnings and the hop-out
   if (go && R.bar < 45 && R.barkCool <= 0) { A.bark(); R.barkCool = 2.4; alertMsg("Ease off, Barrett's slipping"); }
   $('mBarrett').classList.toggle('warn', R.bar < 45); $('mFuel').classList.toggle('warn', R.fuel < 25); $('mWater').classList.toggle('warn', R.water < 25); $('mDamage').classList.toggle('warn', R.dmg > 70);
-  if (go && R.bar <= 0 && !R.tut) { R.bar = 0; R.state = 'lost'; R.lostT = 0; barrettHopsOut(); A.bark(); }
+  if (go && R.bar <= 0 && !R.tut) { R.bar = 0; R.state = 'lost'; R.lostT = 0; barrettHopsOut(); A.bark(); haptic('error'); }
   if (R.state === 'lost') { R.lostT += dt; R.v *= Math.pow(.2, dt); if (R.lostT > 2.6 && !R.cardShown) { R.cardShown = true; endRun(false); } }
   // --- ground follow, pitch and roll ---
   const c = G.car; const y = w.ground(R.x, R.z);
@@ -620,7 +625,7 @@ function step(dt) {
   R.s = Math.max(R.s, inf.s); const L = w.finish.s;
   $('pBar').style.width = Math.min(100, Math.max(0, R.s / L * 100)) + '%';
   while (go && !R.tut && R.cpI < R.cps.length && R.s >= R.cps[R.cpI]) { const k = R.cpI++; const el = $('split'); const g = R.gcp[k];
-    if (g != null) { const d = R.t - g; A.split(d <= 0); el.className = 'split ' + (d <= 0 ? 'ahead' : 'behind'); $('splitLbl').textContent = `Split ${k + 1} vs ${nameOf(R.ghostRun.slot)}`; $('splitVal').textContent = (d <= 0 ? '−' : '+') + Math.abs(d).toFixed(2); }
+    if (g != null) { const d = R.t - g; A.split(d <= 0); haptic('light'); el.className = 'split ' + (d <= 0 ? 'ahead' : 'behind'); $('splitLbl').textContent = `Split ${k + 1} vs ${nameOf(R.ghostRun.slot)}`; $('splitVal').textContent = (d <= 0 ? '−' : '+') + Math.abs(d).toFixed(2); }
     else { el.className = 'split'; $('splitLbl').textContent = `Split ${k + 1}`; $('splitVal').textContent = fmt(R.t); }
     el.hidden = false; clearTimeout(step.sh); step.sh = setTimeout(() => el.hidden = true, 2600); }
   if (R.tut) tutStep(R, dt);
@@ -717,7 +722,7 @@ function splash(R) { if (!splashPts) return; const pa = splashPts.geometry.attri
   for (let k = 0; k < n; k++) { const sd = Math.random() < .5 ? -1 : 1; pa.setXYZ(splashI, R.x - Math.cos(R.yaw) * .9 * sd + (Math.random() - .5), y + Math.random() * .3, R.z - Math.sin(R.yaw) * .9 * sd + (Math.random() - .5)); splashAge[splashI] = 0; splashI = (splashI + 1) % splashAge.length; } }
 function setM(id, v) { const i = $(id).firstElementChild.nextElementSibling; i.style.width = Math.max(0, Math.min(100, id === 'mDamage' ? v : v)) + '%'; }
 
-function hit(power, what) { if (TEST) (run.hits = run.hits || []).push([what, +power.toFixed(1), +run.t.toFixed(1), run._av || 0, W.obstacles.map(o => [+(o.x - run.x).toFixed(1), +(o.z - run.z).toFixed(1), o.r]).filter(a => Math.hypot(a[0], a[1]) < 6), +run.yaw.toFixed(2)]);
+function hit(power, what) { haptic('hit', power / 25); if (TEST) (run.hits = run.hits || []).push([what, +power.toFixed(1), +run.t.toFixed(1), run._av || 0, W.obstacles.map(o => [+(o.x - run.x).toFixed(1), +(o.z - run.z).toFixed(1), o.r]).filter(a => Math.hypot(a[0], a[1]) < 6), +run.yaw.toFixed(2)]);
   const R = run; R.hitCool = .6; R.dmg = Math.min(100, R.dmg + (2 + power * .6) * (hasPow(R, 'horseshoe') ? .75 : 1));
   const barLoss = 4 + power * 1.0; if (barLoss > 12 && hasPow(R, 'feather') && !R.featherUsed) { R.featherUsed = true; toast('Sage Hen Feather', 'Barrett shrugged it off'); } else { R.bar -= barLoss; if (power >= 20) R.bar = 0; }   // one big hit (about 45 mph into a rock or a cow) throws Barrett out
   if (power > 15 && R.held.size && !R.dropped) dropHex(R); R.shake = Math.min(1, .2 + power * .03); A.thump(power / 8);

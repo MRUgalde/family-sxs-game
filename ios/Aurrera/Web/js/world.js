@@ -1,0 +1,570 @@
+// The trail world: terrain, the dirt road, Gerlach at the start, the finish line,
+// sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
+import * as THREE from 'three';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261221-0020';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon } from './nature.js?v=20261221-0020';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildFoxMountain } from './towns.js?v=20261221-0020';
+
+export const C = h => new THREE.Color(h);
+export const M = o => new THREE.MeshStandardMaterial(o);
+export const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export function canvasTex(w, h, draw, srgb = true) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); draw(g, w, h); const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
+
+const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
+const vnoise = (x, z) => { const xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi; const u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf);
+  const a = hash(xi, zi), b = hash(xi + 1, zi), c = hash(xi, zi + 1), d = hash(xi + 1, zi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+export const fbm = (x, z, o = 4) => { let s = 0, a = .5, f = 1, n = 0; for (let i = 0; i < o; i++) { s += a * vnoise(x * f, z * f); n += a; a *= .5; f *= 2.03; } return s / n; };
+
+export const ROAD_W = 7;
+const _bg = {};
+function boulderGeo() { if (_bg.g) return _bg.g; const g = new THREE.IcosahedronGeometry(1, 2); const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const n = .82 + fbm(x * 1.7 + 3, z * 1.7 + y, 3) * .4; p.setXYZ(i, x * n, y * n * (y < 0 ? .45 : 1), z * n); }
+  g.computeVertexNormals(); return _bg.g = g; }          // dirt road width in meters
+const START_STRAIGHT = 140;       // straight run out of Gerlach
+
+export function buildWorld(scene, trail, rnd, env = {}) {
+  const off = trail.seed * 97.3; const __t = [performance.now()]; const prof = n => { const t = performance.now(); if (globalThis.__prof) console.log('world', n, (t - __t[0]).toFixed(0) + 'ms'); __t[0] = t; };   // shifts the noise so each trail looks different
+  const L = trail.len; const D = trail.diff ?? .5;   // 0 = easiest trail, 1 = hardest
+
+  // ---------- the trail line ----------
+  const ctrl = [new THREE.Vector3(0, 0, 60), new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -START_STRAIGHT * .5), new THREE.Vector3(0, 0, -START_STRAIGHT)];
+  let x = 0, z = -START_STRAIGHT, head = 0, len = START_STRAIGHT;
+  // the Y north of Gerlach: every trail but Empire takes its side of the fork
+  const fs = trail.fork === 'L' ? -1 : trail.fork === 'R' ? 1 : 0;
+  if (fs) { z -= 30; ctrl.push(new THREE.Vector3(0, 0, z)); len += 30; head = fs * .8; for (let k = 0; k < 2; k++) { x += Math.sin(head) * 45; z -= Math.cos(head) * 45; len += 45; ctrl.push(new THREE.Vector3(x, 0, z)); } }
+  while (len < L + 200) {
+    head += (rnd() - .5) * 1.1; head = Math.max(-1.25, Math.min(1.25, head)); // keep it heading mostly north
+    const step = 70 + rnd() * 70; x += Math.sin(head) * step; z -= Math.cos(head) * step; len += step;
+    ctrl.push(new THREE.Vector3(x, 0, z));
+  }
+  const curve = new THREE.CatmullRomCurve3(ctrl, false, 'centripetal');
+  const total = curve.getLength();
+  const sStart = curve.getLengths(400)[0]; // 0
+  const N = Math.floor(total / 2);
+  const pts = curve.getSpacedPoints(N);
+  // arc length of the point that sits at the start banner (z=0)
+  let i0 = 0; for (let i = 0; i < pts.length; i++) if (pts[i].z <= 0) { i0 = i; break; }
+  const PX = new Float32Array(pts.length), PZ = new Float32Array(pts.length), PY = new Float32Array(pts.length), PH = new Float32Array(pts.length), PS = new Float32Array(pts.length);
+  for (let i = 0; i < pts.length; i++) { PX[i] = pts[i].x; PZ[i] = pts[i].z; PS[i] = (i - i0) * (total / N); }
+  for (let i = 0; i < pts.length; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]; PH[i] = Math.atan2(b.x - a.x, -(b.z - a.z)); }
+  const finishI = Math.min(pts.length - 2, i0 + Math.round(L / (total / N)));
+
+  // ---------- height ----------
+  const sideM = trail.side;
+  function raw(x, z) {
+    let h = (fbm(x * .012 + off, z * .012, 4) - .5) * 26 * trail.hills * (.7 + D * .6);
+    h += (fbm(x * .05 + off, z * .05, 3) - .5) * 3;
+    return h;
+  }
+  // grid of trail samples for fast nearest lookups
+  const CELL = 24, grid = new Map();
+  const key = (cx, cz) => cx * 73856093 ^ cz * 19349663;
+  for (let i = 0; i < pts.length; i++) { const k = key(Math.floor(PX[i] / CELL), Math.floor(PZ[i] / CELL)); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(i); }
+  function nearest(x, z, r = 2) {
+    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL); let best = -1, bd = 1e12;
+    for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) { const a = grid.get(key(cx + dx, cz + dz)); if (!a) continue;
+      for (const i of a) { const d = (PX[i] - x) ** 2 + (PZ[i] - z) ** 2; if (d < bd) { bd = d; best = i; } } }
+    return best < 0 ? null : { i: best, d: Math.sqrt(bd) };
+  }
+  // smoothed road height along the line
+  { const tmp = new Float32Array(pts.length); for (let i = 0; i < pts.length; i++) tmp[i] = raw(PX[i], PZ[i]);
+    for (let i = 0; i < pts.length; i++) { let s = 0, n = 0; for (let k = -12; k <= 12; k++) { const j = i + k; if (j >= 0 && j < pts.length) { s += tmp[j]; n++; } } PY[i] = s / n; }
+    for (let i = 0; i < pts.length; i++) PY[i] *= ss(0, 160, Math.max(0, PS[i] + 60)); }  // Gerlach is flat
+  const sp = total / N; const atS = sAt => Math.max(0, Math.min(pts.length - 1, i0 + Math.round(sAt / sp)));
+  // ---------- creeks: shallow channels that cross the road ----------
+  const creeks = (trail.creeks || []).map((f, k) => { const i = atS(f * L); const a = PH[i] + Math.PI / 2 + (rnd() - .5) * .5;
+    return { i, cx: PX[i], cz: PZ[i], ux: Math.sin(a), uz: -Math.cos(a), nx: Math.cos(a), nz: Math.sin(a), ph: rnd() * 6, s: PS[i], len: 170 }; });
+  function creekAt(x, z) { for (const c of creeks) { const dx = x - c.cx, dz = z - c.cz; const t = dx * c.ux + dz * c.uz; if (Math.abs(t) > c.len) continue;
+      const q = dx * c.nx + dz * c.nz; const m = Math.sin(t * .025 + c.ph) * 7 * ss(10, 40, Math.abs(t)); const dd = Math.abs(q - m); if (dd < 9) return { c, t, dd, m }; } return null; }
+  function creekDip(x, z) { const k = creekAt(x, z); return k ? 1.4 * (1 - ss(2.2, 7.5, k.dd)) * (1 - ss(130, 170, Math.abs(k.t))) : 0; }
+  // ---------- hidden shortcut: a two-track that cuts a long bend ----------
+  let short = null;
+  if (trail.shortcut) { let best = null;
+    for (let a = atS(330); a < atS(L - 320); a += 5) for (let b = a + 60; b < Math.min(atS(L - 80), a + 420); b += 3) {
+      const arc = (b - a) * sp, ch = Math.hypot(PX[b] - PX[a], PZ[b] - PZ[a]), save = arc - ch; if (save < Math.min(30, L * .02) || save > L * .08) continue;
+      let ok = true; for (const u of [.3, .5, .7]) { const x = PX[a] + (PX[b] - PX[a]) * u, z = PZ[a] + (PZ[b] - PZ[a]) * u; let dm = 1e9; for (let j = a; j <= b; j += 3) dm = Math.min(dm, Math.hypot(PX[j] - x, PZ[j] - z)); if (dm < 16) ok = false; }
+      if (ok && (!best || save > best.save)) best = { a, b, save }; }
+    if (best) { const { a, b } = best; const n = Math.ceil(Math.hypot(PX[b] - PX[a], PZ[b] - PZ[a]) / 2); const SX = [], SZ = [];
+      for (let k = 0; k <= n; k++) { const u = k / n; SX.push(PX[a] + (PX[b] - PX[a]) * u + Math.sin(u * Math.PI) * Math.sin(u * 9) * 4); SZ.push(PZ[a] + (PZ[b] - PZ[a]) * u + Math.sin(u * Math.PI) * Math.cos(u * 7) * 4); }
+      short = { a, b, SX, SZ, save: best.save, name: typeof trail.shortcut === 'string' ? trail.shortcut : null, minX: Math.min(...SX) - 20, maxX: Math.max(...SX) + 20, minZ: Math.min(...SZ) - 20, maxZ: Math.max(...SZ) + 20 }; } }
+  function nearShort(x, z) { if (!short || x < short.minX || x > short.maxX || z < short.minZ || z > short.maxZ) return null; let bi = 0, bd = 1e12;
+    for (let k = 0; k < short.SX.length; k++) { const d = (short.SX[k] - x) ** 2 + (short.SZ[k] - z) ** 2; if (d < bd) { bd = d; bi = k; } } return { k: bi, d: Math.sqrt(bd), u: bi / (short.SX.length - 1) }; }
+  // the other arm of the Y: a dead-end stretch to a closed gate, so taking the wrong side costs time
+  let spur = null;
+  if (fs) { const SX = [], SZ = []; let sx = 0, sz = -START_STRAIGHT - 30, sh = 0; for (let k = 0; k <= 50; k++) { SX.push(sx); SZ.push(sz); sh += (-fs * .85 - sh) * .12; sx += Math.sin(sh) * 2; sz -= Math.cos(sh) * 2; }
+    spur = { SX, SZ, side: -fs, y: PY[atS(START_STRAIGHT + 30)], minX: Math.min(...SX) - 20, maxX: Math.max(...SX) + 20, minZ: Math.min(...SZ) - 20, maxZ: Math.max(...SZ) + 20 }; }
+  function nearSpur(x, z) { if (!spur || x < spur.minX || x > spur.maxX || z < spur.minZ || z > spur.maxZ) return null; let bi = 0, bd = 1e12;
+    for (let k = 0; k < spur.SX.length; k++) { const d = (spur.SX[k] - x) ** 2 + (spur.SZ[k] - z) ** 2; if (d < bd) { bd = d; bi = k; } } return { k: bi, d: Math.sqrt(bd), u: bi / (spur.SX.length - 1) }; }
+  const townFlat = (x, z) => 1 - ss(120, 200, Math.hypot(x, z - 10));
+  // a reservoir beside the finish line (Squaw, Boulder): ground sinks inside its shoreline
+  let lake = null;
+  if (trail.lake) { const i = finishI, j = Math.min(PX.length - 1, i + 1); let fx = PX[j] - PX[i], fz = PZ[j] - PZ[i]; const nn = Math.hypot(fx, fz) || 1; fx /= nn; fz /= nn; const lx = -fz, lz = fx, sd = trail.side || 1;
+    const lava = trail.lake === 'lava', A = lava ? 140 : 75, B = lava ? 44 : 40, off = B + 10; const cx = PX[i] + lx * sd * off + fx * (lava ? 30 : 5), cz = PZ[i] + lz * sd * off + fz * (lava ? 30 : 5);
+    let rim = 0; for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283; rim += raw(cx + fx * A * Math.cos(a) + lx * B * Math.sin(a), cz + fz * A * Math.cos(a) + lz * B * Math.sin(a)); }
+    lake = { kind: trail.lake, cx, cz, fx, fz, lx, lz, A, B, sd, y: Math.min(rim / 24, PY[i]) - 1.6 }; }
+  const lakeE = (x, z) => { const dx = x - lake.cx, dz = z - lake.cz, u = (dx * lake.fx + dz * lake.fz) / lake.A, v = (dx * lake.lx + dz * lake.lz) / lake.B; return u * u + v * v; };
+  function ground(x, z) {
+    let h = raw(x, z) * (1 - townFlat(x, z));
+    const n = nearest(x, z);
+    if (n) { const w = ss(ROAD_W * .5 + 1, ROAD_W * .5 + 16, n.d); h = PY[n.i] * (1 - w) + h * w;
+      if (n.d < ROAD_W * .5 + .5) h += (fbm(x * .9, z * .9, 2) - .5) * .12; }      // ruts and washboard
+    const sc = nearShort(x, z);
+    if (sc && sc.d < 14) { const ya = PY[short.a], yb = PY[short.b]; const yS = ya + (yb - ya) * sc.u + Math.sin(sc.u * Math.PI) * (raw(x, z) - (ya + yb) / 2) * .6; const w = ss(2, 12, sc.d); h = yS * (1 - w) + h * w; }
+    const sp = nearSpur(x, z); if (sp && sp.d < 16) { const w = ss(ROAD_W * .5 + 1, ROAD_W * .5 + 14, sp.d); h = spur.y * (1 - w) + h * w; }
+    h -= creekDip(x, z);
+    if (lake) { const e = lakeE(x, z); if (e < 1.35) { const bottom = lake.y - 3 * (1 - Math.min(1, e)) - .3; const w = ss(.82, 1.3, e); h = Math.min(h, bottom * (1 - w) + h * w); } }
+    return h;
+  }
+  function info(x, z) { const n = nearest(x, z, 3); const sc0 = nearShort(x, z), sp = nearSpur(x, z); const onSpur = !!(sp && sp.d < ROAD_W / 2 + .4 && sp.u > .12); const sc = sc0; const onShort = !!(sc && sc.d < 2.6) || onSpur;
+    const ck = creekAt(x, z); const inCreek = !!(ck && ck.dd < 3.8 && Math.abs(ck.t) < 150);
+    if (!n) return { d: onShort ? 0 : 999, s: 0, i: 0, head: 0, onShort: onShort && !onSpur, onSpur, spurU: onSpur ? sp.u : 0, shortU: sc ? sc.u : 0, inCreek };
+    return { d: onShort ? Math.min(n.d, 0) : n.d, s: PS[n.i], i: n.i, head: PH[n.i], onShort: onShort && !onSpur, onSpur, spurU: onSpur ? sp.u : 0, shortU: sc ? sc.u : 0, inCreek }; }
+
+  // ---------- textures ----------
+  const grit = canvasTex(256, 256, (g, w, h) => { const d = g.createImageData(w, h); for (let i = 0; i < w * h; i++) { const v = 170 + Math.random() * 85; d.data[i * 4] = v; d.data[i * 4 + 1] = v; d.data[i * 4 + 2] = v; d.data[i * 4 + 3] = 255; } g.putImageData(d, 0, 0);
+    for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(60,45,30,${Math.random() * .4})`; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, Math.random() * 2.2, 0, 7); g.fill(); } });
+  grit.wrapS = grit.wrapT = THREE.RepeatWrapping;
+
+  prof('before 0');
+  // ---------- terrain chunks along the corridor ----------
+  const CH = 128, SEG = 22, groundGroup = new THREE.Group(); scene.add(groundGroup);
+  const sage = C('#9b8b6c'), dirt = C('#a8916f'), rock = C('#6f5f52'), rock2 = C('#8a6d58'), gravel = C('#a48b6a'), playa = C('#e4ddcd'), meadow = C('#62803c'), snowC = C('#f2f4f6');
+  const tmat = M({ vertexColors: true, map: grit, roughness: 1, metalness: 0 }); grit.repeat.set(24, 24);
+  const made = new Set(); const col = new THREE.Color();
+  for (let i = 0; i < pts.length; i += 10) for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+    const cx = Math.floor(PX[i] / CH) + dx, cz = Math.floor(PZ[i] / CH) + dz, k = cx + ',' + cz; if (made.has(k)) continue; made.add(k);
+    const geo = new THREE.PlaneGeometry(CH, CH, SEG, SEG); geo.rotateX(-Math.PI / 2); geo.translate(cx * CH + CH / 2, 0, cz * CH + CH / 2);
+    const p = geo.attributes.position, cols = [];
+    for (let v = 0; v < p.count; v++) { const X = p.getX(v), Z = p.getZ(v), Y = ground(X, Z); p.setY(v, Y);
+      const nn = fbm(X * .02 + off, Z * .02, 3); col.copy(sage).lerp(dirt, nn); col.lerp(nn > .5 ? rock2 : rock, ss(6, 16, Y - (PY[nearest(X, Z, 3)?.i ?? 0] || 0)) * .6);
+      const nr = nearest(X, Z, 1); if (nr) col.lerp(gravel, 1 - ss(ROAD_W * .5, ROAD_W * .5 + 4, nr.d));
+      if (trail.id === 'hole' || trail.id === 'empire') col.lerp(playa, ss(.55, .8, fbm(X * .004, Z * .004, 2)) * .5);
+      if (trail.id === 'stockade') { const df = Math.hypot(X - PX[finishI], Z - PZ[finishI]); col.lerp(meadow, (1 - ss(90, 230, df)) * (.7 + fbm(X * .03, Z * .03, 2) * .3) * (nr ? ss(ROAD_W * .5, ROAD_W * .5 + 3, nr.d) : 1)); }
+      if (env.snow) { const nr2 = nearest(X, Z, 1); const onRoad = nr2 ? 1 - ss(ROAD_W * .3, ROAD_W * .5 + 1, nr2.d) : 0; col.lerp(snowC, (.6 + fbm(X * .05, Z * .05, 2) * .4) * (1 - onRoad * .55)); }
+      if (env.wet) col.multiplyScalar(.74);
+      const vv = .85 + fbm(X * .2, Z * .2, 2) * .3; cols.push(col.r * vv, col.g * vv, col.b * vv); }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, tmat); m.receiveShadow = true; groundGroup.add(m);
+  }
+
+  prof('before 1');
+  // far mountains: a big low-res ring that stays well below the corridor
+  { const geo = new THREE.PlaneGeometry(16000, 16000, 140, 140); geo.rotateX(-Math.PI / 2);
+    const cx = (PX[0] + PX[finishI]) / 2, cz = (PZ[0] + PZ[finishI]) / 2; geo.translate(cx, 0, cz);
+    const p = geo.attributes.position, cols = []; const snow = C('#d9d6d0'), far = C('#7d6c5c'), farB = C('#9a8a70');
+    for (let v = 0; v < p.count; v++) { const X = p.getX(v), Z = p.getZ(v);
+      let dmin = 1e9; for (let i = 0; i < pts.length; i += 20) { const d = (PX[i] - X) ** 2 + (PZ[i] - Z) ** 2; if (d < dmin) dmin = d; } dmin = Math.sqrt(dmin);
+      const ridge = 1 - Math.abs(fbm(X * .0012 + off, Z * .0012, 5) * 2 - 1);
+      let Y = ss(450, 3200, dmin) * (60 + 520 * ridge * fbm(X * .0007, Z * .0007 + off, 3)) - 30 * (1 - ss(300, 450, dmin)) - 4;
+      p.setY(v, Y); col.copy(farB).lerp(far, ss(60, 300, Y)); col.lerp(snow, ss(420, 560, Y) * .8); cols.push(col.r, col.g, col.b); }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
+    scene.add(new THREE.Mesh(geo, M({ vertexColors: true, roughness: 1 }))); }
+
+  prof('before 2');
+  // ---------- road ribbon ----------
+  const roadTex = canvasTex(256, 1024, (g, w, h) => { g.fillStyle = '#977c5b'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 9000; i++) { const v = Math.random(); g.fillStyle = v < .5 ? `rgba(70,52,34,${Math.random() * .35})` : `rgba(235,220,195,${Math.random() * .3})`; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2); }
+    for (const c of [.3, .7]) { const gr = g.createLinearGradient(w * (c - .09), 0, w * (c + .09), 0); gr.addColorStop(0, 'rgba(90,68,45,0)'); gr.addColorStop(.5, 'rgba(80,60,40,.55)'); gr.addColorStop(1, 'rgba(90,68,45,0)'); g.fillStyle = gr; g.fillRect(w * (c - .09), 0, w * .18, h); }
+    const e = g.createLinearGradient(0, 0, w, 0); e.addColorStop(0, 'rgba(164,139,106,1)'); e.addColorStop(.12, 'rgba(164,139,106,0)'); e.addColorStop(.88, 'rgba(164,139,106,0)'); e.addColorStop(1, 'rgba(164,139,106,1)'); g.fillStyle = e; g.fillRect(0, 0, w, h); });
+  roadTex.wrapS = roadTex.wrapT = THREE.RepeatWrapping;
+  { const pos = [], uv = [], idx = []; const hw = ROAD_W / 2;
+    for (let i = 0; i < pts.length; i++) { const nx = Math.cos(PH[i]), nz = Math.sin(PH[i]);
+      for (const s of [-1, 1]) { const X = PX[i] + nx * hw * s, Z = PZ[i] + nz * hw * s; pos.push(X, ground(X, Z) + .05, Z); uv.push(s < 0 ? 0 : 1, PS[i] / 9); }
+      if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+    const road = new THREE.Mesh(geo, M({ map: roadTex, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 })); road.receiveShadow = true; scene.add(road); }
+
+  // shortcut two-track
+  if (short) { const pos = [], uv = [], idx = []; const hw = 1.8; let acc = 0;
+    for (let k = 0; k < short.SX.length; k++) { const k0 = Math.max(0, k - 1), k1 = Math.min(short.SX.length - 1, k + 1); const hd = Math.atan2(short.SX[k1] - short.SX[k0], -(short.SZ[k1] - short.SZ[k0]));
+      if (k) acc += Math.hypot(short.SX[k] - short.SX[k - 1], short.SZ[k] - short.SZ[k - 1]);
+      for (const sd of [-1, 1]) { const X = short.SX[k] + Math.cos(hd) * hw * sd, Z = short.SZ[k] + Math.sin(hd) * hw * sd; pos.push(X, ground(X, Z) + .06, Z); uv.push(sd < 0 ? .18 : .82, acc / 9); }
+      if (k) { const a = (k - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, M({ map: roadTex, color: '#d8cbb4', roughness: 1, transparent: true, opacity: .8, polygonOffset: true, polygonOffsetFactor: -2 })); m.receiveShadow = true; scene.add(m);
+    if (short.name === 'Doobie Lane') short.decor = buildDoobieLane(scene, ground, short); }
+
+  // the Y: road for the other arm, a closed ranch gate at its end, and the signpost in the middle of the fork
+  if (spur) { const pos = [], uv = [], idx = []; const hw = ROAD_W / 2; let acc = 0; const n = spur.SX.length;
+    for (let k = 0; k < n; k++) { const k0 = Math.max(0, k - 1), k1 = Math.min(n - 1, k + 1); const hd = Math.atan2(spur.SX[k1] - spur.SX[k0], -(spur.SZ[k1] - spur.SZ[k0]));
+      if (k) acc += 2; for (const sd of [-1, 1]) { const X = spur.SX[k] + Math.cos(hd) * hw * sd, Z = spur.SZ[k] + Math.sin(hd) * hw * sd; pos.push(X, ground(X, Z) + .05, Z); uv.push(sd < 0 ? 0 : 1, acc / 14); }
+      if (k) { const a = (k - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, M({ map: roadTex, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 })); m.receiveShadow = true; scene.add(m);
+    spur.gate = buildForkGate(spur, ground); scene.add(spur.gate);
+    const sp = buildForkSign(); const fx = 0, fz = -START_STRAIGHT - 58; sp.position.set(fx, ground(fx, fz), fz); scene.add(sp); }
+
+  prof('before 3');
+  // creek water, willows and cottonwoods
+  const waters = [];
+  for (const c of creeks) { const pos = [], uv = [], idx = []; let n = 0;
+    for (let t = -c.len + 10; t <= c.len - 10; t += 4) { const m = Math.sin(t * .025 + c.ph) * 7 * ss(10, 40, Math.abs(t)); const bx = c.cx + c.ux * t + c.nx * m, bz = c.cz + c.uz * t + c.nz * m;
+      const y = ground(bx, bz) + .62; for (const sd of [-1, 1]) { pos.push(bx + c.nx * 4.6 * sd, y, bz + c.nz * 4.6 * sd); uv.push(sd < 0 ? 0 : 1, t / 12); }
+      if (n) { const a = (n - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } n++; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+    const wt = canvasTex(128, 256, (g, w, h) => { g.fillStyle = '#4f7d86'; g.fillRect(0, 0, w, h); for (let i = 0; i < 160; i++) { g.strokeStyle = `rgba(220,240,245,${.08 + Math.random() * .18})`; g.lineWidth = 1 + Math.random() * 2; g.beginPath(); const x = Math.random() * w, y = Math.random() * h; g.moveTo(x, y); g.quadraticCurveTo(x + 6, y + 8, x, y + 18); g.stroke(); } });
+    wt.wrapS = wt.wrapT = THREE.RepeatWrapping;
+    const mat = new THREE.MeshStandardMaterial({ map: wt, color: '#9fc6cc', transparent: true, opacity: .78, roughness: .15, metalness: .1, side: THREE.DoubleSide, depthWrite: false });
+    const wm = new THREE.Mesh(geo, mat); wm.renderOrder = 2; scene.add(wm); waters.push(wt);
+    // trees along the banks, kept away from the road
+    const trunkM = M({ color: '#5b4636', roughness: 1 }), leafA = M({ color: '#6f8a4a', roughness: .9 }), leafB = M({ color: '#8b9a52', roughness: .9 });
+    for (let k = 0; k < 22; k++) { const t = (rnd() < .5 ? -1 : 1) * (14 + rnd() * 130); const sd = rnd() < .5 ? -1 : 1; const m = Math.sin(t * .025 + c.ph) * 7 * ss(10, 40, Math.abs(t)); const off = sd * (6 + rnd() * 7);
+      const x = c.cx + c.ux * t + c.nx * (m + off), z = c.cz + c.uz * t + c.nz * (m + off); const nn = nearest(x, z); if (nn && nn.d < 9) continue;
+      const tree = new THREE.Group(); tree.position.set(x, ground(x, z), z); scene.add(tree); const hgt = 3 + rnd() * 4;
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(.12, .22, hgt, 7), trunkM); tr.position.y = hgt / 2; tr.rotation.z = (rnd() - .5) * .2; tr.castShadow = true; tree.add(tr);
+      for (let b = 0; b < 4; b++) { const r = 1.1 + rnd() * 1.3; const l = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), rnd() < .5 ? leafA : leafB); l.position.set((rnd() - .5) * 2, hgt + (rnd() - .3) * 1.4, (rnd() - .5) * 2); l.scale.y = .8; l.castShadow = true; tree.add(l); } } }
+
+  // arrowheads: obsidian points on the road that give you a flat
+  const arrows = [];
+  { // one big classic notched point, painted flat on the dirt so its shape reads clearly from the chase cam:
+    // dark obsidian with lighter knapped flake scars and a pale dusty rim
+    const P = [[0, .62], [.17, .12], [.3, -.22], [.11, -.08], [.1, -.4], [-.1, -.4], [-.11, -.08], [-.3, -.22], [-.17, .12]];
+    const atex = canvasTex(256, 256, g => { const sc = 190, cx = 128, cy = 128; const path = () => { g.beginPath(); P.forEach(([px, py], k) => g[k ? 'lineTo' : 'moveTo'](cx + px * sc, cy - py * sc)); g.closePath(); };
+      g.clearRect(0, 0, 256, 256); g.lineJoin = 'round';
+      path(); g.lineWidth = 16; g.strokeStyle = 'rgba(241,230,204,.95)'; g.stroke();
+      path(); const gr = g.createLinearGradient(80, 20, 170, 220); gr.addColorStop(0, '#3a3d4a'); gr.addColorStop(.45, '#121318'); gr.addColorStop(1, '#262833'); g.fillStyle = gr; g.fill();
+      g.save(); path(); g.clip(); g.strokeStyle = 'rgba(170,185,210,.38)'; g.lineWidth = 2.2;
+      for (let k = -5; k <= 5; k++) { g.beginPath(); g.moveTo(cx, cy - 95 + Math.abs(k) * 4); g.lineTo(cx + k * 22, cy + 40 - Math.abs(k) * 6); g.stroke(); }
+      g.strokeStyle = 'rgba(210,225,245,.55)'; g.lineWidth = 3; g.beginPath(); g.moveTo(cx, cy - 112); g.lineTo(cx, cy + 70); g.stroke(); g.restore(); });
+    const ag = new THREE.PlaneGeometry(3.4, 3.4); ag.rotateX(-Math.PI / 2);
+    const am = new THREE.MeshStandardMaterial({ map: atex, transparent: true, alphaTest: .4, roughness: .25, metalness: .3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const glint = canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.25, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); g.fillStyle = '#fff'; g.fillRect(30, 4, 4, 56); g.fillRect(4, 30, 56, 4); });
+    const n = Math.max(2, Math.round(L / (520 - 260 * D)));
+    for (let k = 0; k < n; k++) { const i = atS(260 + rnd() * (L - 340)); const lat = (rnd() - .5) * (ROAD_W - 2.2); const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat;
+      if (creekAt(x, z)) continue; const y = ground(x, z);
+      const g = new THREE.Group(); g.position.set(x, y + .04, z); scene.add(g);
+      { const j = Math.min(PX.length - 1, i + 1); g.rotation.y = Math.atan2(PX[j] - PX[i], PZ[j] - PZ[i]) + (rnd() - .5) * 1.1;   // tip points back at the oncoming driver, give or take
+        const a = new THREE.Mesh(ag, am); a.position.y = .06; a.renderOrder = 2; g.add(a); }
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glint, color: '#cfe8ff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sp.position.set(0, .3, -.35); sp.scale.setScalar(.75); g.add(sp);
+      arrows.push({ x, z, g, sp, hit: false, ph: rnd() * 6 }); } }
+
+  // hidden secrets
+  const secrets = []; let fire = null, trout = null, geyser = null;
+  for (const id of trail.secrets || []) {
+    if (id === 'fishin' && creeks[0]) { const c = creeks[0]; const t = 18; const m = Math.sin(t * .025 + c.ph) * 7 * ss(10, 40, t); const off = 5.2;
+      const x = c.cx + c.ux * t + c.nx * (m + off), z = c.cz + c.uz * t + c.nz * (m + off); const fs = buildFishingSpot(scene, ground, x, z, c); trout = fs.trout;
+      secrets.push({ id, x, z, r: 7, need: 'stop', label: "Gone Fishin'" }); }
+    if (id === 'campfire') { const i = atS(L - 210); const sd = -trail.side; const x = PX[i] + Math.cos(PH[i]) * 24 * sd, z = PZ[i] + Math.sin(PH[i]) * 24 * sd;
+      fire = buildCamp(scene, ground, x, z); secrets.push({ id, x, z, r: 9, need: 'stop', dark: true, label: 'Campfire Stories' }); }
+    if (id === 'geyser') { const i = atS(L * .36); const sd = -trail.side; const x = PX[i] + Math.cos(PH[i]) * 34 * sd, z = PZ[i] + Math.sin(PH[i]) * 34 * sd;
+      geyser = buildFlyGeyser(scene, ground, x, z); secrets.push({ id, x, z, r: 16, need: 'stop', label: 'Fly Geyser' }); }
+    if (id === 'mustang') { const i = atS(L * .42); const sd = trail.side; const x = PX[i] + Math.cos(PH[i]) * 30 * sd, z = PZ[i] + Math.sin(PH[i]) * 30 * sd;
+      const herd = []; for (let h = 0; h < 5; h++) { const hx = x + (rnd() - .5) * 12, hz = z + (rnd() - .5) * 12; const a = makeAnimal(scene, 'wild horses', hx, hz, ground(hx, hz), rnd() * 6, 1, 1e9, rnd); a.role = 'mustang'; a.state = 'graze'; herd.push(a); }
+      secrets.push({ id, x, z, r: 16, need: 'slow', herd, label: 'Mustang Run' }); }
+  }  // Basque Nevada: the sheep wagon camp off the Stockade trail (bread in the dutch oven when the fire's lit)
+  let sheepCamp = null;
+  if (trail.id === 'stockade') { const i = atS(L * .5); const sd = -trail.side; const x = PX[i] + Math.cos(PH[i]) * 26 * sd, z = PZ[i] + Math.sin(PH[i]) * 26 * sd;
+    sheepCamp = buildSheepCamp(scene, ground, x, z, -PH[i] + Math.PI / 2); secrets.push({ id: 'wagon', x: sheepCamp.x, z: sheepCamp.z, r: 10, need: 'stop', label: 'Sheep Camp' }, { id: 'bread', x: sheepCamp.x, z: sheepCamp.z, r: 10, need: 'stop', dark: true, label: 'Sheepherder Bread' }); }
+  // Granite Mountain's quaking aspens: groves along each creek, a few leaning over the road, a stand by the campfire, granite outcrops
+  let aspens = null;
+  if (trail.id === 'granite') {
+    const spots = [], cliffs = [];
+    const offRoad = (x, z, edge) => { const n = info(x, z); const k = creekAt(x, z); return n.d > ROAD_W / 2 + (edge ? .9 : 2.5) && !(k && k.dd < 3); };
+    for (const c of creeks) { const i = c.i, lx = Math.cos(PH[i]), lz = Math.sin(PH[i]);
+      for (const sd of [-1, 1]) { spots.push({ x: PX[i] + lx * sd * (ROAD_W / 2 + 7), z: PZ[i] + lz * sd * (ROAD_W / 2 + 7), r: 7, n: 10 });
+        for (const ds of [-9, -3, 4, 10]) { const k = atS(PS[i] + ds); spots.push({ x: PX[k] + Math.cos(PH[k]) * sd * (ROAD_W / 2 + 1.4), z: PZ[k] + Math.sin(PH[k]) * sd * (ROAD_W / 2 + 1.4), r: .8, n: 1, lean: { x: PX[k], z: PZ[k], a: .22 } }); } } }
+    for (const s of secrets) if (s.id === 'campfire' || s.id === 'fishin') spots.push({ x: s.x + 6, z: s.z - 5, r: 8, n: 11 });
+    for (let k = 0; k < 8; k++) { const i = atS(L * (.08 + k * .11 + rnd() * .05)); const sd = rnd() < .5 ? -1 : 1, off = 14 + rnd() * 26;
+      spots.push({ x: PX[i] + Math.cos(PH[i]) * sd * off, z: PZ[i] + Math.sin(PH[i]) * sd * off, r: 7 + rnd() * 4, n: 9 + Math.floor(rnd() * 5) });
+      if (k % 2) cliffs.push({ x: PX[i] + Math.cos(PH[i]) * sd * (off + 30), z: PZ[i] + Math.sin(PH[i]) * sd * (off + 30) }); }
+    aspens = buildAspens(scene, ground, spots, rnd, offRoad); buildGraniteCliffs(scene, ground, cliffs, rnd);
+    const nearRoad = (x, z) => nearest(x, z, 3)?.d ?? 99; nearRoad.dir = (x, z) => { const n = nearest(x, z, 3); return Math.atan2(PX[n.i] - x, -(PZ[n.i] - z)); };
+    aspens.carvings = buildCarvings(scene, aspens.list, nearRoad, rnd); }
+  if (trail.id === 'fox') {   // Fox Mountain: quaking aspen groves around the camp spots at the finish (own random stream so the trail layout stays the same)
+    const fr = (() => { let q = 777; return () => (q = q * 16807 % 2147483647) / 2147483647; })(); const offRoad = (x, z) => info(x, z).d > ROAD_W / 2 + 3;
+    const pl = (sb, sd, off) => { const i = atS(L - sb); const lx = Math.cos(PH[i]), lz = Math.sin(PH[i]); return { x: PX[i] + lx * sd * off, z: PZ[i] + lz * sd * off }; };
+    const spots = [[46, 1, 20], [24, 1, 22], [84, -1, 22], [64, -1, 26], [0, -1, 24], [130, 1, 26], [-30, 1, 30]].map(([sb, sd, off]) => ({ ...pl(sb, sd, off), r: 9, n: 12 }));
+    aspens = buildAspens(scene, ground, spots, fr, offRoad); }
+  // stone boys on every trail's skyline, and sheep bands on the open range
+  const stoneBoys = buildStoneBoys(scene, ground, { atS, L, PX, PZ, PH, PS }, rnd);
+  const sheep = ['granite', 'red', 'stockade', 'fox', 'vya', 'boulder'].includes(trail.id) ? buildSheepBand(scene, ground, { atS, L, PX, PZ, PH, PS }, trail.id === 'granite' ? .2 : .44, rnd) : null;
+
+
+  // ---------- Gerlach: water tower, a few buildings, start banner ----------
+  const town = buildGerlach(scene, ground);
+
+  // ---------- finish line ----------
+  const fin = { x: PX[finishI], z: PZ[finishI], head: PH[finishI], s: PS[finishI] };
+  { const flagTex = canvasTex(1024, 160, (g, w, h) => { for (let x = 0; x < 32; x++) for (let y = 0; y < 5; y++) { g.fillStyle = (x + y) % 2 ? '#111' : '#f2f2ee'; g.fillRect(x * 32, y * 32, 32, 32); }
+      g.fillStyle = 'rgba(232,98,28,.96)'; g.fillRect(150, 22, 724, 116); g.fillStyle = '#fff'; g.font = '900 60px Arial Black,Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(trail.name.toUpperCase(), 512, 92); g.font = '800 24px Arial'; g.fillText('ONGI ETORRI', 512, 42); });
+    const gfin = new THREE.Group(); gfin.position.set(fin.x, ground(fin.x, fin.z), fin.z); gfin.rotation.y = -fin.head; scene.add(gfin);
+    const pm = M({ color: '#5a4634', roughness: 1 }); for (const x of [-5.4, 5.4]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.14, .16, 5.6, 8), pm); p.position.set(x, 2.8, 0); p.castShadow = true; gfin.add(p); }
+    const ban = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.6), M({ map: flagTex, side: THREE.DoubleSide, roughness: .9, emissive: '#ffffff', emissiveMap: flagTex, emissiveIntensity: .15 })); ban.position.set(0, 4.7, 0); gfin.add(ban);
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W, 1.2), new THREE.MeshBasicMaterial({ map: canvasTex(256, 32, (g) => { for (let x = 0; x < 16; x++) for (let y = 0; y < 2; y++) { g.fillStyle = (x + y) % 2 ? '#111' : '#eee'; g.fillRect(x * 16, y * 16, 16, 16); } }), polygonOffset: true, polygonOffsetFactor: -4 }));
+    line.rotation.x = -Math.PI / 2; line.position.y = .12; gfin.add(line); }
+  const lakeDecor = lake ? buildLake(scene, ground, lake, rnd) : null;
+  // Cedarville's Main Street lines the last stretch of its trail, with The Country Hearth's hidden finish
+  let cedar = null;
+  const place = (sBack, side, setback) => { const i = atS(L - sBack), j = Math.min(PX.length - 1, i + 1); let tx = PX[j] - PX[i], tz = PZ[j] - PZ[i]; const n = Math.hypot(tx, tz) || 1; tx /= n; tz /= n;
+    const rx = -tz, rz = tx, off = side * (ROAD_W / 2 + setback); return { x: PX[i] + rx * off, z: PZ[i] + rz * off, face: Math.atan2(-rx * side, -rz * side) }; };
+  // finish scenes from Michael's photos
+  let finScene = null;
+  if (trail.id === 'hole') finScene = buildHoleCamp(scene, ground, place);
+  if (trail.id === 'vya') finScene = buildVyaRanch(scene, ground, place, (x, z, y, face) => { const a = makeAnimal(scene, 'wild horses', x, z, y, 0, 1, 1e9, rnd); a.g.rotation.y = face + Math.PI / 2;
+    a.g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); if (o.material.color.getHSL({}).l > .25) o.material.color.set('#f1ebe0'); } });
+    const bb = new THREE.Box3().setFromObject(a.g), top = bb.max.y - a.g.position.y; const bl = new THREE.Mesh(new THREE.BoxGeometry(.95, .14, 1.05), M({ color: '#2f5f9a', roughness: .9 })); bl.position.set(0, top - .32, 0); a.g.add(bl);
+    for (const [px, pz] of [[.3, .3], [-.32, -.5]]) { const sp = new THREE.Mesh(new THREE.SphereGeometry(.28, 10, 8), M({ color: '#6b3e22', roughness: .9 })); sp.scale.set(.6, .8, 1); sp.position.set(px, top - .7, pz); a.g.add(sp); } return a; });
+  if (trail.id === 'alturas') finScene = buildAlturas(scene, ground, place);
+  if (trail.id === 'empire') finScene = buildEmpire(scene, ground, place);
+  if (trail.id === 'stockade') finScene = buildStockade(scene, ground, place);
+  if (trail.id === 'fox') finScene = buildFoxMountain(scene, ground, place, (() => { let q = 515; return () => (q = q * 16807 % 2147483647) / 2147483647; })());
+  let crawdad = null; if (trail.id === 'red') { const rr = (() => { let q = 4242; return () => (q = q * 16807 % 2147483647) / 2147483647; })(); finScene = buildRedSummit(scene, ground, place, rr); if (creeks[0]) crawdad = buildRedCreek(scene, ground, creeks[0], rr, place, L - creeks[0].s).crawdad; }
+  if (trail.id === 'squaw') buildRockCanyon(scene, ground, place, 760, 470, (x, z) => { if (!short || x < short.minX || x > short.maxX || z < short.minZ || z > short.maxZ) return false; for (let k = 0; k < short.SX.length; k += 2) if (Math.hypot(x - short.SX[k], z - short.SZ[k]) < 16) return true; return false; }, (() => { let q = 991; return () => (q = q * 16807 % 2147483647) / 2147483647; })());
+  if (trail.id === 'cedarville') {
+    cedar = buildCedarville(scene, ground, place); cedar.lotS = info(cedar.lot.x, cedar.lot.z).s; }
+
+  prof('before 4');
+  // ---------- sagebrush & decorative rocks ----------
+  { const geo = new THREE.IcosahedronGeometry(1, 1); { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const n = .75 + hash(x * 3, z * 3 + y) * .5; p.setXYZ(i, x * n, y * n * .7, z * n); } geo.computeVertexNormals(); }
+    const count = Math.min(9000, Math.round(L * 2.6)); const inst = new THREE.InstancedMesh(geo, M({ color: '#ffffff', roughness: 1, flatShading: true }), count);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color(); let k = 0, tries = 0;
+    while (k < count && tries++ < count * 4) { const i = Math.floor(rnd() * pts.length); const side = rnd() < .5 ? -1 : 1; const d = ROAD_W * .5 + 2.5 + Math.pow(rnd(), 1.4) * 180;
+      const x = PX[i] + Math.cos(PH[i]) * d * side + (rnd() - .5) * 8, z = PZ[i] + Math.sin(PH[i]) * d * side + (rnd() - .5) * 8;
+      const nn = nearest(x, z); if (nn && nn.d < ROAD_W * .5 + 2) continue; if (townFlat(x, z) > .5 && rnd() < .7) continue;
+      const sc = .25 + rnd() * .5; s.set(sc * (1 + rnd() * .4), sc, sc * (1 + rnd() * .4)); p.set(x, ground(x, z) + sc * .35, z); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6); m.compose(p, q, s); inst.setMatrixAt(k, m);
+      c.set(rnd() < .5 ? '#6f7a5e' : '#86846a').multiplyScalar(.7 + rnd() * .25); inst.setColorAt(k, c); k++; }
+    inst.count = k; inst.castShadow = true; inst.receiveShadow = true; scene.add(inst); }
+
+  // ---------- obstacles: rocks on and beside the road ----------
+  const obstacles = [];
+  { const rg = boulderGeo(); const rm = M({ color: '#ffffff', roughness: .92 });
+    const n = Math.round(L / (110 - 55 * D)); const inst = new THREE.InstancedMesh(rg, rm, n); const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
+    for (let k = 0; k < n; k++) { const sAt = 200 + rnd() * (L - 260); const i = Math.min(pts.length - 1, i0 + Math.round(sAt / (total / N)));
+      const lat = rnd() < .35 ? (rnd() - .5) * (ROAD_W - 2) : (rnd() < .5 ? -1 : 1) * (ROAD_W / 2 - .3 + rnd() * 3); const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat;
+      if (creekAt(x, z)) { k--; continue; } const r = .35 + rnd() * .45; s.set(r, r * .75, r * 1.05); p.set(x, ground(x, z) + r * .2, z); q.setFromEuler(new THREE.Euler(rnd(), rnd() * 6, rnd())); m.compose(p, q, s); inst.setMatrixAt(k, m);
+      c.set(rnd() < .5 ? '#6b4a38' : '#57504a'); inst.setColorAt(k, c); obstacles.push({ x, z, r: r * .95, kind: 'rock' }); }
+    inst.castShadow = true; scene.add(inst); }
+
+  // ---------- pickups: red fuel and white water cans ----------
+  const pickups = [];
+  { let sAt = 380, red = true; while (sAt < L - 80) { const i = Math.min(pts.length - 1, i0 + Math.round(sAt / (total / N))); const lat = (rnd() - .5) * (ROAD_W - 2.5);
+      const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat; pickups.push(makeCan(scene, red ? 'fuel' : 'water', x, z, ground(x, z)));
+      red = !red; sAt += 260 + rnd() * 200; } }
+
+  prof('before 5');
+  // ---------- wildlife ----------
+  const animals = [];
+  { const kinds = ['cattle', 'pronghorn', 'jackrabbit', 'mule deer', 'wild horses', 'burros', 'coyote', 'cattle', 'jackrabbit', 'pronghorn'];
+    let sAt = 260 + rnd() * 120; while (sAt < L - 120) { const kind = kinds[Math.floor(rnd() * kinds.length)]; const i = Math.min(pts.length - 1, i0 + Math.round(sAt / (total / N)));
+      const herd = kind === 'cattle' ? 3 : kind === 'wild horses' ? 3 : kind === 'pronghorn' ? 2 : kind === 'burros' ? 2 : 1; const side = rnd() < .5 ? -1 : 1;
+      for (let h = 0; h < herd; h++) { const lat = side * (ROAD_W * .5 + 10 + h * 3 + rnd() * 4); const along = (rnd() - .5) * 8 + h * 2.5;
+        const x = PX[i] + Math.cos(PH[i]) * lat - Math.sin(PH[i]) * along, z = PZ[i] + Math.sin(PH[i]) * lat + Math.cos(PH[i]) * along;
+        animals.push(makeAnimal(scene, kind, x, z, ground(x, z), PH[i], -side, sAt, rnd)); }
+      sAt += (300 - 110 * D) + rnd() * (300 - 120 * D); }
+    // rattlesnakes coiled on the road
+    let sn = 520 + rnd() * 300; while (sn < L - 100 && D > .1) { const i = Math.min(pts.length - 1, i0 + Math.round(sn / (total / N))); const lat = (rnd() - .5) * (ROAD_W - 2);
+      const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat; animals.push(makeSnake(scene, x, z, ground(x, z), sn)); sn += 600 + rnd() * 500; } }
+
+  // geocache: an ammo can tucked beside a boulder, off the road
+  let cache = null;
+  { const i = atS(L * (.35 + rnd() * .4)); const sd = rnd() < .5 ? -1 : 1; const d = 16 + rnd() * 14; const x = PX[i] + Math.cos(PH[i]) * d * sd, z = PZ[i] + Math.sin(PH[i]) * d * sd;
+    const g = new THREE.Group(); g.position.set(x, ground(x, z), z); g.rotation.y = rnd() * 6; scene.add(g);
+    const rock = new THREE.Mesh(boulderGeo(), M({ color: '#6b5d52', roughness: .9 })); rock.scale.set(1.3, .9, 1.1); rock.position.set(.9, .35, 0); rock.castShadow = true; g.add(rock);
+    const olive = M({ color: '#4f5a33', roughness: .55, metalness: .3 }); const can = new THREE.Mesh(new THREE.CapsuleGeometry(.16, .32, 4, 8), olive); can.rotation.z = Math.PI / 2; can.scale.set(1, 1, 1.5); can.position.set(-.15, .2, 0); can.castShadow = true; g.add(can);
+    const lid = new THREE.Mesh(new THREE.TorusGeometry(.09, .015, 6, 12, Math.PI), M({ color: '#2d331d', metalness: .5, roughness: .4 })); lid.position.set(-.15, .4, 0); g.add(lid);
+    cache = { x, z, g }; }
+  // where this trail's Loose Hex starts, on the road edge
+  const hexSpot = (() => { const i = atS(L * .55); const sd = rnd() < .5 ? -1 : 1; const lat = (ROAD_W / 2 - 1.2) * sd; return { x: PX[i] + Math.cos(PH[i]) * lat, z: PZ[i] + Math.sin(PH[i]) * lat }; })();
+  prof('before 6');
+  for (const sc of secrets) if (sc.herd) animals.push(...sc.herd);
+  return { crawdad, stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, ground, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, animals, town, creeks, short, arrows, secrets, fire, trout, waters };
+}
+
+// ---------- Gerlach ----------
+function buildGerlach(scene, ground) {
+  const g = new THREE.Group(); scene.add(g);
+  const flagTex = canvasTex(1024, 128, (c, w, h) => { for (let x = 0; x < 32; x++) for (let y = 0; y < 4; y++) { c.fillStyle = (x + y) % 2 ? '#111' : '#f2f2ee'; c.fillRect(x * 32, y * 32, 32, 32); } c.fillStyle = 'rgba(232,98,28,.95)'; c.fillRect(300, 18, 424, 92); c.fillStyle = '#fff'; c.font = '900 64px Arial Black,Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('GERLACH', 512, 66); });
+  const pm = M({ color: '#5a4634', roughness: 1 }); for (const x of [-5.2, 5.2]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.12, .14, 5.2, 8), pm); p.position.set(x, 2.6, -2); p.castShadow = true; g.add(p); }
+  const ban = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 1.2), M({ map: flagTex, side: THREE.DoubleSide, roughness: .9 })); ban.position.set(0, 4.4, -2); g.add(ban);
+  // the water tower park, where every run starts
+  const tower = buildWaterTower(); tower.position.set(15, ground(15, -14), -14); tower.rotation.y = .3; g.add(tower);
+  // a few low buildings along the road
+  const winMats = [];
+  [[-24, 34, 14, 10, 4, '#b8a88d', '#6f7378'], [31, -44, 16, 12, 5.5, '#8d9496', '#9aa0a3'], [-30, -52, 9, 9, 3.2, '#a5694a', '#5c5f63'], [24, 64, 10, 8, 3.5, '#d9d0bf', '#7a5a43'], [34, 8, 9, 12, 3.4, '#b9b2a6', '#6b6f74']].forEach(([x, z, w, d, h, wc, rc]) => {
+    const b = new THREE.Group(); b.position.set(x, ground(x, z), z); g.add(b);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M({ color: wc, roughness: .9 })); m.position.y = h / 2; m.castShadow = m.receiveShadow = true; b.add(m);
+    const shape = new THREE.Shape([new THREE.Vector2(-w / 2 - .4, 0), new THREE.Vector2(w / 2 + .4, 0), new THREE.Vector2(0, h * .38)]);
+    const roof = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: d + .8, bevelEnabled: false }), M({ color: rc, roughness: .6, metalness: .4 })); roof.position.set(0, h, -d / 2 - .4); roof.castShadow = true; b.add(roof);
+    const face = x < 0 ? 1 : -1; const wm = M({ color: '#2a2b2c', emissive: '#ffb766', emissiveIntensity: 0, roughness: .3 }); winMats.push(wm);
+    for (const k of [-1, 1]) { const win = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1), wm); win.position.set(face * (w / 2 + .02), h * .5, k * d / 4); win.rotation.y = face * Math.PI / 2; b.add(win); } });
+  // Main Street from Michael's photos: Miners Club and J. J. Thrasher Co. on the left, Black Rock and Joe's behind the start, the state marker
+  const mainWins = [];
+  for (const [fn, x, z, ry] of [[buildMinersClub, -13, -4, Math.PI / 2], [buildThrasher, -13, 16, Math.PI / 2], [buildBlackRock, 13.5, 14, -Math.PI / 2], [buildJoes, 14.5, 31, -Math.PI / 2]]) {
+    const o = fn(); o.group.position.set(x, ground(x, z) - .1, z); o.group.rotation.y = ry; g.add(o.group); mainWins.push(...o.wins); }
+  { const mk = buildMarker(); mk.position.set(-6.2, ground(-6.2, -11), -11); mk.rotation.y = Math.PI / 2 - .5; g.add(mk); }
+  // the Welcome to Gerlach sign, facing drivers at the start line
+  { const ws = buildWelcomeSign(); ws.position.set(5.4, ground(5.4, -16) - .1, -16); ws.rotation.y = -.3; g.add(ws); }
+  // Jalisco's on Main Street: dark until you honk out front
+  const jal = buildJaliscos(ground); g.add(jal.group);
+  winMats.push(...mainWins);
+  return { winMats, jal };
+}
+
+// Jalisco's on Gerlach Main Street: today's one-story false-front shape, dressed in its old neon front.
+// Dark until you honk out front; then every tube lights (with a little flicker, no burnt-out letters).
+function buildJaliscos(ground) {
+  // placed north of the start banner, so nothing stands in front of it
+  const x = -14, z = -26, D = 13, W = 10, H = 3.6; const g = new THREE.Group(); g.position.set(x, ground(x, z), z); g.rotation.y = -.45;
+  const red = M({ color: '#9c2a22', roughness: .85 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(D, H, W), red); body.position.set(-D / 2, H / 2, 0); body.castShadow = body.receiveShadow = true; g.add(body);
+  const roofShape = new THREE.Shape([new THREE.Vector2(-W / 2 - .3, 0), new THREE.Vector2(W / 2 + .3, 0), new THREE.Vector2(0, 1.6)]);
+  const roof = new THREE.Mesh(new THREE.ExtrudeGeometry(roofShape, { depth: D - .6, bevelEnabled: false }), M({ color: '#5e5650', roughness: .9 }));
+  roof.rotation.y = Math.PI / 2; roof.position.set(-D + .1, H, 0); roof.castShadow = true; g.add(roof);
+  // the false front: one flat plane with the whole old storefront painted and the neon on top
+  const FW = 14, FH = 8.2, S = 128;   // texture pixels per meter
+  const draw = (lit) => canvasTex(FW * S / 2, FH * S / 2, (c, w, h) => { const k = w / FW;  // px per meter
+    const X = m => (m + FW / 2) * k, Y = m => h - m * k;
+    if (lit) { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); }   // opaque black, so faint glow edges don't turn into full-color fills
+    const tube = (pts, col, wid = .09, close = false) => { c.lineJoin = 'round'; c.lineCap = 'round'; c.beginPath(); pts.forEach(([px, py], i) => i ? c.lineTo(X(px), Y(py)) : c.moveTo(X(px), Y(py))); if (close) c.closePath();
+      if (lit) { c.shadowColor = col; c.shadowBlur = 16; c.strokeStyle = col; c.lineWidth = wid * k * 2.8; c.globalAlpha = .75; c.stroke(); c.globalAlpha = 1; c.shadowBlur = 10; c.strokeStyle = '#fff6e0'; c.lineWidth = wid * k * 1.0; c.stroke(); c.shadowBlur = 0; }
+      else { c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = wid * k * .6; c.stroke(); } };
+    const text = (str, px, py, size, col, font = '700', fam = 'Arial,sans-serif') => { c.font = `${font} ${size * k}px ${fam}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      if (lit) { c.shadowColor = col; c.shadowBlur = 24; c.fillStyle = col; c.fillText(str, X(px), Y(py)); c.shadowBlur = 6; c.fillStyle = '#fff8e8'; c.globalAlpha = .7; c.fillText(str, X(px), Y(py)); c.globalAlpha = 1; c.shadowBlur = 0; }
+      else { c.strokeStyle = 'rgba(255,255,255,.3)'; c.lineWidth = 2; c.strokeText(str, X(px), Y(py)); } };
+    const star = (px, py, r, col) => { const p = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; p.push([px + Math.cos(a) * rr, py - Math.sin(a) * rr]); } tube(p, col, .06, true); };
+    if (!lit) { // the painted wall itself (only on the color map)
+      c.fillStyle = '#a52c22'; c.fillRect(X(-W / 2), Y(5.4), W * k, 5.4 * k);
+      const gr = c.createLinearGradient(0, Y(5.4), 0, Y(0)); gr.addColorStop(0, 'rgba(0,0,0,.05)'); gr.addColorStop(1, 'rgba(0,0,0,.25)'); c.fillStyle = gr; c.fillRect(X(-W / 2), Y(5.4), W * k, 5.4 * k);
+      for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(0,0,0,${Math.random() * .08})`; c.fillRect(X(-W / 2 + Math.random() * W), Y(Math.random() * 5.4), 2 + Math.random() * 30, 2 + Math.random() * 30); }
+      // pennant sign boards and the GAMING box (painted red boards)
+      c.fillStyle = '#8e231d'; for (const sd of [-1, 1]) { c.beginPath(); c.moveTo(X(sd * 6.6), Y(6.6)); c.lineTo(X(sd * 1.6), Y(6.6)); c.lineTo(X(sd * 6.2), Y(4.2)); c.closePath(); c.fill(); }
+      c.fillRect(X(-2.1), Y(7.9), 4.2 * k, 1.1 * k);
+      c.fillStyle = '#2a1a16'; c.fillRect(X(-.55), Y(2.25), 1.1 * k, 2.25 * k);                         // door
+      c.fillStyle = '#1a1210'; c.fillRect(X(-4.3), Y(2.4), 3.1 * k, 1.5 * k); c.fillRect(X(1.2), Y(2.4), 3.1 * k, 1.5 * k);   // windows
+    } else { // warm light in the windows and door glass
+      c.fillStyle = 'rgba(255,170,120,.5)'; c.fillRect(X(-4.3), Y(2.4), 3.1 * k, 1.5 * k); c.fillRect(X(1.2), Y(2.4), 3.1 * k, 1.5 * k);
+      c.fillStyle = 'rgba(255,240,220,.9)'; for (const [cx, cy] of [[-3.4, 1.7], [2.4, 1.75]]) { c.beginPath(); c.arc(X(cx), Y(cy), .28 * k, 0, 7); c.fill(); }
+      c.fillStyle = 'rgba(255,170,120,.5)'; c.fillRect(X(-.4), Y(2.1), .8 * k, 1.9 * k); }
+    // neon: the big gable outline, double tube, red with a yellow inner line
+    tube([[-W / 2 + .1, 2.65], [0, 5.25], [W / 2 - .1, 2.65], [-W / 2 + .1, 2.65]], '#ff2a1a', .1, true);
+    tube([[-W / 2 + .7, 2.9], [0, 4.85], [W / 2 - .7, 2.9], [-W / 2 + .7, 2.9]], '#ffd23a', .07, true);
+    text('JALISCO', 0, 3.95, .62, '#ffd23a', '700', '"Arial Narrow",Arial,sans-serif');
+    text('Club', -.4, 3.25, .62, '#9cff7a', 'italic 700', 'Georgia,serif');
+    tube([[.55, 3.6], [1.15, 3.6], [.85, 3.25], [.55, 3.6]], '#ffffff', .05, true); tube([[.85, 3.25], [.85, 2.98], [.65, 2.98], [1.05, 2.98]], '#ffffff', .05);   // goblet
+    // CAFE and BAR pennants with stars, and the GAMING box
+    for (const sd of [-1, 1]) { tube([[sd * 6.6, 6.6], [sd * 1.6, 6.6], [sd * 6.2, 4.2], [sd * 6.6, 6.6]], '#c8ff9a', .06, true); }
+    text('CAFE', -5.2, 6.05, .5, '#ff5a3a', '700'); star(-3.9, 6.0, .32, '#e8ffd0');
+    text('BAR', 5.0, 5.85, .5, '#ff5a3a', '700'); star(3.75, 6.05, .32, '#e8ffd0');
+    tube([[-2.1, 6.8], [2.1, 6.8], [2.1, 7.9], [-2.1, 7.9]], '#ffd23a', .07, true); text('GAMING', 0, 7.35, .55, '#ffb14a', '700');
+    star(.15, 5.75, .25, '#ffffff');
+  });
+  const mapT = draw(false), glowT = draw(true);
+  const faceM = new THREE.MeshStandardMaterial({ map: mapT, emissive: '#ffffff', emissiveMap: glowT, emissiveIntensity: .04, transparent: true, alphaTest: .02, roughness: .8, side: THREE.DoubleSide });
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(FW, FH), faceM); face.position.set(.03, FH / 2, 0); face.rotation.y = Math.PI / 2; g.add(face);
+  // a glow layer in front of the tubes so the neon reads bright, even from the bird's-eye camera
+  const haloM = new THREE.MeshBasicMaterial({ map: glowT, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(FW * 1.04, FH * 1.04), haloM); halo.position.set(.12, FH / 2, 0); halo.rotation.y = Math.PI / 2; g.add(halo);
+  // the old false-front parapet behind the sign boards
+  const par = new THREE.Mesh(new THREE.BoxGeometry(.3, 1.8, W), red); par.position.set(-.16, H + .9, 0); par.castShadow = true; g.add(par);
+  const light = new THREE.PointLight(0xff4a2a, 0, 34, 1.4); light.position.set(4, 4.5, 0); g.add(light);
+  const light2 = new THREE.PointLight(0xffc070, 0, 12, 1.6); light2.position.set(1.5, 1.6, 0); g.add(light2);
+  let lit = 0;
+  return { group: g, x, z, set(v) { lit = v; faceM.emissiveIntensity = .04 + 1.2 * v; haloM.opacity = .9 * v; light.intensity = 30 * v; light2.intensity = 6 * v; },
+    flicker(t) { if (!lit) return; const f = 1 + Math.sin(t * 37) * .03 + (Math.sin(t * 5.3) > .97 ? -.18 : 0); faceM.emissiveIntensity = (.04 + 1.2 * lit) * f; haloM.opacity = .9 * lit * f; light.intensity = 30 * lit * f; }, get lit() { return lit; } };
+}
+
+// ---------- pickups ----------
+function makeCan(scene, type, x, z, y) {
+  const col = type === 'fuel' ? '#c8201b' : '#efeee8';
+  const g = new THREE.Group(); g.position.set(x, y + .6, z); scene.add(g);
+  const cm = M({ color: col, roughness: .5, emissive: col, emissiveIntensity: .18 });
+  const b = new THREE.Mesh(new THREE.BoxGeometry(.6, .5, .18), cm); b.castShadow = true; g.add(b);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .06, 14), M({ color: '#1b1b1b' })); cap.position.set(.17, .28, 0); g.add(cap);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.7, .95, 40), new THREE.MeshBasicMaterial({ color: type === 'fuel' ? '#ff6a3a' : '#bfe6ff', transparent: true, opacity: .6, side: THREE.DoubleSide, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.set(x, y + .08, z); scene.add(ring);
+  return { type, x, z, g, ring, taken: false };
+}
+
+// ---------- wildlife: simple, original low-poly animals ----------
+const LOOK = {
+  'cattle':      { L: 2.2, H: 1.4, W: .8,  body: '#3b2a20', belly: '#3b2a20', face: '#f1ece2', legs: '#2c1f17', speed: 3.2, horns: true },
+  'pronghorn':   { L: 1.3, H: 1.0, W: .45, body: '#c98c4f', belly: '#f2ebe0', face: '#f2ebe0', legs: '#c98c4f', speed: 11, horns: true },
+  'jackrabbit':  { L: .5,  H: .35, W: .2,  body: '#9b8a74', belly: '#d8cdbd', face: '#9b8a74', legs: '#9b8a74', speed: 9, ears: true },
+  'mule deer':   { L: 1.5, H: 1.1, W: .45, body: '#8d7a66', belly: '#d9cfc0', face: '#8d7a66', legs: '#8d7a66', speed: 8, ears: true },
+  'wild horses': { L: 2.0, H: 1.5, W: .6,  body: '#7a4a2a', belly: '#7a4a2a', face: '#7a4a2a', legs: '#3b2516', speed: 9, mane: true },
+  'burros':      { L: 1.4, H: 1.1, W: .5,  body: '#8a8279', belly: '#d8d2c8', face: '#d8d2c8', legs: '#6e675f', speed: 4, ears: true },
+  'coyote':      { L: 1.0, H: .55, W: .3,  body: '#a5896a', belly: '#e0d4c2', face: '#a5896a', legs: '#a5896a', speed: 8, ears: true, tail: true }
+};
+export function makeAnimal(scene, kind, x, z, y, roadHead, dir, sAt, rnd) {
+  const s = LOOK[kind]; const g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
+  const bm = M({ color: s.body, roughness: .9 }), lm = M({ color: s.legs, roughness: .9 }), fm = M({ color: s.face, roughness: .9 }), wm = M({ color: s.belly, roughness: .9 });
+  const legH = s.H * .5, R = s.W / 2;
+  const cap = (r, l, mat, px, py, pz, rx = 0, rz = 0, par = g) => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(.001, l), 4, 10), mat); m.position.set(px, py, pz); m.rotation.set(rx, 0, rz); m.castShadow = true; par.add(m); return m; };
+  const ball = (r, mat, px, py, pz, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), mat); m.position.set(px, py, pz); m.scale.set(sx, sy, sz); m.castShadow = true; g.add(m); return m; };
+  const by = legH + s.H * .16;
+  cap(R, s.L - 2 * R, bm, 0, by, 0, Math.PI / 2);                                  // body
+  ball(R * .92, wm, 0, by - R * .25, 0, .95, .6, (s.L / 2) / R * .85);              // lighter belly
+  const neckY = by + s.H * .2, neckZ = -s.L * .42;
+  cap(R * .42, s.H * .32, bm, 0, neckY, neckZ, -.75);                               // neck
+  const hz = -s.L * .55 - R * .4, hy = by + s.H * .42 * (kind === 'jackrabbit' ? .4 : 1);
+  ball(R * .55, fm, 0, hy, hz, .85, .85, 1.25);                                     // head
+  ball(R * .32, fm, 0, hy - R * .18, hz - R * .6, .9, .8, 1.2);                     // muzzle
+  if (s.horns) for (const k of [-1, 1]) { const h = new THREE.Mesh(new THREE.ConeGeometry(.035 * s.H, .28 * s.H, 8), M({ color: '#2b2622', roughness: .6 })); h.position.set(k * R * .35, hy + R * .45, hz + R * .1); h.rotation.set(-.3, 0, -k * .45); g.add(h); }
+  if (s.ears) for (const k of [-1, 1]) { const tall = kind === 'jackrabbit' ? .9 : .3; const e = new THREE.Mesh(new THREE.SphereGeometry(.05 + R * .12, 8, 6), bm); e.scale.set(.55, tall * s.H * 4, .3); e.position.set(k * R * .28, hy + R * .5 + tall * s.H * .15, hz + R * .1); e.rotation.z = -k * .3; g.add(e); }
+  if (s.mane) { const mn = new THREE.Mesh(new THREE.CapsuleGeometry(R * .14, s.H * .34, 4, 8), lm); mn.position.set(0, neckY + R * .3, neckZ + R * .15); mn.rotation.x = -.75; g.add(mn); }
+  if (kind !== 'jackrabbit') { const t = cap(R * (kind === 'wild horses' ? .14 : .09), s.L * .28, kind === 'wild horses' ? lm : bm, 0, by - R * .1, s.L * .55, .5); if (kind === 'coyote') t.scale.set(1.8, 1, 1.8); }
+  else ball(R * .35, wm, 0, by + R * .2, s.L * .45);
+  const legs = []; for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const piv = new THREE.Group(); piv.position.set(lx * R * .55, legH + s.H * .05, lz * (s.L / 2 - R * .6)); g.add(piv);
+    cap(Math.max(.03, R * .2), legH * .8, lm, 0, -legH * .5, 0, 0, 0, piv); legs.push(piv); }
+  const cross = roadHead + (dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+  g.rotation.y = -cross;
+  return { kind, g, legs, x, z, y, sAt, dir, cross, speed: s.speed * (.8 + rnd() * .4), r: Math.max(.5, s.L * .45), state: 'wait', t: 0, gone: false, wait: rnd() * .6 };
+}
+function makeSnake(scene, x, z, y, sAt) {
+  const g = new THREE.Group(); g.position.set(x, y + .05, z); scene.add(g);
+  const m = M({ color: '#8c7a5a', roughness: .9 }); const dark = M({ color: '#4a3d2c', roughness: .9 });
+  for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(.32 - i * .09, .055, 8, 24), i % 2 ? dark : m); t.rotation.x = Math.PI / 2; t.position.y = .05 + i * .07; g.add(t); }
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.08, 10, 8), dark); head.position.set(.05, .32, 0); head.scale.set(1.4, .8, 1); g.add(head);
+  return { kind: 'rattlesnake', g, x, z, y, sAt, r: .45, state: 'wait', t: 0, gone: false, legs: [] };
+}
+
+// ---------- the fishing spot (Gone Fishin') ----------
+function buildFishingSpot(scene, ground, x, z, c) {
+  const g = new THREE.Group(); g.position.set(x, ground(x, z), z); g.rotation.y = -Math.atan2(c.nx, -c.nz); scene.add(g);
+  const rock = new THREE.Mesh(boulderGeo(), M({ color: '#6b6058', roughness: .9 })); rock.scale.set(.9, .5, .7); rock.position.set(.8, .2, 0); rock.castShadow = true; g.add(rock);
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(.012, .025, 2.6, 6), M({ color: '#2b2b2b', roughness: .4 })); rod.position.set(0, 1.0, -.9); rod.rotation.x = -.9; g.add(rod);
+  const reel = new THREE.Mesh(new THREE.TorusGeometry(.06, .025, 6, 12), M({ color: '#b9b9b9', metalness: .8, roughness: .3 })); reel.position.set(0, .35, -.15); g.add(reel);
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 2.05, -1.95), new THREE.Vector3(0, .5, -3.4)]), new THREE.LineBasicMaterial({ color: '#e8e8e8' })); g.add(line);
+  const bob = new THREE.Mesh(new THREE.SphereGeometry(.06, 10, 8), M({ color: '#e8321c', emissive: '#e8321c', emissiveIntensity: .3 })); bob.position.set(0, .62, -3.4); g.add(bob);
+  const tb = new THREE.Mesh(new THREE.CapsuleGeometry(.14, .3, 4, 8), M({ color: '#2f6b4f', roughness: .6 })); tb.rotation.z = Math.PI / 2; tb.position.set(-.7, .16, .3); g.add(tb);
+  const chair = new THREE.Group(); chair.position.set(-.3, 0, .6); g.add(chair); buildChair(chair, '#2f5d8a');
+  // a trout that jumps now and then
+  const trout = new THREE.Group(); g.add(trout); trout.position.set(0, .5, -4.2);
+  const tm = M({ color: '#8a9a6e', roughness: .5, metalness: .2 }); const body = new THREE.Mesh(new THREE.CapsuleGeometry(.07, .3, 4, 10), tm); body.rotation.x = Math.PI / 2; trout.add(body);
+  const stripe = new THREE.Mesh(new THREE.CapsuleGeometry(.072, .22, 4, 10), M({ color: '#d77a7a', roughness: .5 })); stripe.rotation.x = Math.PI / 2; stripe.scale.set(1.02, .4, 1); trout.add(stripe);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(.08, .14, 4), tm); tail.rotation.x = -Math.PI / 2; tail.position.z = .28; tail.scale.x = .3; trout.add(tail);
+  trout.visible = false;
+  return { trout: { g: trout, t: 0, base: trout.position.clone() } };
+}
+function buildChair(par, col) {
+  const fab = M({ color: col, roughness: .8 }), leg = M({ color: '#2a2a2a', roughness: .5 });
+  const seat = new THREE.Mesh(new THREE.CapsuleGeometry(.04, .42, 4, 8), fab); seat.rotation.z = Math.PI / 2; seat.scale.set(1, 1, 6); seat.position.y = .42; par.add(seat);
+  const back = seat.clone(); back.position.set(0, .7, .24); back.rotation.x = -.25; par.add(back);
+  for (const [x, z] of [[-.24, -.2], [.24, -.2], [-.24, .22], [.24, .22]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.015, .015, .5, 6), leg); l.position.set(x, .22, z); l.rotation.x = z < 0 ? .25 : -.25; par.add(l); }
+}
+// ---------- the camp (Campfire Stories) ----------
+function buildCamp(scene, ground, x, z) {
+  const g = new THREE.Group(); g.position.set(x, ground(x, z), z); scene.add(g);
+  const st = M({ color: '#6e655c', roughness: .95 });
+  for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283; const r = new THREE.Mesh(boulderGeo(), st); r.scale.setScalar(.16 + (k % 3) * .03); r.position.set(Math.cos(a) * .7, .08, Math.sin(a) * .7); r.castShadow = true; g.add(r); }
+  const logM = M({ color: '#4a3526', roughness: 1 });
+  for (let k = 0; k < 3; k++) { const l = new THREE.Mesh(new THREE.CapsuleGeometry(.07, .6, 4, 8), logM); l.rotation.set(Math.PI / 2 - .5, k * 2.1, 0); l.position.y = .18; g.add(l); }
+  const flameM = new THREE.MeshBasicMaterial({ color: '#ffb347', transparent: true, opacity: .9 }); const flame = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 10), flameM); flame.scale.set(1, 2.1, 1); flame.position.y = .45; g.add(flame);
+  const inner = new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff1b0' })); inner.scale.set(1, 1.8, 1); inner.position.y = .38; g.add(inner);
+  const light = new THREE.PointLight(0xff8a3a, 0, 22, 1.6); light.position.y = 1; g.add(light);
+  for (const [cx, cz, ry, col] of [[1.8, .4, -1.8, '#8a2e3b'], [-1.6, .9, 1.4, '#2f7f86'], [.2, -1.9, 3.1, '#556070']]) { const ch = new THREE.Group(); ch.position.set(cx, 0, cz); ch.rotation.y = ry; g.add(ch); buildChair(ch, col); }
+  const log2 = new THREE.Mesh(new THREE.CapsuleGeometry(.18, 1.6, 4, 10), logM); log2.rotation.z = Math.PI / 2; log2.position.set(.3, .18, 1.9); g.add(log2);
+  return { flame, inner, light, lit: false };
+}
+
+// ---------- a Loose Hex token: bolted teal hex that glows and spins ----------
+export function makeHexToken(scene, x, z, y) {
+  const g = new THREE.Group(); g.position.set(x, y + .9, z); scene.add(g);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, .1, 6), M({ color: '#1f8f8a', emissive: '#29c4b8', emissiveIntensity: .5, metalness: .6, roughness: .3 })); body.rotation.x = Math.PI / 2; g.add(body);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(.42, .04, 6, 6), M({ color: '#e2b043', metalness: .8, roughness: .3 })); rim.rotation.z = Math.PI / 6; g.add(rim);
+  for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283 + Math.PI / 6; const b = new THREE.Mesh(new THREE.SphereGeometry(.035, 8, 6), M({ color: '#fff1b8', metalness: .8 })); b.position.set(Math.cos(a) * .34, Math.sin(a) * .34, .06); g.add(b); }
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(64, 64, c => { const r = c.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(80,255,230,.9)'); r.addColorStop(1, 'rgba(80,255,230,0)'); c.fillStyle = r; c.fillRect(0, 0, 64, 64); }), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  glow.scale.setScalar(2.4); g.add(glow);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(.08, .3, 6, 8, 1, true), new THREE.MeshBasicMaterial({ color: '#5fffe6', transparent: true, opacity: .18, depthWrite: false, side: THREE.DoubleSide })); beam.position.y = 2.6; g.add(beam);
+  return g;
+}

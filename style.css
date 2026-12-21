@@ -421,3 +421,7 @@ body.tut .alert{top:calc(320px + var(--sat))}
 .licstage{max-width:min(560px,calc((100dvh - 190px) * 1.586));margin-left:auto;margin-right:auto}
 @media (orientation:landscape) and (max-height:500px){#licScreen .top{margin-bottom:0}#licScreen .h2{font-size:28px}.licstage{margin-top:8px;max-width:calc((100dvh - 120px) * 1.586)}}
 #licScreen{background:radial-gradient(ellipse at 50% 30%,rgba(74,48,28,.92),rgba(14,12,10,.97) 70%);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.iconpicks{display:flex;gap:14px;margin:6px 0 4px}
+.iconpick{display:grid;justify-items:center;gap:6px;padding:10px;border-radius:var(--r);border:1px solid var(--line);background:var(--panel2);color:var(--ink);font:700 14px var(--hd);text-transform:uppercase;letter-spacing:.04em;cursor:pointer}
+.iconpick img{width:72px;height:72px;border-radius:16px;box-shadow:0 6px 16px rgba(0,0,0,.4)}
+.iconpick[aria-pressed="true"]{border-color:var(--org);background:rgba(232,98,28,.16)}

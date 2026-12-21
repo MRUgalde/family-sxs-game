@@ -6,3 +6,4 @@ sed -i -E "s#(src=\"js/game\.js)(\?v=[^\"]*)?\"#\1?v=$V\"#; s#(href=\"style\.css
 for f in js/*.js; do sed -i -E "s#(from '\./[a-z]+\.js)(\?v=[^']*)?'#\1?v=$V'#g" "$f"; done
 sed -i -E "s#^export const VERSION = '[^']*';#export const VERSION = '$V';#" js/config.js
 echo "$V"
+[ -d ios/Aurrera/Web ] && python3 tools/ios-sync.py >/dev/null && echo "ios web copy synced"

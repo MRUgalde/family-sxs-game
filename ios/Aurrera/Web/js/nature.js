@@ -1,0 +1,182 @@
+// Granite Mountain's quaking aspens (from Michael's photos): white trunks with black eye scars,
+// bright green leaves that flutter in the wind, groves along the creeks, by the campfire, and leaning over the road.
+import * as THREE from 'three';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+import { M, canvasTex } from './world.js?v=20261221-0020';
+
+const barkTex = () => canvasTex(128, 512, g => {
+  g.fillStyle = '#e9e6dc'; g.fillRect(0, 0, 128, 512);
+  for (let k = 0; k < 500; k++) { g.fillStyle = `rgba(${Math.random() < .5 ? '255,255,250' : '150,150,140'},.12)`; g.fillRect(Math.random() * 128, Math.random() * 512, 3 + Math.random() * 12, 1 + Math.random() * 2); }
+  for (let k = 0; k < 26; k++) { const x = Math.random() * 128, y = Math.random() * 470, w = 6 + Math.random() * 16; g.fillStyle = '#26221e';      // the black "eyes" where branches fell
+    g.beginPath(); g.ellipse(x, y, w, 2 + Math.random() * 4, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(x - w * .4, y); g.lineTo(x, y + 6 + Math.random() * 8); g.lineTo(x + w * .4, y); g.fill(); }
+  const gr = g.createLinearGradient(0, 512, 0, 400); gr.addColorStop(0, 'rgba(40,34,28,.95)'); gr.addColorStop(1, 'rgba(40,34,28,0)'); g.fillStyle = gr; g.fillRect(0, 400, 128, 112);
+});
+
+// spots: [{ x, z, r, n, lean: { x, z, a } }]; offRoad(x, z) says if a trunk can stand there
+export function buildAspens(scene, ground, spots, rnd, offRoad) {
+  const trees = [];
+  for (const sp of spots) for (let k = 0, tries = 0; k < sp.n && tries < sp.n * 6; tries++) {
+    const a = rnd() * 6.283, d = Math.sqrt(rnd()) * sp.r, x = sp.x + Math.cos(a) * d, z = sp.z + Math.sin(a) * d;
+    if (!offRoad(x, z, !!sp.lean)) continue;
+    const h = 6.5 + rnd() * 6, lean = sp.lean ? sp.lean.a * (.6 + rnd() * .6) : (rnd() - .5) * .12;
+    const ldir = sp.lean ? Math.atan2(sp.lean.x - x, sp.lean.z - z) : rnd() * 6.283;
+    trees.push({ x, z, y: ground(x, z), h, r: .1 + rnd() * .1, lean, ldir }); k++; }
+  const group = new THREE.Group(); scene.add(group);
+  const tmp = new THREE.Object3D(), q = new THREE.Quaternion(), axis = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), col = new THREE.Color();
+  const tiltQ = t => { axis.set(Math.cos(t.ldir), 0, -Math.sin(t.ldir)); return q.setFromAxisAngle(axis, t.lean); };
+  // trunks
+  const tg = new THREE.CylinderGeometry(.8, 1, 1, 9, 1, true); tg.translate(0, .5, 0);
+  const trunks = new THREE.InstancedMesh(tg, M({ map: barkTex(), roughness: .8 }), trees.length + 12); trunks.castShadow = true;
+  trees.forEach((t, i) => { tmp.position.set(t.x, t.y - .2, t.z); tmp.quaternion.copy(tiltQ(t)); tmp.scale.set(t.r, t.h * .92, t.r); tmp.updateMatrix(); trunks.setMatrixAt(i, tmp.matrix); });
+  // a few fallen trunks propped at a slant, like the grove photo
+  let fi = trees.length; for (let k = 0; k < 12 && trees.length; k++) { const t = trees[Math.floor(rnd() * trees.length)]; if (t.leanUsed) continue; const a = rnd() * 6.283;
+    const x = t.x + Math.cos(a) * 2.5, z = t.z + Math.sin(a) * 2.5; if (!offRoad(x, z, false)) continue; tmp.position.set(x, ground(x, z) - .1, z); axis.set(Math.cos(a), 0, -Math.sin(a));
+    tmp.quaternion.setFromAxisAngle(axis, 1.05 + rnd() * .35); tmp.scale.set(.13, 7 + rnd() * 4, .13); tmp.updateMatrix(); trunks.setMatrixAt(fi++, tmp.matrix); }
+  trunks.count = fi; group.add(trunks);
+  // leaves: small round cards in a loose crown, each fluttering on its stem
+  const LPT = 170, lg = new THREE.CircleGeometry(.24, 5); lg.translate(0, .22, 0);
+  const lm = M({ color: '#ffffff', roughness: .55, side: THREE.DoubleSide });
+  const uT = { value: 0 };
+  lm.onBeforeCompile = sh => { sh.uniforms.uT = uT; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader
+    .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+      float lph = float(gl_InstanceID) * 2.399; float la = sin(uT * 9.0 + lph) * .75 + sin(uT * 3.1 + lph * .5) * .35;
+      mat2 lr = mat2(cos(la), -sin(la), sin(la), cos(la)); objectNormal.xz = lr * objectNormal.xz;`)
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.xz = lr * transformed.xz;'); };
+  const leaves = new THREE.InstancedMesh(lg, lm, trees.length * LPT); leaves.castShadow = true; let li = 0;
+  const greens = ['#7fbf3a', '#93cc45', '#6aa832', '#a7d65a', '#86c23f'];
+  for (const t of trees) { tiltQ(t); const cy = t.h * .72, ry = t.h * .27, rx = .8 + t.h * .12;
+    for (let k = 0; k < LPT; k++) { const a = rnd() * 6.283, u = rnd() * 2 - 1, rr = .45 + .55 * Math.cbrt(rnd());
+      v.set(Math.cos(a) * Math.sqrt(1 - u * u) * rx * rr, cy + u * ry * rr, Math.sin(a) * Math.sqrt(1 - u * u) * rx * rr).applyQuaternion(q);
+      tmp.position.set(t.x + v.x, t.y + v.y, t.z + v.z); tmp.rotation.set((rnd() - .5) * 1.6, rnd() * 6.283, (rnd() - .5) * 1.6); tmp.scale.setScalar(.8 + rnd() * .5); tmp.updateMatrix();
+      leaves.setMatrixAt(li, tmp.matrix); col.set(greens[Math.floor(rnd() * greens.length)]); col.offsetHSL(0, 0, (rnd() - .5) * .08); leaves.setColorAt(li, col); li++; } }
+  leaves.count = li; group.add(leaves);
+  // green undergrowth and yellow wildflowers under the groves
+  const bg = new THREE.IcosahedronGeometry(1, 1); const bush = new THREE.InstancedMesh(bg, M({ color: '#ffffff', roughness: 1, flatShading: true }), spots.length * 26); let bi = 0;
+  const gg = new THREE.ConeGeometry(.35, .7, 5); gg.translate(0, .3, 0); const grass = new THREE.InstancedMesh(gg, M({ color: '#ffffff', roughness: 1, flatShading: true }), spots.length * 140); let gi = 0;
+  const fg = new THREE.SphereGeometry(.09, 6, 4); const flowers = new THREE.InstancedMesh(fg, M({ color: '#f2cf2a', emissive: '#4a3a00', roughness: .7 }), spots.length * 60); let fl = 0;
+  for (const sp of spots) { if (sp.lean) continue;
+    for (let k = 0; k < 26; k++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * (sp.r + 3), x = sp.x + Math.cos(a) * d, z = sp.z + Math.sin(a) * d; if (!offRoad(x, z, false)) continue;
+      const s = .5 + rnd() * .9; tmp.position.set(x, ground(x, z) + s * .2, z); tmp.rotation.set(0, rnd() * 6, 0); tmp.scale.set(s, s * .6, s); tmp.updateMatrix(); bush.setMatrixAt(bi, tmp.matrix);
+      col.set(rnd() < .5 ? '#5f8f3a' : '#7da64a'); bush.setColorAt(bi++, col); }
+    for (let k = 0; k < 140; k++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * (sp.r + 5), x = sp.x + Math.cos(a) * d, z = sp.z + Math.sin(a) * d; if (!offRoad(x, z, false)) continue;
+      tmp.position.set(x, ground(x, z) - .05, z); tmp.rotation.set((rnd() - .5) * .3, rnd() * 6, (rnd() - .5) * .3); tmp.scale.set(1.2 + rnd(), .35 + rnd() * .4, 1.2 + rnd()); tmp.updateMatrix(); grass.setMatrixAt(gi, tmp.matrix);
+      col.set(rnd() < .6 ? '#8aa848' : '#a7b35a'); col.offsetHSL(0, 0, (rnd() - .5) * .08); grass.setColorAt(gi++, col); }
+    for (let k = 0; k < 60; k++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * (sp.r + 2), x = sp.x + Math.cos(a) * d, z = sp.z + Math.sin(a) * d; if (!offRoad(x, z, false)) continue;
+      tmp.position.set(x, ground(x, z) + .3 + rnd() * .3, z); tmp.rotation.set(0, 0, 0); tmp.scale.setScalar(1); tmp.updateMatrix(); flowers.setMatrixAt(fl++, tmp.matrix); } }
+  bush.count = bi; flowers.count = fl; grass.count = gi; grass.receiveShadow = true; group.add(bush, flowers, grass);
+  return { group, leaves, trees: trees.length, list: trees, update(t) { uT.value = t; } };
+}
+
+// pale granite outcrops on the hillsides
+export function buildGraniteCliffs(scene, ground, spots, rnd) {
+  const geo = new THREE.IcosahedronGeometry(1, 1); { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const n = .8 + rnd() * .4; p.setXYZ(i, p.getX(i) * n, p.getY(i) * n, p.getZ(i) * n); } geo.computeVertexNormals(); }
+  const mat = M({ color: '#cbc4b6', roughness: .95, flatShading: true });
+  for (const s of spots) for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(geo, mat); const x = s.x + (rnd() - .5) * 18, z = s.z + (rnd() - .5) * 18;
+    m.position.set(x, ground(x, z) + 1, z); m.scale.set(5 + rnd() * 6, 4 + rnd() * 7, 4 + rnd() * 5); m.rotation.set(rnd() * .3, rnd() * 6, rnd() * .3); m.castShadow = m.receiveShadow = true; scene.add(m); }
+}
+
+// Fly Geyser (from Michael's photo): orange, red and green mineral cones throwing white arcs of water,
+// standing in a blue pool ringed by mossy green-gold terraces.
+export function buildFlyGeyser(scene, ground, x, z) {
+  const g = new THREE.Group(); const y = ground(x, z); g.position.set(x, y, z); scene.add(g);
+  const coneT = canvasTex(64, 256, c => { const gr = c.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#5a1e12'); gr.addColorStop(.18, '#b8381c'); gr.addColorStop(.45, '#e0702a'); gr.addColorStop(.72, '#e9a33a'); gr.addColorStop(.86, '#9aa23a'); gr.addColorStop(1, '#5f7a2a');
+    c.fillStyle = gr; c.fillRect(0, 0, 64, 256); for (let k = 0; k < 180; k++) { c.fillStyle = `rgba(${Math.random() < .5 ? '255,220,120' : '90,30,10'},.12)`; c.fillRect(Math.random() * 64, Math.random() * 256, 1.5, 10 + Math.random() * 40); } });
+  const cm = M({ map: coneT, roughness: .45 });
+  const tips = [];
+  for (const [cx, cz, h, r] of [[0, 0, 3.4, 1.7], [1.8, .6, 4.1, 1.5], [-1.6, .9, 2.8, 1.3], [.6, -1.5, 3.7, 1.4], [2.9, -.7, 2.4, 1.2], [-2.6, -.8, 2.2, 1.1]]) {
+    const prof = []; for (let k = 0; k <= 12; k++) { const u = k / 12; prof.push(new THREE.Vector2(Math.max(.05, r * (1.15 - Math.pow(u, 1.5)) * (1 + Math.sin(u * 9) * .05)), u * h)); }
+    const geo = new THREE.LatheGeometry(prof, 20); const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)); const k = 1 + Math.sin(a * 3 + cx) * .1 + Math.sin(a * 7 + cz) * .05; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } geo.computeVertexNormals();
+    { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, p.getY(i) / h); }
+    const m = new THREE.Mesh(geo, cm); m.position.set(cx, -.1, cz); m.castShadow = true; g.add(m); tips.push(new THREE.Vector3(cx, h - .1, cz)); }
+  // pool and terraces
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(8.5, 40), M({ color: '#2f86b0', roughness: .08, metalness: .2, transparent: true, opacity: .9 })); pool.rotation.x = -Math.PI / 2; pool.position.y = .08; g.add(pool);
+  const tm = M({ color: '#9db13a', roughness: .8, flatShading: true }); const tm2 = M({ color: '#6f8a2a', roughness: .8, flatShading: true });
+  for (let k = 0; k < 46; k++) { const a = k / 46 * 6.283 + Math.sin(k * 3.1) * .15, d = 8 + (k % 3) * 1.3 + Math.sin(k * 2.3) * .6; const t = new THREE.Mesh(new THREE.CylinderGeometry(.75 + Math.sin(k) * .25, .9, .22, 10), k % 2 ? tm : tm2); t.position.set(Math.cos(a) * d, .14 - (k % 3) * .06, Math.sin(a) * d); t.scale.z = .6; t.rotation.y = a; g.add(t); }
+  // jets: particles on arcs from four tips
+  const JN = 4, PN = 220; const pos = new Float32Array(JN * PN * 3); const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const jets = [0, 1, 3, 4].map((ti, j) => ({ o: tips[ti], dir: [ [-.5, .3], [.2, .6], [.6, -.4], [.7, .2] ][j], v: 5.5 + j * .6 }));
+  const drop = canvasTex(32, 32, c => { const r = c.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = r; c.fillRect(0, 0, 32, 32); });
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: '#f4fbff', map: drop, size: .3, transparent: true, opacity: .8, depthWrite: false })); g.add(pts);
+  const ph = Float32Array.from({ length: JN * PN }, () => Math.random());
+  return { x, z, update(t) { for (let j = 0; j < JN; j++) { const J = jets[j]; for (let i = 0; i < PN; i++) { const u = (ph[j * PN + i] + t * .55) % 1, tt = u * 1.4, sp = .85 + (i % 7) * .03;
+        pos[(j * PN + i) * 3] = J.o.x + J.dir[0] * tt * 2.2 * sp; pos[(j * PN + i) * 3 + 1] = J.o.y + J.v * tt * sp - 4.9 * tt * tt; pos[(j * PN + i) * 3 + 2] = J.o.z + J.dir[1] * tt * 2.2 * sp; } }
+      geo.attributes.position.needsUpdate = true; } };
+}
+
+// Reservoirs at the finish (from Michael's photos).
+// lava: Squaw Reservoir, long blue-green water in a red-brown lava basin, cliffs with a green waterline, tule beds, willows, a pelican, a fishing ledge.
+// pond: Boulder Reservoir, a calm pond in open sage with low reeds, one rust willow, a gray buck-and-rail fence and long flat mesas behind.
+export function buildLake(scene, ground, L, rnd) {
+  const g = new THREE.Group(); scene.add(g); const lava = L.kind === 'lava';
+  const at = (c, s, k = 1) => ({ x: L.cx + L.fx * L.A * c * k + L.lx * L.B * s * k, z: L.cz + L.fz * L.A * c * k + L.lz * L.B * s * k });
+  const water = new THREE.Mesh(new THREE.CircleGeometry(1, 72), new THREE.MeshStandardMaterial({ color: lava ? '#2f5e5c' : '#3b6a84', roughness: .1, metalness: .3, transparent: true, opacity: .94, emissive: '#000000' }));
+  water.rotation.x = -Math.PI / 2; water.scale.set(L.B * 1.08, L.A * 1.08, 1); water.rotation.z = Math.atan2(L.lx, L.lz) - Math.PI / 2; water.position.set(L.cx, L.y, L.cz); water.receiveShadow = true; g.add(water);
+  // Squaw: a real mirror under a tinted surface, so still days reflect the hills and clouds like Michael's photos
+  let mirror = null; if (lava) { mirror = new Reflector(new THREE.CircleGeometry(1, 72), { textureWidth: 512, textureHeight: 512, color: 0x7a8f8c, clipBias: .003 });
+    mirror.rotation.copy(water.rotation); mirror.scale.copy(water.scale); mirror.position.set(L.cx, L.y - .03, L.cz); g.add(mirror);
+    const draw = mirror.onBeforeRender; let fr = 0; mirror.onBeforeRender = function (r, sc, cam, ...rest) { if (cam.position.distanceTo(mirror.position) > Math.max(L.A, L.B) * 1.1 + 500) return; if ((fr++ & 1) === 0) draw.call(this, r, sc, cam, ...rest); };
+    water.material.opacity = .55;
+    const hm = M({ color: '#8a7862', roughness: 1, flatShading: true }); const hgeo = new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+    { const p = hgeo.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setY(i, y * (1 + (rnd() - .5) * .25)); } hgeo.computeVertexNormals(); }
+    for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283 + rnd() * .4; if (Math.sin(a) * L.sd < -.35) continue; const kk = 2.1 + rnd() * 1.2; const p = at(Math.cos(a), Math.sin(a), kk);
+      const h = new THREE.Mesh(hgeo, hm); const r = 70 + rnd() * 60; h.scale.set(r, 22 + rnd() * 26, r * (.6 + rnd() * .4)); h.position.set(p.x, L.y - 3, p.z); h.rotation.y = rnd() * 6; h.receiveShadow = true; g.add(h); } }
+  // tule and cattail beds along the shore
+  const rg = new THREE.ConeGeometry(.13, 1, 4); rg.translate(0, .5, 0); const NR = lava ? 2600 : 1400;
+  const reeds = new THREE.InstancedMesh(rg, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .9 }), NR); const o = new THREE.Object3D(), col = new THREE.Color(); let ri = 0;
+  for (let k = 0; k < NR; k++) { const a = rnd() * 6.283; if (!lava && rnd() < .5) continue; const kk = .9 + rnd() * .12; const p = at(Math.cos(a), Math.sin(a), kk); const y = Math.max(ground(p.x, p.z), L.y - .3);
+    if (lava && Math.sin(a) * L.sd > .55) continue;                                    // the cliff side has no reeds
+    o.position.set(p.x, y, p.z); o.rotation.set((rnd() - .5) * .3, 0, (rnd() - .5) * .3); o.scale.set(1, (lava ? 1.4 : .9) + rnd() * 1, 1); o.updateMatrix(); reeds.setMatrixAt(ri, o.matrix);
+    col.set(rnd() < .7 ? '#7f9442' : '#a49a52'); col.offsetHSL(0, 0, (rnd() - .5) * .06); reeds.setColorAt(ri++, col); }
+  reeds.count = ri; g.add(reeds);
+  const bushM = M({ color: '#6f8f3c', roughness: 1, flatShading: true }); const bg = new THREE.IcosahedronGeometry(1, 1);
+  const willow = (p, s, m = bushM) => { for (let k = 0; k < 4; k++) { const b = new THREE.Mesh(bg, m); b.position.set(p.x + (rnd() - .5) * s, ground(p.x, p.z) + s * .5 + rnd() * s * .4, p.z + (rnd() - .5) * s); b.scale.set(s * .7, s * .9, s * .7); b.castShadow = true; g.add(b); } };
+  if (lava) {
+    // red-brown lava cliffs on the far shore, a green algae line where they meet the water
+    const cg = new THREE.BoxGeometry(1, 1, 1, 4, 3, 2); { const p = cg.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setXYZ(i, p.getX(i) * (1 + (rnd() - .5) * .18), y + (y > .4 ? (rnd() - .5) * .08 : 0), p.getZ(i) * (1 + (rnd() - .5) * .35)); } cg.computeVertexNormals(); }
+    const cm = M({ color: '#6a3f33', roughness: 1, flatShading: true }), am = M({ color: '#5d7a3a', roughness: .9 });
+    // a lava rim wall along the far shore: blocky columns stepping up from the waterline
+    for (let k = 0; k < 64; k++) { const a = (k / 64) * 6.283; if (Math.sin(a) * L.sd < .05) continue; const p = at(Math.cos(a), Math.sin(a), 1.03 + rnd() * .05), q = at(Math.cos(a + .1), Math.sin(a + .1), 1.03);
+      const h = 4 + rnd() * 6; const m = new THREE.Mesh(cg, cm); m.position.set(p.x, L.y + h / 2 - .4, p.z); m.scale.set(Math.hypot(q.x - p.x, q.z - p.z) + 3, h, 5 + rnd() * 4); m.rotation.y = Math.atan2(q.x - p.x, q.z - p.z) - Math.PI / 2; m.castShadow = m.receiveShadow = true; g.add(m);
+      const al = new THREE.Mesh(cg, am); al.position.set(p.x, L.y + .2, p.z); al.scale.set(m.scale.x, .35, m.scale.z + .4); al.rotation.y = m.rotation.y; g.add(al); }
+    for (let k = 0; k < 9; k++) { const a = rnd() * 6.283; if (Math.sin(a) * L.sd > .3) continue; willow(at(Math.cos(a), Math.sin(a), 1.04), 1.4 + rnd()); }
+    // the fishing ledge on the near shore, with a pole propped on a rock
+    const lp = at(.35, -.98 * L.sd, 1); const ledge = new THREE.Mesh(cg, cm); ledge.position.set(lp.x, L.y + .5, lp.z); ledge.scale.set(4, 1.4, 3); g.add(ledge);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.015, .03, 2.6, 5), M({ color: '#2b2b2b' })); pole.position.set(lp.x, L.y + 1.8, lp.z); pole.rotation.set(.9, Math.atan2(L.lx * L.sd, L.lz * L.sd), 0); g.add(pole);
+  } else {
+    // one rust-colored willow, sage right to the water, a buck-and-rail fence along the near shore, flat mesas behind
+    willow(at(.55, .95 * L.sd, 1.04), 2.4, M({ color: '#9a5a2e', roughness: 1, flatShading: true }));
+    for (let k = 0; k < 5; k++) { const a = rnd() * 6.283; willow(at(Math.cos(a), Math.sin(a), 1.05), 1.1 + rnd() * .6); }
+    const fm = M({ color: '#8c857a', roughness: 1 }); const tp = M({ color: '#3f4a3a', metalness: .5, roughness: .6 });
+    for (let k = 0; k < 16; k++) { const c = -.75 + k * .1, p0 = at(c, -1.14 * L.sd, 1), p1 = at(c + .1, -1.14 * L.sd, 1); const y0 = ground(p0.x, p0.z), y1 = ground(p1.x, p1.z);
+      for (const s of [-1, 1]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(.07, .08, 1.9, 6), fm); leg.position.set(p0.x, y0 + .8, p0.z); leg.rotation.set(0, Math.atan2(p1.x - p0.x, p1.z - p0.z), s * .5); g.add(leg); }
+      const len = Math.hypot(p1.x - p0.x, p1.z - p0.z); for (const hh of [.75, 1.15]) { const rail = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, len, 6), fm); rail.position.set((p0.x + p1.x) / 2, (y0 + y1) / 2 + hh, (p0.z + p1.z) / 2); rail.rotation.set(Math.PI / 2, 0, 0); rail.lookAt(p1.x, (y0 + y1) / 2 + hh, p1.z); rail.rotateX(Math.PI / 2); g.add(rail); }
+      if (k % 2) { const t = new THREE.Mesh(new THREE.BoxGeometry(.06, 1.3, .06), tp); t.position.set((p0.x + p1.x) / 2, y0 + .6, (p0.z + p1.z) / 2); g.add(t); } }
+    const mm = M({ color: '#8a7a68', roughness: 1, flatShading: true });
+    for (const [c, w, h] of [[-2, 520, 55], [3, 420, 45]]) { const p = at(c, 16 * L.sd, 1); const m = new THREE.Mesh(new THREE.CylinderGeometry(w * .4, w * .5, h, 10), mm); m.position.set(p.x, L.y + h / 2 - 6, p.z); m.scale.z = .3; m.rotation.y = Math.atan2(L.fx, L.fz); g.add(m); }
+  }
+  // a white pelican drifting on Squaw
+  let pel = null; if (lava) { pel = new THREE.Group(); const wm = M({ color: '#f4f2ec', roughness: .7 });
+    const body = new THREE.Mesh(new THREE.SphereGeometry(.45, 12, 8), wm); body.scale.set(1, .6, 1.6); pel.add(body);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(.08, .1, .7, 6), wm); neck.position.set(0, .4, .5); neck.rotation.x = -.3; pel.add(neck);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(.13, 8, 6), wm); head.position.set(0, .75, .6); pel.add(head);
+    const bill = new THREE.Mesh(new THREE.ConeGeometry(.06, .55, 5), M({ color: '#f0a03a' })); bill.rotation.x = Math.PI / 2; bill.position.set(0, .72, .92); pel.add(bill); g.add(pel); }
+  return { water, setCalm(calm) { if (mirror) water.material.opacity = calm ? .22 : .6; }, setSky(col, k) { water.material.emissive.set(col).multiplyScalar(k); }, update(t) { if (pel) { const a = t * .03, p = at(Math.cos(a) * .5, Math.sin(a) * .4, 1); pel.position.set(p.x, L.y + .1, p.z); pel.rotation.y = Math.atan2(-Math.sin(a) * .5 * L.A, Math.cos(a) * .4 * L.B) + Math.sin(t) * .05; pel.position.y += Math.sin(t * 1.3) * .03; } } };
+}
+
+// Squaw approach: a steep dark rock canyon with green willows down its floor (Michael's photo, Dec 20)
+export function buildRockCanyon(scene, ground, place, s0, s1, avoid, rnd) {
+  const g = new THREE.Group(); scene.add(g);
+  const cg = new THREE.BoxGeometry(1, 1, 1, 3, 5, 3); { const p = cg.attributes.position, cl = [], a = new THREE.Color('#7a736a'), b = new THREE.Color('#8f8a6c'), c2 = new THREE.Color('#86706a'), cc = new THREE.Color();
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setXYZ(i, p.getX(i) * (1 + (rnd() - .5) * .35), y + (rnd() - .5) * .08, p.getZ(i) * (1 + (rnd() - .5) * .45) - (y + .5) * .18);
+      const r = rnd(); cc.copy(a).lerp(r < .5 ? b : c2, rnd() * .7); cl.push(cc.r, cc.g, cc.b); } cg.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); cg.computeVertexNormals(); }
+  const rockM = M({ vertexColors: true, roughness: 1, flatShading: true }), screeM = M({ color: '#9a948a', roughness: 1, flatShading: true });
+  const wil = [M({ color: '#5a6e40', roughness: 1, flatShading: true }), M({ color: '#6c7c4e', roughness: 1, flatShading: true }), M({ color: '#8c9480', roughness: 1, flatShading: true })]; const bg = new THREE.IcosahedronGeometry(1, 1);
+  for (let sb = s0; sb > s1; sb -= 8) for (const sd of [-1, 1]) {
+    const off = 15 + rnd() * 7, p = place(sb, sd, off); if (avoid(p.x, p.z)) continue;
+    const h = 16 + rnd() * 22 + Math.sin(sb * .02) * 6; const m = new THREE.Mesh(cg, rockM); m.scale.set(11 + rnd() * 6, h, 9 + rnd() * 6);
+    m.position.set(p.x, ground(p.x, p.z) + h / 2 - 2, p.z); m.rotation.y = p.face + (rnd() - .5) * .3; m.castShadow = m.receiveShadow = true; g.add(m);
+    if (rnd() < .25) { const q = place(sb, sd, off - 5); const sc = new THREE.Mesh(new THREE.ConeGeometry(5 + rnd() * 3, 6 + rnd() * 4, 7), screeM); sc.position.set(q.x, ground(q.x, q.z) + 1.5, q.z); sc.scale.z = .6; sc.rotation.y = p.face; g.add(sc); }
+    for (let k = 0; k < 3; k++) { const wo = 5.5 + rnd() * 7, w = place(sb + (rnd() - .5) * 8, sd, wo); if (avoid(w.x, w.z)) continue; const s = 1 + rnd() * 1.4;
+      const b = new THREE.Mesh(bg, wil[Math.floor(rnd() * 3)]); b.position.set(w.x, ground(w.x, w.z) + s * .55, w.z); b.scale.set(s * 1.3, s * .9, s * 1.1); b.castShadow = true; g.add(b); } }
+  return g;
+}

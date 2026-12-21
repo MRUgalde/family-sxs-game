@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#14110e">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Aurrera!">
+
+<title>Aurrera!</title>
+<link href="vendor/fonts.css" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=20261221-0020">
+</head>
+<body>
+<div id="stage"></div>
+
+<!-- loading -->
+<section id="boot" class="screen show">
+  <div class="brand"><div class="hex"></div><h1 class="title">Aurrera!</h1><p class="sub">High desert runs out of Gerlach</p></div>
+  <div class="bar"><i></i></div><p id="bootMsg" class="muted small">Loading…</p>
+</section>
+
+<!-- family code -->
+<section id="code" class="screen">
+  <div class="card">
+    <h2>Family code</h2>
+    <p class="muted" id="codeHelp">Type the family code once on this phone. It keeps your names, times and ghost runs to the four of you.</p>
+    <input id="codeIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Family code" maxlength="24">
+    <p id="codeErr" class="err" role="alert"></p>
+    <button id="codeJoin" class="btn primary">Join the family</button>
+    <button id="codeNew" class="btn ghost">First phone? Make the family code</button>
+  </div>
+</section>
+
+<!-- family names -->
+<section id="family" class="screen">
+  <div class="card">
+    <h2>Who rides in the General?</h2>
+    <p class="muted">Type each first name once. Everyone sees these on the leaderboard.</p>
+    <div id="famList"></div>
+    <button id="famSave" class="btn primary">Save the family</button>
+  </div>
+</section>
+
+<!-- home -->
+<section id="home" class="screen">
+  <header class="top">
+    <div class="logo"><div class="hex sm"></div><div><div class="title sm">Aurrera!</div><div class="chip" id="netTag"></div></div></div>
+    <button id="famBtn" class="btn secondary sm" aria-label="Edit family names">Family</button>
+  </header>
+  <div id="testBanner" class="testbanner" hidden>
+    <b>Test drive mode</b>
+    <span>Your runs, badges and unlocks stay on this phone. Nothing reaches the family board.</span>
+    <div class="row"><button id="tbReset" class="btn secondary sm">Reset test data</button><button id="tbOff" class="btn secondary sm">Turn off</button></div>
+    <div class="row prev"><label>Season<select id="pvSeason"></select></label><label>Holiday<select id="pvHoliday"></select></label></div>
+    <button id="tbWipe" class="linkbtn">Clear earlier runs from the family board</button>
+  </div>
+  <div class="tabpane" data-pane="drive">
+  <button id="cup" class="cup" hidden></button>
+  <button id="challenge" class="beaten" hidden></button>
+  <button id="beaten" class="beaten" hidden></button>
+  <button id="licNudge" class="beaten lic-nudge" hidden></button>
+  <h3 class="lbl">Driver</h3>
+  <div id="drivers" class="drivers" role="group" aria-label="Who's driving"></div>
+  <h3 class="lbl" id="extrasLbl" hidden>Extras you earned</h3><div id="paintRow" class="paintrow" hidden></div>
+  <div class="hero" id="hero">
+    <svg class="art" viewBox="0 0 400 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3d5c"/><stop offset=".55" stop-color="#d98a4e"/><stop offset="1" stop-color="#f3c9a8"/></linearGradient></defs>
+      <rect width="400" height="180" fill="url(#sky)"/><circle cx="300" cy="104" r="22" fill="#ffd9a0" opacity=".9"/>
+      <path d="M0 120 L40 92 L70 104 L120 64 L160 96 L205 78 L250 102 L300 70 L350 96 L400 84 L400 180 L0 180Z" fill="#6b4a3a"/>
+      <path d="M0 140 L60 118 L110 130 L170 110 L230 128 L290 112 L350 126 L400 116 L400 180 L0 180Z" fill="#3f2e26"/>
+      <path d="M0 180 C120 150 180 150 200 180Z" fill="#a8916f" opacity=".7"/>
+    </svg>
+    <div class="hero-body">
+      <small id="heroKicker">GERLACH TO</small>
+      <h2 id="heroName"></h2>
+      <div class="stats" id="heroStats"></div>
+      <div class="secrets" id="heroSecrets"></div>
+      <button id="goBtn" class="btn primary big">Start the run</button>
+      <div class="ghostpick"><small>RACE A GHOST</small><div id="ghostPick" class="chips" role="group" aria-label="Which ghost to race"></div></div>
+    </div>
+  </div>
+  <h3 class="lbl">Finish lines</h3>
+  <div id="trails" class="trails"></div>
+  </div>
+  <div class="tabpane" data-pane="badges" hidden>
+  <h3 class="lbl">Trail Badges <span id="badgeCount" class="lbl-note"></span></h3>
+  <button id="badgeRow" class="badgerow" aria-label="Open Trail Badges"></button>
+  <h3 class="lbl">Loose Hexes</h3>
+  <div id="hexTray" class="hextray"></div>
+  </div>
+  <div class="tabpane" data-pane="family" hidden>
+  <h3 class="lbl">Trail Licenses</h3>
+  <div id="licenses" class="licgrid"></div>
+  <h3 class="lbl">Rivalries</h3>
+  <div id="rivals" class="rivals"></div>
+  <h3 class="lbl">Family Cup trophies</h3>
+  <div id="trophies" class="trophies"></div>
+  <h3 class="lbl">Family board</h3>
+  <div id="board" class="board"></div>
+  </div>
+  <p class="foot muted small">Slide your left thumb to steer. Gas and brake are on the right. Add to Home Screen to play full screen.<br><button id="tutOn" class="linkbtn">Driver training</button> · <button id="tbOn" class="linkbtn">Test drive mode</button> · <button id="aboutOn" class="linkbtn">About</button><br><span id="verTag"></span> · <button id="newsOn" class="linkbtn">What's new</button></p>
+</section>
+
+<nav id="tabbar" class="tabbar" role="tablist" aria-label="Home sections">
+  <button class="tab on" data-tab="drive" role="tab"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 3a6 6 0 0 1 5.7 4.1H6.3A6 6 0 0 1 12 6zm-1 12a6 6 0 0 1-4.9-5h3.4l1.5 1.5zm2 0v-3.5l1.5-1.5h3.4a6 6 0 0 1-4.9 5z" fill="currentColor"/></svg>Drive</button>
+  <button class="tab" data-tab="badges" role="tab"><svg viewBox="0 0 24 24"><path d="M12 2 20.7 7v10L12 22 3.3 17V7z" fill="currentColor"/></svg>Badges</button>
+  <button class="tab" data-tab="family" role="tab"><svg viewBox="0 0 24 24"><path d="M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 19c0-3 3-5 6-5s6 2 6 5zm12.5 0c0-1.6-.6-3-1.7-4 .9-.6 2-1 3.2-1 3 0 6 2 6 5z" fill="currentColor"/></svg>Family</button>
+</nav>
+
+<section id="badgeScreen" class="screen">
+  <header class="top"><div><small class="kick">COLLECTION</small><h2 class="h2">Trail Badges</h2></div><button id="badgeBack" class="btn secondary sm">Back</button></header>
+  <p class="muted small" id="badgeSum"></p>
+  <div id="badgeGrid" class="bgrid"></div>
+  <h3 class="lbl">Geocaches <span id="cacheCount" class="lbl-note"></span></h3>
+  <div id="cacheList" class="cachelist"></div>
+  <div id="badgeDetail" class="bdetail" hidden></div>
+</section>
+
+<section id="newsScreen" class="screen">
+  <header class="top"><div><small class="kick">UPDATES</small><h2 class="h2">What's new</h2></div><button id="newsBack" class="btn secondary sm">Back</button></header>
+  <div id="newsList"></div>
+</section>
+
+<section id="aboutScreen" class="screen">
+  <header class="top"><div><small class="kick">ABOUT</small><h2 class="h2">Aurrera!</h2></div><button id="aboutBack" class="btn secondary sm">Back</button></header>
+  <div class="about">
+    <div id="appIconBox" hidden><h3 class="lbl">App icon</h3><div id="appIconPick" class="iconpicks" role="group" aria-label="App icon"></div><p class="muted small" id="appVer"></p></div>
+    <p>A family game about the General, Barrett in the back, and the dirt roads out of Gerlach. Made for Michael, Irene, Payton and Landon.</p>
+    <h3 class="lbl">About the name</h3>
+    <p><b>Aurrera!</b> is Basque for "Forward!" or "Onward!"</p>
+    <p><b>How to say it:</b> ow-RREH-rah. Say "au" like the "ow" in cow, and roll the double r.</p>
+    <p>Basque, called Euskara, is one of the oldest languages in Europe. "Aurrera!" is the cheer to push on, the word you hear from family, at festivals and at Basque sports.</p>
+    <p>Basque sheepherders came to Nevada's high desert in the late 1800s and early 1900s, and their families are still here. Our family is Basque, and our kids are fifth-generation Nevadans.</p>
+    <p>So the name fits a family pushing forward together, down the dirt roads out of Gerlach. Aurrera!</p>
+  </div>
+</section>
+
+<section id="tutIntro" class="screen overlay">
+  <div class="card intro">
+    <small class="kick">NEW DRIVER</small><h2 class="h2" id="tiName">Earn your Trail License</h2>
+    <p class="muted">A one-minute drive out of Gerlach shows you the pedals, steering, Barrett's meter and the ghost. Finish it and your Trail License goes in the Family tab.</p>
+    <p class="muted small">Training never saves a time.</p>
+    <button id="tiGo" class="btn primary">Start training</button><button id="tiSkip" class="btn ghost">Not now</button>
+  </div>
+</section>
+
+<section id="licScreen" class="screen">
+  <header class="top"><div><small class="kick" id="lsKick">TRAIL LICENSE</small><h2 class="h2" id="lsTitle">You're licensed</h2></div><button id="lsBack" class="btn secondary sm">Done</button></header>
+  <div class="licstage"><button id="lsCard" class="licflip" aria-label="Flip the license"><div class="licinner"><div class="face f" id="lsFront"></div><div class="face b" id="lsBackFace"></div></div></button></div>
+  <p class="muted small center" id="lsHint">Tap the card to flip it and see the driving record.</p>
+  <div id="lsTour" class="tour" hidden>
+    <div><b>Drive</b><span>Pick your finish line and which ghost to race.</span></div>
+    <div><b>Badges</b><span>Every badge you earn on the trails.</span></div>
+    <div><b>Family</b><span>Your license, rivalries and the family board.</span></div>
+  </div>
+</section>
+
+<section id="loading" class="screen overlay"><div class="loadbox"><div class="hex sm spin"></div><b id="loadMsg">Building the trail…</b></div></section>
+
+<!-- race HUD -->
+<div id="hud" hidden>
+  <div class="hud-top">
+    <div class="hudbar">
+      <div class="clock"><span id="tTime">0:00.00</span><b id="tGap" class="gap" hidden></b><small id="tGhost"></small></div>
+      <div class="vitals">
+        <div class="meter big" id="mBarrett"><span><svg viewBox="0 0 24 24"><path d="M5 8l2-4 2 3h5l2-3 2 4v5a7 7 0 0 1-14 0z" fill="currentColor"/></svg>Barrett</span><i></i></div>
+        <div class="minis">
+          <div class="meter mini" id="mDamage" title="Damage"><span><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z" fill="currentColor"/></svg><em>Damage</em></span><i></i></div>
+          <div class="meter mini" id="mFuel" title="Fuel"><span><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM9 6v4h6V6z" fill="currentColor"/></svg><em>Fuel</em></span><i></i></div>
+          <div class="meter mini" id="mWater" title="Water"><span><svg viewBox="0 0 24 24"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z" fill="currentColor"/></svg><em>Water</em></span><i></i></div>
+        </div>
+      </div>
+      <button id="pauseBtn" class="iconbtn" aria-label="Pause"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg></button>
+      <div class="progress"><i id="pBar"></i><b id="pGhost"></b></div>
+    </div>
+  </div>
+  <div id="heldHex" class="heldhex"></div>
+  <div class="speed"><b id="tSpeed">0</b><small>mph</small></div>
+  <div id="alert" class="alert" aria-live="polite"></div>
+  <div id="coach" class="coach" hidden aria-live="polite"><div class="cohead"><small id="coStep"></small><button id="coSkip" class="linkbtn">Skip training</button></div><b id="coT"></b><span id="coS"></span><div class="codots" id="coDots"></div><button id="coNext" class="btn secondary sm" hidden>Got it</button></div>
+  <div id="gTag" class="gtag" hidden><i></i><b id="gTagName"></b><span id="gTagGap"></span></div>
+  <div id="split" class="split" hidden><small id="splitLbl"></small><b id="splitVal"></b></div>
+  <div class="controls">
+    <div class="left"><div id="steerZone" class="steerzone" aria-label="Slide to steer"><div class="track"><span class="ticks"></span><span id="steerFill" class="fill"></span><i id="steerKnob"><svg viewBox="0 0 24 24"><path d="M9 7l-4 5 4 5M15 7l4 5-4 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></i></div><small id="steerHint">Slide to steer</small></div><button id="cL" class="pad" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="cR" class="pad" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+    <div class="right"><button id="cBoost" class="pad boost" aria-label="Spark Plug boost" hidden>Boost</button><div class="pedals"><button id="cHorn" class="iconbtn horn" aria-label="Horn"><svg viewBox="0 0 24 24"><path d="M4 9h3l6-4v14l-6-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="cB" class="pedal brake" aria-label="Brake"><span class="ribs"></span><b>Brake</b></button></div><button id="cG" class="pedal gas" aria-label="Gas"><span class="ribs"></span><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Gas</b></button></div>
+  </div>
+</div>
+
+<!-- big moments: title card, finish card, pause -->
+<div id="replayBar" class="replaybar" hidden><div><small>REPLAY</small><b id="rpName"></b></div><button id="rpSpeed" class="btn secondary sm">1x</button><button id="rpExit" class="btn primary sm">Done</button></div>
+<div id="titleCard" class="tcard" hidden><small id="tcWhere">GERLACH</small><b id="tcName"></b><span id="tcSky"></span></div>
+<div id="count" class="count" hidden></div>
+<div id="earn" class="earn" hidden><div class="rays"></div><div class="medalwrap" id="earnMedal"></div><small>ZORIONAK! TRAIL BADGE EARNED</small><b id="earnName"></b><span id="earnSub"></span></div>
+<div id="toast" class="toast" hidden><div class="hex xs"></div><div><b id="toT1"></b><span id="toT2"></span></div></div>
+<section id="card" class="screen overlay">
+  <div class="fcard">
+    <small id="fKind">TRAIL COMPLETE</small>
+    <h2 id="fName"></h2>
+    <div id="fTime" class="ftime"></div>
+    <p id="fNote" class="fnote"></p>
+    <div id="fGhost" class="fghost" hidden></div>
+    <div id="fUnlock" class="funlock" hidden></div>
+    <div class="row"><button id="fAgain" class="btn primary">Run it again</button><button id="fWatch" class="btn secondary">Watch replay</button><button id="fHome" class="btn secondary">Home</button></div>
+  </div>
+</section>
+<section id="pause" class="screen overlay">
+  <div class="card"><h2>Paused</h2>
+    <button id="pResume" class="btn primary">Keep driving</button>
+    <button id="pRestart" class="btn secondary">Restart the run</button>
+    <button id="pQuit" class="btn ghost">Back to home</button></div>
+</section>
+
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+<script type="module" src="js/game.js?v=20261221-0020"></script>
+</body>
+</html>

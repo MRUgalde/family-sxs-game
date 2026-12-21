@@ -1,0 +1,129 @@
+// Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
+export const VERSION = '20261221-0020';
+// Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
+export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
+export const TITLE = 'Aurrera!';
+export const SUBTITLE = 'High desert runs out of Gerlach';
+
+// Public Firebase web config. Firebase says these keys are meant to be in app code;
+// the database rules and the family code are what keep the data private.
+export const firebaseConfig = {
+  apiKey: 'AIzaSyBdrLUKkZLZKpaDbzBM4K3-RwHHIyGlbrM',
+  authDomain: 'sxs-game.firebaseapp.com',
+  databaseURL: 'https://sxs-game-default-rtdb.firebaseio.com',
+  projectId: 'sxs-game',
+  storageBucket: 'sxs-game.firebasestorage.app',
+  messagingSenderId: '654515864951',
+  appId: '1:654515864951:web:fc10b7085cb2aa5e7b0d72'
+};
+
+// Finish lines, nearest to farthest from Gerlach. Each one opens the next.
+// len is the trail length in meters; it scales with the real distance and keeps
+// every run under about 3.5 minutes. creeks = where creeks cross (share of the trail),
+// shortcut = a hidden shortcut on this trail (only some trails have one), secrets = hidden badges.
+export const TRAILS = [
+  // Michael's order, easiest to hardest (Dec 20).
+  { id: 'empire',    name: 'Empire',            len: 1500, seed: 37, side: -1, hills: .5, shortcut: true },
+  { id: 'granite',   name: 'Granite Mountain',  len: 1650, seed: 11, side: -1, hills: .6, creeks: [.32, .68], shortcut: 'Doobie Lane', secrets: ['fishin', 'campfire'], fork: 'R' },
+  { id: 'red',       name: 'Red Mountain',      len: 1800, seed: 23, side: 1,  hills: .8, creeks: [.5], secrets: ['mustang'], fork: 'R' },
+  { id: 'squaw',     name: 'Squaw Reservoir',   len: 2050, seed: 53, side: -1, hills: .7, creeks: [.45], shortcut: true, lake: 'lava', fork: 'L', overcast: .35 },
+  { id: 'stockade',  name: 'Stockade',          len: 2300, seed: 83, side: 1,  hills: .8, fork: 'L' },
+  { id: 'fox',       name: 'Fox Mountain',      len: 2550, seed: 41, side: 1,  hills: .9, fork: 'L' },
+  { id: 'hole',      name: 'Hole in the Ground',len: 2800, seed: 71, side: -1, hills: 1, shortcut: true, creeks: [.975], fork: 'L' },
+  { id: 'boulder',   name: 'Boulder Reservoir', len: 3050, seed: 67, side: 1,  hills: .7, lake: 'pond', golden: .5, fork: 'R' },
+  { id: 'vya',       name: 'Vya',               len: 3350, seed: 97, side: -1, hills: .9, creeks: [.6], shortcut: true, secrets: ['geyser'], fork: 'R' },
+  { id: 'cedarville',name: 'Cedarville',        len: 3650, seed: 101,side: 1,  hills: 1, fork: 'L' },
+  { id: 'alturas',   name: 'Alturas',           len: 3900, seed: 113,side: -1, hills: .8, creeks: [.3], shortcut: true, fork: 'L' }
+];
+
+// Family slots. Real names are typed in once and saved in the family database.
+TRAILS.forEach((t, i) => { t.diff = i / (TRAILS.length - 1); });
+
+export const SLOTS = [
+  { slot: 1, hint: 'Dad',      look: 'Dark gray cap' },
+  { slot: 2, hint: 'Mom',      look: 'Long dark hair' },
+  { slot: 3, hint: 'Daughter', look: 'Long dark hair' },
+  { slot: 4, hint: 'Son',      look: 'Brown hair' }
+];
+
+export const WEATHER = {
+  morning: { label: 'Morning',     zen: '#3f7fcf', hor: '#d9dfe2', gnd: '#8a7a62', sun: [ .6, .35, -.5], sunCol: '#ffe2b8', sunI: 2.6, hemi: .95, fog: '#cdd3d3', fogN: 400, fogF: 2600, glow: 1, night: 0, dust: 0, wind: .2, heat: .8 },
+  overcast: { label: 'Overcast',   zen: '#6c7482', hor: '#c2c5c6', gnd: '#6e6456', sun: [ .3, .62, -.4], sunCol: '#e4e4e2', sunI: 1.15, hemi: 1.45, fog: '#b3b6b8', fogN: 380, fogF: 2400, glow: .15, night: 0, dust: 0, wind: .05, heat: .6, cloud: 1, cover: .3, cloudCol: '#767a82', cloudLit: '#d2d3d3', calm: 1 },
+  midday:  { label: 'Midday heat', zen: '#2f6fc0', hor: '#c3d4df', gnd: '#8a7a62', sun: [ .2, .9, -.3],  sunCol: '#fff3d6', sunI: 3.1, hemi: 1.0, fog: '#c9d4da', fogN: 450, fogF: 3000, glow: 1, night: 0, dust: 0, wind: .3, heat: 1.4 },
+  sunset:  { label: 'Sunset',      zen: '#26346e', hor: '#ffb058', gnd: '#5a4232', mid: '#e0708a', midAmt: .55, cloud: .6, cloudCol: '#4c3058', cloudLit: '#ffbf78', sun: [-.55, .055, -.83], sunCol: '#ff9346', sunI: 3.0, hemi: .8, hemiSky: '#ffb38c', hemiGnd: '#4a3428', fog: '#e7956a', fogN: 140, fogF: 1500, glow: 1.7, night: 0, dust: 0, wind: .35, heat: .9, golden: 1 },
+  dusk:    { label: 'Dusk',        zen: '#18204c', hor: '#f2866a', gnd: '#2c2430', mid: '#8a4c8c', midAmt: .7, cloud: .5, cloudCol: '#33264a', cloudLit: '#ff8a6c', sun: [-.6, -.035, -.8], sunCol: '#ff7c5c', sunI: 1.1, hemi: .55, hemiSky: '#b88aa8', hemiGnd: '#2a2228', fog: '#8c5f70', fogN: 100, fogF: 1150, glow: 1.3, night: 0, lamps: .6, stars: .35, dust: 0, wind: .25, heat: .75, golden: 1 },
+  night:   { label: 'Night',       zen: '#050913', hor: '#12192a', gnd: '#0a0a0c', sun: [ .3, .6, -.6],  sunCol: '#8fa6d6', sunI: .35, hemi: .18, fog: '#0b1018', fogN: 80,  fogF: 700,  glow: 0, night: 1, dust: 0, wind: .2, heat: .6 },
+  dust:    { label: 'Dust storm',  zen: '#9c8a6e', hor: '#c9a679', gnd: '#8a7458', sun: [ .3, .5, -.4],  sunCol: '#ffd9a8', sunI: 1.4, hemi: .9,  fog: '#bf9e74', fogN: 20,  fogF: 240,  glow: .3, night: 0, dust: 1, wind: 1, heat: 1.1 },
+  snow:    { label: 'Snow',        zen: '#7c8694', hor: '#d6dade', gnd: '#c8ccd0', sun: [ .3, .55, -.4], sunCol: '#e8eef4', sunI: 1.3, hemi: 1.5, hemiSky: '#e4ecf4', hemiGnd: '#b8bcc0', fog: '#c8ced4', fogN: 60, fogF: 650, glow: .1, night: 0, dust: 0, wind: .25, heat: .4, cloud: 1, cover: .35, cloudCol: '#9aa0a8', cloudLit: '#e6e8ea', precip: 'snow', grip: .72, slow: .9 },
+  rain:    { label: 'Rain',        zen: '#4e5664', hor: '#9aa2aa', gnd: '#5a5248', sun: [ .3, .6, -.4],  sunCol: '#c8ced4', sunI: .9, hemi: 1.2, hemiSky: '#a8b2bc', hemiGnd: '#4a4238', fog: '#8a929a', fogN: 70, fogF: 800, glow: .05, night: 0, dust: 0, wind: .35, heat: .5, cloud: 1, cover: .38, cloudCol: '#4e545c', cloudLit: '#8a9098', precip: 'rain', grip: .82, slow: .94, wet: 1 },
+  wind:    { label: 'High wind',   zen: '#4a7fbf', hor: '#d2d6d2', gnd: '#8a7a62', sun: [ .5, .55, -.3], sunCol: '#fff0d0', sunI: 2.7, hemi: .95, fog: '#ccd0cc', fogN: 300, fogF: 2000, glow: 1, night: 0, dust: .25, wind: .85, heat: 1 }
+};
+
+// Trail Badges earned in the game. Hidden ones show as "?" until someone finds them.
+export const BADGES = [
+  { id: 'fishin',   name: "Gone Fishin'",      field: '#24476e', icon: 'fish',  hint: 'Where the creek bends near Granite Mountain, somebody left a pole. Sit a spell.' },
+  { id: 'mustang',  name: 'Mustang Run',       field: '#7a2e1a', icon: 'horse', hint: "Red Mountain's wild ones don't trust a hurry. Roll up easy." },
+  { id: 'campfire', name: 'Campfire Stories',  field: '#7a2e1a', icon: 'fire',  hint: 'Near the end of the Granite Mountain trail, the coals wake up when the sun goes down.' },
+  { id: 'dooby',    name: 'Doobie Lane',       field: '#2f5a33', icon: 'road',  hint: 'Granite Mountain has a back way, if you know where the sage hides it.', secret: true },
+  { id: 'scout',    name: 'Shortcut Hunter',   field: '#2f5a33', icon: 'map',   hint: 'Some trails hide a faster way. Find three of them.', goal: 3 },
+  { id: 'jalisco',  name: "Jalisco's Is Open", field: '#4a3566', icon: 'horn',  hint: 'An old friend on Gerlach Main Street just needs a little noise.' },
+  { id: 'creek',    name: 'Creek Crosser',     field: '#24476e', icon: 'wave',  hint: 'Hit a creek with some speed and keep Barrett happy.' },
+  { id: 'caches',   name: 'Cache Hunter',      field: '#4f5a33', icon: 'box',   hint: 'An ammo can hides off every trail. Sign five logbooks.', goal: 5 },
+  { id: 'geyser',   name: 'Fly Geyser',        field: '#24476e', icon: 'geyser', hint: 'On the road to Vya, something paints itself orange and green and never stops spraying. Pull over and look.' },
+  { id: 'hearth',   name: 'The Country Hearth', field: '#4a3566', icon: 'hearth', hint: "In Cedarville, beat the family record to the front porch and they'll open just for you.", secret: true },
+  { id: 'stoneboys', name: 'Harri Mutilak',    field: '#3a3a40', icon: 'cairn', hint: 'Stone boys stand watch on the skylines. Spot all three on a trail, on three different trails.', goal: 3 },
+  { id: 'carvings', name: 'Aspen Letters',     field: '#2f5a33', icon: 'tree',  hint: 'Old sheepherders left their names in the Granite Mountain aspens. Read all six in one run.' },
+  { id: 'sheepdog', name: 'Sheepdog',          field: '#2f5a33', icon: 'dog',   hint: 'When a band of sheep crosses, work back and forth behind them like a good dog.' },
+  { id: 'wagon',    name: 'Sheep Camp',        field: '#7a2e1a', icon: 'wagon', hint: 'Somewhere off the Stockade trail a herder parked his wagon. Pay a visit.', secret: true },
+  { id: 'bread',    name: 'Sheepherder Bread', field: '#7a2e1a', icon: 'bread', hint: "The herder's dutch oven only comes off the coals around sunset or after dark." },
+  { id: 'picon',    name: 'Picon Punch',       field: '#4a3566', icon: 'glass', hint: 'Swing the General back and forth down the road like you are dancing the jota.' },
+  { id: 'arrow',    name: 'Patch Job',         field: '#3a3a40', icon: 'arrow', hint: 'Lose a fight with an arrowhead, but cross the finish anyway.' }
+];
+
+// Geocaches: one ammo can hidden on every trail, with a family logbook and a prize from that place.
+export const CACHES = {
+  empire: 'Gypsum crystal', granite: 'Obsidian flake', red: 'Red jasper', squaw: 'Old fishing lure', stockade: 'Horseshoe nail',
+  fox: 'Fox Mountain pin', hole: 'Crater pebble', boulder: 'Reservoir agate', vya: 'Vya post office stamp', cedarville: 'Country Hearth pie token', alturas: 'Modoc County patch' };
+
+// Loose Hexes: six bolted teal tokens, each starting on its own trail. Whoever holds one gets its power.
+// A hard hit can knock one loose onto that trail; the next family member to run it can grab it, and whoever
+// lost it has to run that trail 3 more times before it shows up for them again.
+export const HEXES = [
+  { id: 'spark',     name: 'Spark Plug',      trail: 'empire',   power: 'Tap Boost once a run for 15 seconds of extra speed' },
+  { id: 'horseshoe', name: 'Lucky Horseshoe', trail: 'granite',  power: 'Take 25% less damage' },
+  { id: 'turquoise', name: 'Turquoise Stone', trail: 'red',      power: 'Pass through one animal a run with no damage' },
+  { id: 'feather',   name: 'Sage Hen Feather',trail: 'squaw',    power: 'Barrett shrugs off one hard hit a run' },
+  { id: 'dollar',    name: 'Silver Dollar',   trail: 'stockade', power: 'Fuel and water cans count double' },
+  { id: 'lantern',   name: 'Mine Lantern',    trail: 'fox',      power: 'Brighter lights at night that show hidden things' }
+];
+
+// What's new: the newest release first. Add an entry with every update.
+export const NEWS = [
+  { v: 'current', items: [
+    'Driver training: a one-minute drive out of Gerlach that shows the pedals, steering, Barrett and the ghost. It never saves a time.',
+    'Finish training to earn your Trail License. Find everyone\'s in the Family tab, and tap one to flip it to the driving record.',
+    'Replay training any time from Driver training at the bottom of the home screen.',
+    'Pop-ups no longer land on top of the checkpoint time.' ] },
+  { v: '20261220-2354', items: [
+    'New gas and brake pedals, a slide pad that shows where you are steering, and a horn button that is easier to find.',
+    'A cleaner top bar: your time and the ghost gap on the left, Barrett in the middle, pause on the right.',
+    'The camera sits lower behind the General and looks further down the road.',
+    'The ghost fades when it is right behind you, so it never blocks the view.',
+    'The heart behind the Gerlach school has a new detail.',
+    'One big hit now throws Barrett out: hitting a rock or a cow head-on at about 45 mph or faster. Scraping past is much gentler.',
+    'New home-screen icon.' ] },
+  { v: '20261220-2335', items: [
+    'The ghost is a see-through General that nothing touches. It only replays its run.',
+    "Weather follows the phone's season: snow in winter, rain in spring, dust devils in summer, wind and gold aspens in fall.",
+    'Holidays start two weeks ahead. Right now: Christmas lights on the General, Santa\'s sleigh in the sky and reindeer crossing the road.',
+    'Test drive mode can preview any season or holiday.',
+    'Three new secrets: one behind the Gerlach school at night, one at a finish line on a clear night, and one Barrett will notice first.',
+    "This What's new list." ] },
+  { v: '20261220-2255', items: ['Ghost gap in seconds, a ghost name tag and checkpoint chimes', 'Race screen built around the ghost and Barrett', 'Slide to steer', 'Quick restart from pause', 'Earlier Barrett warning', 'Drive, Badges and Family tabs'] },
+  { v: '20261220-2249', items: ['Windshield: one flat pane, raked back toward the riders'] },
+  { v: '20261220-2226', items: ['Fox Mountain finish: aspen and mahogany camps, sage, rimrock'] },
+  { v: '20261220-2211', items: ['Red Mountain: creek crossing under the red cliff, a crawdad, the summit'] },
+  { v: '20261220-2205', items: ['Squaw Reservoir: mirror-still water, overcast skies, the willow canyon'] }];
+
+// Birthday surprises for the family (month, day only). Shown only on the day, only to that driver.
+export const BDAYS = { 2: [5, 29], 3: [10, 19], 4: [8, 3] };

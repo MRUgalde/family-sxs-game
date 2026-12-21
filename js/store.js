@@ -1,6 +1,6 @@
 // Family data: Firebase Realtime Database behind the family code, with a local
 // fallback so the game still plays if the phone is offline.
-import { firebaseConfig, LAYOUT_AT } from './config.js?v=20261221-0012';
+import { firebaseConfig, LAYOUT_AT } from './config.js?v=20261221-0020';
 
 const V = '10.12.2';
 let fb = null, db = null, auth = null, uid = null;
@@ -15,6 +15,7 @@ function lset(p, v) { const ks = p.split('/'); let o = local; for (const k of ks
 export function normCode(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 24); }
 
 export async function init() {
+  if (navigator.onLine === false) { mode = 'local'; return mode; }   // no signal: play from this phone right away
   try {
     const [app, a, d] = await Promise.race([
       Promise.all([
@@ -26,7 +27,7 @@ export async function init() {
     ]);
     fb = { ...a, ...d };
     const appI = app.initializeApp(firebaseConfig);
-    auth = a.getAuth(appI); db = d.getDatabase(appI);
+    try { auth = a.initializeAuth(appI, { persistence: [a.indexedDBLocalPersistence, a.browserLocalPersistence] }); } catch { auth = a.getAuth(appI); }   // initializeAuth: the iPhone app's web view hangs on getAuth's popup helper db = d.getDatabase(appI);
     const cred = await a.signInAnonymously(auth); uid = cred.user.uid;
     mode = 'online';
   } catch (e) { console.warn('Playing offline:', e); mode = 'local'; }
