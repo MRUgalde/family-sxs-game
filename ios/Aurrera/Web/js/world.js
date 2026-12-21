@@ -1,10 +1,10 @@
 // The trail world: terrain, the dirt road, Gerlach at the start, the finish line,
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
-import * as MD from './models.js?v=20261221-1509';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261221-1509';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon } from './nature.js?v=20261221-1509';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildFoxMountain } from './towns.js?v=20261221-1509';
+import * as MD from './models.js?v=20261221-1627';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261221-1627';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon } from './nature.js?v=20261221-1627';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildFoxMountain } from './towns.js?v=20261221-1627';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -539,6 +539,15 @@ function buildGerlach(scene, ground, south = false) {
   { const mk = buildMarker(); mk.position.set(-6.2, ground(-6.2, -11), -11); mk.rotation.y = Math.PI / 2 - .5; g.add(mk); }
   // the Welcome to Gerlach sign, facing drivers at the start line
   { const ws = buildWelcomeSign(); ws.position.set(5.4, ground(5.4, -16) - .1, -16); ws.rotation.y = -.3; g.add(ws); }
+  // the family's F-350 and enclosed trailer parked on the road behind the start (Meshy, Dec 21; no logos or plates).
+  // Not part of Main Street, so it stays behind the start when Empire runs turn the town around.
+  let rig = null; { const tr = MD.scene('vehicles/trailer'), tk = MD.mesh('vehicles/truck');
+    if (tr && tk) { const RZ = 14.2, s = 6.4 / 1.905, gy = ground(0, RZ); const T = new THREE.Group(); T.position.set(0, gy + .4457 * s, RZ); T.rotation.y = Math.PI / 2; T.scale.setScalar(s); T.add(tr); scene.add(T);
+      let door = null; tr.traverse(o => { if (o.name === 'RampDoor' && !o.isMesh) door = o; }); if (!door) tr.traverse(o => { if (o.name === 'RampDoor') door = o; });
+      const TZ = RZ + 3.2 + 3.37; tk.position.set(0, ground(0, TZ), TZ); tk.rotation.y = Math.PI; scene.add(tk);
+      rig = { trailer: T, door, truck: tk, hingeZ: RZ - .9525 * s, floorY: gy + (.4457 - .2953) * s, rampLen: .665 * s, open: 0,
+        setOpen(a) { this.open = a; if (this.door) this.door.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), -1.7966 * a); } };
+      rig.rampEndZ = rig.hingeZ - Math.sqrt(Math.max(0, rig.rampLen ** 2 - (rig.floorY - gy) ** 2)); rig.groundY = gy; } }
   // Jalisco's on Main Street: dark until you honk out front
   const jal = buildJaliscos(ground); g.add(jal.group);
   winMats.push(...mainWins);
@@ -547,7 +556,7 @@ function buildGerlach(scene, ground, south = false) {
   if (south) { for (const c of g.children) { if (Math.abs(c.position.x) < 6 && Math.abs(c.position.z) < 3) continue;
       const y0 = ground(c.position.x, c.position.z); c.position.x *= -1; c.position.z *= -1; c.position.y += ground(c.position.x, c.position.z) - y0; c.rotation.y += Math.PI; }
     jal.x = -jal.x; jal.z = -jal.z; }
-  return { winMats, jal, south };
+  return { winMats, jal, south, rig };
 }
 
 // Jalisco's on Gerlach Main Street: today's one-story false-front shape, dressed in its old neon front.

@@ -1,15 +1,15 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-1509';
-import { buildGeneral, upgradeGeneral } from './general.js?v=20261221-1509';
-import * as M3 from './models.js?v=20261221-1509';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-1509';
-import * as S from './store.js?v=20261221-1509';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-1509';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-1509';
-import * as A from './audio.js?v=20261221-1509';
-import { licenseFront, licenseBack } from './license.js?v=20261221-1509';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-1509';
+import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-1627';
+import { buildGeneral, upgradeGeneral } from './general.js?v=20261221-1627';
+import * as M3 from './models.js?v=20261221-1627';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-1627';
+import * as S from './store.js?v=20261221-1627';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-1627';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-1627';
+import * as A from './audio.js?v=20261221-1627';
+import { licenseFront, licenseBack } from './license.js?v=20261221-1627';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-1627';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -485,6 +485,12 @@ async function startRun(trail, opts = {}) {
   const H = buildHolidays(sc, w, hols); const deco = decorateGeneral(G, hols, H.flagTex || (() => null));
   run = { ball, flags, jack, bday, school, wish, rabbit, wished: false, wishT: 0, season, hols, H, deco, trail, wx, w, t: 0, x: 0, z: 2, yaw: 0, v: 0, steer: 0, slip: 0, dmg: 0, bar: 100, fuel: 100, water: 100, state: 'count', countT: opts.quick ? 1.7 : 3.6, rec: [], recT: 0, ghostRun, record, devils,
     held, powers: powOn(app.driver), tokens, marks, boost: 0, boostUsed: false, turqUsed: false, featherUsed: false, dropped: false, cacheT: 0, cacheDone: false, cup: opts.cup || null, cps: CP, gcp, cpI: 0, hearthT, hearthDone: false, blackHorse, slow: 0, hitCool: 0, barkCool: 0, flat: 0, inCreek: false, creekClean: true, creekV: 0, shortMin: 1, shortMax: 0, shortDone: false, stopT: 0, secretsDone: {}, mustangT: -1, warned: {}, shake: 0, bob: 0, bobV: 0, s: 0, dist: 0, lost: false, jal: false, camPos: null };
+  // first run of the day: the General rolls down the trailer ramp behind the start (about 5 s, tap to skip). The run timer
+  // and the ghosts start at the countdown, as always. Tests see it only when they ask for it.
+  { const rig = w.town?.rig, day = new Date().toDateString();
+    if (rig && !opts.quick && !opts.tutorial && !opts.replay && (TEST ? opts.unload : localStorage.getItem('sxs-unload-day') !== day)) {
+      if (!TEST) localStorage.setItem('sxs-unload-day', day); run.state = 'unload'; run.unT = 0; run.rig = rig; rig.setOpen(0); document.body.classList.add('unloading');
+      const skip = () => { if (run?.state === 'unload') run.unT = 99; }; document.addEventListener('pointerdown', skip, { once: true, capture: true }); run.unSkip = skip; } }
   document.body.classList.toggle('tut', !!opts.tutorial); if (opts.tutorial) { run.tut = { i: 0, at: 0, ok: 0 }; tutShow(run); } else $('coach').hidden = true;
   $('cPhoto').hidden = !WEATHER[wx].golden || !!opts.tutorial;
   $('hud').hidden = false; show(null); $('pBar').style.width = '0%'; $('pGhost').style.display = ghostRun ? 'block' : 'none';
@@ -583,8 +589,18 @@ function loop(now) {
   try { if (run) render(dt); } catch (e) { console.error('render', e); }
 }
 
+// the General rolls out of the trailer: ramp door down, roll down the ramp, ease onto the start line
+const UN = { door: 1.3, roll: 3.4 };
+function unloadStep(R, dt) { const rig = R.rig; if (R.unGhost === undefined) { R.unGhost = ghost.visible; ghost.visible = false; } R.unT += dt; const t = R.unT;
+  rig.setOpen(Math.min(1, t / UN.door) ** .8);
+  const zIn = rig.hingeZ + 2.3, u0 = Math.min(1, Math.max(0, (t - UN.door - .2) / UN.roll)), u = u0 * u0 * (3 - 2 * u0);
+  const z = zIn + (2 - zIn) * u; const h = zz => zz >= rig.hingeZ ? rig.floorY - rig.groundY : zz <= rig.rampEndZ ? 0 : (rig.floorY - rig.groundY) * (zz - rig.rampEndZ) / (rig.hingeZ - rig.rampEndZ);
+  const yf = h(z - 1.48), yb = h(z + 1.48); placeCar(W, 0, z, 0); G.car.position.y = W.ground(0, z) + (yf + yb) / 2; G.car.rotation.x = Math.atan2(yf - yb, 2.96);
+  const v = u0 > 0 && u0 < 1 ? (zIn - 2) / UN.roll * 6 * u0 * (1 - u0) : 0; for (const wh of G.wheels) wh.spin.rotation.x -= v * dt / G.wheelR(); R.v = 0;
+  if (t >= UN.door + .2 + UN.roll + .4) { rig.setOpen(1); G.car.rotation.x = 0; placeCar(W, 0, 2, 0); R.x = 0; R.z = 2; R.yaw = 0; R.state = 'count'; R.camPos = null; ghost.visible = R.unGhost; document.body.classList.remove('unloading'); document.removeEventListener('pointerdown', R.unSkip, { capture: true }); } }
 function step(dt) {
   if (run.state === 'replay') return replayStep(dt);
+  if (run.state === 'unload') return unloadStep(run, dt);
   const R = run, w = W, wx = WEATHER[R.wx];
   if (R.state === 'count') { R.countT -= dt; const c = $('count'); const n = Math.ceil(R.countT - .6);
     if (R.countT > .6 && R.countT < 3.1) { c.hidden = false; c.textContent = n; } else if (R.countT <= .6 && R.countT > 0) { c.textContent = 'GO'; } else if (R.countT <= 0) { c.hidden = true; haptic('medium'); R.state = 'go'; } }
@@ -897,6 +913,9 @@ function render(dt) {
     else if (R.camMode === 2) { const a = R.rt * .25; pos = new THREE.Vector3(p.x + Math.sin(a) * 16, p.y + 14, p.z + Math.cos(a) * 16); } // helicopter orbit
     else pos = new THREE.Vector3(p.x - fwd.x * 4 + fwd.z * 3.2, p.y + 1.3, p.z - fwd.z * 4 - fwd.x * 3.2);           // low and close
     camera.position.copy(pos); camera.lookAt(p.x, p.y + 1, p.z); sun.position.copy(p).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(p); renderer.render(scene, camera); return; }
+  if (R.state === 'unload') { const cp = c.position, a = Math.min(1, R.unT / 5);   // low, ahead and off to the side, watching the General come down the ramp
+    camera.position.set(-8.2 + a * 1.2, R.rig.groundY + 2.4 - a * .4, -.6 + a * .4); camera.lookAt(cp.x * .5, cp.y + .9 - a * .2, cp.z + (1 - a) * 1.5);
+    sun.position.copy(cp).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(cp); renderer.render(scene, camera); return; }
   const k = 1 + Math.min(1, Math.abs(R.v) / 26) * .3; const portrait = innerWidth < innerHeight;
   const back = (portrait ? 8.6 : 7.4) * k, up = (portrait ? 4.6 : 3.7) * k;   // classic chase view, low behind the General (Michael, Dec 20)
   tmpV.copy(c.position).addScaledVector(fwd, -back); tmpV.y += up;

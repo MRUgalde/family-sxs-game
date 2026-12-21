@@ -17,6 +17,7 @@ const CFG = {
   outcrop: { fit: 'len', size: 1, metal: 0 }, rimrock: { fit: 'len', size: 1, metal: 0 },
   watertower: { fit: 'h', size: 12 }, jaliscos: { fit: 'len', size: 12 }, empirestore: { fit: 'len', size: 25 }, countryhearth: { fit: 'len', size: 14 }, stockadecabin: { fit: 'len', size: 5 },
   'riders/michael': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 }, 'riders/irene': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 }, 'riders/payton': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 }, 'riders/landon': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 },
+  'vehicles/truck': { head: [-1, 0], fit: 'len', size: 6.75 }, 'vehicles/trailer': { scene: true },
   fence: { fit: 'len', size: 6 }, cattleguard: { fit: 'len', size: 5 }, sheepwagon: { fit: 'len', size: 4 }, stoneboys: { fit: 'h', size: 2 },
 };
 const store = {};
@@ -48,7 +49,7 @@ function loGeo(buf) { const dv = new DataView(buf), nv = dv.getUint32(0, true), 
   g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(buf, 8 + nv * 24, nv * 2), 2)); if (ni) g.setIndex(new THREE.BufferAttribute(nv > 65535 ? new Uint32Array(buf, 8 + nv * 32, ni) : new Uint16Array(buf, 8 + nv * 32, ni), 1)); return g; }
 function loadOne(name) {
   const lo = LO.has(name) ? fetch(new URL('lo/' + name + '.bin', base).href).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && loGeo(b)).catch(() => null) : Promise.resolve(null);
-  return Promise.all([loader.loadAsync(new URL(name + '.glb', base).href), lo]).then(([g, l]) => { const p = prep(name, g, l); if (p) store[name] = p; }).catch(e => console.warn('model', name, e?.message || e));
+  return Promise.all([loader.loadAsync(new URL(name + '.glb', base).href), lo]).then(([g, l]) => { if (CFG[name].scene) { g.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material.side = THREE.DoubleSide; o.material.metalness = Math.min(o.material.metalness, .3); } }); store[name] = { scene: g.scene }; return; } const p = prep(name, g, l); if (p) store[name] = p; }).catch(e => console.warn('model', name, e?.message || e));
 }
 // the General and Barrett first (every run), then the rest
 export const ready = OFF ? Promise.resolve() : loadOne('general').then(() => loadOne('barrett')).then(() => Promise.all(['michael', 'irene', 'payton', 'landon'].map(n => loadOne('riders/' + n)))).then(() => Promise.all(Object.keys(CFG).filter(n => !store[n] && n !== 'general' && n !== 'barrett' && !n.startsWith('riders/')).map(loadOne)));
@@ -58,6 +59,8 @@ export const isReady = () => done;
 export function waitReady(ms = 8000) { return Promise.race([ready, new Promise(r => setTimeout(r, ms))]); }
 export const has = n => !!store[n];
 export const get = n => store[n] || null;
+// a whole file (several parts that move, like the trailer and its ramp door), in the file's own units
+export const scene = n => store[n]?.scene ? store[n].scene.clone(true) : null;
 // a mesh of the model, base on the ground at the origin, head toward -z, scaled to `size` meters (or the default)
 export function mesh(n, size) { const p = store[n]; if (!p) return null; const m = new THREE.Mesh(p.geo, p.mat); m.castShadow = true; m.receiveShadow = true;
   if (size) { const c = CFG[n]; const k = size / (c.fit === 'h' ? p.size.y : Math.max(p.size.x, p.size.z)); m.scale.setScalar(k); } m.userData.model = n; return m; }

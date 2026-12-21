@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261221-1509';
+export const VERSION = '20261221-1627';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -100,6 +100,8 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'The family\'s F-350 and enclosed trailer are parked behind the Gerlach start. On the first run of the day the ramp drops and the General rolls down onto the start line. Tap to skip it; the timer and ghosts start at the countdown as before.' ] },
+  { v: '20261221-1509', items: [
     'The family rides in the General as themselves: Michael driving, Irene shotgun, Landon behind the driver and Payton on the passenger side in back, with Barrett in the bed.',
     'Trail License cards show each driver\'s own portrait.',
     'Cattle guards now look like the real ones: green steel rails over a shallow pit, concrete edges and fence wings.' ] },
