@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261221-2019';
+export const VERSION = '20261221-2213';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -100,6 +100,11 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'New LIGHT BAR button above the horn turns the long roof light bar on and off. The headlights stay the same; the light bar lights the trail far ahead at night.',
+    'Fixed the flat patches that popped up on the road ahead: the ground poked through the road next to banks. It now stays under the road everywhere.',
+    'Drive a little way off the trail and an orange arrow at the top points you back to it. It stays hidden on the secret shortcuts and at the Y.',
+    'Steering and the gas pedal are more dependable: a thumb that was already down when the controls appeared now steers, and gas stays on if your thumb rolls a little off the pedal.' ] },
+  { v: '20261221-2019', items: [
     'Fixes from Michael\'s test drive: the hills no longer rise across the hidden shortcuts, and every shortcut has a red fuel can.',
     'Sunset and dusk are brighter, and the light bar comes on at dusk so the road stays easy to read.',
     'Washboard only shows up where it really forms: short stretches before sharp corners and on climbs.',

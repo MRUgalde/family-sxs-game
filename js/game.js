@@ -1,15 +1,15 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-2019';
-import { buildGeneral, upgradeGeneral } from './general.js?v=20261221-2019';
-import * as M3 from './models.js?v=20261221-2019';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-2019';
-import * as S from './store.js?v=20261221-2019';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-2019';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-2019';
-import * as A from './audio.js?v=20261221-2019';
-import { licenseFront, licenseBack } from './license.js?v=20261221-2019';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-2019';
+import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-2213';
+import { buildGeneral, upgradeGeneral } from './general.js?v=20261221-2213';
+import * as M3 from './models.js?v=20261221-2213';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-2213';
+import * as S from './store.js?v=20261221-2213';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-2213';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-2213';
+import * as A from './audio.js?v=20261221-2213';
+import { licenseFront, licenseBack } from './license.js?v=20261221-2213';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-2213';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -515,20 +515,37 @@ const input = { l: 0, r: 0, g: 0, b: 0, ax: null };
 function bindPad(id, k) { const el = $(id); const on = e => { e.preventDefault(); input[k] = 1; el.classList.add('on'); A.unlock(); }; const off = e => { e.preventDefault(); input[k] = 0; el.classList.remove('on'); };
   el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('pointerleave', off); el.addEventListener('contextmenu', e => e.preventDefault()); }
 bindPad('cL', 'l'); bindPad('cR', 'r');
-// slide-to-steer pad: the farther your thumb slides from where it landed, the harder the General turns
-{ const z = $('steerZone'), knob = $('steerKnob'); let id = null, x0 = 0; const range = () => Math.max(40, z.clientWidth * .32);
-  const fill = $('steerFill'); if (localStorage.getItem('sxs-steer-used')) z.classList.add('used');
+// touch controls (Michael, Dec 21: "Sometimes when the run starts the steering input won't respond. Sometimes gas pedal stops
+// responding."). The old buttons each listened for their own touches, so a thumb that rolled a little off the gas let go of it
+// and never pressed it again, and a thumb already down when the controls appeared (after the unloading scene or under a banner)
+// never reached the steering pad. Now every touch on the screen is followed: whichever touches are over GAS or BRAKE right now
+// press them, and the first touch to land on or slide onto the steering pad steers until it lifts.
+const kb = { g: 0, b: 0 }, tp = new Map(); let steerId = null, steerX0 = 0;
+{ const z = $('steerZone'), knob = $('steerKnob'), fill = $('steerFill'), gas = $('cG'), brake = $('cB'); const range = () => Math.max(40, z.clientWidth * .32);
+  if (localStorage.getItem('sxs-steer-used')) z.classList.add('used');
   const set = v => { input.ax = v; knob.style.transform = v == null ? '' : `translateX(${v * range()}px) rotate(${v * 120}deg)`; const px = (v || 0) * range(); fill.style.width = Math.abs(px) + 'px'; fill.style.left = `calc(50% + ${Math.min(0, px)}px)`; };
-  z.addEventListener('pointerdown', e => { e.preventDefault(); A.unlock(); id = e.pointerId; x0 = e.clientX; try { z.setPointerCapture(id); } catch {} z.classList.add('on', 'used'); localStorage.setItem('sxs-steer-used', '1'); set(0); });
-  z.addEventListener('pointermove', e => { if (e.pointerId !== id) return; set(Math.max(-1, Math.min(1, (e.clientX - x0) / range()))); });
-  const end = e => { if (e.pointerId !== id) return; id = null; z.classList.remove('on'); set(null); };
-  z.addEventListener('pointerup', end); z.addEventListener('pointercancel', end); z.addEventListener('contextmenu', e => e.preventDefault()); } bindPad('cG', 'g'); bindPad('cB', 'b');
+  const inR = (el, x, y, m) => { if (!el || !el.offsetParent) return false; const r = el.getBoundingClientRect(); return x >= r.left - m && x <= r.right + m && y >= r.top - m && y <= r.bottom + m; };
+  const hudOn = () => !!run && getComputedStyle($('hud')).visibility !== 'hidden' && !$('hud').hidden;
+  const sync = () => { let g = 0, b = 0; const live = hudOn();
+    if (live) for (const [id, p] of tp) { if (id === steerId) continue; if (inR(gas, p.x, p.y, 14)) g = 1; else if (inR(brake, p.x, p.y, 12)) b = 1; }
+    if (live && steerId == null) for (const [id, p] of tp) if (inR(z, p.x, p.y, 16) && !inR(gas, p.x, p.y, 14) && !inR(brake, p.x, p.y, 12)) { steerId = id; steerX0 = p.x; z.classList.add('on', 'used'); localStorage.setItem('sxs-steer-used', '1'); A.unlock(); break; }
+    if (steerId != null && (!live || !tp.has(steerId))) { steerId = null; z.classList.remove('on'); set(null); }
+    if (steerId != null) set(Math.max(-1, Math.min(1, (tp.get(steerId).x - steerX0) / range())));
+    input.g = g || kb.g ? 1 : 0; input.b = b || kb.b ? 1 : 0; gas.classList.toggle('on', !!g); brake.classList.toggle('on', !!b); if (g || b) A.unlock(); };
+  window.syncTouch = sync;
+  const down = e => { tp.set(e.pointerId, { x: e.clientX, y: e.clientY }); sync(); };
+  const move = e => { const p = tp.get(e.pointerId); if (!p) return; p.x = e.clientX; p.y = e.clientY; sync(); };
+  const up = e => { if (!tp.delete(e.pointerId)) return; sync(); };
+  addEventListener('pointerdown', down, { capture: true, passive: true }); addEventListener('pointermove', move, { capture: true, passive: true });
+  addEventListener('pointerup', up, { capture: true, passive: true }); addEventListener('pointercancel', up, { capture: true, passive: true });
+  addEventListener('blur', () => { tp.clear(); sync(); });
+  for (const el of [z, gas, brake]) { el.addEventListener('pointerdown', e => e.preventDefault()); el.addEventListener('contextmenu', e => e.preventDefault()); } }
 $('cHorn').addEventListener('pointerdown', e => { e.preventDefault(); honk(); });
 $('cBoost').addEventListener('pointerdown', e => { e.preventDefault(); if (run && run.state === 'go' && !run.boostUsed && hasPow(run, 'spark')) { run.boostUsed = true; run.boost = 15; $('cBoost').hidden = true; toast('Spark Plug', '15 seconds of boost'); } });
 const keys = { ArrowLeft: 'l', a: 'l', ArrowRight: 'r', d: 'r', ArrowUp: 'g', w: 'g', ArrowDown: 'b', s: 'b' };
 const typing = e => { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); };
-addEventListener('keydown', e => { if (typing(e)) return; if (keys[e.key]) { input[keys[e.key]] = 1; e.preventDefault(); } if (e.key === 'h') honk(); if (e.key === 'Escape' && run) pause(true); });
-addEventListener('keyup', e => { if (typing(e)) return; if (keys[e.key]) input[keys[e.key]] = 0; });
+addEventListener('keydown', e => { if (typing(e)) return; if (keys[e.key]) { const k = keys[e.key]; if (k === 'g' || k === 'b') { kb[k] = 1; window.syncTouch?.(); } else input[k] = 1; e.preventDefault(); } if (e.key === 'h') honk(); if (e.key === 'Escape' && run) pause(true); });
+addEventListener('keyup', e => { if (typing(e)) return; if (keys[e.key]) { const k = keys[e.key]; if (k === 'g' || k === 'b') { kb[k] = 0; window.syncTouch?.(); } else input[k] = 0; } });
 $('pauseBtn').onclick = () => pause(true);
 $('pResume').onclick = () => pause(false);
 $('pQuit').onclick = () => { pause(false); home(); };
@@ -602,6 +619,7 @@ function loop(now) {
   let dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = Math.max(last, now);
   if (run && run.slow > 0) { run.slow -= dt; dt *= .35; }
   if (run) raf = requestAnimationFrame(loop);   // schedule first, so one bad frame can never freeze a run
+  if (tp.size) try { window.syncTouch(); } catch {}   // a thumb resting still when the controls appear still counts
   try { if (run && !run.paused) step(dt); } catch (e) { console.error('step', e); }
   try { if (run) render(dt); } catch (e) { console.error('render', e); }
 }

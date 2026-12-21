@@ -166,7 +166,8 @@ body.traverse(o=>{if(o.isMesh)o.castShadow=true});
 // car lights (night)
 const mkSpot=(x,y,z,ang,int)=>{const s=new THREE.SpotLight(0xfff4e2,0,160,ang,.55,1.4);s.position.set(x,y,z);s.target.position.set(x*.6,0,z-30);car.add(s,s.target);return s};
 const spots=[mkSpot(-.5,.9,-2.05,.42,0),mkSpot(.5,.9,-2.05,.42,0),mkSpot(0,1.99,-.78,.75,0),mkSpot(0,.7,-2.2,.6,0)];
-spots[2].target.position.set(0,0,-45);spots[3].target.position.set(0,0,-18);
+spots[2].target.position.set(0,0,-110);spots[2].angle=.46;spots[2].penumbra=.6;spots[2].distance=340;spots[2].decay=1.05;   // the roof light bar: a long beam far down the road (Michael, Dec 21)
+spots[3].target.position.set(0,0,-18);
 const tailGlow=new THREE.PointLight(0xff2010,0,4,2);tailGlow.position.set(0,.8,2.9);car.add(tailGlow);
 const SEATS={driver:[-.36,-.5],shot:[.36,-.5],behind:[-.36,.4],other:[.36,.4]};
 let riders=new THREE.Group();body.add(riders);
