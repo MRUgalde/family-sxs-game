@@ -177,5 +177,10 @@ const PAINTS={stock:['#5a5e64','#e8621c'],ikurrina:['#c8202a','#178a3c'],bday2:[
 function paint(n){if(!PAINTS[n])n='stock';const p=PAINTS[n];gray.color.set(p[0]);orange.color.set(p[1]);
  for(const [m,right] of sidePanels){const k=n+(right?'R':'L');if(!sideCache[k])sideCache[k]=sideTex(right,p[0],p[1]);if(m.material.map!==sideCache[k]){m.material.map=sideCache[k];m.material.needsUpdate=true}}
  const hk=n+'H';if(!sideCache[hk])sideCache[hk]=hoodTexOf(p[1]);if(hood.material.map!==sideCache[hk]){hood.material.map=sideCache[hk];hood.material.needsUpdate=true}}
-return {car,body,wheels,steerWheel,spots,tailGlow,barMat,ledMat,headMat,roofMat,barrett,seat,paint};
+// lamp glow: soft halos on the headlights, the roof light bar and the bumper bar, shown when the lamps are on
+const glowTex=canvasTex(128,128,(g,W,H)=>{const r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.12,'rgba(255,250,235,.85)');r.addColorStop(.35,'rgba(255,236,200,.25)');r.addColorStop(1,'rgba(255,230,190,0)');g.fillStyle=r;g.fillRect(0,0,W,H)});
+const glows=[];const glow=(x,y,z,sx,sy,col='#fff1d6')=>{const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:col,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0}));sp.position.set(x,y,z);sp.scale.set(sx,sy,1);sp.visible=false;sp.renderOrder=5;body.add(sp);glows.push(sp);return sp};
+for(const sx of [-1,1])glow(sx*.47,.76,-2.16,1.1,.75);
+glow(0,1.97,-.8,2.3,.55,'#f4f7ff');glow(0,.68,-2.2,1.2,.4,'#f4f7ff');
+return {car,body,wheels,steerWheel,glows,spots,tailGlow,barMat,ledMat,headMat,roofMat,barrett,seat,paint};
 }

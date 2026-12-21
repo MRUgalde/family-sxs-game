@@ -1,9 +1,9 @@
 // The trail world: terrain, the dirt road, Gerlach at the start, the finish line,
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261221-0518';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon } from './nature.js?v=20261221-0518';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildFoxMountain } from './towns.js?v=20261221-0518';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261221-0544';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon } from './nature.js?v=20261221-0544';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildFoxMountain } from './towns.js?v=20261221-0544';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -17,6 +17,45 @@ export const fbm = (x, z, o = 4) => { let s = 0, a = .5, f = 1, n = 0; for (let 
 
 export const ROAD_W = 7;
 const _bg = {};
+// ---------- desert ground detail texture ----------
+let _gd = null;
+function groundDetail() { if (_gd) return _gd;
+  _gd = canvasTex(512, 512, (g, W, H) => { const d = g.createImageData(W, H);
+    for (let i = 0; i < W * H; i++) { const v = 222 + (Math.random() - .5) * 40 + (Math.random() < .04 ? -36 : 0); d.data[i * 4] = v; d.data[i * 4 + 1] = v * .985; d.data[i * 4 + 2] = v * .96; d.data[i * 4 + 3] = 255; } g.putImageData(d, 0, 0);
+    // soft patches of finer and coarser soil
+    for (let i = 0; i < 40; i++) { const x = Math.random() * W, y = Math.random() * H, r = 20 + Math.random() * 60; const gr = g.createRadialGradient(x, y, 0, x, y, r); const dk = Math.random() < .5; gr.addColorStop(0, dk ? 'rgba(90,72,52,.18)' : 'rgba(255,246,230,.16)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+    // hairline crust cracks
+    g.lineCap = 'round'; for (let i = 0; i < 26; i++) { let x = Math.random() * W, y = Math.random() * H, a = Math.random() * 6.3; g.strokeStyle = `rgba(70,55,40,${.18 + Math.random() * .2})`; g.lineWidth = .8 + Math.random(); g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 7; k++) { a += (Math.random() - .5) * 1.4; x += Math.cos(a) * 9; y += Math.sin(a) * 9; g.lineTo(x, y); } g.stroke(); }
+    // pebbles: lit top, shadow under
+    for (let i = 0; i < 520; i++) { const x = Math.random() * W, y = Math.random() * H, r = .8 + Math.pow(Math.random(), 3) * 5.5, rot = Math.random() * 3; const tone = Math.random();
+      g.save(); g.translate(x, y); g.rotate(rot); g.fillStyle = 'rgba(40,30,20,.35)'; g.beginPath(); g.ellipse(r * .35, r * .45, r, r * .7, 0, 0, 7); g.fill();
+      g.fillStyle = tone < .4 ? 'rgb(120,104,92)' : tone < .75 ? 'rgb(176,160,140)' : tone < .92 ? 'rgb(222,212,196)' : 'rgb(140,96,72)'; g.beginPath(); g.ellipse(0, 0, r, r * .7, 0, 0, 7); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.25)'; g.beginPath(); g.ellipse(-r * .3, -r * .25, r * .45, r * .3, 0, 0, 7); g.fill(); g.restore(); }
+    // a few dry twigs
+    for (let i = 0; i < 30; i++) { const x = Math.random() * W, y = Math.random() * H, a = Math.random() * 6.3, l = 6 + Math.random() * 14; g.strokeStyle = 'rgba(92,74,56,.55)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); } });
+  _gd.anisotropy = 8; return _gd; }
+
+// ---------- big sagebrush: three crossed cards with a painted, twiggy silver-gray clump ----------
+let _sg = null, _sm = null;
+function sageGeo() { if (_sg) return _sg; const parts = [];
+  for (let k = 0; k < 3; k++) { const q = new THREE.PlaneGeometry(1.7, 1.15); q.translate(0, .575, 0); q.rotateY(k * Math.PI / 3); parts.push(q); }
+  const pos = [], nor = [], uv = [], idx = []; let base = 0;
+  for (const q of parts) { const p = q.attributes.position, u = q.attributes.uv; for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(0, 1, 0); uv.push(u.getX(i), u.getY(i)); } const ix = [...q.index.array]; for (const i of ix) idx.push(base + i); for (let t = 0; t < ix.length; t += 3) idx.push(base + ix[t], base + ix[t + 2], base + ix[t + 1]); base += p.count; }   // both faces, both lit from above
+  _sg = new THREE.BufferGeometry(); _sg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); _sg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); _sg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); _sg.setIndex(idx); return _sg; }
+function sageMat() { if (_sm) return _sm;
+  const tex = canvasTex(256, 192, (g, W, H) => { g.clearRect(0, 0, W, H); const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+    // woody stems from a short trunk, branching up and out
+    const stem = (x, y, a, len, w, depth) => { const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len; g.strokeStyle = `rgb(${92 + depth * 8},${80 + depth * 6},${64 + depth * 4})`; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
+      if (depth < 4) for (let k = 0; k < 2 + (depth < 2); k++) stem(x2, y2, a + (rnd() - .5) * 1.1, len * (.6 + rnd() * .2), w * .65, depth + 1);
+      else for (let k = 0; k < 6; k++) { const lx = x2 + (rnd() - .5) * 16, ly = y2 + (rnd() - .5) * 12, r = 3 + rnd() * 5; const t = rnd(); g.fillStyle = t < .35 ? 'rgba(150,160,130,.95)' : t < .7 ? 'rgba(178,186,160,.95)' : t < .9 ? 'rgba(122,134,104,.95)' : 'rgba(205,206,180,.95)'; g.beginPath(); g.ellipse(lx, ly, r, r * .75, rnd() * 3, 0, 7); g.fill(); } };
+    g.lineCap = 'round'; for (let k = 0; k < 5; k++) stem(W / 2 + (rnd() - .5) * 20, H, -Math.PI / 2 + (rnd() - .5) * 1.3, 34 + rnd() * 16, 6, 0);
+    // the canopy's dark inside and lit top
+    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, 'rgba(255,255,240,.10)'); gr.addColorStop(.7, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(30,25,15,.25)'); g.globalCompositeOperation = 'source-atop'; g.fillStyle = gr; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; });
+  tex.anisotropy = 4;
+  _sm = new THREE.MeshStandardMaterial({ map: tex, alphaTest: .45, roughness: 1, color: '#ffffff' });
+  _sm.userData.depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: .45 });
+  return _sm; }
+
 function boulderGeo() { if (_bg.g) return _bg.g; const g = new THREE.IcosahedronGeometry(1, 2); const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const n = .82 + fbm(x * 1.7 + 3, z * 1.7 + y, 3) * .4; p.setXYZ(i, x * n, y * n * (y < 0 ? .45 : 1), z * n); }
   g.computeVertexNormals(); return _bg.g = g; }          // dirt road width in meters
@@ -103,9 +142,21 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     let rim = 0; for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283; rim += raw(cx + fx * A * Math.cos(a) + lx * B * Math.sin(a), cz + fz * A * Math.cos(a) + lz * B * Math.sin(a)); }
     lake = { kind: trail.lake, cx, cz, fx, fz, lx, lz, A, B, sd, y: Math.min(rim / 24, PY[i]) - 1.6 }; }
   const lakeE = (x, z) => { const dx = x - lake.cx, dz = z - lake.cz, u = (dx * lake.fx + dz * lake.fz) / lake.A, v = (dx * lake.lx + dz * lake.lz) / lake.B; return u * u + v * v; };
+  // coarse distance-to-road field (16 m cells, chamfer pass) so far-off hills can rise smoothly
+  const DF = (() => { const C = 16, pad = 700; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < pts.length; i++) { x0 = Math.min(x0, PX[i]); x1 = Math.max(x1, PX[i]); z0 = Math.min(z0, PZ[i]); z1 = Math.max(z1, PZ[i]); }
+    x0 -= pad; z0 -= pad; x1 += pad; z1 += pad; const W = Math.ceil((x1 - x0) / C) + 1, H = Math.ceil((z1 - z0) / C) + 1; const d = new Float32Array(W * H).fill(1e6);
+    for (let i = 0; i < pts.length; i++) { const gx = Math.round((PX[i] - x0) / C), gz = Math.round((PZ[i] - z0) / C); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const X = gx + a, Z = gz + b; if (X < 0 || Z < 0 || X >= W || Z >= H) continue; const dd = Math.hypot(x0 + X * C - PX[i], z0 + Z * C - PZ[i]); if (dd < d[Z * W + X]) d[Z * W + X] = dd; } }
+    const D1 = C, D2 = C * Math.SQRT2;
+    for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) { let v = d[z * W + x]; if (x) v = Math.min(v, d[z * W + x - 1] + D1); if (z) { v = Math.min(v, d[(z - 1) * W + x] + D1); if (x) v = Math.min(v, d[(z - 1) * W + x - 1] + D2); if (x < W - 1) v = Math.min(v, d[(z - 1) * W + x + 1] + D2); } d[z * W + x] = v; }
+    for (let z = H - 1; z >= 0; z--) for (let x = W - 1; x >= 0; x--) { let v = d[z * W + x]; if (x < W - 1) v = Math.min(v, d[z * W + x + 1] + D1); if (z < H - 1) { v = Math.min(v, d[(z + 1) * W + x] + D1); if (x < W - 1) v = Math.min(v, d[(z + 1) * W + x + 1] + D2); if (x) v = Math.min(v, d[(z + 1) * W + x - 1] + D2); } d[z * W + x] = v; }
+    return { C, x0, z0, W, H, d }; })();
+  function roadDist(x, z) { const { C, x0, z0, W, H, d } = DF; const fx = (x - x0) / C, fz = (z - z0) / C; if (fx < 0 || fz < 0 || fx >= W - 1 || fz >= H - 1) return 999; const ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz;
+    const a = d[iz * W + ix], b = d[iz * W + ix + 1], c = d[(iz + 1) * W + ix], e = d[(iz + 1) * W + ix + 1]; return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + e * u) * v; }
   function ground(x, z) {
     let h = raw(x, z) * (1 - townFlat(x, z));
     const n = nearest(x, z);
+    // rolling high-desert swells away from the road (Michael, Dec 20: "rolling hills"); the road corridor keeps its shape
+    h += (fbm(x * .0042 + off, z * .0042 - off, 3) - .5) * 46 * ss(70, 240, roadDist(x, z)) * (1 - townFlat(x, z));
     if (n) { const w = ss(ROAD_W * .5 + 1, ROAD_W * .5 + 16, n.d); h = PY[n.i] * (1 - w) + h * w;
       if (n.d < ROAD_W * .5 + .5) h += (fbm(x * .9, z * .9, 2) - .5) * .12; }      // ruts and washboard
     const sc = nearShort(x, z);
@@ -121,15 +172,19 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     return { d: onShort ? Math.min(n.d, 0) : n.d, s: PS[n.i], i: n.i, head: PH[n.i], onShort: onShort && !onSpur, onSpur, spurU: onSpur ? sp.u : 0, shortU: sc ? sc.u : 0, inCreek }; }
 
   // ---------- textures ----------
-  const grit = canvasTex(256, 256, (g, w, h) => { const d = g.createImageData(w, h); for (let i = 0; i < w * h; i++) { const v = 170 + Math.random() * 85; d.data[i * 4] = v; d.data[i * 4 + 1] = v; d.data[i * 4 + 2] = v; d.data[i * 4 + 3] = 255; } g.putImageData(d, 0, 0);
-    for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(60,45,30,${Math.random() * .4})`; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, Math.random() * 2.2, 0, 7); g.fill(); } });
-  grit.wrapS = grit.wrapT = THREE.RepeatWrapping;
+  // desert ground detail (Michael, Dec 20: "real sagebrush, rock and dirt textures"): fine sand grain, pebbles with little shadows,
+  // dried crust cracks and a few twigs. Kept mostly gray so the terrain's own colors show through; also used as a bump map.
+  const grit = groundDetail(); grit.wrapS = grit.wrapT = THREE.RepeatWrapping;
 
   prof('before 0');
   // ---------- terrain chunks along the corridor ----------
   const CH = 128, SEG = 22, groundGroup = new THREE.Group(); scene.add(groundGroup);
   const sage = C('#9b8b6c'), dirt = C('#a8916f'), rock = C('#6f5f52'), rock2 = C('#8a6d58'), gravel = C('#a48b6a'), playa = C('#e4ddcd'), meadow = C('#62803c'), snowC = C('#f2f4f6');
-  const tmat = M({ vertexColors: true, map: grit, roughness: 1, metalness: 0 }); grit.repeat.set(24, 24);
+  const tmat = M({ vertexColors: true, map: grit, bumpMap: grit, bumpScale: .18, roughness: 1, metalness: 0 }); grit.repeat.set(24, 24);
+  tmat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP
+      vec4 dA = texture2D( map, vMapUv ); vec4 dB = texture2D( map, vMapUv * .173 + .31 );   // two scales of the same detail hide the tiling
+      diffuseColor *= mix( dA, dA * dB * 1.18, .5 ) * 1.04;
+    #endif`); };
   const made = new Set(); const col = new THREE.Color();
   for (let i = 0; i < pts.length; i += 10) for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
     const cx = Math.floor(PX[i] / CH) + dx, cz = Math.floor(PZ[i] / CH) + dz, k = cx + ',' + cz; if (made.has(k)) continue; made.add(k);
@@ -315,14 +370,20 @@ export function buildWorld(scene, trail, rnd, env = {}) {
 
   prof('before 4');
   // ---------- sagebrush & decorative rocks ----------
-  { const geo = new THREE.IcosahedronGeometry(1, 1); { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const n = .75 + hash(x * 3, z * 3 + y) * .5; p.setXYZ(i, x * n, y * n * .7, z * n); } geo.computeVertexNormals(); }
-    const count = Math.min(9000, Math.round(L * 2.6)); const inst = new THREE.InstancedMesh(geo, M({ color: '#ffffff', roughness: 1, flatShading: true }), count);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color(); let k = 0, tries = 0;
-    while (k < count && tries++ < count * 4) { const i = Math.floor(rnd() * pts.length); const side = rnd() < .5 ? -1 : 1; const d = ROAD_W * .5 + 2.5 + Math.pow(rnd(), 1.4) * 180;
-      const x = PX[i] + Math.cos(PH[i]) * d * side + (rnd() - .5) * 8, z = PZ[i] + Math.sin(PH[i]) * d * side + (rnd() - .5) * 8;
-      const nn = nearest(x, z); if (nn && nn.d < ROAD_W * .5 + 2) continue; if (townFlat(x, z) > .5 && rnd() < .7) continue;
-      const sc = .25 + rnd() * .5; s.set(sc * (1 + rnd() * .4), sc, sc * (1 + rnd() * .4)); p.set(x, ground(x, z) + sc * .35, z); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6); m.compose(p, q, s); inst.setMatrixAt(k, m);
-      c.set(rnd() < .5 ? '#6f7a5e' : '#86846a').multiplyScalar(.7 + rnd() * .25); inst.setColorAt(k, c); k++; }
+  { const geo = sageGeo(), sm = sageMat();
+    // first pass draws from the trail's own random sequence exactly as before, so every rock, animal and pickup stays where it was;
+    // a second pass with its own seed fills in more sage
+    const count = Math.min(9000, Math.round(L * 2.6)), extra = Math.min(7000, Math.round(L * 2.2)); const inst = new THREE.InstancedMesh(geo, sm, count + extra); inst.customDepthMaterial = sm.userData.depth;
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color(), up = new THREE.Vector3(0, 1, 0); let k = 0;
+    const place = (R2, n) => { let made = 0, tries = 0;
+      while (made < n && tries++ < n * 4) { const i = Math.floor(R2() * pts.length); const side = R2() < .5 ? -1 : 1; const d = ROAD_W * .5 + 2.5 + Math.pow(R2(), 1.4) * 180;
+        const x = PX[i] + Math.cos(PH[i]) * d * side + (R2() - .5) * 8, z = PZ[i] + Math.sin(PH[i]) * d * side + (R2() - .5) * 8;
+        const nn = nearest(x, z); if (nn && nn.d < ROAD_W * .5 + 2) continue; if (townFlat(x, z) > .5 && R2() < .7) continue;
+        const a = R2(), b = R2(), e = R2(), r = R2(), cp = R2(), br = R2();   // same six draws as the old bushes
+        const sc = .7 + a * .9; s.set(sc * (1 + b * .35), sc * (.8 + ((a * 7.31 + b * 3.7) % 1) * .4), sc * (1 + e * .35)); p.set(x, ground(x, z) - .05, z); q.setFromAxisAngle(up, r * 6); m.compose(p, q, s); inst.setMatrixAt(k, m);
+        c.set(cp < .5 ? '#c9cdb8' : cp < .8 ? '#b8bd9c' : '#d8d2b4').multiplyScalar(.82 + br * .22); inst.setColorAt(k, c); k++; made++; } };
+    place(rnd, count);
+    { let sd = (trail.seed * 7919 + 13) % 2147483647 || 1; place(() => (sd = (sd * 16807) % 2147483647) / 2147483647, extra); }
     inst.count = k; inst.castShadow = true; inst.receiveShadow = true; scene.add(inst); }
 
   // ---------- obstacles: rocks on and beside the road ----------

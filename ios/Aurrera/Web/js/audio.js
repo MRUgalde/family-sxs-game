@@ -1,7 +1,7 @@
 // Sound: engine and dirt only (no music), plus the horn, Barrett's bark and a pickup click.
 // The audio session is set to "ambient" where Safari supports it, so the family's own
 // music app can keep playing underneath.
-let ctx = null, master, eng, engF, engG, dirtG, dirtF, windG;
+let ctx = null, master, eng, engF, engG, dirtG, dirtF, windG, skidG, rumble, rumbleG;
 
 export function unlock() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -19,11 +19,19 @@ export function unlock() {
   n1.connect(dirtF); dirtF.connect(dirtG); dirtG.connect(master); n1.start();
   const n2 = ctx.createBufferSource(); n2.buffer = buf; n2.loop = true; n2.playbackRate.value = .5; const wf = ctx.createBiquadFilter(); wf.type = 'lowpass'; wf.frequency.value = 400; windG = ctx.createGain(); windG.gain.value = 0;
   n2.connect(wf); wf.connect(windG); windG.connect(master); n2.start();
+  // tires scrubbing in the dirt when the General slides
+  const n3 = ctx.createBufferSource(); n3.buffer = buf; n3.loop = true; n3.playbackRate.value = .8; const sf = ctx.createBiquadFilter(); sf.type = 'bandpass'; sf.frequency.value = 1700; sf.Q.value = .9; skidG = ctx.createGain(); skidG.gain.value = 0;
+  n3.connect(sf); sf.connect(skidG); skidG.connect(master); n3.start();
+  // the engine's lumpy idle: a slow tremolo on the engine level, faster as the revs climb
+  rumble = ctx.createOscillator(); rumble.frequency.value = 9; rumbleG = ctx.createGain(); rumbleG.gain.value = 0; rumble.connect(rumbleG); rumbleG.connect(engG.gain); rumble.start();
 }
 
-export function update(speed, throttle, offroad, wind, on) {
+export function update(speed, throttle, offroad, wind, on, slide = 0) {
   if (!ctx) return; const t = ctx.currentTime;
-  const rpm = 38 + Math.min(1, speed / 26) * 90 + throttle * 22;
+  // CVT: the revs jump up when you press the gas, then the belt carries the speed, like the real General
+  const rpm = 34 + Math.min(1, speed / 26) * 62 + throttle * (34 + Math.min(1, speed / 26) * 18);
+  rumble.frequency.setTargetAtTime(rpm / 4.5, t, .1); rumbleG.gain.setTargetAtTime(on ? .018 * (1 - throttle * .6) : 0, t, .1);
+  skidG.gain.setTargetAtTime(on ? Math.min(.13, Math.max(0, slide - .05) * .9 * Math.min(1, speed / 12)) : 0, t, .06);
   eng.forEach(o => o.frequency.setTargetAtTime(rpm, t, .08));
   engF.frequency.setTargetAtTime(380 + throttle * 900 + speed * 20, t, .1);
   engG.gain.setTargetAtTime(on ? .05 + throttle * .06 : 0, t, .1);
@@ -31,7 +39,7 @@ export function update(speed, throttle, offroad, wind, on) {
   dirtF.frequency.setTargetAtTime(offroad ? 500 : 900, t, .2);
   windG.gain.setTargetAtTime(on ? wind * .12 : 0, t, .4);
 }
-export function mute() { if (!ctx) return; const t = ctx.currentTime; engG.gain.setTargetAtTime(0, t, .05); dirtG.gain.setTargetAtTime(0, t, .05); windG.gain.setTargetAtTime(0, t, .05); }
+export function mute() { if (!ctx) return; const t = ctx.currentTime; engG.gain.setTargetAtTime(0, t, .05); skidG.gain.setTargetAtTime(0, t, .05); rumbleG.gain.setTargetAtTime(0, t, .05); dirtG.gain.setTargetAtTime(0, t, .05); windG.gain.setTargetAtTime(0, t, .05); }
 
 export function horn() {
   if (!ctx) return; const t = ctx.currentTime; const g = ctx.createGain(), f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800;

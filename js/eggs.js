@@ -1,7 +1,7 @@
 // Three family Easter eggs (Michael's picks, Dec 20):
 // "M + I" behind the Gerlach school at night, a wish on a star at the finish, and Barrett's rabbit.
 import * as THREE from 'three';
-import { M, canvasTex } from './world.js?v=20261221-0518';
+import { M, canvasTex } from './world.js?v=20261221-0544';
 
 // ---------- the Gerlach school, with an old cottonwood behind it carrying a carved heart ----------
 export function buildSchool(scene, ground, south = false) {

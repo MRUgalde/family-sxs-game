@@ -1,14 +1,14 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-0518';
-import { buildGeneral } from './general.js?v=20261221-0518';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-0518';
-import * as S from './store.js?v=20261221-0518';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-0518';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-0518';
-import * as A from './audio.js?v=20261221-0518';
-import { licenseFront, licenseBack } from './license.js?v=20261221-0518';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-0518';
+import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-0544';
+import { buildGeneral } from './general.js?v=20261221-0544';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-0544';
+import * as S from './store.js?v=20261221-0544';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-0544';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-0544';
+import * as A from './audio.js?v=20261221-0544';
+import { licenseFront, licenseBack } from './license.js?v=20261221-0544';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-0544';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -41,7 +41,8 @@ renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.A
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 stage.appendChild(renderer.domElement);
 const camera = new THREE.PerspectiveCamera(55, 1, .1, 16000);
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 66 : 50; camera.updateProjectionMatrix(); }
+let baseFov = 66; const dustScaleU = { value: 400 };
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = baseFov = w < h ? 66 : 50; camera.updateProjectionMatrix(); dustScaleU.value = renderer.domElement.height / (2 * Math.tan(baseFov * Math.PI / 360)); }
 addEventListener('resize', resize); resize();
 
 // ---------- the parts that live across runs ----------
@@ -350,12 +351,13 @@ function lightScene(sc, wx) {
   sc.add(sky); sky.material = skyMat; stars.visible = !!(w.night || w.stars); stars.material.transparent = true; stars.material.opacity = w.night ? 1 : (w.stars || 0); sc.add(stars);
   sc.fog = new THREE.Fog(w.fog, w.fogN, w.fogF);
   hemi = new THREE.HemisphereLight(w.hemiSky || (w.night ? 0x334466 : 0xcfe2ff), w.hemiGnd || (w.night ? 0x111111 : 0x8a7458), w.hemi * (w.night ? 1.2 : 1)); sc.add(hemi);
-  sun = new THREE.DirectionalLight(w.sunCol, w.sunI); sun.castShadow = !w.night; sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 220 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; sc.add(sun, sun.target);
+  sun = new THREE.DirectionalLight(w.sunCol, w.sunI); sun.castShadow = !w.night; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 3;
+  Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 240 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; sc.add(sun, sun.target);
   sun.userData.dir = new THREE.Vector3(w.sun[0], Math.max(w.sun[1], .07), w.sun[2]).normalize();   // a sun just under the horizon still lights from just above it
   const night = w.night, lamps = night ? 1 : (w.lamps || 0);
   G.spots.forEach((s, i) => { s.intensity = lamps ? [60, 60, night ? 150 : 0, 12][i] * lamps : 0; s.castShadow = false; });
   G.barMat.emissiveIntensity = night ? 3 : 0; G.ledMat.emissiveIntensity = 3 * lamps; G.headMat.emissiveIntensity = lamps ? 3 * lamps : .05; G.tailGlow.intensity = 2 * lamps;
+  G.glows.forEach((g, i) => { const on = i < 2 ? lamps : i === 2 ? (night ? 1 : 0) : lamps; g.visible = on > 0; g.material.opacity = Math.min(1, on) * (night ? .9 : .35); });
   // dust in the air
   const N = 1800, g = new THREE.BufferGeometry(), p = new Float32Array(N * 3); for (let i = 0; i < N; i++) { p[i * 3] = (Math.random() - .5) * 90; p[i * 3 + 1] = Math.random() * 16; p[i * 3 + 2] = (Math.random() - .5) * 90; }
   g.setAttribute('position', new THREE.BufferAttribute(p, 3));
@@ -368,10 +370,27 @@ function lightScene(sc, wx) {
     precip = snow ? new THREE.Points(pg2, new THREE.PointsMaterial({ color: '#ffffff', size: .32, map: dustTex, transparent: true, opacity: .95, depthWrite: false })) : new THREE.LineSegments(pg2, new THREE.LineBasicMaterial({ color: '#c8d4de', transparent: true, opacity: .45, depthWrite: false }));
     precip.userData.snow = snow; precip.frustumCulled = false; sc.add(precip); }
   // dust puffs behind the wheels
-  const PN = 200, pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PN * 3).fill(-9999), 3)); puffAge = new Float32Array(PN).fill(99);
+  const PN = 700, pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PN * 3).fill(-9999), 3)); puffAge = new Float32Array(PN).fill(99);
+  pg.setAttribute('age', new THREE.BufferAttribute(new Float32Array(PN).fill(99), 1)); pg.setAttribute('seed', new THREE.BufferAttribute(Float32Array.from({ length: PN }, () => Math.random()), 1));
   const SN = 160, sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SN * 3).fill(-9999), 3)); splashAge = new Float32Array(SN).fill(99);
   splashPts = new THREE.Points(sg, new THREE.PointsMaterial({ color: '#e8f4f7', size: .7, map: dustTex, transparent: true, opacity: .8, depthWrite: false })); sc.add(splashPts);
-  puffs = new THREE.Points(pg, new THREE.PointsMaterial({ color: w.precip === 'snow' ? '#f4f6f8' : w.wet ? '#6a5a48' : night ? '#5c5144' : '#b89a72', size: 1.7, map: dustTex, transparent: true, opacity: .5, depthWrite: false })); sc.add(puffs);
+  // tire dust: each puff starts small and dense at the tire, then swells, drifts up and thins out (Michael, Dec 20: "dust trails behind the tires")
+  const dcol = new THREE.Color(w.precip === 'snow' ? '#f4f6f8' : w.wet ? '#6a5a48' : night ? '#6a5d4e' : '#c4a47a');
+  puffs = new THREE.Points(pg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: true,
+    uniforms: { map: { value: dustTex }, col: { value: dcol }, light: { value: night ? .55 : 1 }, scale: dustScaleU, life: { value: 2.6 }, dens: { value: w.wet ? .16 : w.precip === 'snow' ? .3 : .34 }, ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog) },
+    vertexShader: `attribute float age; attribute float seed; uniform float scale, life; varying float vA; varying float vS;
+      #include <fog_pars_vertex>
+      void main(){ vec4 mvPosition = modelViewMatrix * vec4(position,1.); gl_Position = projectionMatrix * mvPosition; float a = clamp(age/life,0.,1.); vA = a; vS = seed;
+        gl_PointSize = (a >= 1. ? 0. : (1.3 + 5.0 * sqrt(a)) * (.75 + seed * .5)) * scale / -mvPosition.z;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `uniform sampler2D map; uniform vec3 col; uniform float light, dens; varying float vA; varying float vS;
+      #include <fog_pars_fragment>
+      void main(){ vec2 uv = gl_PointCoord - .5; float c = cos(vS*6.), s = sin(vS*6.); uv = mat2(c,-s,s,c) * uv; float t = texture2D(map, uv + .5).a;
+        float a = t * dens * (1. - vA) * (1. - vA) * smoothstep(0., .06, vA);
+        gl_FragColor = vec4(col * light * (.82 + .18 * (1.-vA)), a);
+        #include <fog_fragment>
+      }` })); puffs.frustumCulled = false; sc.add(puffs);
 }
 
 // a gentle scene behind the menus: the General parked in Gerlach
@@ -656,14 +675,26 @@ function step(dt) {
   const rough = offroad ? .08 : .025; R.bobV += (-R.bob * 60 - R.bobV * 8) * dt + (Math.random() - .5) * rough * Math.abs(R.v) * dt * 40; R.bob += R.bobV * dt;
   c.position.set(R.x, y + R.bob * .5, R.z);
   c.rotation.set(0, 0, 0); c.rotateY(-R.yaw); c.rotateX(pitch); c.rotateZ(-roll + R.steer * Math.min(1, R.v / 20) * .04);
-  G.body.rotation.x = -Math.min(.04, Math.max(-.04, (thr - brk) * .03)); G.body.position.y = R.bob * .3;
+  // suspension (Michael, Dec 20: "suspension that bounces over bumps"): the body squats on the gas, dives on the brake and leans out in turns,
+  // and each wheel follows the ground under it, so the General works over ruts and rocks
+  { const tp = brk && R.v > 1 ? .055 : thr ? -.03 : 0; R.bPitch = (R.bPitch || 0) + (tp - (R.bPitch || 0)) * Math.min(1, dt * 6);
+    const tr = -R.steer * Math.min(1, Math.abs(R.v) / 22) * .045; R.bRoll = (R.bRoll || 0) + (tr - (R.bRoll || 0)) * Math.min(1, dt * 5);
+    G.body.rotation.x = -R.bPitch; G.body.rotation.z = R.bRoll; G.body.position.y = R.bob * .3;
+    const rgt = { x: -fwd.z, z: fwd.x }; for (const wh of G.wheels) { const lz = wh.w.userData.z ?? (wh.w.userData.z = wh.w.position.z), lx = wh.w.userData.x ?? (wh.w.userData.x = wh.w.position.x);
+      const wx2 = R.x - fwd.x * lz + rgt.x * lx, wz2 = R.z - fwd.z * lz + rgt.z * lx; const plane = y + (-lz / 1.5) * (yF - yB) * .5 + (lx / .7) * (yR - yL) * .5;
+      const off = Math.max(-.13, Math.min(.13, w.ground(wx2, wz2) - plane + (offroad ? Math.sin(R.t * 31 + lx * 7 + lz * 3) * .02 * Math.min(1, R.v / 10) : 0)));
+      wh.w.position.y = .38 + ((wh.w.position.y - .38) + (off - (wh.w.position.y - .38)) * Math.min(1, dt * 14)); } }
   if (G.steerWheel) G.steerWheel.rotation.z = -R.steer * 1.9;   // the cab wheel turns with the slide pad
   for (const [k, wh] of G.wheels.entries()) { wh.spin.rotation.x -= R.v * dt / .385; if (wh.front) wh.w.rotation.y = -R.steer * .5; wh.w.scale.y = (R.flat > 0 && k === 1) ? .82 : 1; }
   if (R.flat > 0) c.rotateZ(Math.sin(R.t * 18) * .012);
   // dust puffs
-  if (Math.abs(R.v) > 4) { const n = Math.min(4, Math.floor(Math.abs(R.v) / 7) + (offroad ? 2 : 0) + (Math.abs(R.drift || 0) > .06 ? 1 : 0)); const pa = puffs.geometry.attributes.position;
-    for (let k = 0; k < n; k++) { const s = (k % 2 ? 1 : -1) * .7; pa.setXYZ(puffI, R.x - fwd.x * 1.6 - fwd.z * s + (Math.random() - .5) * .4, y + .3, R.z - fwd.z * 1.6 + fwd.x * s + (Math.random() - .5) * .4); puffAge[puffI] = 0; puffI = (puffI + 1) % puffAge.length; } }
-  { const pa = puffs.geometry.attributes.position; for (let k = 0; k < puffAge.length; k++) { if (puffAge[k] > 3) continue; puffAge[k] += dt; pa.setY(k, pa.getY(k) + dt * .6); if (puffAge[k] > 3) pa.setXYZ(k, 0, -9999, 0); } pa.needsUpdate = true; }
+  if (Math.abs(R.v) > 3) { R.dustAcc = (R.dustAcc || 0) + dt * (Math.abs(R.v) * 2.4 + (offroad ? 30 : 0) + (Math.abs(R.drift || 0) > .06 ? 40 : 0)); const pa = puffs.geometry.attributes.position, ag = puffs.geometry.attributes.age;
+    const pv = puffs.userData.v || (puffs.userData.v = new Float32Array(puffAge.length * 2));
+    while (R.dustAcc >= 1) { R.dustAcc -= 1; const s = (puffI % 2 ? 1 : -1) * .72, sp = (Math.random() - .5) * 2.2, carry = R.v * (.3 + Math.random() * .18);   // the General's wake drags the dust along behind it for a moment
+      pa.setXYZ(puffI, R.x - fwd.x * 1.55 - fwd.z * s + (Math.random() - .5) * .35, y + .25, R.z - fwd.z * 1.55 + fwd.x * s + (Math.random() - .5) * .35); pv[puffI * 2] = fwd.x * carry - fwd.z * (s + sp); pv[puffI * 2 + 1] = fwd.z * carry + fwd.x * (s + sp);
+      puffAge[puffI] = 0; ag.setX(puffI, 0); puffI = (puffI + 1) % puffAge.length; } }
+  { const pa = puffs.geometry.attributes.position, ag = puffs.geometry.attributes.age, wnd = (wx.wind || .2) * .8, pv = puffs.userData.v, dk = Math.pow(.25, dt); for (let k = 0; k < puffAge.length; k++) { if (puffAge[k] > 3) continue; puffAge[k] += dt; ag.setX(k, puffAge[k]);
+      let vx = 0, vz = 0; if (pv) { vx = pv[k * 2] *= dk; vz = pv[k * 2 + 1] *= dk; } pa.setXYZ(k, pa.getX(k) + (vx + wnd) * dt, pa.getY(k) + dt * (.7 - puffAge[k] * .16), pa.getZ(k) + vz * dt); if (puffAge[k] > 3) pa.setXYZ(k, 0, -9999, 0); } pa.needsUpdate = true; ag.needsUpdate = true; }
   { const pa = splashPts.geometry.attributes.position; for (let k = 0; k < splashAge.length; k++) { if (splashAge[k] > 1) continue; splashAge[k] += dt; pa.setY(k, pa.getY(k) + dt * (2.2 - splashAge[k] * 5)); if (splashAge[k] > 1) pa.setXYZ(k, 0, -9999, 0); } pa.needsUpdate = true; }
   // record for the ghost
   if (go) { R.recT += dt; while (R.recT >= .1) { R.recT -= .1; R.rec.push([R.x, R.z, R.yaw]); } }
@@ -698,7 +729,7 @@ function step(dt) {
   if (go || R.state === 'count') { $('tTime').textContent = fmt(R.t); }
   $('tSpeed').textContent = Math.round(Math.abs(R.v) * 2.237);
   setM('mDamage', R.dmg); setM('mBarrett', R.bar); setM('mFuel', R.fuel); setM('mWater', R.water);
-  A.update(Math.abs(R.v), thr, offroad, wx.wind, R.state !== 'lost' || R.lostT < 1);
+  A.update(Math.abs(R.v), thr, offroad, wx.wind, R.state !== 'lost' || R.lostT < 1, Math.abs(R.drift || 0) + (offroad ? .04 : 0));
   // the world dust follows the camera
   if (dust.visible) { dust.position.set(R.x, y, R.z); dust.rotation.y += dt * .3 * wx.wind; }
   if (precip) { const pa = precip.geometry.attributes.position, sn = precip.userData.snow, st2 = sn ? 3 : 6, n2 = pa.count / (sn ? 1 : 2), fall = sn ? 2.2 : 26, ox = precip.userData.ox ?? R.x, oz = precip.userData.oz ?? R.z, mx = R.x - ox, mz = R.z - oz; precip.userData.ox = R.x; precip.userData.oz = R.z;
@@ -819,9 +850,19 @@ function ghostTag(R) { const el = $('gTag'); if (!R.ghostRun || R.state !== 'go'
   el.firstElementChild.style.setProperty('--a', (off ? Math.atan2(y - cy, x - cx) * 180 / Math.PI + 90 : 180) + 'deg');
   $('gTagName').textContent = nameOf(R.ghostRun.slot); $('gTagGap').textContent = (R.gap <= 0 ? '−' : '+') + Math.abs(R.gap).toFixed(1) + 's'; }
 
+// ---------- distance culling (smooth on every phone): small props far down the trail drop out of the draw list ----------
+// Uses the camera's layer only, so game code that shows or hides things keeps working.
+const _cv = new THREE.Vector3();
+function buildCull(sc) { const list = [], skip = new Set([sky, stars, puffs, dust, precip, splashPts].filter(Boolean));
+  sc.traverse(o => { if (!(o.isMesh || o.isSprite || o.isLine || o.isPoints) || o.isInstancedMesh || skip.has(o)) return; for (let p = o; p; p = p.parent) if (p === G.car || p === ghost) return;
+    if (o.geometry && !o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); o.updateWorldMatrix(true, false); const r = (o.geometry?.boundingSphere?.radius || 1) * o.matrixWorld.getMaxScaleOnAxis(); if (r > 45) return; list.push({ o, d: 260 + r * 32 }); });
+  return { list, k: 0 }; }
+function cullStep(R) { if (!R.cull) R.cull = buildCull(scene); const C = R.cull, far = scene.fog?.far || 3000, cp = camera.position; const n = C.list.length, per = Math.ceil(n / 6);
+  for (let j = 0; j < per; j++) { const e = C.list[C.k]; C.k = (C.k + 1) % n; _cv.setFromMatrixPosition(e.o.matrixWorld); const dd = Math.hypot(_cv.x - cp.x, _cv.z - cp.z); const on = dd < Math.min(far * 1.02, e.d); if (on) e.o.layers.enable(0); else e.o.layers.disable(0); } }
+
 // ---------- camera ----------
 function render(dt) {
-  const R = run, c = G.car; fwd.set(Math.sin(R.yaw), 0, -Math.cos(R.yaw));
+  const R = run, c = G.car; fwd.set(Math.sin(R.yaw), 0, -Math.cos(R.yaw)); if (scene) try { cullStep(R); } catch (e) { console.warn('cull', e); }
   if (TEST && R.camOverride) { camera.position.set(...R.camOverride[0]); camera.lookAt(...R.camOverride[1]); renderer.render(scene, camera); return; }
   if (R.state === 'replay' && R.camMode !== 0) { const p = c.position; let pos;
     if (R.camMode === 1) pos = R.trackCam;                                                        // trackside, fixed
@@ -839,6 +880,7 @@ function render(dt) {
     const l1 = c.position.clone().addScaledVector(fwd, (portrait ? 13 : 12) * k); l1.y += 1.5;
     camera.position.copy(p0.lerp(tmpV, u)); camera.lookAt(l0.lerp(l1, u)); R.camPos = null;
     sun.position.copy(c.position).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(c.position); renderer.render(scene, camera); return; }
+  { const f = baseFov + Math.min(1, Math.max(0, R.v) / 26) * (baseFov > 60 ? 5 : 4); if (Math.abs(camera.fov - f) > .03) { camera.fov += (f - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } }   // a touch wider at speed, the road ahead stays in view
   if (!R.camPos) R.camPos = tmpV.clone(); R.camPos.lerp(tmpV, 1 - Math.pow(.02, dt));
   camera.position.copy(R.camPos);
   if (R.shake > 0) { camera.position.x += (Math.random() - .5) * R.shake; camera.position.y += (Math.random() - .5) * R.shake * .5; R.shake = Math.max(0, R.shake - dt * 2); }

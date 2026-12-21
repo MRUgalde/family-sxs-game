@@ -484,3 +484,5 @@ body.tut .alert{top:calc(320px + var(--sat))}
 #hud .pedal.gas{height:108px}
 #hud .pedal.gas .padart{width:66px;height:79px}
 @media (orientation:landscape) and (max-height:500px){#hud .pedal.gas{height:84px}#hud .pedal.gas .padart{width:52px;height:62px}}
+/* a soft vignette over the 3D scene only (never over the controls) */
+#stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 80% 70% at 50% 46%,transparent 62%,rgba(0,0,0,.26) 100%)}
