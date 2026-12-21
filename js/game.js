@@ -1,14 +1,14 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-0423';
-import { buildGeneral } from './general.js?v=20261221-0423';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-0423';
-import * as S from './store.js?v=20261221-0423';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-0423';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-0423';
-import * as A from './audio.js?v=20261221-0423';
-import { licenseFront, licenseBack } from './license.js?v=20261221-0423';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-0423';
+import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-0437';
+import { buildGeneral } from './general.js?v=20261221-0437';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-0437';
+import * as S from './store.js?v=20261221-0437';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-0437';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-0437';
+import * as A from './audio.js?v=20261221-0437';
+import { licenseFront, licenseBack } from './license.js?v=20261221-0437';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-0437';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -17,6 +17,21 @@ $('newsBack').onclick = () => show('home');
 document.title = TITLE; document.querySelectorAll('.title').forEach(e => e.textContent = TITLE);
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');            // used by automated screenshots
+// ---------- no page zoom (Michael, Dec 20: the page zoomed in mid-run and pushed the pedals off screen) ----------
+// Safari ignores user-scalable=no. Steering with one thumb while holding gas with the other looks like a pinch to it, so block every zoom gesture,
+// and if the page does end up zoomed, snap it back.
+{ const stop = e => e.preventDefault(), opt = { passive: false };
+  for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, stop, opt);
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault(); }, opt);
+  let lastEnd = 0; document.addEventListener('touchend', e => { const now = e.timeStamp, tag = e.target?.tagName; if (now - lastEnd < 320 && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') e.preventDefault(); lastEnd = now; }, opt);
+  document.addEventListener('dblclick', stop, opt);
+  const vp = document.querySelector('meta[name=viewport]'), base = vp?.content || '';
+  const unzoom = () => { const v = window.visualViewport; if (!vp || !v || v.scale <= 1.01) return; vp.content = base.replace('initial-scale=1', 'initial-scale=1.0001'); setTimeout(() => { vp.content = base; window.scrollTo(0, 0); }, 60); };
+  // last resort: if the page is still zoomed, a full-screen button that reloads it (a run in progress pauses first)
+  const stuck = () => { const v = window.visualViewport; if (!v || v.scale <= 1.01 || document.getElementById('unzoomFix')) return; if (run && run.state === 'go' && !run.paused) pause(true);
+    const d = document.createElement('button'); d.id = 'unzoomFix'; d.textContent = 'The screen zoomed in. Tap anywhere to fix it.'; d.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(12,10,8,.86);color:#fff;font:700 22px system-ui;border:0;padding:30px;touch-action:none';
+    d.onclick = () => location.reload(); document.body.appendChild(d); };
+  window.visualViewport?.addEventListener('resize', () => { setTimeout(unzoom, 120); setTimeout(stuck, 900); }); }
 
 // ---------- renderer ----------
 const stage = $('stage');

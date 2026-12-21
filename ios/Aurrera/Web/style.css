@@ -8,7 +8,7 @@
   --hd:"Barlow Condensed",system-ui,sans-serif;--bd:Barlow,system-ui,sans-serif;
   --sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom);--sal:env(safe-area-inset-left);--sar:env(safe-area-inset-right)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--char);color:var(--ink);font:16px/1.45 var(--bd);overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-font-smoothing:antialiased}
+html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%;margin:0;height:100%;background:var(--char);color:var(--ink);font:16px/1.45 var(--bd);overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-font-smoothing:antialiased}
 #stage{position:fixed;inset:0}
 #stage canvas{display:block;width:100%;height:100%;touch-action:none}
 h1,h2,h3,.title{font-family:var(--hd);font-weight:800;letter-spacing:.01em;margin:0}
@@ -121,7 +121,7 @@ body.sandbox #hud::after{content:'Test drive · not saved';position:fixed;left:5
 .progress b{position:absolute;top:-4px;width:4px;height:13px;background:var(--sky);border-radius:2px;display:none}
 .speed{position:absolute;right:calc(16px + var(--sar));bottom:calc(150px + var(--sab));text-align:right;text-shadow:0 2px 8px rgba(0,0,0,.7)}
 .speed b{font:800 46px/1 var(--hd)}.speed small{display:block;font:700 11px var(--bd);letter-spacing:.16em;text-transform:uppercase}
-.alert{position:absolute;top:calc(134px + var(--sat));left:50%;transform:translateX(-50%);font:800 24px var(--hd);text-transform:uppercase;letter-spacing:.05em;color:#fff;text-shadow:0 2px 10px #000;white-space:nowrap}
+.alert{position:absolute;top:calc(134px + var(--sat));left:50%;transform:translateX(-50%);font:800 24px var(--hd);text-transform:uppercase;letter-spacing:.05em;color:#fff;text-shadow:0 2px 10px #000;width:max-content;max-width:calc(100vw - 32px);text-align:center;white-space:normal;line-height:1.15}
 .controls{position:absolute;left:0;right:0;bottom:0;padding:10px calc(12px + var(--sar)) calc(14px + var(--sab)) calc(12px + var(--sal));display:flex;justify-content:space-between;align-items:flex-end}
 .controls .left,.controls .right{display:flex;gap:10px;align-items:flex-end}
 .pad{pointer-events:auto;touch-action:none;width:76px;height:78px;border-radius:20px;border:1px solid rgba(255,255,255,.22);background:rgba(14,12,10,.45);color:#fff;font:800 20px var(--hd);letter-spacing:.06em;text-transform:uppercase;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
@@ -437,3 +437,6 @@ body.tut .alert{top:calc(320px + var(--sat))}
 .pcimg{display:block;width:100%;max-height:calc(100dvh - 230px);object-fit:contain;margin-top:14px;border-radius:6px;box-shadow:0 14px 34px rgba(0,0,0,.45)}
 .pcrow{display:flex;gap:10px;margin-top:14px}.pcrow .btn{flex:1}
 @media (orientation:landscape) and (max-height:500px){.iconbtn.photo{top:calc(84px + var(--sat))}}
+
+/* no page zoom anywhere: Safari ignores user-scalable=no, so every tappable thing and the whole driving HUD opt out of pinch and double-tap zoom */
+#hud,#hud *,#stage,#stage *,.toast,.toast *{touch-action:none}
