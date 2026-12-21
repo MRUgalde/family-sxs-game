@@ -1,15 +1,15 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-1446';
-import { buildGeneral, upgradeGeneral } from './general.js?v=20261221-1446';
-import * as M3 from './models.js?v=20261221-1446';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-1446';
-import * as S from './store.js?v=20261221-1446';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-1446';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-1446';
-import * as A from './audio.js?v=20261221-1446';
-import { licenseFront, licenseBack } from './license.js?v=20261221-1446';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-1446';
+import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-1509';
+import { buildGeneral, upgradeGeneral } from './general.js?v=20261221-1509';
+import * as M3 from './models.js?v=20261221-1509';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-1509';
+import * as S from './store.js?v=20261221-1509';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-1509';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-1509';
+import * as A from './audio.js?v=20261221-1509';
+import { licenseFront, licenseBack } from './license.js?v=20261221-1509';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-1509';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -55,7 +55,9 @@ const ghostMat = new THREE.MeshStandardMaterial({ color: '#cfeaff', emissive: '#
 // the ghost: a see-through General that only replays its run
 ghost.traverse(o => { if (o.isMesh) { o.material = ghostMat; o.castShadow = false; } if (o.isLight) o.visible = false; });
 // the Meshy General and Barrett: swapped in once their files have loaded (the hand-built ones stay if they don't)
+const RIDER_FILE = { 1: 'riders/michael', 2: 'riders/irene', 3: 'riders/payton', 4: 'riders/landon' };
 function useModels() { if (G.meshy || !M3.has('general')) return; if (!G.upgrade(M3.get('general'), M3.mesh('barrett'))) return;
+  if (Object.values(RIDER_FILE).every(n => M3.has(n))) G.setRiders((slot, h) => M3.mesh(RIDER_FILE[slot], h));
   ghost.clear(); for (const ch of G.car.children) ghost.add(ch.clone(true)); ghost.traverse(o => { if (o.isMesh) { o.material = ghostMat; o.castShadow = false; } if (o.isLight) o.visible = false; if (o.isSprite) o.visible = false; }); }
 M3.ready.then(useModels);
 

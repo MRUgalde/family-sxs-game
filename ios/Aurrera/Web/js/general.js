@@ -14,7 +14,8 @@ export const LOOKS={
 // Back seats: slot 1 behind the driver when in back, otherwise slot 3.
 export function seating(driver){
  const shot=driver===2?1:2;const back=[1,2,3,4].filter(s=>s!==driver&&s!==shot);
- const behind=back.includes(1)?1:(back.includes(3)?3:back[0]);const other=back.find(s=>s!==behind);
+ // the family's default (Michael, Dec 21): Michael drives, Irene shotgun, Landon behind the driver, Payton back passenger side
+ const behind=driver===1?4:back.includes(1)?1:(back.includes(3)?3:back[0]);const other=back.find(s=>s!==behind);
  return {driver,shot,behind,other}}
 export function upgradeGeneral(G,p,dog){return G.upgrade(p,dog)}
 export function buildGeneral(){
@@ -169,9 +170,13 @@ spots[2].target.position.set(0,0,-45);spots[3].target.position.set(0,0,-18);
 const tailGlow=new THREE.PointLight(0xff2010,0,4,2);tailGlow.position.set(0,.8,2.9);car.add(tailGlow);
 const SEATS={driver:[-.36,-.5],shot:[.36,-.5],behind:[-.36,.4],other:[.36,.4]};
 let riders=new THREE.Group();body.add(riders);
+// the family's Meshy riders (Dec 21, from their photos): seated, set on the cushions; the hand-built stand-ins stay if a file is missing
+let riderMesh=null;function setRiders(f){riderMesh=f;seat(curSlot)}
 let curSlot=1;function seat(driverSlot){curSlot=driverSlot;body.remove(riders);riders=new THREE.Group();body.add(riders);
  const s=seating(driverSlot);
- for(const k of ['driver','shot','behind','other']){const L=LOOKS[s[k]];const g=person(SEATS[k][0],SEATS[k][1],L.shirt,L.skin,L.hair,L.scale,L.long,k==='driver',L.cap);body.remove(g);riders.add(g)}
+ for(const k of ['driver','shot','behind','other']){const L=LOOKS[s[k]];const m=riderMesh&&riderMesh(s[k],1.4*L.scale);
+  if(m){const g=new THREE.Group();g.position.set(SEATS[k][0],.85-.6*L.scale,SEATS[k][1]+.04);m.castShadow=true;g.add(m);riders.add(g);continue}
+  const g=person(SEATS[k][0],SEATS[k][1],L.shirt,L.skin,L.hair,L.scale,L.long,k==='driver',L.cap);body.remove(g);riders.add(g)}
  riders.traverse(o=>{if(o.isMesh)o.castShadow=true})}
 seat(1);
 // paint schemes: stock gray/orange, and the Ikurriña (red, green and white) for finding every stone boy
@@ -231,6 +236,6 @@ function upgrade(p,dogMesh){if(meshy||!p)return false;
  // Barrett, lying in the bed (the dog group keeps its place so the hop-out still works)
  if(dogMesh){for(const o of [...barrett.children])o.visible=false;dogMesh.scale.multiplyScalar(1.3/1.1/1.12);dogMesh.position.set((-.12-.05)/1.12,(1.27+.12)/1.12,(1.45-1.46)/1.12);dogMesh.rotation.y=Math.PI*.35;barrett.add(dogMesh)}
  return true}
-const G0={car,body,wheels,steerWheel,glows,spots,tailGlow,barMat,ledMat,headMat,roofMat,barrett,seat,paint,upgrade,get meshy(){return meshy},wheelR:()=>meshy?.42:.385};
+const G0={car,body,wheels,steerWheel,glows,spots,tailGlow,barMat,ledMat,headMat,roofMat,barrett,seat,paint,upgrade,setRiders,get meshy(){return meshy},wheelR:()=>meshy?.42:.385};
 return G0;
 }

@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261221-1446';
+export const VERSION = '20261221-1509';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -100,6 +100,10 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'The family rides in the General as themselves: Michael driving, Irene shotgun, Landon behind the driver and Payton on the passenger side in back, with Barrett in the bed.',
+    'Trail License cards show each driver\'s own portrait.',
+    'Cattle guards now look like the real ones: green steel rails over a shallow pit, concrete edges and fence wings.' ] },
+  { v: '20261221-1446', items: [
     'The General, Barrett and the wildlife are new 3D models. The wheels still roll and steer, the roof stays see-through, and Barrett rides where you can see him.',
     'New aspens, junipers, mountain mahogany, granite outcrops and rimrock; a new water tower and Jalisco\'s building; stone boys, the sheep wagon, and cattle guards across the range roads.',
     'Desert ground with real texture, sagebrush, rolling hills, tire dust, sharper shadows, and the General leans and dives over the bumps.',
