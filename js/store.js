@@ -1,6 +1,6 @@
 // Family data: Firebase Realtime Database behind the family code, with a local
 // fallback so the game still plays if the phone is offline.
-import { firebaseConfig, LAYOUT_AT } from './config.js?v=20261220-2354';
+import { firebaseConfig, LAYOUT_AT } from './config.js?v=20261221-0012';
 
 const V = '10.12.2';
 let fb = null, db = null, auth = null, uid = null;
@@ -46,7 +46,7 @@ export function setSandbox(on) { sandbox = !!on; localStorage.setItem('sxs-test'
 export function resetSandbox() { sb = {}; saveSb(); }
 // Clears every run, time, ghost, badge and unlock from the family board (names stay). For wiping test runs before the family plays.
 export async function clearFamilyRuns() {
-  const secs = ['progress', 'best', 'record', 'ghost', 'badges', 'beaten', 'caches', 'hexes', 'hexlock', 'challenges', 'cup'];
+  const secs = ['progress', 'best', 'record', 'ghost', 'badges', 'beaten', 'caches', 'hexes', 'hexlock', 'challenges', 'cup', 'license', 'stats'];
   let n = 0;
   for (const sec of secs) {
     if (local.family) delete local.family[sec];
@@ -127,5 +127,12 @@ export async function setHexLock(key, n) { await rset(fam(`hexlock/${key}`), n);
 export async function getChallenges(slot) { return ((await rget(fam(`challenges/s${slot}`))) || []).filter(c => fresh(c.trail, c.at)); }
 export async function setChallenges(slot, list) { await rset(fam(`challenges/s${slot}`), list.slice(-8)); }
 // Weekly Family Cup: family/cup/<weekKey>_s<slot> = { t, at }
+// ---------- Trail Licenses and driving records ----------
+export async function getLicenses() { return (await rget(fam('license'))) || {}; }
+export async function setLicense(slot, issued) { await rset(fam(`license/s${slot}`), { issued }); }
+export async function getStats() { return (await rget(fam('stats'))) || {}; }
+export async function addRun(slot, trailId, finished, miles) { const st = (await rget(fam(`stats/s${slot}`))) || {}; st.runs = (st.runs || 0) + 1; if (finished) st.fin = (st.fin || 0) + 1;
+  st.miles = Math.round(((st.miles || 0) + miles) * 10) / 10; st.tr = st.tr || {}; st.tr[trailId] = (st.tr[trailId] || 0) + 1; await rset(fam(`stats/s${slot}`), st); return st; }
+
 export async function getCup() { return (await rget(fam('cup'))) || {}; }
 export async function setCup(key, slot, t) { await rset(fam(`cup/${key}_s${slot}`), { t, at: Date.now() }); }

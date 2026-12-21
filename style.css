@@ -339,3 +339,85 @@ body.on-home .tabbar{display:flex}
 .steerzone small{font:700 9px var(--bd);letter-spacing:.22em;color:rgba(255,255,255,.45);transition:opacity .4s}
 .steerzone.used small{opacity:0}
 @media (orientation:landscape) and (max-height:500px){.pedal.gas{width:84px;height:104px}.pedal.brake{width:74px;height:74px}.pedals{flex-direction:row}.horn{width:46px;height:46px}.speed{bottom:calc(118px + var(--sab))}.steerzone{height:72px}.hudbar{padding:6px 8px 10px 12px}.clock #tTime{font-size:26px}.alert{top:calc(76px + var(--sat))}.split{top:calc(96px + var(--sat))}.heldhex{top:calc(70px + var(--sat))}}
+
+/* ---------- Driver training coach ---------- */
+.coach{position:absolute;top:calc(112px + var(--sat));left:50%;transform:translateX(-50%);width:min(92vw,420px);display:grid;gap:4px;padding:12px 16px 14px;border-radius:var(--r);
+  background:rgba(14,12,10,.86);border:1px solid var(--line);border-top:3px solid var(--org);box-shadow:var(--shadow);pointer-events:auto;animation:coachIn .35s ease-out}
+.coach .cohead{display:flex;justify-content:space-between;align-items:center}
+.coach small{font:700 11px var(--bd);letter-spacing:.22em;color:var(--sand)}
+.coach .linkbtn{padding:0;font-size:12px;color:var(--mut)}
+.coach b{font:800 24px/1.05 var(--hd);text-transform:uppercase;letter-spacing:.02em}
+.coach span{font:500 14px/1.35 var(--bd);color:#e9dfd2}
+.coach .codots{display:flex;gap:5px;margin-top:6px}.coach .codots i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.14)}.coach .codots i.on{background:var(--org)}
+.coach .btn{justify-self:start;margin-top:6px}
+.coach.done{border-top-color:var(--ok)}
+@keyframes coachIn{from{opacity:0;transform:translate(-50%,-10px)}to{opacity:1;transform:translate(-50%,0)}}
+.tut-hi{position:relative;animation:tutPulse 1.3s ease-in-out infinite;z-index:5}
+@keyframes tutPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,138,61,.0),0 0 0 2px rgba(255,138,61,.9)}50%{box-shadow:0 0 0 10px rgba(255,138,61,.0),0 0 0 3px rgba(255,138,61,1)}}
+@media (orientation:landscape) and (max-height:500px){.coach{top:calc(76px + var(--sat));width:min(60vw,440px);padding:8px 14px 10px}.coach b{font-size:20px}.coach span{font-size:13px}}
+.card.intro{margin-top:18vh}
+.lic-nudge{border-color:rgba(232,98,28,.6);background:linear-gradient(90deg,rgba(232,98,28,.22),rgba(232,98,28,.06))}
+
+/* ---------- Trail License ---------- */
+.lic{position:relative;width:100%;aspect-ratio:1.586;text-align:left;border-radius:14px;overflow:hidden;color:#2a231c;font-family:var(--bd);
+  background:linear-gradient(160deg,#f6ecd8 0%,#efe2c6 45%,#e6d5b4 100%);box-shadow:0 14px 34px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.5);container-type:inline-size}
+.lic .licbg{position:absolute;inset:0;width:100%;height:100%}
+.lic header{position:relative;display:flex;justify-content:space-between;align-items:baseline;padding:2.6cqw 4cqw 2cqw;background:linear-gradient(90deg,#c9521a,#e8621c 55%,#f08a3c);color:#fff8ee}
+.lic header b{font:800 6.6cqw/1 var(--hd);letter-spacing:.02em}
+.lic header span{font:800 4.2cqw/1 var(--hd);letter-spacing:.16em}
+.lic .licbody{position:relative;display:grid;grid-template-columns:25% 1fr 11%;gap:3cqw;padding:2.4cqw 4cqw 0}
+.lic .pcol{display:grid;gap:1cqw;justify-items:center;align-content:start}
+.lic .portrait{width:100%;border-radius:1.6cqw;box-shadow:0 0 0 .5cqw rgba(255,255,255,.7)}
+.lic .pcol small{font:700 2.1cqw var(--bd);letter-spacing:.14em;color:#7a6a58;white-space:nowrap}
+.lic dl{margin:0;display:grid;grid-template-columns:1.15fr 1fr;gap:.6cqw 2.4cqw;align-content:start}
+.lic dl .wide{grid-column:1/-1}
+.lic dt{font:700 2.1cqw var(--bd);letter-spacing:.16em;color:#a0502a}
+.lic dd{margin:0;font:600 3.1cqw/1.1 var(--bd);white-space:nowrap}
+.lic dd.nm{font:800 6.4cqw/1 var(--hd);letter-spacing:.02em}
+.lic .gcol{padding-top:6cqw}
+.lic .portrait.ghost{opacity:.24;filter:grayscale(1) contrast(.9);box-shadow:none}
+.lic .sigrow{position:relative;margin-top:5.6cqw;border-top:.3cqw solid rgba(42,35,28,.45);width:82%}
+.lic .sigrow .sig{position:absolute;bottom:1.1cqw;left:1cqw;font:italic 600 5.4cqw/.9 "Snell Roundhand","Brush Script MT","Segoe Script",cursive;color:#1d2a4a;white-space:nowrap}
+.lic .sigrow small{display:block;font:700 2cqw var(--bd);letter-spacing:.2em;color:#7a6a58;padding-top:.5cqw}
+.lic .holo{position:absolute;inset:0;pointer-events:none;mix-blend-mode:overlay;opacity:.55;
+  background:repeating-linear-gradient(115deg,rgba(255,0,128,.0) 0,rgba(255,120,200,.35) 6%,rgba(120,220,255,.35) 12%,rgba(160,255,170,.3) 18%,rgba(255,240,120,.3) 24%,rgba(255,0,128,0) 30%);
+  background-size:300% 300%;animation:holo 7s linear infinite}
+.lic .holo::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 78% 70%,rgba(255,255,255,.55),transparent 22%);mix-blend-mode:soft-light}
+@keyframes holo{from{background-position:0% 50%}to{background-position:300% 50%}}
+@media (prefers-reduced-motion:reduce){.lic .holo{animation:none}}
+.lic.back .recgrid{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:1.6cqw;padding:3cqw 4cqw 0}
+.lic.back .recgrid .w2{grid-column:span 2}
+.lic.back small{display:block;font:700 2.2cqw var(--bd);letter-spacing:.16em;color:#a0502a}
+.lic.back .recgrid b{font:800 6cqw/1 var(--hd)}.lic.back .recgrid b.sm{font-size:4.4cqw}.lic.back .recgrid em{font:600 3cqw var(--bd);font-style:normal;color:#7a6a58}
+.lic.back .bests{position:relative;padding:2.4cqw 4cqw 0}
+.lic.back ul{list-style:none;margin:.8cqw 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:.6cqw 4cqw}
+.lic.back li{display:flex;justify-content:space-between;font:600 3cqw var(--bd);border-bottom:.2cqw dotted rgba(42,35,28,.25)}
+.lic.back li b{font:700 3.2cqw var(--hd)}
+.lic.back .bests p{margin:.8cqw 0 0;font:500 3.2cqw var(--bd);color:#5c4f42}
+/* the flip */
+.licstage{perspective:1400px;margin-top:18px}
+.licflip{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer}
+.licinner{position:relative;width:100%;aspect-ratio:1.586;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.2,.7,.2,1)}
+.licflip.flipped .licinner{transform:rotateY(180deg)}
+.licinner .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.licinner .face.b{transform:rotateY(180deg)}
+.licinner.issue{animation:issue .9s cubic-bezier(.2,.8,.2,1)}
+@keyframes issue{from{transform:translateY(40px) rotateX(35deg) scale(.86);opacity:0}to{transform:none;opacity:1}}
+.center{text-align:center}
+.tour{display:grid;gap:8px;margin-top:14px}
+.tour div{display:grid;gap:2px;padding:10px 14px;border-radius:var(--r2);background:var(--panel2);border:1px solid var(--line)}
+.tour b{font:800 18px var(--hd);text-transform:uppercase}.tour span{color:var(--mut);font-size:14px}
+/* the Family tab's license wallet */
+.licgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.licgrid button{padding:0;border:0;background:none;text-align:left;cursor:pointer;display:grid;gap:4px;color:var(--ink)}
+.licgrid button .lic{border-radius:9px}
+.licgrid .nolic{aspect-ratio:1.586;border-radius:9px;border:1.5px dashed rgba(255,255,255,.22);display:grid;place-content:center;text-align:center;gap:2px;padding:8px;color:var(--mut);font-size:12px}
+.licgrid .nolic b{font:800 16px var(--hd);text-transform:uppercase;color:var(--ink)}
+.licgrid small{font:600 12px var(--bd);color:var(--mut)}
+body.tut .alert{top:calc(320px + var(--sat))}
+/* the toast sits under the checkpoint split so the two never stack */
+.toast{top:calc(222px + var(--sat))}
+@media (orientation:landscape) and (max-height:500px){.toast{top:calc(164px + var(--sat))}body.tut .alert{top:calc(200px + var(--sat))}}
+.licstage{max-width:min(560px,calc((100dvh - 190px) * 1.586));margin-left:auto;margin-right:auto}
+@media (orientation:landscape) and (max-height:500px){#licScreen .top{margin-bottom:0}#licScreen .h2{font-size:28px}.licstage{margin-top:8px;max-width:calc((100dvh - 120px) * 1.586)}}
+#licScreen{background:radial-gradient(ellipse at 50% 30%,rgba(74,48,28,.92),rgba(14,12,10,.97) 70%);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}

@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261220-2354';
+export const VERSION = '20261221-0012';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -100,6 +100,11 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'Driver training: a one-minute drive out of Gerlach that shows the pedals, steering, Barrett and the ghost. It never saves a time.',
+    'Finish training to earn your Trail License. Find everyone\'s in the Family tab, and tap one to flip it to the driving record.',
+    'Replay training any time from Driver training at the bottom of the home screen.',
+    'Pop-ups no longer land on top of the checkpoint time.' ] },
+  { v: '20261220-2354', items: [
     'New gas and brake pedals, a slide pad that shows where you are steering, and a horn button that is easier to find.',
     'A cleaner top bar: your time and the ghost gap on the left, Barrett in the middle, pause on the right.',
     'The camera sits lower behind the General and looks further down the road.',

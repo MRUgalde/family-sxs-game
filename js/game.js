@@ -1,12 +1,13 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261220-2354';
-import { buildGeneral } from './general.js?v=20261220-2354';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261220-2354';
-import * as S from './store.js?v=20261220-2354';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261220-2354';
-import { buildSchool, buildWish, rabbitStep, buildBirthday } from './eggs.js?v=20261220-2354';
-import * as A from './audio.js?v=20261220-2354';
+import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-0012';
+import { buildGeneral } from './general.js?v=20261221-0012';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-0012';
+import * as S from './store.js?v=20261221-0012';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-0012';
+import { buildSchool, buildWish, rabbitStep, buildBirthday } from './eggs.js?v=20261221-0012';
+import * as A from './audio.js?v=20261221-0012';
+import { licenseFront, licenseBack } from './license.js?v=20261221-0012';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -68,8 +69,8 @@ function show(id) { for (const s of document.querySelectorAll('.screen')) s.clas
 function tab(name) { document.querySelectorAll('#tabbar .tab').forEach(b => { b.classList.toggle('on', b.dataset.tab === name); b.setAttribute('aria-selected', b.dataset.tab === name); });
   document.querySelectorAll('#home .tabpane').forEach(p => p.hidden = p.dataset.pane !== name); $('home').scrollTop = 0; }
 document.querySelectorAll('#tabbar .tab').forEach(b => b.onclick = () => tab(b.dataset.tab));
-function toast(a, b) { const t = $('toast'); $('toT1').textContent = a; $('toT2').textContent = b || ''; t.hidden = false; t.style.animation = 'none'; t.offsetHeight; t.style.animation = ''; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 3000); }
-async function award(id) { const slot = app.driver; if (app.badges[id]) return; app.badges[id] = Date.now();
+function toast(a, b) { if (run?.tut) return; const t = $('toast'); $('toT1').textContent = a; $('toT2').textContent = b || ''; t.hidden = false; t.style.animation = 'none'; t.offsetHeight; t.style.animation = ''; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 3000); }
+async function award(id) { const slot = app.driver; if (app.badges[id] || run?.tut) return; app.badges[id] = Date.now();
   const b = BADGES.find(x => x.id === id); try { await S.addBadge(slot, id); } catch (e) { console.warn(e); }
   if (b) { badgeToast(b); A.click(); } }
 function badgeToast(b) { const e = $('earn'); $('earnMedal').innerHTML = medal(b, true); $('earnName').textContent = b.name; $('earnSub').textContent = 'Added to your Trail Badges';
@@ -125,10 +126,59 @@ async function home() {
   app.bests = await S.getBests().catch(() => ({}));
   app.allBadges = await S.getAllBadges().catch(() => ({})); app.badges = app.allBadges['s' + app.driver] || {}; app.beaten = await S.getBeaten(app.driver).catch(() => []);
   app.cup = await S.getCup().catch(() => ({})); app.challenges = await S.getChallenges(app.driver).catch(() => []);
+  app.licenses = await S.getLicenses().catch(() => ({})); app.stats = await S.getStats().catch(() => ({}));
   app.caches = await S.getCaches().catch(() => ({})); app.hexes = await S.getHexes().catch(() => ({})); app.hexLocks = await S.getHexLocks().catch(() => ({}));
   drawHome(); show('home');
   if (!scene) idleScene();
+  // a new driver gets offered the one-minute training drive once (automated tests skip it unless ?tut)
+  if (!app.licenses['s' + app.driver] && !localStorage.getItem('sxs-tut-asked-s' + app.driver) && (!TEST || params.has('tut'))) tutIntro();
 }
+// ---------- Driver training and the Trail License ----------
+function tutIntro() { localStorage.setItem('sxs-tut-asked-s' + app.driver, '1'); $('tiName').textContent = `${nameOf(app.driver)}, earn your Trail License`; show('tutIntro'); }
+$('tiGo').onclick = () => { A.unlock(); startRun(TRAILS[0], { tutorial: true, wx: 'morning' }); };
+$('tiSkip').onclick = () => show('home');
+$('tutOn').onclick = () => { A.unlock(); startRun(TRAILS[0], { tutorial: true, wx: 'morning' }); };
+$('licNudge').onclick = () => tutIntro();
+function licData() { return { stats: null, trails: TRAILS, bests: app.bests, badgeTotal: BADGES.length, badges: 0 }; }
+function licFor(slot) { const d = licData(); d.stats = app.stats['s' + slot] || {}; d.badges = BADGES.filter(b => app.allBadges['s' + slot]?.[b.id]).length; return d; }
+function openLicense(slot, fresh = false) { const lic = app.licenses['s' + slot]; if (!lic) return;
+  $('lsFront').innerHTML = licenseFront(slot, nameOf(slot), lic.issued); $('lsBackFace').innerHTML = licenseBack(slot, nameOf(slot), licFor(slot));
+  $('lsKick').textContent = fresh ? 'DRIVER TRAINING COMPLETE' : 'TRAIL LICENSE'; $('lsTitle').textContent = fresh ? "You're licensed" : nameOf(slot);
+  $('lsTour').hidden = !fresh; $('lsCard').classList.remove('flipped'); const inn = $('lsCard').firstElementChild; inn.classList.remove('issue'); if (fresh) { inn.offsetHeight; inn.classList.add('issue'); }
+  show('licScreen'); $('licScreen').scrollTop = 0; }
+$('lsCard').onclick = () => { $('lsCard').classList.toggle('flipped'); A.click(); };
+$('lsBack').onclick = () => { home().then(() => tab($('lsTour').hidden ? 'family' : 'drive')); };
+function drawLicenses() {
+  $('licenses').innerHTML = SLOTS.map(s => { const lic = app.licenses?.['s' + s.slot];
+    return lic ? `<button data-lic="${s.slot}">${licenseFront(s.slot, nameOf(s.slot), lic.issued)}<small>${esc(nameOf(s.slot))} · tap to see the record</small></button>`
+      : `<div><div class="nolic"><b>${esc(nameOf(s.slot))}</b>Not licensed yet${s.slot === app.driver ? '<br><button class="linkbtn" data-tut="1">Take the one-minute drive</button>' : ''}</div></div>`; }).join('');
+  document.querySelectorAll('#licenses [data-lic]').forEach(b => b.onclick = () => openLicense(+b.dataset.lic));
+  document.querySelectorAll('#licenses [data-tut]').forEach(b => b.onclick = () => tutIntro());
+  const nb = $('licNudge'); nb.hidden = !!app.licenses?.['s' + app.driver];
+  nb.innerHTML = `<span><b>${esc(nameOf(app.driver))} needs a Trail License</b>A one-minute drive out of Gerlach</span><span class="go">Start ›</span>`; }
+const TUT = [
+  { id: 'gas', hi: 'cG', t: 'Hold GAS', s: 'Keep your right thumb on GAS to roll out of Gerlach.', done: (R, T) => R.v * 2.237 > 18 && (T.ok += T.dt) > .8 },
+  { id: 'steer', hi: 'steerZone', t: 'Slide to steer', s: 'Slide your left thumb on the pad. Try left, then right.', done: (R, T) => { const a = input.ax ?? (input.r - input.l); if (a < -.35) T.L = 1; if (a > .35) T.R = 1; return T.L && T.R; } },
+  { id: 'brake', hi: 'cB', t: 'Tap BRAKE', s: 'Brake to slow down before rough spots and animals.', done: (R, T) => input.b && (T.ok += T.dt) > .5 },
+  { id: 'horn', hi: 'cHorn', t: 'Tap the horn', s: 'Honking moves cattle off the road.', done: (R, T) => T.honked },
+  { id: 'barrett', hi: 'mBarrett', t: "Barrett's meter", s: 'Big bumps scare him. If it empties, or you hit something head-on fast, he hops out and the run ends.', wait: 7 },
+  { id: 'cans', hi: 'mFuel', hi2: 'mWater', t: 'Fuel and water', s: 'Red cans are fuel and white cans are water. Drive through them to top up.', wait: 6 },
+  { id: 'ghost', hi: 'tTime', t: 'Race the ghost', s: "A see-through General replays someone's best run. The number under your time shows how far ahead or behind you are.", wait: 7 },
+  { id: 'y', t: 'The Y', s: 'Every run starts here in Gerlach. North of town the road splits at the Y. Steer left or right for your finish line.', wait: 6 } ];
+let tutHi = [];
+function tutShow(R) { const T = R.tut, st = TUT[T.i]; tutHi.forEach(e => e.classList.remove('tut-hi')); tutHi = [st.hi, st.hi2].filter(Boolean).map(id => $(id)); tutHi.forEach(e => e.classList.add('tut-hi'));
+  $('coach').hidden = false; $('coSkip').hidden = false; $('coach').classList.remove('done'); $('coStep').textContent = `TRAINING · ${T.i + 1} OF ${TUT.length}`; $('coT').textContent = st.t; $('coS').textContent = st.s; $('coNext').hidden = !st.wait;
+  $('coDots').innerHTML = TUT.map((_, i) => `<i class="${i <= T.i ? 'on' : ''}"></i>`).join(''); T.ok = 0; T.at = 0; T.L = T.R = 0; T.honked = false; }
+function tutNext(R) { if (!R?.tut || R.tut.end) return; A.click(); R.tut.i++; if (R.tut.i >= TUT.length) return tutDone(R); tutShow(R); }
+$('coNext').onclick = () => tutNext(run);
+$('coSkip').onclick = () => { if (!run?.tut) return; tutHi.forEach(e => e.classList.remove('tut-hi')); $('coach').hidden = true; home(); };
+function tutStep(R, dt) { const T = R.tut; if (T.end) return; R.bar = Math.max(R.bar, 40); R.fuel = Math.max(R.fuel, 60); R.water = Math.max(R.water, 60);   // training can't be lost
+  if (R.state !== 'go') return; const st = TUT[T.i]; T.dt = dt; T.at += dt;
+  if (st.wait ? T.at > st.wait : st.done(R, T)) tutNext(R); }
+async function tutDone(R) { const T = R.tut; T.end = true; tutHi.forEach(e => e.classList.remove('tut-hi')); tutHi = [];
+  $('coach').classList.add('done'); $('coSkip').hidden = true; $('coStep').textContent = 'TRAINING COMPLETE'; $('coT').textContent = 'Nice driving'; $('coS').textContent = 'Your Trail License is ready.'; $('coNext').hidden = true; $('coDots').innerHTML = '';
+  A.split(true); const slot = app.driver; if (!app.licenses['s' + slot]) { const issued = Date.now(); app.licenses['s' + slot] = { issued }; await S.setLicense(slot, issued).catch(() => {}); }
+  setTimeout(() => { if (run !== R) return; $('coach').hidden = true; stopRun(); $('hud').hidden = true; openLicense(slot, true); }, 1800); }
 function unlockedCount(prog) { if (S.sandbox) return TRAILS.length; let n = 1; for (const t of TRAILS) { if (prog[t.id]) n++; else break; } return Math.min(n, TRAILS.length); }
 const FACE = { 1: '#3b4148', 2: '#2f7f86', 3: '#8a2e3b', 4: '#556070' };
 const ICON = {
@@ -235,7 +285,7 @@ function drawHome() {
   $('board').innerHTML = rowsB.map((r, i) => `<div><span>${i === 0 && r.t ? '<span class="crown">★</span> ' : ''}${esc(nameOf(r.s))}</span><span><b>${fmt(r.t)}${app.bests[`${t.id}_s${r.s}`]?.hex?.length ? '<span class="hexmark" title="Set while holding a Loose Hex">⬢</span>' : ''}</b>${r.t ? `<button class="mini" data-watch="${r.s}">Watch</button>` : ''}${r.s !== app.driver && myT ? `<button class="mini" data-ch="${r.s}">Challenge</button>` : ''}</span></div>`).join('');
   document.querySelectorAll('#board [data-ch]').forEach(b => b.onclick = () => sendChallenge(+b.dataset.ch, t));
   document.querySelectorAll('#board [data-watch]').forEach(b => b.onclick = async () => { const g = await S.getGhost(`${t.id}_s${b.dataset.watch}`).catch(() => null); if (!g?.d) { toast('No replay saved', 'Run it again to record one'); return; } startRun(t, { replay: { t: g.t, slot: g.slot, s: S.unpackGhost(g.d), wx: g.wx } }); });
-  drawHexTray();
+  drawHexTray(); drawLicenses();
 }
 // ---------- Weekly Family Cup ----------
 function cupInfo(at = new Date()) { const day = (at.getDay() + 6) % 7; const mon = new Date(at.getFullYear(), at.getMonth(), at.getDate() - day); const ends = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 7);
@@ -375,9 +425,10 @@ async function startRun(trail, opts = {}) {
   const H = buildHolidays(sc, w, hols); const deco = decorateGeneral(G, hols, H.flagTex || (() => null));
   run = { bday, school, wish, rabbit, wished: false, wishT: 0, season, hols, H, deco, trail, wx, w, t: 0, x: 0, z: 2, yaw: 0, v: 0, steer: 0, slip: 0, dmg: 0, bar: 100, fuel: 100, water: 100, state: 'count', countT: opts.quick ? 1.7 : 3.6, rec: [], recT: 0, ghostRun, record, devils,
     held, powers: powOn(app.driver), tokens, marks, boost: 0, boostUsed: false, turqUsed: false, featherUsed: false, dropped: false, cacheT: 0, cacheDone: false, cup: opts.cup || null, cps: CP, gcp, cpI: 0, hearthT, hearthDone: false, blackHorse, slow: 0, hitCool: 0, barkCool: 0, flat: 0, inCreek: false, creekClean: true, creekV: 0, shortMin: 1, shortMax: 0, shortDone: false, stopT: 0, secretsDone: {}, mustangT: -1, warned: {}, shake: 0, bob: 0, bobV: 0, s: 0, dist: 0, lost: false, jal: false, camPos: null };
+  document.body.classList.toggle('tut', !!opts.tutorial); if (opts.tutorial) { run.tut = { i: 0, at: 0, ok: 0 }; tutShow(run); } else $('coach').hidden = true;
   $('hud').hidden = false; show(null); $('pBar').style.width = '0%'; $('pGhost').style.display = ghostRun ? 'block' : 'none';
   $('tGhost').textContent = ghostRun ? `vs ${nameOf(ghostRun.slot)} ${fmt(ghostRun.t)}` : (record ? `Record ${fmt(record.t)}` : 'No record yet'); $('tGap').hidden = true; $('gTag').hidden = true;
-  const tc = $('titleCard'); if (opts.quick) { tc.hidden = true; } else { $('tcName').textContent = trail.name; $('tcSky').textContent = WEATHER[wx].label + (hols.length ? ' · ' + HOLIDAYS.find(h => h.id === hols[0]).name : ''); tc.hidden = false; tc.style.animation = 'none'; tc.offsetHeight; tc.style.animation = '';
+  const tc = $('titleCard'); if (opts.quick) { tc.hidden = true; } else { $('tcName').textContent = opts.tutorial ? 'Driver training' : trail.name; $('tcSky').textContent = WEATHER[wx].label + (hols.length ? ' · ' + HOLIDAYS.find(h => h.id === hols[0]).name : ''); tc.hidden = false; tc.style.animation = 'none'; tc.offsetHeight; tc.style.animation = '';
   setTimeout(() => tc.hidden = true, 2800); }
   last = performance.now(); raf = requestAnimationFrame(loop);
 }
@@ -409,7 +460,7 @@ $('pRestart').onclick = () => { if (!run || run.state === 'replay') return; cons
 function pause(v) { if (!run) return; run.paused = v; show(v ? 'pause' : null); if (v) A.mute(); last = performance.now(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden && run && run.state === 'go') pause(true); });
 
-function honk() { A.horn(); if (!run || !W) return;
+function honk() { A.horn(); if (run?.tut) run.tut.honked = true; if (!run || !W) return;
   const cp = G.car.position; const jal = W.town.jal;
   if (!run.jal && Math.hypot(cp.x - jal.x, cp.z - jal.z) < 45) { run.jal = true; jal.set(1); if (app.badges.jalisco) toast("Jalisco's is open", 'You honked out front'); else setTimeout(() => award('jalisco'), 900); }
   const sch = run.school; if (sch && !sch.lit && (WEATHER[run.wx].night || WEATHER[run.wx].lamps) && Math.hypot(cp.x - sch.x, cp.z - sch.z) < 22) { sch.light(true); setTimeout(() => toast('M + I', 'Where it all started'), 900); }
@@ -501,7 +552,7 @@ function step(dt) {
       const amt = hasPow(R, 'dollar') ? 90 : 45; if (p.type === 'fuel') { R.fuel = Math.min(100, R.fuel + amt); toast('Fuel', `+${amt}%`); } else { R.water = Math.min(100, R.water + amt); toast('Water', `Engine cooled +${amt}%`); } } }
   // --- Loose Hexes on the trail ---
   for (const tk of R.tokens) { if (tk.taken) continue; tk.g.rotation.y += dt * 2; tk.g.children[0].rotation.z += 0;
-    if (Math.hypot(R.x - tk.x, R.z - tk.z) < 2.2) { tk.taken = true; tk.g.visible = false; R.held.add(tk.id); const h = HEXES.find(x => x.id === tk.id);
+    if (!R.tut && Math.hypot(R.x - tk.x, R.z - tk.z) < 2.2) { tk.taken = true; tk.g.visible = false; R.held.add(tk.id); const h = HEXES.find(x => x.id === tk.id);
       app.hexes[tk.id] = { holder: app.driver, trail: R.trail.id, at: Date.now() }; S.setHex(tk.id, app.hexes[tk.id]).catch(() => {});
       $('heldHex').innerHTML = [...R.held].map(id => `<span>${HEXES.find(x => x.id === id).name.charAt(0)}</span>`).join(''); if (tk.id === 'spark' && R.powers) $('cBoost').hidden = false;
       toast(h.name, h.power); A.click(); } }
@@ -540,7 +591,7 @@ function step(dt) {
   // Barrett warnings and the hop-out
   if (go && R.bar < 45 && R.barkCool <= 0) { A.bark(); R.barkCool = 2.4; alertMsg("Ease off, Barrett's slipping"); }
   $('mBarrett').classList.toggle('warn', R.bar < 45); $('mFuel').classList.toggle('warn', R.fuel < 25); $('mWater').classList.toggle('warn', R.water < 25); $('mDamage').classList.toggle('warn', R.dmg > 70);
-  if (go && R.bar <= 0) { R.bar = 0; R.state = 'lost'; R.lostT = 0; barrettHopsOut(); A.bark(); }
+  if (go && R.bar <= 0 && !R.tut) { R.bar = 0; R.state = 'lost'; R.lostT = 0; barrettHopsOut(); A.bark(); }
   if (R.state === 'lost') { R.lostT += dt; R.v *= Math.pow(.2, dt); if (R.lostT > 2.6 && !R.cardShown) { R.cardShown = true; endRun(false); } }
   // --- ground follow, pitch and roll ---
   const c = G.car; const y = w.ground(R.x, R.z);
@@ -568,11 +619,12 @@ function step(dt) {
     toast("Sorry, we're closed", 'Beat the family record to the porch and they open up'); }
   R.s = Math.max(R.s, inf.s); const L = w.finish.s;
   $('pBar').style.width = Math.min(100, Math.max(0, R.s / L * 100)) + '%';
-  while (go && R.cpI < R.cps.length && R.s >= R.cps[R.cpI]) { const k = R.cpI++; const el = $('split'); const g = R.gcp[k];
+  while (go && !R.tut && R.cpI < R.cps.length && R.s >= R.cps[R.cpI]) { const k = R.cpI++; const el = $('split'); const g = R.gcp[k];
     if (g != null) { const d = R.t - g; A.split(d <= 0); el.className = 'split ' + (d <= 0 ? 'ahead' : 'behind'); $('splitLbl').textContent = `Split ${k + 1} vs ${nameOf(R.ghostRun.slot)}`; $('splitVal').textContent = (d <= 0 ? '−' : '+') + Math.abs(d).toFixed(2); }
     else { el.className = 'split'; $('splitLbl').textContent = `Split ${k + 1}`; $('splitVal').textContent = fmt(R.t); }
     el.hidden = false; clearTimeout(step.sh); step.sh = setTimeout(() => el.hidden = true, 2600); }
-  if (go && inf.s >= L && inf.d < ROAD_W * 2) { R.state = 'done'; endRun(true); }
+  if (R.tut) tutStep(R, dt);
+  else if (go && inf.s >= L && inf.d < ROAD_W * 2) { R.state = 'done'; endRun(true); }
   // ghost playback
   if (R.ghostRun && go) { const gs = R.ghostRun.s; const f = R.t * 10; const i = Math.min(gs.length - 1, Math.floor(f)), j = Math.min(gs.length - 1, i + 1), u = f - Math.floor(f);
     const gx = gs[i][0] + (gs[j][0] - gs[i][0]) * u, gz = gs[i][1] + (gs[j][1] - gs[i][1]) * u; let dy = gs[j][2] - gs[i][2]; if (dy > Math.PI) dy -= 6.283; if (dy < -Math.PI) dy += 6.283;
@@ -611,12 +663,12 @@ function step(dt) {
   for (const d of R.devils) { const p = d.pts.geometry.attributes.position; for (let k = 0; k < d.h.length; k++) { d.ang[k] += dt * (3 + 6 * (1 - d.h[k] / 30)); const r = .5 + d.h[k] * .18 + d.rr[k] * 1.2;
       p.setXYZ(k, d.x + Math.cos(d.ang[k]) * r, w.ground(d.x, d.z) + d.h[k], d.z + Math.sin(d.ang[k]) * r); } p.needsUpdate = true; }
 }
-function dropHex(R) { const ids = [...R.held]; const id = ids[Math.floor(Math.random() * ids.length)]; R.dropped = true; R.held.delete(id); const h = HEXES.find(x => x.id === id);
+function dropHex(R) { if (R.tut) return; const ids = [...R.held]; const id = ids[Math.floor(Math.random() * ids.length)]; R.dropped = true; R.held.delete(id); const h = HEXES.find(x => x.id === id);
   app.hexes[id] = { holder: 0, trail: R.trail.id, x: R.x + Math.cos(R.yaw) * 3, z: R.z + Math.sin(R.yaw) * 3, lostBy: app.driver, at: Date.now() }; app.hexLocks[`${id}_s${app.driver}`] = 3;
   S.setHex(id, app.hexes[id]).catch(() => {}); S.setHexLock(`${id}_s${app.driver}`, 3).catch(() => {});
   $('heldHex').innerHTML = [...R.held].map(i => `<span>${HEXES.find(x => x.id === i).name.charAt(0)}</span>`).join(''); if (id === 'spark') $('cBoost').hidden = true;
   toast(`Lost the ${h.name}!`, `It's lying on ${R.trail.name} now`); }
-async function signCache(trail) { const c = await S.signCache(trail.id, app.driver).catch(() => null); if (c) app.caches[trail.id] = c; else { app.caches[trail.id] = { ...(app.caches[trail.id] || {}), ['s' + app.driver]: Date.now() }; }
+async function signCache(trail) { if (run?.tut) return; const c = await S.signCache(trail.id, app.driver).catch(() => null); if (c) app.caches[trail.id] = c; else { app.caches[trail.id] = { ...(app.caches[trail.id] || {}), ['s' + app.driver]: Date.now() }; }
   const who = SLOTS.filter(s => app.caches[trail.id]['s' + s.slot]).map(s => nameOf(s.slot)).join(', '); toast(`Geocache: ${CACHES[trail.id]}`, `Logbook: ${who}`); A.click();
   if (Object.values(app.caches).filter(x => x['s' + app.driver]).length >= 5) award('caches'); }
 const ikOK = slot => Object.keys((slot === app.driver ? app.badges : app.allBadges['s' + slot]) || {}).filter(k => k.startsWith('sb_')).length >= TRAILS.length;
@@ -635,7 +687,7 @@ function paceHorse(R, w, dt, go) { const B = R.blackHorse; if (!B || !go) return
   if (B.t > 20) { g.visible = false; R.blackHorse = null; } }
 const isOn = v => v > .55 ? 1 : v < -.55 ? -1 : 0;
 function basqueStep(R, w, dt, go) {
-  if (!go) return;
+  if (!go || R.tut) return;
   // stone boys: count each one you drive within sight of
   for (const b of w.stoneBoys || []) if (!b.found && Math.hypot(R.x - b.x, R.z - b.z) < 80) { b.found = true; const n = w.stoneBoys.filter(x => x.found).length;
     toast(n === w.stoneBoys.length ? 'All the stone boys!' : `Stone boy ${n} of ${w.stoneBoys.length}`, 'Harri mutilak on the skyline');
@@ -654,10 +706,10 @@ function basqueStep(R, w, dt, go) {
         if (R.herd.length >= 6 && !R.dogged) { R.dogged = true; band.hurry = 8; award('sheepdog'); } } } }
   if (w.sheepCamp) w.sheepCamp.update(R.t, !!(WEATHER[R.wx].night || WEATHER[R.wx].golden));
 }
-async function markTrail(prefix, trailId, badge, goal) { const key = prefix + trailId; if (!app.badges[key]) { app.badges[key] = Date.now(); try { await S.addBadge(app.driver, key); } catch {} }
+async function markTrail(prefix, trailId, badge, goal) { if (run?.tut) return; const key = prefix + trailId; if (!app.badges[key]) { app.badges[key] = Date.now(); try { await S.addBadge(app.driver, key); } catch {} }
   const n = Object.keys(app.badges).filter(k => k.startsWith(prefix)).length; if (n >= goal) award(badge);
   if (prefix === 'sb_' && n === TRAILS.length) { setTimeout(() => toast('Ikurriña paint unlocked', 'Every stone boy found. Pick it under Paint on the home screen.'), 3600); } }
-async function foundShortcut(trail, short) { if (short.name === 'Doobie Lane') award('dooby');
+async function foundShortcut(trail, short) { if (run?.tut) return; if (short.name === 'Doobie Lane') award('dooby');
   const key = 'sc_' + trail.id; if (!app.badges[key]) { app.badges[key] = Date.now(); try { await S.addBadge(app.driver, key); } catch {} }
   const n = Object.keys(app.badges).filter(k => k.startsWith('sc_')).length; if (n >= 3) award('scout'); }
 let splashPts = null, splashAge = null, splashI = 0;
@@ -748,7 +800,8 @@ $('rpExit').onclick = () => { $('replayBar').hidden = true; home(); };
 
 // ---------- end of a run ----------
 async function endRun(finished) {
-  const R = run; A.mute(); $('count').hidden = true;
+  const R = run; if (R.tut) return;
+  S.addRun(app.driver, R.trail.id, !!finished, (finished ? R.trail.len : Math.max(0, R.s || 0)) / 1609).then(st => { app.stats['s' + app.driver] = st; }).catch(() => {}); A.mute(); $('count').hidden = true;
   const base = R.trail, t = R.hearth ? { id: 'hearth', name: 'The Country Hearth' } : base; const slot = app.driver; const idx = TRAILS.findIndex(x => x.id === t.id);
   $('fAgain').onclick = () => { A.unlock(); startRun(base, { quick: true }); };
   $('fHome').onclick = () => home();
@@ -791,7 +844,7 @@ function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, in
     if (best) { const sd = best.lat > 0 ? -1 : 1, k = best.o.r + 2.6; tx = best.o.x + fz * sd * k + fx * 4; tz = best.o.z - fx * sd * k + fz * 4; R._av = (R._av || 0) + 1; } }   // test autopilot only: swerve around rocks
   const want = Math.atan2(tx - R.x, -(tz - R.z));
   let d = want - R.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); input.l = d < -.03 ? 1 : 0; input.r = d > .03 ? 1 : 0; input.g = 1; input.b = 0;
-  { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of w.animals) { if (a.gone || a.r < .8 || a.kind === 'rattlesnake') continue; const ox = a.g.position.x - R.x, oz = a.g.position.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 30 && Math.abs(lat) < 4 && R.v > 9) { input.g = 0; input.b = 1; } } } }   // test autopilot only: brake for big animals
+  { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of w.animals) { if (a.gone || a.r < .8 || a.kind === 'rattlesnake') continue; const ox = a.g.position.x - R.x, oz = a.g.position.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 30 && Math.abs(lat) < 4) { if (R.v > 9) { input.g = 0; input.b = 1; } if (!R._hk || R.t - R._hk > 2) { R._hk = R.t; honk(); } } } } }   // test autopilot only: brake for big animals
 if (TEST) { window.__game = { set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: id => startRun(TRAILS.find(t => t.id === id) || TRAILS[0]), input, home, endRun, S }; }
 
 boot().catch(e => { console.error(e); $('bootMsg').textContent = 'Something went wrong loading the game. Pull down to reload.'; });

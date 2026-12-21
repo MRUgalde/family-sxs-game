@@ -14,7 +14,7 @@
 <title>Aurrera!</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261220-2354">
+<link rel="stylesheet" href="style.css?v=20261221-0012">
 </head>
 <body>
 <div id="stage"></div>
@@ -64,6 +64,7 @@
   <button id="cup" class="cup" hidden></button>
   <button id="challenge" class="beaten" hidden></button>
   <button id="beaten" class="beaten" hidden></button>
+  <button id="licNudge" class="beaten lic-nudge" hidden></button>
   <h3 class="lbl">Driver</h3>
   <div id="drivers" class="drivers" role="group" aria-label="Who's driving"></div>
   <h3 class="lbl" id="extrasLbl" hidden>Extras you earned</h3><div id="paintRow" class="paintrow" hidden></div>
@@ -94,6 +95,8 @@
   <div id="hexTray" class="hextray"></div>
   </div>
   <div class="tabpane" data-pane="family" hidden>
+  <h3 class="lbl">Trail Licenses</h3>
+  <div id="licenses" class="licgrid"></div>
   <h3 class="lbl">Rivalries</h3>
   <div id="rivals" class="rivals"></div>
   <h3 class="lbl">Family Cup trophies</h3>
@@ -101,7 +104,7 @@
   <h3 class="lbl">Family board</h3>
   <div id="board" class="board"></div>
   </div>
-  <p class="foot muted small">Slide your left thumb to steer. Gas and brake are on the right. Add to Home Screen to play full screen.<br><button id="tbOn" class="linkbtn">Test drive mode</button> · <button id="aboutOn" class="linkbtn">About</button><br><span id="verTag"></span> · <button id="newsOn" class="linkbtn">What's new</button></p>
+  <p class="foot muted small">Slide your left thumb to steer. Gas and brake are on the right. Add to Home Screen to play full screen.<br><button id="tutOn" class="linkbtn">Driver training</button> · <button id="tbOn" class="linkbtn">Test drive mode</button> · <button id="aboutOn" class="linkbtn">About</button><br><span id="verTag"></span> · <button id="newsOn" class="linkbtn">What's new</button></p>
 </section>
 
 <nav id="tabbar" class="tabbar" role="tablist" aria-label="Home sections">
@@ -137,6 +140,26 @@
   </div>
 </section>
 
+<section id="tutIntro" class="screen overlay">
+  <div class="card intro">
+    <small class="kick">NEW DRIVER</small><h2 class="h2" id="tiName">Earn your Trail License</h2>
+    <p class="muted">A one-minute drive out of Gerlach shows you the pedals, steering, Barrett's meter and the ghost. Finish it and your Trail License goes in the Family tab.</p>
+    <p class="muted small">Training never saves a time.</p>
+    <button id="tiGo" class="btn primary">Start training</button><button id="tiSkip" class="btn ghost">Not now</button>
+  </div>
+</section>
+
+<section id="licScreen" class="screen">
+  <header class="top"><div><small class="kick" id="lsKick">TRAIL LICENSE</small><h2 class="h2" id="lsTitle">You're licensed</h2></div><button id="lsBack" class="btn secondary sm">Done</button></header>
+  <div class="licstage"><button id="lsCard" class="licflip" aria-label="Flip the license"><div class="licinner"><div class="face f" id="lsFront"></div><div class="face b" id="lsBackFace"></div></div></button></div>
+  <p class="muted small center" id="lsHint">Tap the card to flip it and see the driving record.</p>
+  <div id="lsTour" class="tour" hidden>
+    <div><b>Drive</b><span>Pick your finish line and which ghost to race.</span></div>
+    <div><b>Badges</b><span>Every badge you earn on the trails.</span></div>
+    <div><b>Family</b><span>Your license, rivalries and the family board.</span></div>
+  </div>
+</section>
+
 <section id="loading" class="screen overlay"><div class="loadbox"><div class="hex sm spin"></div><b id="loadMsg">Building the trail…</b></div></section>
 
 <!-- race HUD -->
@@ -159,6 +182,7 @@
   <div id="heldHex" class="heldhex"></div>
   <div class="speed"><b id="tSpeed">0</b><small>mph</small></div>
   <div id="alert" class="alert" aria-live="polite"></div>
+  <div id="coach" class="coach" hidden aria-live="polite"><div class="cohead"><small id="coStep"></small><button id="coSkip" class="linkbtn">Skip training</button></div><b id="coT"></b><span id="coS"></span><div class="codots" id="coDots"></div><button id="coNext" class="btn secondary sm" hidden>Got it</button></div>
   <div id="gTag" class="gtag" hidden><i></i><b id="gTagName"></b><span id="gTagGap"></span></div>
   <div id="split" class="split" hidden><small id="splitLbl"></small><b id="splitVal"></b></div>
   <div class="controls">
@@ -192,6 +216,6 @@
 </section>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="js/game.js?v=20261220-2354"></script>
+<script type="module" src="js/game.js?v=20261221-0012"></script>
 </body>
 </html>
