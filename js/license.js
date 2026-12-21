@@ -10,7 +10,10 @@ const LOOK = {
   3: { hair: 'Long and dark', shirt: '#8a2e3b', long: true, hairC: '#1a1412' },
   4: { hair: 'Brown', shirt: '#556070', hairC: '#6a4426' } };
 
+// the family's own portraits (Meshy, from their photos; Michael okayed them Dec 21); the drawn ones stay as a fallback
+const PHOTO = { 1: 'michael', 2: 'irene', 3: 'payton', 4: 'landon' };
 export function portrait(slot, ghost = false) {
+  if (PHOTO[slot]) return `<svg class="portrait${ghost ? ' ghost' : ''}" viewBox="0 0 100 120" aria-hidden="true"><rect width="100" height="120" fill="#b7c6d2"/><image href="models/licenses/${PHOTO[slot]}.jpg" width="100" height="120" preserveAspectRatio="xMidYMid slice"/></svg>`;
   const L = LOOK[slot] || LOOK[1]; const id = 'pt' + slot + (ghost ? 'g' : '');
   const longHair = L.long ? `<path d="M26 44c-2 18 0 34 4 46h40c4-12 6-28 4-46-4-16-44-16-48 0z" fill="${L.hairC}"/>` : '';
   const top = L.cap

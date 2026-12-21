@@ -16,6 +16,7 @@ const CFG = {
   aspen: { fit: 'h', size: 1, metal: 0 }, juniper: { fit: 'h', size: 1, metal: 0 }, mahogany: { fit: 'h', size: 1, metal: 0 },
   outcrop: { fit: 'len', size: 1, metal: 0 }, rimrock: { fit: 'len', size: 1, metal: 0 },
   watertower: { fit: 'h', size: 12 }, jaliscos: { fit: 'len', size: 12 }, empirestore: { fit: 'len', size: 25 }, countryhearth: { fit: 'len', size: 14 }, stockadecabin: { fit: 'len', size: 5 },
+  'riders/michael': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 }, 'riders/irene': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 }, 'riders/payton': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 }, 'riders/landon': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 },
   fence: { fit: 'len', size: 6 }, cattleguard: { fit: 'len', size: 5 }, sheepwagon: { fit: 'len', size: 4 }, stoneboys: { fit: 'h', size: 2 },
 };
 const store = {};
@@ -50,7 +51,7 @@ function loadOne(name) {
   return Promise.all([loader.loadAsync(new URL(name + '.glb', base).href), lo]).then(([g, l]) => { const p = prep(name, g, l); if (p) store[name] = p; }).catch(e => console.warn('model', name, e?.message || e));
 }
 // the General and Barrett first (every run), then the rest
-export const ready = OFF ? Promise.resolve() : loadOne('general').then(() => loadOne('barrett')).then(() => Promise.all(Object.keys(CFG).filter(n => !store[n] && n !== 'general' && n !== 'barrett').map(loadOne)));
+export const ready = OFF ? Promise.resolve() : loadOne('general').then(() => loadOne('barrett')).then(() => Promise.all(['michael', 'irene', 'payton', 'landon'].map(n => loadOne('riders/' + n)))).then(() => Promise.all(Object.keys(CFG).filter(n => !store[n] && n !== 'general' && n !== 'barrett' && !n.startsWith('riders/')).map(loadOne)));
 let done = false; ready.then(() => { done = true; });
 export const isReady = () => done;
 // wait for the models, but never longer than ms

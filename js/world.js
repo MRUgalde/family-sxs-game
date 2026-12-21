@@ -409,10 +409,12 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     const spots = [[46, 1, 20], [24, 1, 22], [84, -1, 22], [64, -1, 26], [0, -1, 24], [130, 1, 26], [-30, 1, 30]].map(([sb, sd, off]) => ({ ...pl(sb, sd, off), r: 9, n: 12 }));
     aspens = buildAspens(scene, ground, spots, fr, offRoad); }
   // stone boys on every trail's skyline, and sheep bands on the open range
-  // a cattle guard and its barbed-wire fence line across the range road (Meshy pieces, Dec 21; scenery only, drives like the road)
-  if (MD.has('cattleguard') && L > 900) { const cs = [.42, .36, .5, .3, .58].map(f => L * f).find(sv => !creeks.some(c => Math.abs(c.s - sv) < 45) && (!secrets.length || !secrets.some(q => Math.hypot(q.x - PX[atS(sv)], q.z - PZ[atS(sv)]) < 30)));
-    if (cs !== undefined) { const i = atS(cs), lx = Math.cos(PH[i]), lz = Math.sin(PH[i]); const cg = MD.mesh('cattleguard', ROAD_W + 3.2); cg.position.set(PX[i], ground(PX[i], PZ[i]) + .01, PZ[i]); cg.rotation.y = -PH[i]; cg.receiveShadow = true; scene.add(cg);
-      if (MD.has('fence')) for (const sd of [-1, 1]) for (let k = 0; k < 7; k++) { const off = sd * (ROAD_W / 2 + 4.8 + k * 6), fx = PX[i] + lx * off, fz = PZ[i] + lz * off; const f = MD.mesh('fence', 6.1); f.position.set(fx, ground(fx, fz) - .05, fz); f.rotation.y = -PH[i]; scene.add(f); } } }
+  // a cattle guard and its barbed-wire fence line across the range road (from Michael's photos, Dec 21): green steel rails over a
+  // shallow dirt pit, concrete sills where the road meets the grate, heavy side beams, triangle wings tying into the fence.
+  // Scenery only: the General drives over it like the road.
+  if (L > 900) { const cs = [.42, .36, .5, .3, .58].map(f => L * f).find(sv => !creeks.some(c => Math.abs(c.s - sv) < 45) && (!secrets.length || !secrets.some(q => Math.hypot(q.x - PX[atS(sv)], q.z - PZ[atS(sv)]) < 30)));
+    if (cs !== undefined) { const i = atS(cs), lx = Math.cos(PH[i]), lz = Math.sin(PH[i]); const g = buildCattleGuard(); g.position.set(PX[i], ground(PX[i], PZ[i]), PZ[i]); g.rotation.y = -PH[i]; scene.add(g);
+      if (MD.has('fence')) for (const sd of [-1, 1]) for (let k = 0; k < 7; k++) { const off = sd * (CG_W / 2 + 3.1 + k * 6), fx = PX[i] + lx * off, fz = PZ[i] + lz * off; const f = MD.mesh('fence', 6.1); f.position.set(fx, ground(fx, fz) - .05, fz); f.rotation.y = -PH[i]; scene.add(f); } } }
   const stoneBoys = buildStoneBoys(scene, ground, { atS, L, PX, PZ, PH, PS }, rnd);
   const sheep = ['granite', 'red', 'stockade', 'fox', 'vya', 'boulder'].includes(trail.id) ? buildSheepBand(scene, ground, { atS, L, PX, PZ, PH, PS }, trail.id === 'granite' ? .2 : .44, rnd) : null;
 
@@ -612,6 +614,30 @@ function buildJaliscos(ground) {
   return { group: g, x, z, set(v) { lit = v; faceM.emissiveIntensity = .04 + 1.2 * v; haloM.opacity = .9 * v; light.intensity = 30 * v; light2.intensity = 6 * v; },
     flicker(t) { if (!lit) return; const f = 1 + Math.sin(t * 37) * .03 + (Math.sin(t * 5.3) > .97 ? -.18 : 0); faceM.emissiveIntensity = (.04 + 1.2 * lit) * f; haloM.opacity = .9 * lit * f; light.intensity = 30 * lit * f; }, get lit() { return lit; } };
 }
+
+// ---------- cattle guard (Michael's photos): local x runs across the road, z along it ----------
+const CG_W = ROAD_W + 1.2, CG_L = 2.6;
+let _cgM = null;
+function buildCattleGuard() { const g = new THREE.Group(); g.userData.model = 'cattleguard';
+  if (!_cgM) { const pitT = canvasTex(128, 256, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#8a7c6a'); gr.addColorStop(.08, '#4a3f34'); gr.addColorStop(.2, '#2a221b'); gr.addColorStop(.5, '#1f1914'); gr.addColorStop(.8, '#2a221b'); gr.addColorStop(.92, '#4a3f34'); gr.addColorStop(1, '#8a7c6a'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+        for (let k = 0; k < 700; k++) { c.fillStyle = `rgba(${170 + Math.random() * 60},${150 + Math.random() * 50},${120 + Math.random() * 40},${.06 + Math.random() * .12})`; c.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2); } });
+    _cgM = { steel: M({ color: '#2f7d68', roughness: .55, metalness: .45 }), steelDark: M({ color: '#245e50', roughness: .6, metalness: .4 }), conc: M({ color: '#b9b3a8', roughness: .95 }),
+      pit: M({ map: pitT, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }) }; }
+  const { steel, steelDark, conc, pit } = _cgM; const bx = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+  // the pit: dark dirt seen between the rails, lighter where its walls meet the sills
+  const pp = new THREE.Mesh(new THREE.PlaneGeometry(CG_W, CG_L), pit); pp.rotation.x = -Math.PI / 2; pp.position.y = .062; pp.receiveShadow = true; g.add(pp);
+  // rails across the road with wide gaps, on three stringers
+  const n = 13; for (let k = 0; k < n; k++) bx(CG_W, .07, .085, steel, 0, .2, -CG_L / 2 + .14 + k * (CG_L - .28) / (n - 1));
+  for (const x of [-CG_W / 3, 0, CG_W / 3]) bx(.1, .1, CG_L - .1, steelDark, x, .12, 0);
+  // heavy side beams at each end of the grate
+  for (const sd of [-1, 1]) bx(.18, .3, CG_L + .1, steel, sd * (CG_W / 2 + .09), .14, 0);
+  // concrete sills where the road meets the grate
+  for (const sd of [-1, 1]) bx(CG_W + .7, .2, .32, conc, 0, .09, sd * (CG_L / 2 + .16));
+  // triangle fence wings: a tall post at the far end, a long diagonal down to the near end, three braces
+  for (const sd of [-1, 1]) { const x = sd * (CG_W / 2 + .2), H = 1.5, z0 = CG_L / 2 + .2, z1 = -CG_L / 2 - .2;
+    bx(.09, H, .09, steel, x, H / 2, z1); const len = Math.hypot(H, z0 - z1), d = bx(.08, len, .08, steel, x, H / 2, (z0 + z1) / 2); d.rotation.x = -Math.atan2(z0 - z1, H) * (1);
+    for (const f of [.25, .5, .75]) { const y = H * f, zd = z1 + (z0 - z1) * (1 - f); bx(.06, .06, Math.abs(zd - z1), steel, x, y, (z1 + zd) / 2); } }
+  return g; }
 
 // ---------- pickups ----------
 function makeCan(scene, type, x, z, y) {
