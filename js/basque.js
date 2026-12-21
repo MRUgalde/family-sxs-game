@@ -1,8 +1,8 @@
 // Basque Nevada: stone boys on the skylines, sheepherder carvings in the aspens, sheep bands with their dog,
 // and a sheep wagon camp with bread in the dutch oven. Sheep always move off unharmed.
 import * as THREE from 'three';
-import { M, canvasTex } from './world.js?v=20261221-1627';
-import * as MD from './models.js?v=20261221-1627';
+import { M, canvasTex } from './world.js?v=20261221-2019';
+import * as MD from './models.js?v=20261221-2019';
 
 // ---------- stone boys (harri mutilak): tall stacked-rock cairns on the high ground ----------
 function stoneBoy(rnd) {
@@ -74,7 +74,7 @@ export function buildSheepBand(scene, ground, T, f, rnd) {
 
 // ---------- sheep wagon camp: canvas-top wagon, stovepipe, fire ring with a dutch oven of bread ----------
 export function buildSheepCamp(scene, ground, x, z, face) {
-  const g = new THREE.Group(); g.position.set(x, ground(x, z), z); g.rotation.y = face; scene.add(g);
+  const g = new THREE.Group(); g.position.set(x, ground(x, z), z); g.rotation.y = face; g.userData.solidBox = [1.25, 2.4]; scene.add(g);
   const wood = M({ color: '#6b4e36', roughness: 1 }), canvas = M({ color: '#f2eee4', roughness: 1, side: THREE.DoubleSide });
   const bed = new THREE.Mesh(new THREE.BoxGeometry(2.1, .5, 4.4), wood); bed.position.y = 1.05; bed.castShadow = true; g.add(bed);
   const top = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 4.3, 18, 1, true, Math.PI / 2, Math.PI), canvas); top.rotation.x = Math.PI / 2; top.position.y = 1.3; top.castShadow = true; g.add(top);

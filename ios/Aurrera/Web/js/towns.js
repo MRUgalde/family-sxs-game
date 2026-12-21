@@ -1,8 +1,8 @@
 // Real places along the trails, built from Michael's photos:
 // Cedarville's Main Street with The Country Hearth, and the Gerlach welcome sign at the start.
 import * as THREE from 'three';
-import { M, canvasTex, ROAD_W, foliage, foliageMesh } from './world.js?v=20261221-1627';
-import * as MD from './models.js?v=20261221-1627';
+import { M, canvasTex, ROAD_W, foliage, foliageMesh } from './world.js?v=20261221-2019';
+import * as MD from './models.js?v=20261221-2019';
 
 const box = (w, h, d, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.castShadow = m.receiveShadow = true; return m; };
 const plane = (w, h, mat) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
@@ -126,7 +126,7 @@ function shadeTree(r) { const g = new THREE.Group(); const tr = new THREE.Mesh(n
 
 // Cedarville Main Street along the last stretch of the trail. place(sBack, side, setback) returns a spot facing the road.
 export function buildCedarville(scene, ground, place) {
-  const t = new THREE.Group(); scene.add(t); const winMats = [];
+  const t = new THREE.Group(); t.userData.town = 1; scene.add(t); const winMats = [];
   const put = (obj, sBack, side, setback) => { const p = place(sBack, side, setback); obj.position.set(p.x, ground(p.x, p.z) - .15, p.z); obj.rotation.y = p.face; t.add(obj); return p; };
   const hearth = buildHearth(); put(hearth.group, 150, 1, 12.6); winMats.push(hearth.winM);
   const lotP = place(150, 1, 12.6 - hearth.lotZ);
@@ -172,7 +172,7 @@ export function buildWelcomeSign() {
 // Dark red stave tank with iron hoops, a shallow cone roof with a tall finial, a red timber trestle with X bracing,
 // a ladder, a big dark juniper beside it, and the brown park sign out front.
 export function buildWaterTower() {
-  const g = new THREE.Group();
+  const g = new THREE.Group(); g.userData.solidBox = [3.3, 3.3];   // the legs: you can't drive under the tank
   const staveT = canvasTex(512, 128, g2 => { g2.fillStyle = '#8a2a20'; g2.fillRect(0, 0, 512, 128); for (let x = 0; x < 512; x += 8) { g2.fillStyle = `rgba(0,0,0,${.12 + Math.random() * .12})`; g2.fillRect(x, 0, 1.5, 128); g2.fillStyle = `rgba(255,255,255,${Math.random() * .05})`; g2.fillRect(x + 2, 0, 5, 128); } });
   staveT.wrapS = THREE.RepeatWrapping; staveT.repeat.set(3, 1);
   const red = M({ color: '#8a2a20', roughness: .85 }); const tankM = M({ map: staveT, roughness: .85 });
@@ -391,7 +391,7 @@ export function buildForkGate(spur, ground) {
 const rnd0 = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
 // big shaggy junipers with twisted, peeling trunks
 // A Meshy tree in place of the hand-built one (the hand-built one is still made first, so every random draw stays the same)
-function withModel(g, name, h) { const m = MD.lod(name, h, 70); if (!m) return g; for (const c of [...g.children]) g.remove(c); m.rotation.y = (g.children.length + h * 7.3) % 6.283; g.add(m); return g; }
+function withModel(g, name, h) { g.userData.soft = 1; const m = MD.lod(name, h, 70); if (!m) return g; for (const c of [...g.children]) g.remove(c); m.rotation.y = (g.children.length + h * 7.3) % 6.283; g.add(m); return g; }
 function juniper(h, rnd = rnd0) { return withModel(juniperOld(h, rnd), 'juniper', h * 1.05); }
 function juniperOld(h, rnd = rnd0) { const g = new THREE.Group(); const bark = M({ color: '#7a6a5a', roughness: 1, flatShading: true });
   const n = 2 + Math.floor(rnd() * 2); for (let k = 0; k < n; k++) { const a = rnd() * 6.283, tilt = .15 + rnd() * .25; const t = new THREE.Mesh(new THREE.CylinderGeometry(.18 * h / 6, .34 * h / 6, h * .55, 7), bark);
@@ -409,7 +409,7 @@ function fireRing(lava = true) { const g = new THREE.Group(); const st = M({ col
 
 // Hole in the Ground: a creekside camp under old junipers, a lava-rock fire ring, a fallen trunk across the creek
 export function buildHoleCamp(scene, ground, place) {
-  const t = new THREE.Group(); scene.add(t); const at = (sb, sd, off) => { const p = place(sb, sd, off); return [p.x, ground(p.x, p.z), p.z, p.face]; };
+  const t = new THREE.Group(); t.userData.town = 1; scene.add(t); const at = (sb, sd, off) => { const p = place(sb, sd, off); return [p.x, ground(p.x, p.z), p.z, p.face]; };
   for (const [sb, sd, off, h] of [[30, 1, 6, 9], [42, 1, 11, 11], [20, 1, 15, 8], [55, -1, 7, 10], [36, -1, 13, 12], [12, -1, 9, 9], [65, 1, 8, 10], [8, 1, 9, 8]]) { const [x, y, z] = at(sb, sd, off); const j = juniper(h); j.position.set(x, y - .2, z); j.rotation.y = sb; t.add(j); }
   const [fx, fy, fz] = at(26, 1, 4.5); const fire = fireRing(true); fire.group.position.set(fx, fy, fz); t.add(fire.group);
   // the fallen trunk across the creek channel, and green grass along it
@@ -442,7 +442,7 @@ function logHouse() { const g = new THREE.Group(); const lt = canvasTex(128, 128
   const front = new THREE.Group(); front.position.z = 4.5; g.add(front); const wins = [winBox(front, 1.4, 1.2, -4, 2.2), winBox(front, 1.4, 1.2, 4, 2.2), winBox(front, 1, 2, 0, 1.3, '#5a3a20')];
   return { group: g, wins }; }
 export function buildVyaRanch(scene, ground, place, makeHorse) {
-  const t = new THREE.Group(); scene.add(t); const winMats = [];
+  const t = new THREE.Group(); t.userData.town = 1; scene.add(t); const winMats = [];
   const put = (o, sb, sd, off, rot = 0) => { const p = place(sb, sd, off); o.position.set(p.x, ground(p.x, p.z) - .1, p.z); o.rotation.y = p.face + rot; t.add(o); return p; };
   put(barn(10, 4.4, 8), 70, 1, 14); put(barn(7, 3.6, 7), 52, 1, 24, .3);
   const house = logHouse(); put(house.group, 30, -1, 26); winMats.push(...house.wins);
@@ -485,7 +485,7 @@ function hotelNiles() { const g = new THREE.Group(); const W = 22, H = 11, D = 1
   sign.material.transparent = true; sign.material.alphaTest = .3; sign.material.emissive = new THREE.Color('#d8251c'); sign.material.emissiveIntensity = .3; sign.position.set(0, H + 1.4, -2); g.add(sign);
   return { group: g, wins }; }
 export function buildAlturas(scene, ground, place) {
-  const t = new THREE.Group(); scene.add(t); const winMats = [];
+  const t = new THREE.Group(); t.userData.town = 1; scene.add(t); const winMats = [];
   const put = (o, sb, sd, off) => { const p = place(sb, sd, off); o.group.position.set(p.x, ground(p.x, p.z) - .1, p.z); o.group.rotation.y = p.face; t.add(o.group); winMats.push(...(o.wins || [o.winM])); };
   put(hotelNiles(), 70, -1, 5); put(brassRail(), 45, 1, 12);
   put(brickBlock({ w: 14, h: 6, d: 12, brick: '#8a4a36', sign: 'MODOC MERCANTILE' }), 95, -1, 5); put(storefront(9, 5, '#d8d2c4', 'ALTURAS HARDWARE'), 100, 1, 6); put(storefront(8, 4.6, '#e2cfa8', 'CAFE'), 115, 1, 6);
@@ -598,7 +598,7 @@ function gypsumPlant() { const g = new THREE.Group(); const ct = corrTex('#cdbb8
   return g; }
 
 export function buildEmpire(scene, ground, place) {
-  const t = new THREE.Group(); scene.add(t); const winMats = [], signMats = [], facade = [];
+  const t = new THREE.Group(); t.userData.town = 1; scene.add(t); const winMats = [], signMats = [], facade = [];
   const put = (o, sb, sd, off, rot = 0) => { const p = place(sb, sd, off); const grp = o.group || o; grp.position.set(p.x, ground(p.x, p.z) - .1, p.z); grp.rotation.y = p.face + rot; t.add(grp); if (o.wins) winMats.push(...o.wins); if (o.signM) signMats.push(o.signM); if (o.facade) facade.push(...o.facade); return p; };
   // gravel lot in front of the store
   { const p = place(28, -1, 1.5), q = place(28, -1, 9.5); const lot = new THREE.Mesh(new THREE.PlaneGeometry(34, 9), M({ color: '#8f8b83', roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 })); lot.rotation.x = -Math.PI / 2; lot.rotation.z = p.face; lot.position.set((p.x + q.x) / 2, ground((p.x + q.x) / 2, (p.z + q.z) / 2) + .08, (p.z + q.z) / 2); t.add(lot); }
@@ -648,7 +648,7 @@ function oldCorral(w, d) { const g = new THREE.Group(); const m = M({ color: '#b
   const snub = new THREE.Mesh(new THREE.CylinderGeometry(.16, .2, 2.2, 7), m2); snub.position.y = 1.1; g.add(snub); return g; }
 
 export function buildStockade(scene, ground, place) {
-  const t = new THREE.Group(); scene.add(t);
+  const t = new THREE.Group(); t.userData.town = 1; scene.add(t);
   const put = (o, sb, sd, off, rot = 0) => { const p = place(sb, sd, off); o.position.set(p.x, ground(p.x, p.z) - .05, p.z); o.rotation.y = p.face + rot; t.add(o); return p; };
   put(bigCabin(), 30, -1, 14, .25); put(tinShed(), 44, -1, 23, -.1); put(smallCabin(), 8, 1, 20, -.3); put(cairn(), 2, 1, 11);
   put(oldCorral(16, 12), 66, 1, 12); put(oldCorral(10, 9), 80, 1, 28, .4); put(oldCorral(9, 9), 54, -1, 34, -.2);
@@ -745,7 +745,7 @@ function campSite(rnd, lit) { const g = new THREE.Group(); const fire = fireRing
   const pad = new THREE.Mesh(new THREE.CircleGeometry(4.5, 16), M({ color: '#8a6a4e', roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 })); pad.rotation.x = -Math.PI / 2; pad.position.y = .04; g.add(pad);
   return { group: g, fire, lit }; }
 export function buildFoxMountain(scene, ground, place, rnd = rnd0) {
-  const t = new THREE.Group(); scene.add(t);
+  const t = new THREE.Group(); t.userData.town = 1; scene.add(t);
   const put = (o, sb, sd, off, rot = 0) => { const p = place(sb, sd, off); o.position.set(p.x, ground(p.x, p.z) - .05, p.z); o.rotation.y = p.face + rot; t.add(o); return p; };
   // mahogany groves wrapping the camp spots
   for (const [sb, sd, off] of [[40, 1, 18], [70, -1, 20], [10, -1, 28], [110, 1, 30], [-20, 1, 26]]) for (let k = 0; k < 9; k++) { const m = mahogany(3.5 + rnd() * 2.5, rnd); put(m, sb + (rnd() - .5) * 26, sd, off + (rnd() - .5) * 16, rnd() * 6); }

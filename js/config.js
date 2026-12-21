@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261221-1627';
+export const VERSION = '20261221-2019';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -50,8 +50,8 @@ export const WEATHER = {
   morning: { label: 'Morning',     zen: '#3f7fcf', hor: '#d9dfe2', gnd: '#8a7a62', sun: [ .6, .35, -.5], sunCol: '#ffe2b8', sunI: 2.6, hemi: .95, fog: '#cdd3d3', fogN: 400, fogF: 2600, glow: 1, night: 0, dust: 0, wind: .2, heat: .8 },
   overcast: { label: 'Overcast',   zen: '#6c7482', hor: '#c2c5c6', gnd: '#6e6456', sun: [ .3, .62, -.4], sunCol: '#e4e4e2', sunI: 1.15, hemi: 1.45, fog: '#b3b6b8', fogN: 380, fogF: 2400, glow: .15, night: 0, dust: 0, wind: .05, heat: .6, cloud: 1, cover: .3, cloudCol: '#767a82', cloudLit: '#d2d3d3', calm: 1 },
   midday:  { label: 'Midday heat', zen: '#2f6fc0', hor: '#c3d4df', gnd: '#8a7a62', sun: [ .2, .9, -.3],  sunCol: '#fff3d6', sunI: 3.1, hemi: 1.0, fog: '#c9d4da', fogN: 450, fogF: 3000, glow: 1, night: 0, dust: 0, wind: .3, heat: 1.4 },
-  sunset:  { label: 'Sunset',      zen: '#26346e', hor: '#ffb058', gnd: '#5a4232', mid: '#e0708a', midAmt: .55, cloud: .6, cloudCol: '#4c3058', cloudLit: '#ffbf78', sun: [-.55, .055, -.83], sunCol: '#ff9346', sunI: 3.0, hemi: .8, hemiSky: '#ffb38c', hemiGnd: '#4a3428', fog: '#e7956a', fogN: 140, fogF: 1500, glow: 1.7, night: 0, dust: 0, wind: .35, heat: .9, golden: 1 },
-  dusk:    { label: 'Dusk',        zen: '#18204c', hor: '#f2866a', gnd: '#2c2430', mid: '#8a4c8c', midAmt: .7, cloud: .5, cloudCol: '#33264a', cloudLit: '#ff8a6c', sun: [-.6, -.035, -.8], sunCol: '#ff7c5c', sunI: 1.1, hemi: .55, hemiSky: '#b88aa8', hemiGnd: '#2a2228', fog: '#8c5f70', fogN: 100, fogF: 1150, glow: 1.3, night: 0, lamps: .6, stars: .35, dust: 0, wind: .25, heat: .75, golden: 1 },
+  sunset:  { label: 'Sunset',      zen: '#26346e', hor: '#ffb058', gnd: '#5a4232', mid: '#e0708a', midAmt: .55, cloud: .6, cloudCol: '#4c3058', cloudLit: '#ffbf78', sun: [-.55, .055, -.83], sunCol: '#ff9346', sunI: 3.0, hemi: 1.3, hemiSky: '#ffc2a0', hemiGnd: '#77593f', lamps: .3, fog: '#e7956a', fogN: 140, fogF: 1500, glow: 1.7, night: 0, dust: 0, wind: .35, heat: .9, golden: 1 },
+  dusk:    { label: 'Dusk',        zen: '#18204c', hor: '#f2866a', gnd: '#2c2430', mid: '#8a4c8c', midAmt: .7, cloud: .5, cloudCol: '#33264a', cloudLit: '#ff8a6c', sun: [-.6, -.035, -.8], sunCol: '#ff7c5c', sunI: 1.6, hemi: 1.25, hemiSky: '#d0a6bc', hemiGnd: '#5e4c4a', fog: '#8c5f70', fogN: 100, fogF: 1150, glow: 1.3, night: 0, lamps: 1, stars: .35, dust: 0, wind: .25, heat: .75, golden: 1 },
   night:   { label: 'Night',       zen: '#050913', hor: '#12192a', gnd: '#0a0a0c', sun: [ .3, .6, -.6],  sunCol: '#8fa6d6', sunI: .35, hemi: .18, fog: '#0b1018', fogN: 80,  fogF: 700,  glow: 0, night: 1, dust: 0, wind: .2, heat: .6 },
   dust:    { label: 'Dust storm',  zen: '#9c8a6e', hor: '#c9a679', gnd: '#8a7458', sun: [ .3, .5, -.4],  sunCol: '#ffd9a8', sunI: 1.4, hemi: .9,  fog: '#bf9e74', fogN: 20,  fogF: 240,  glow: .3, night: 0, dust: 1, wind: 1, heat: 1.1 },
   snow:    { label: 'Snow',        zen: '#7c8694', hor: '#d6dade', gnd: '#c8ccd0', sun: [ .3, .55, -.4], sunCol: '#e8eef4', sunI: 1.3, hemi: 1.5, hemiSky: '#e4ecf4', hemiGnd: '#b8bcc0', fog: '#c8ced4', fogN: 60, fogF: 650, glow: .1, night: 0, dust: 0, wind: .25, heat: .4, cloud: 1, cover: .35, cloudCol: '#9aa0a8', cloudLit: '#e6e8ea', precip: 'snow', grip: .72, slow: .9 },
@@ -100,6 +100,19 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'Fixes from Michael\'s test drive: the hills no longer rise across the hidden shortcuts, and every shortcut has a red fuel can.',
+    'Sunset and dusk are brighter, and the light bar comes on at dusk so the road stays easy to read.',
+    'Washboard only shows up where it really forms: short stretches before sharp corners and on climbs.',
+    'No more message at the Y. The roadblock on the wrong arm is still there.',
+    'The horn is back as a ringed button with a HORN label above the brake.',
+    'A badge earned mid-run shows as a small strip at the top; the full celebration plays on the finish card.',
+    'Buildings, the parked truck and trailer, the sheep wagon and fences are solid. Driving into one is a crash.',
+    'The big old arrowhead is gone. Three small real-looking arrowheads (white, red and dark flint) lie on the trail with a soft glow around them. Hitting one shows a strip with its picture.',
+    'When Barrett hops out, he stands up beside the trail and looks back at the General.',
+    'The General sits on the ground under each tire, and rocks, arrowheads and cans no longer hide under the ground.',
+    'Gerlach draws faster at the start line.',
+    'In test drive mode the finish card shows how smoothly the game ran on your phone.' ] },
+  { v: '20261221-1627', items: [
     'The family\'s F-350 and enclosed trailer are parked behind the Gerlach start. On the first run of the day the ramp drops and the General rolls down onto the start line. Tap to skip it; the timer and ghosts start at the countdown as before.' ] },
   { v: '20261221-1509', items: [
     'The family rides in the General as themselves: Michael driving, Irene shotgun, Landon behind the driver and Payton on the passenger side in back, with Barrett in the bed.',

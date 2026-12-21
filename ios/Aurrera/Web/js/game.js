@@ -1,15 +1,15 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-1627';
-import { buildGeneral, upgradeGeneral } from './general.js?v=20261221-1627';
-import * as M3 from './models.js?v=20261221-1627';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-1627';
-import * as S from './store.js?v=20261221-1627';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-1627';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-1627';
-import * as A from './audio.js?v=20261221-1627';
-import { licenseFront, licenseBack } from './license.js?v=20261221-1627';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-1627';
+import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-2019';
+import { buildGeneral, upgradeGeneral } from './general.js?v=20261221-2019';
+import * as M3 from './models.js?v=20261221-2019';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-2019';
+import * as S from './store.js?v=20261221-2019';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-2019';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-2019';
+import * as A from './audio.js?v=20261221-2019';
+import { licenseFront, licenseBack } from './license.js?v=20261221-2019';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-2019';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -100,7 +100,14 @@ function toast(a, b) { if (run?.tut) return; const t = $('toast'); $('toT1').tex
 async function award(id) { const slot = app.driver; if (app.badges[id] || run?.tut) return; app.badges[id] = Date.now(); haptic('success');
   const b = BADGES.find(x => x.id === id); try { await S.addBadge(slot, id); } catch (e) { console.warn(e); }
   if (b) { badgeToast(b); A.click(); } }
-function badgeToast(b) { const e = $('earn'); $('earnMedal').innerHTML = medal(b, true); $('earnName').textContent = b.name; $('earnSub').textContent = 'Added to your Trail Badges';
+// Michael, Dec 21: a badge mid-run must not cover the road. While driving it shows as a small strip at the top edge,
+// and the full celebration plays on the finish card.
+function badgeToast(b) { if (run && ['go', 'count', 'lost'].includes(run.state)) { (run.newBadges = run.newBadges || []).push(b); return badgeMini(b); } badgeFull(b); }
+function badgeMini(b) { const e = $('earnMini'); $('emHex').innerHTML = medal(b, true); $('emName').textContent = b.name;
+  e.hidden = false; e.style.animation = 'none'; e.offsetHeight; e.style.animation = ''; clearTimeout(badgeMini.h); badgeMini.h = setTimeout(() => e.hidden = true, 2800); }
+// the flat-tire strip: same place and size as a badge strip, with a picture of the arrowhead you ran over (Michael, Dec 21)
+function flatMini(pic) { const e = $('flatMini'); $('fmPic').src = pic || ''; $('fmPic').hidden = !pic; e.hidden = false; e.style.animation = 'none'; e.offsetHeight; e.style.animation = ''; clearTimeout(flatMini.h); flatMini.h = setTimeout(() => e.hidden = true, 3200); haptic('error'); }
+function badgeFull(b) { const e = $('earn'); $('earnMedal').innerHTML = medal(b, true); $('earnName').textContent = b.name; $('earnSub').textContent = 'Added to your Trail Badges';
   e.hidden = false; e.style.animation = 'none'; e.offsetHeight; e.style.animation = ''; [...e.querySelectorAll('.medalwrap,.rays')].forEach(x => { x.style.animation = 'none'; x.offsetHeight; x.style.animation = ''; });
   if (run) run.slow = 1.4; clearTimeout(badgeToast.h); badgeToast.h = setTimeout(() => e.hidden = true, 3200); }
 function oldBadgeToast(b) { const t = $('toast'); t.classList.add('badge'); $('toT1').textContent = b.name; $('toT2').textContent = 'Trail Badge earned'; t.querySelector('.hex').style.background = b.color; t.querySelector('.hex').innerHTML = svg(b.icon);
@@ -365,9 +372,9 @@ function lightScene(sc, wx) {
   Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 240 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; sc.add(sun, sun.target);
   sun.userData.dir = new THREE.Vector3(w.sun[0], Math.max(w.sun[1], .07), w.sun[2]).normalize();   // a sun just under the horizon still lights from just above it
   const night = w.night, lamps = night ? 1 : (w.lamps || 0);
-  G.spots.forEach((s, i) => { s.intensity = lamps ? [60, 60, night ? 150 : 0, 12][i] * lamps : 0; s.castShadow = false; });
-  G.barMat.emissiveIntensity = night ? 3 : 0; G.ledMat.emissiveIntensity = 3 * lamps; G.headMat.emissiveIntensity = lamps ? 3 * lamps : .05; G.tailGlow.intensity = 2 * lamps;
-  G.glows.forEach((g, i) => { const on = i < 2 ? lamps : i === 2 ? (night ? 1 : 0) : lamps; g.visible = on > 0; g.material.opacity = Math.min(1, on) * (night ? .9 : .35); });
+  G.spots.forEach((s, i) => { s.intensity = lamps ? [60, 60, night || lamps >= .9 ? 150 : 0, 12][i] * lamps : 0; s.castShadow = false; });   // dusk turns the light bar on too, so the road ahead stays readable
+  G.barMat.emissiveIntensity = night || lamps >= .9 ? 3 : 0; G.ledMat.emissiveIntensity = 3 * lamps; G.headMat.emissiveIntensity = lamps ? 3 * lamps : .05; G.tailGlow.intensity = 2 * lamps;
+  G.glows.forEach((g, i) => { const on = i < 2 ? lamps : i === 2 ? (night || lamps >= .9 ? 1 : 0) : lamps; g.visible = on > 0; g.material.opacity = Math.min(1, on) * (night ? .9 : .35); });
   // dust in the air
   const N = 1800, g = new THREE.BufferGeometry(), p = new Float32Array(N * 3); for (let i = 0; i < N; i++) { p[i * 3] = (Math.random() - .5) * 90; p[i * 3 + 1] = Math.random() * 16; p[i * 3 + 2] = (Math.random() - .5) * 90; }
   g.setAttribute('position', new THREE.BufferAttribute(p, 3));
@@ -427,7 +434,7 @@ function seeded(s) { s = s % 2147483647 || 1; return () => (s = s * 16807 % 2147
 function disposeScene(sc) { if (!sc) return; resetBarrett(); sc.remove(G.car); sc.remove(ghost); sc.remove(sky); sc.remove(stars);
   sc.traverse(o => { if (o.geometry && !G.car.getObjectById(o.id)) o.geometry.dispose(); if (o.material && o !== sky) { (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.map && m.map !== dustTex) m.map.dispose(); m.dispose(); }); } }); }
 
-function placeCar(w, x, z, yaw) { const c = G.car; const y = w.ground(x, z); c.position.set(x, y, z); c.rotation.set(0, -yaw, 0); }
+function placeCar(w, x, z, yaw) { const c = G.car; const y = w.surf(x, z); c.position.set(x, y, z); c.rotation.set(0, -yaw, 0); }
 
 // ---------- the run ----------
 async function startRun(trail, opts = {}) {
@@ -567,7 +574,7 @@ $('pcShare').onclick = async () => { if (!pcCur) return; try { const blob = awai
 $('pcDel').onclick = async () => { if (!pcCur || !confirm('Remove this postcard from the family wall?')) return; await S.removePostcard(pcCur.id).catch(() => {}); show('home'); tab('family'); };
 
 // ---------- Barrett ----------
-function resetBarrett() { const b = G.barrett; if (b.parent !== barrettHome.parent) barrettHome.parent.add(b); b.position.copy(barrettHome.pos); b.rotation.copy(barrettHome.rot); b.userData.fall = null; }
+function resetBarrett() { const b = G.barrett; if (b.userData.fall?.stand) b.userData.fall.stand.parent?.remove(b.userData.fall.stand); b.visible = true; if (b.parent !== barrettHome.parent) barrettHome.parent.add(b); b.position.copy(barrettHome.pos); b.rotation.copy(barrettHome.rot); b.userData.fall = null; }
 function barrettHopsOut() { const b = G.barrett; scene.attach(b); b.userData.fall = { vx: Math.sin(run.yaw) * run.v * .6 + Math.cos(run.yaw) * 3, vz: -Math.cos(run.yaw) * run.v * .6 + Math.sin(run.yaw) * 3, vy: 4.5, t: 0 }; }
 
 // ---------- dust devils ----------
@@ -582,6 +589,8 @@ function makeDevil(sc, w, sAt) {
 // ---------- main loop ----------
 const fwd = new THREE.Vector3(), tmpV = new THREE.Vector3();
 function loop(now) {
+  // speed check (Michael, Dec 21): every frame time while driving, shown on the finish card of test drives, so his own iPhone gives the real numbers
+  if (run && run.state === 'go' && !run.paused && last) { const ms = now - last; if (ms > 0 && ms < 500) { const F = run.fps || (run.fps = []); if (F.length < 20000) F.push(ms); } }
   let dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = Math.max(last, now);
   if (run && run.slow > 0) { run.slow -= dt; dt *= .35; }
   if (run) raf = requestAnimationFrame(loop);   // schedule first, so one bad frame can never freeze a run
@@ -609,7 +618,7 @@ function step(dt) {
   // --- driving ---
   const inf = w.info(R.x, R.z); const offroad = !inf.onShort && !inf.onSpur && inf.d > ROAD_W / 2 + .6;
   // the Y north of Gerlach: a heads-up on the way out, and a closed gate at the end of the wrong arm
-  if (R.trail.fork && go) { if (!R.forkHint && R.s > 55) { R.forkHint = true; toast(`${R.trail.fork === 'L' ? 'Left' : 'Right'} at the Y`, `${R.trail.name} is ${R.trail.fork === 'L' ? 'left' : 'right'} at the fork ahead`); }
+  if (R.trail.fork && go) { /* no hint at the Y: the driver knows the way (Michael, Dec 21); the gate on the wrong arm stays */
     if (inf.onSpur) { if (inf.spurU > .3) alertMsg('Wrong fork! Turn back');
       if (inf.spurU > .9 && R.v > 1) { if (R.v > 6) { A.thump(.5); R.shake = .4; } R.v = Math.min(R.v, 1); } } }
   const overheat = R.water <= 0, empty = R.fuel <= 0;
@@ -652,6 +661,18 @@ function step(dt) {
       if (R.hitCool <= 0 && Math.abs(R.v) > 3) { const into = Math.max(0, (Math.sin(R.yaw) * -dx + -Math.cos(R.yaw) * -dz) / d * R.v); hit(Math.max(into, Math.abs(R.v) * .35), 'rock'); R.v *= .35 + .5 * (1 - into / Math.max(3, Math.abs(R.v))); }   // a head-on hit hurts, a scrape mostly doesn't
       // only driving INTO the rock holds you back; backing or steering off it is free, so a rock can never pin the General
       else if ((Math.sin(R.yaw) * -dx + -Math.cos(R.yaw) * -dz) * Math.sign(R.v) > .2 * d) R.v *= Math.pow(.05, dt); } }
+  // --- buildings, the parked rig, wagons and fences are solid (Michael, Dec 21) ---
+  // The General is three circles along its length; each one is pushed out of any box it gets into. Driving in hard is a crash
+  // like a rock: a hit on the damage meter and on Barrett, and the General stops dead. Scraping along a wall only slows it.
+  if (w.solids) for (const b of w.solids) { const ddx = R.x - b.x, ddz = R.z - b.z; if (ddx * ddx + ddz * ddz > (b.r + 3) ** 2) continue;
+    for (const k of [-1.05, 0, 1.05]) { const px = R.x + fwd.x * k, pz = R.z + fwd.z * k, dx = px - b.x, dz = pz - b.z, u = dx * b.ax + dz * b.az, v = dx * b.bx + dz * b.bz, rr = .85;
+      if (Math.abs(u) > b.hu + rr || Math.abs(v) > b.hv + rr) continue;
+      const cu = Math.max(-b.hu, Math.min(b.hu, u)), cv = Math.max(-b.hv, Math.min(b.hv, v)); let nu = u - cu, nv = v - cv, d = Math.hypot(nu, nv), push;
+      if (d > 1e-4) { if (d >= rr) continue; push = rr - d; nu /= d; nv /= d; }
+      else { const fu = b.hu - Math.abs(u), fv = b.hv - Math.abs(v); if (fu < fv) { nu = Math.sign(u) || 1; nv = 0; push = fu + rr; } else { nu = 0; nv = Math.sign(v) || 1; push = fv + rr; } }
+      const nx = nu * b.ax + nv * b.bx, nz = nu * b.az + nv * b.bz; R.x += nx * push; R.z += nz * push;
+      const into = -(Math.sin(R.yaw) * nx - Math.cos(R.yaw) * nz) * R.v;   // speed straight into the wall
+      if (into > 0) { if (R.hitCool <= 0 && into > 3) { hit(into, 'building'); R.v *= .12; R.shake = Math.max(R.shake || 0, .35); } else R.v *= Math.pow(.02, dt) * (1 - Math.min(.6, into / Math.max(3, Math.abs(R.v)))); } } }
   // --- wildlife ---
   for (const a of w.animals) animal(a, dt, R);
   // --- pickups ---
@@ -668,8 +689,8 @@ function step(dt) {
   if (w.cache && !R.cacheDone) { const d = Math.hypot(R.x - w.cache.x, R.z - w.cache.z); if (d < 7 && Math.abs(R.v) < .8) { R.cacheT += dt; if (R.cacheT > 1) { R.cacheDone = true; signCache(R.trail); } } else R.cacheT = 0; }
   for (const m of R.marks) m.material.opacity = .5 + .5 * Math.sin(R.t * 3);
   // --- arrowheads ---
-  for (const ar of w.arrows) { ar.sp.material.opacity = .45 + .55 * Math.max(0, Math.sin(R.t * 3 + ar.ph)); if (ar.hit) continue;
-    if (Math.hypot(R.x - ar.x, R.z - ar.z) < 1.15 && Math.abs(R.v) > 2) { ar.hit = true; R.flat = 14; R.v *= .8; R.slip += (Math.random() < .5 ? -1 : 1) * .5; A.thump(.8); alertMsg('Flat tire! Arrowheads'); } }
+  for (const ar of w.arrows) { const pu = .5 + .5 * Math.sin(R.t * 4.19 + ar.ph), nk = wx.night ? 1.3 : 1; ar.sp.material.opacity = .2 + .55 * pu * pu; if (ar.glowM) ar.glowM.emissiveIntensity = (.2 + .25 * pu) * nk; if (ar.halo) ar.halo.opacity = ar.hit ? .1 : Math.min(1, (.55 + .25 * pu) * nk); if (ar.hit) continue;   // a soft pulse about every 1.5 s
+    if (Math.hypot(R.x - ar.x, R.z - ar.z) < 1.15 && Math.abs(R.v) > 2) { ar.hit = true; R.flat = 14; R.v *= .8; R.slip += (Math.random() < .5 ? -1 : 1) * .5; A.thump(.8); flatMini(w.arrows.pics?.[ar.kind || 0]); } }
   // --- creeks ---
   if (inf.inCreek && !R.inCreek) { R.inCreek = true; R.creekClean = true; R.creekV = Math.abs(R.v); if (Math.abs(R.v) > 8) { R.shake = .3; R.bar -= 6; } alertMsg('Creek crossing!'); }
   if (R.inCreek && R.barkCool > 2) R.creekClean = false;
@@ -703,22 +724,32 @@ function step(dt) {
   if (go && R.bar <= 0 && !R.tut) { R.bar = 0; R.state = 'lost'; R.lostT = 0; barrettHopsOut(); A.bark(); haptic('error'); }
   if (R.state === 'lost') { R.lostT += dt; R.v *= Math.pow(.2, dt); if (R.lostT > 2.6 && !R.cardShown) { R.cardShown = true; endRun(false); } }
   // --- ground follow, pitch and roll ---
-  const c = G.car; const y = w.ground(R.x, R.z);
-  const fx = fwd.x * 1.5, fz = fwd.z * 1.5, rx = -fwd.z * .7, rz = fwd.x * .7;
-  const yF = w.ground(R.x + fx, R.z + fz), yB = w.ground(R.x - fx, R.z - fz), yR = w.ground(R.x + rx, R.z + rz), yL = w.ground(R.x - rx, R.z - rz);
-  const pitch = Math.atan2(yF - yB, 3), roll = Math.atan2(yR - yL, 1.4);
+  // Michael, Dec 21: "General is not following terrain properly." Each tire now finds the ground it sits on, as drawn
+  // (the road on the road, the terrain mesh off it), and the body tilts to the plane of the four tires; the springs take up
+  // what's left. This changes only how the General sits, never how fast it goes, so old times stay comparable.
+  const c = G.car; const rgt = { x: -fwd.z, z: fwd.x }; const H = []; let nH = 0, yC = 0;
+  for (const wh of G.wheels) { const lz = wh.w.userData.z ?? (wh.w.userData.z = wh.w.position.z), lx = wh.w.userData.x ?? (wh.w.userData.x = wh.w.position.x);
+    const hx = w.surf(R.x - fwd.x * lz + rgt.x * lx, R.z - fwd.z * lz + rgt.z * lx); H.push([lx, lz, hx]); yC += hx; nH++; }
+  let yF = 0, yB = 0, yR = 0, yL = 0, nF = 0, nB = 0, nR = 0, nL = 0, wb = 0, tw = 0;
+  for (const [lx, lz, hx] of H) { if (lz < 0) { yF += hx; nF++; } else { yB += hx; nB++; } if (lx > 0) { yR += hx; nR++; } else { yL += hx; nL++; } wb = Math.max(wb, Math.abs(lz)); tw = Math.max(tw, Math.abs(lx)); }
+  yF /= nF; yB /= nB; yR /= nR; yL /= nL; yC /= nH;
+  const pitch = Math.atan2(yF - yB, wb * 2), roll = Math.atan2(yR - yL, tw * 2);
+  const plane = (lx, lz) => yC + (-lz / wb) * (yF - yB) * .5 + (lx / tw) * (yR - yL) * .5;
+  let lift = 0; for (const [lx, lz, hx] of H) lift = Math.max(lift, hx - plane(lx, lz) - .13);   // a tire that would sink past its travel lifts the body instead
+  const y = yC + lift;
   const rough = offroad ? .08 : .025; R.bobV += (-R.bob * 60 - R.bobV * 8) * dt + (Math.random() - .5) * rough * Math.abs(R.v) * dt * 40; R.bob += R.bobV * dt;
+  if (R.pPitch === undefined || Math.abs(pitch - R.pPitch) + Math.abs(roll - R.pRoll) > .6) { R.pPitch = pitch; R.pRoll = roll; }   // light smoothing only where the ground folds between mesh squares
+  R.pPitch += (pitch - R.pPitch) * Math.min(1, dt * 22); R.pRoll += (roll - R.pRoll) * Math.min(1, dt * 22);
   c.position.set(R.x, y + R.bob * .5, R.z);
-  c.rotation.set(0, 0, 0); c.rotateY(-R.yaw); c.rotateX(pitch); c.rotateZ(-roll + R.steer * Math.min(1, R.v / 20) * .04);
+  c.rotation.set(0, 0, 0); c.rotateY(-R.yaw); c.rotateX(R.pPitch); c.rotateZ(-R.pRoll + R.steer * Math.min(1, R.v / 20) * .04);
   // suspension (Michael, Dec 20: "suspension that bounces over bumps"): the body squats on the gas, dives on the brake and leans out in turns,
   // and each wheel follows the ground under it, so the General works over ruts and rocks
   { const tp = brk && R.v > 1 ? .055 : thr ? -.03 : 0; R.bPitch = (R.bPitch || 0) + (tp - (R.bPitch || 0)) * Math.min(1, dt * 6);
     const tr = -R.steer * Math.min(1, Math.abs(R.v) / 22) * .045; R.bRoll = (R.bRoll || 0) + (tr - (R.bRoll || 0)) * Math.min(1, dt * 5);
     G.body.rotation.x = -R.bPitch; G.body.rotation.z = R.bRoll; G.body.position.y = R.bob * .3;
-    const rgt = { x: -fwd.z, z: fwd.x }; for (const wh of G.wheels) { const lz = wh.w.userData.z ?? (wh.w.userData.z = wh.w.position.z), lx = wh.w.userData.x ?? (wh.w.userData.x = wh.w.position.x);
-      const wx2 = R.x - fwd.x * lz + rgt.x * lx, wz2 = R.z - fwd.z * lz + rgt.z * lx; const plane = y + (-lz / 1.5) * (yF - yB) * .5 + (lx / .7) * (yR - yL) * .5;
-      const off = Math.max(-.13, Math.min(.13, w.ground(wx2, wz2) - plane + (offroad ? Math.sin(R.t * 31 + lx * 7 + lz * 3) * .02 * Math.min(1, R.v / 10) : 0)));
-      wh.w.position.y = .38 + ((wh.w.position.y - .38) + (off - (wh.w.position.y - .38)) * Math.min(1, dt * 14)); } }
+    G.wheels.forEach((wh, k) => { const [lx, lz, hx] = H[k];
+      const off = Math.max(-.13, Math.min(.13, hx - plane(lx, lz) - lift + (offroad ? Math.sin(R.t * 31 + lx * 7 + lz * 3) * .02 * Math.min(1, R.v / 10) : 0)));
+      wh.w.position.y = .38 + ((wh.w.position.y - .38) + (off - (wh.w.position.y - .38)) * Math.min(1, dt * 14)); }); }
   if (G.steerWheel) G.steerWheel.rotation.z = -R.steer * 1.9;   // the cab wheel turns with the slide pad
   for (const [k, wh] of G.wheels.entries()) { wh.spin.rotation.x -= R.v * dt / G.wheelR(); if (wh.front) wh.w.rotation.y = -R.steer * .5; wh.w.scale.y = (R.flat > 0 && k === 1) ? .82 : 1; }
   if (R.flat > 0) c.rotateZ(Math.sin(R.t * 18) * .012);
@@ -750,7 +781,7 @@ function step(dt) {
   // ghost playback
   if (R.ghostRun && go) { const gs = R.ghostRun.s; const f = R.t * 10; const i = Math.min(gs.length - 1, Math.floor(f)), j = Math.min(gs.length - 1, i + 1), u = f - Math.floor(f);
     const gx = gs[i][0] + (gs[j][0] - gs[i][0]) * u, gz = gs[i][1] + (gs[j][1] - gs[i][1]) * u; let dy = gs[j][2] - gs[i][2]; if (dy > Math.PI) dy -= 6.283; if (dy < -Math.PI) dy += 6.283;
-    ghost.position.set(gx, w.ground(gx, gz), gz); ghost.rotation.set(0, -(gs[i][2] + dy * u), 0);
+    ghost.position.set(gx, w.surf(gx, gz), gz); ghost.rotation.set(0, -(gs[i][2] + dy * u), 0);
     { const ahead = (gx - R.x) * Math.sin(R.yaw) - (gz - R.z) * Math.cos(R.yaw), dd = Math.hypot(gx - R.x, gz - R.z); ghostMat.opacity = ahead < 0 ? Math.min(.34, .06 + dd / 45) : .34; }
     const gsI = w.info(gx, gz).s; $('pGhost').style.left = Math.min(100, Math.max(0, gsI / L * 100)) + '%';
     // time gap: when did the ghost pass the spot you're at now?
@@ -759,7 +790,12 @@ function step(dt) {
     if (R.t > 2) { const el = $('tGap'); el.hidden = false; el.className = 'gap ' + (dGap <= 0 ? 'ahead' : 'behind'); el.textContent = (dGap <= 0 ? '−' : '+') + Math.abs(dGap).toFixed(1) + ' s'; } }
   // Barrett falling (family friendly: he hops out and sits by the trail, fine)
   const fb = G.barrett.userData.fall; if (fb) { fb.t += dt; const b = G.barrett; fb.vy -= 12 * dt; b.position.x += fb.vx * dt; b.position.z += fb.vz * dt; b.position.y += fb.vy * dt;
-    const gy = w.ground(b.position.x, b.position.z) - .15; if (b.position.y < gy) { b.position.y = gy; fb.vy = 0; fb.vx *= .5; fb.vz *= .5; } b.rotation.y += dt * 2 * Math.max(0, 1 - fb.t); }
+    const gy = w.ground(b.position.x, b.position.z) - .15; if (b.position.y < gy) { b.position.y = gy; fb.vy = 0; fb.vx *= .5; fb.vz *= .5; } b.rotation.y += dt * 2 * Math.max(0, 1 - fb.t);
+    // once he's down, Barrett stands up beside the trail and looks back at the General (Michael, Dec 21: "when he falls out he's standing up")
+    if (fb.vy === 0 && !fb.stand && fb.t > .35 && M3.has('barrett-standing')) { const st = M3.mesh('barrett-standing'); const sx = b.position.x, sz = b.position.z, sy = (w.surf || w.ground)(sx, sz);
+      st.position.set(sx, sy, sz); scene.add(st); b.visible = false; fb.stand = st; fb.st0 = fb.t; }
+    if (fb.stand) { const st = fb.stand, a = fb.t - fb.st0, dx = R.x - st.position.x, dz = R.z - st.position.z; st.rotation.y = Math.atan2(-dx, -dz);
+      st.rotation.z = a < .6 ? Math.sin(a * 40) * .08 * (1 - a / .6) : 0; } }   // a quick shake-off, then he watches you
   // HUD
   if (go || R.state === 'count') { $('tTime').textContent = fmt(R.t); }
   $('tSpeed').textContent = Math.round(Math.abs(R.v) * 2.237);
@@ -815,7 +851,7 @@ function paceHorse(R, w, dt, go) { const B = R.blackHorse; if (!B || !go) return
   const a = B.a, g = a.g; B.t += dt; const rx = Math.cos(R.yaw), rz = Math.sin(R.yaw), fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw);
   const off = B.t < 14 ? 5.2 + Math.sin(B.t * .7) * .6 : 5.2 + (B.t - 14) * 6, lead = 4 + Math.sin(B.t * .4) * 2.5 + (B.t < 14 ? 0 : (B.t - 14) * 3);
   const tx = R.x + rx * off + fx * lead, tz = R.z + rz * off + fz * lead; const px = g.position.x, pz = g.position.z;
-  g.position.x += (tx - px) * Math.min(1, dt * 14); g.position.z += (tz - pz) * Math.min(1, dt * 14); g.position.y = w.ground(g.position.x, g.position.z);
+  g.position.x += (tx - px) * Math.min(1, dt * 14); g.position.z += (tz - pz) * Math.min(1, dt * 14); g.position.y = w.surf(g.position.x, g.position.z);
   const mv = Math.hypot(g.position.x - px, g.position.z - pz); if (mv > .01) g.rotation.y = -Math.atan2(g.position.x - px, -(g.position.z - pz));
   const sp = mv / Math.max(dt, .001); const sw = Math.sin(R.t * Math.max(4, sp * .9)) * .8; a.legs.forEach((l, i) => l.rotation.x = (i % 2 ? sw : -sw));
   if (B.t > 20) { g.visible = false; R.blackHorse = null; } }
@@ -858,14 +894,14 @@ function hit(power, what) { haptic('hit', power / 25); if (TEST) (run.hits = run
   const R = run; R.hitCool = .6; R.dmg = Math.min(100, R.dmg + (2 + power * .6) * (hasPow(R, 'horseshoe') ? .75 : 1));
   const barLoss = 4 + power * 1.0; if (barLoss > 12 && hasPow(R, 'feather') && !R.featherUsed) { R.featherUsed = true; toast('Sage Hen Feather', 'Barrett shrugged it off'); } else { R.bar -= barLoss; if (power >= 20) R.thrown = true; }   // one big hit (about 45 mph into a rock or a cow) throws Barrett out
   if (power > 15 && R.held.size && !R.dropped) dropHex(R); R.shake = Math.min(1, .2 + power * .03); A.thump(power / 8);
-  if (power > 8) alertMsg(what === 'rock' ? 'Rock!' : 'Look out!');
+  if (power > 8) alertMsg(what === 'rock' ? 'Rock!' : what === 'building' ? 'Crash!' : 'Look out!');
 }
 function animal(a, dt, R) {
   if (a.gone) return; const g = a.g;
   if (a.role === 'mustang' && (a.state === 'graze' || a.state === 'gallop')) {
     if (a.state === 'graze') { a.t += dt; a.legs.forEach(l => l.rotation.x = 0); g.children[3] && (g.children[3].position.y += Math.sin(a.t * 2 + a.x) * .0015); return; }
     a.t += dt; const sp = Math.max(9, Math.abs(R.v) + 2); const dir = R.yaw + (a.x % 1) * .2; g.position.x += Math.sin(dir) * sp * dt; g.position.z += -Math.cos(dir) * sp * dt;
-    g.position.y = W.ground(g.position.x, g.position.z); g.rotation.y = -dir; const sw = Math.sin(performance.now() / 1000 * sp * 1.8 + a.x) * .8; a.legs.forEach((l, i) => l.rotation.x = (i % 2 ? sw : -sw));
+    g.position.y = W.surf(g.position.x, g.position.z); g.rotation.y = -dir; const sw = Math.sin(performance.now() / 1000 * sp * 1.8 + a.x) * .8; a.legs.forEach((l, i) => l.rotation.x = (i % 2 ? sw : -sw));
     if (a.t > 10) { a.state = 'flee'; a.t = 0; a.fleeDir = dir + (a.z % 1 > .5 ? .9 : -.9); } return; }
   if (a.kind === 'rattlesnake') {
     if (a.state === 'wait' && Math.hypot(R.x - a.x, R.z - a.z) < 1.6) { a.state = 'flee'; const side = Math.random() < .5 ? -1 : 1; R.slip += side * (1.2 + R.v * .06); if (R.v > 14) R.v *= .8; R.dmg = Math.min(100, R.dmg + 2); R.bar -= 4 + R.v * .4; alertMsg('Rattlesnake!'); A.thump(.6); }
@@ -876,7 +912,7 @@ function animal(a, dt, R) {
   let sp = 0, dir = a.cross;
   if (a.state === 'cross') { sp = a.speed; a.t += dt; if (a.t * sp > 38) { a.gone = true; g.visible = false; } }
   if (a.state === 'flee') { sp = a.speed * 1.8; dir = a.fleeDir; a.t += dt; if (a.t > 4) { a.gone = true; g.visible = false; } }
-  if (sp) { g.position.x += Math.sin(dir) * sp * dt; g.position.z += -Math.cos(dir) * sp * dt; g.position.y = W.ground(g.position.x, g.position.z); g.rotation.y = -dir;
+  if (sp) { g.position.x += Math.sin(dir) * sp * dt; g.position.z += -Math.cos(dir) * sp * dt; g.position.y = W.surf(g.position.x, g.position.z); g.rotation.y = -dir;
     const sw = Math.sin(performance.now() / 1000 * sp * 2.2) * .7; a.legs.forEach((l, i) => l.rotation.x = (i % 2 ? sw : -sw)); }
   if (a.state !== 'flee' && Math.hypot(R.x - g.position.x, R.z - g.position.z) < a.r + 1.1 && Math.abs(R.v) > 1) {
     a.state = 'flee'; a.t = 0; a.fleeDir = Math.atan2(g.position.x - R.x, -(g.position.z - R.z));       // they always run off unharmed
@@ -930,6 +966,13 @@ function render(dt) {
   { const f = baseFov + Math.min(1, Math.max(0, R.v) / 26) * (baseFov > 60 ? 5 : 4); if (Math.abs(camera.fov - f) > .03) { camera.fov += (f - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } }   // a touch wider at speed, the road ahead stays in view
   if (!R.camPos) R.camPos = tmpV.clone(); R.camPos.lerp(tmpV, 1 - Math.pow(.02, dt));
   camera.position.copy(R.camPos);
+  // pressed against a wall, the chase camera slides in toward the General instead of ending up inside the building
+  if (W?.solids) { const cp = c.position; for (let it = 0; it < 2; it++) for (const b of W.solids) { const p = camera.position; if (p.y > b.top + .3) continue;
+      const dx = p.x - b.x, dz = p.z - b.z; if (dx * dx + dz * dz > (b.r + 1) ** 2) continue; const u = dx * b.ax + dz * b.az, v = dx * b.bx + dz * b.bz; if (Math.abs(u) > b.hu + .45 || Math.abs(v) > b.hv + .45) continue;
+      let lo = 0, hi = 1; for (let q = 0; q < 10; q++) { const m = (lo + hi) / 2, x = cp.x + (p.x - cp.x) * m, z = cp.z + (p.z - cp.z) * m, ex = x - b.x, ez = z - b.z;
+        if (Math.abs(ex * b.ax + ez * b.az) > b.hu + .45 || Math.abs(ex * b.bx + ez * b.bz) > b.hv + .45) lo = m; else hi = m; }
+      const m = Math.max(.25, lo); p.set(cp.x + (p.x - cp.x) * m, Math.max(p.y, cp.y + 2.2), cp.z + (p.z - cp.z) * m); } }
+  { const gy = W.surf ? W.surf(camera.position.x, camera.position.z) : W.ground(camera.position.x, camera.position.z); if (camera.position.y < gy + 1) camera.position.y = gy + 1; }
   if (R.shake > 0) { camera.position.x += (Math.random() - .5) * R.shake; camera.position.y += (Math.random() - .5) * R.shake * .5; R.shake = Math.max(0, R.shake - dt * 2); }
   const look = c.position.clone().addScaledVector(fwd, (portrait ? 13 : 12) * k); look.y += 1.5; camera.lookAt(look); ghostTag(R);
   sun.position.copy(c.position).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(c.position);
@@ -940,7 +983,7 @@ function render(dt) {
 function replayStep(dt) { const R = run, w = W, S2 = R.replay; R.rt = Math.max(0, R.rt + dt * R.speedX); const f = R.rt * 10; const i = Math.min(S2.length - 1, Math.floor(f)), j = Math.min(S2.length - 1, i + 1), u = f - Math.floor(f);
   const x = S2[i][0] + (S2[j][0] - S2[i][0]) * u, z = S2[i][1] + (S2[j][1] - S2[i][1]) * u; let dy = S2[j][2] - S2[i][2]; if (dy > Math.PI) dy -= 6.283; if (dy < -Math.PI) dy += 6.283;
   const v = Math.hypot(S2[j][0] - S2[i][0], S2[j][1] - S2[i][1]) * 10; if (R.v - v > 5 && R.slow <= 0) R.slow = 1.2; R.v = v; R.x = x; R.z = z; R.yaw = S2[i][2] + dy * u;
-  const c = G.car; const y = w.ground(x, z); c.position.set(x, y, z); c.rotation.set(0, -R.yaw, 0);
+  const c = G.car; const y = w.surf(x, z); c.position.set(x, y, z); c.rotation.set(0, -R.yaw, 0);
   for (const wh of G.wheels) wh.spin.rotation.x -= v * dt / G.wheelR();
   R.camT -= dt; if (R.camT <= 0) { R.camMode = (R.camMode + 1) % 4; R.camT = 4.5; R.camPos = null;
     if (R.camMode === 1) { const k = Math.min(S2.length - 1, i + 35); const sx = S2[k][0], sz = S2[k][1], hd = S2[k][2]; R.trackCam = new THREE.Vector3(sx + Math.cos(hd) * 9, w.ground(sx, sz) + 2.4, sz + Math.sin(hd) * 9); } }
@@ -950,8 +993,11 @@ $('rpSpeed').onclick = () => { if (!run || run.state !== 'replay') return; run.s
 $('rpExit').onclick = () => { $('replayBar').hidden = true; home(); };
 
 // ---------- end of a run ----------
+function fpsNote(R) { const F = R.fps; if (!S.sandbox || !F || F.length < 60) return ''; const a = [...F].sort((x, y) => x - y), avg = 1000 / (F.reduce((x, y) => x + y, 0) / F.length), low = 1000 / a[Math.floor(a.length * .99)];
+  return ` Smoothness on this phone: ${Math.round(avg)} frames a second on average, ${Math.round(low)} at the slowest moments.`; }
 async function endRun(finished) {
   const R = run; if (R.tut) return;
+  { const q = R.newBadges || []; R.newBadges = null; $('earnMini').hidden = true; $('flatMini').hidden = true; q.forEach((b, k) => setTimeout(() => { if (run === R) badgeFull(b); }, 1200 + k * 3500)); }
   S.addRun(app.driver, R.trail.id, !!finished, (finished ? R.trail.len : Math.max(0, R.s || 0)) / 1609).then(st => { app.stats['s' + app.driver] = st; }).catch(() => {}); A.mute(); $('count').hidden = true;
   const base = R.trail, t = R.hearth ? { id: 'hearth', name: 'The Country Hearth' } : base; const slot = app.driver; const idx = TRAILS.findIndex(x => x.id === t.id);
   $('fAgain').onclick = () => { A.unlock(); startRun(base, { quick: true }); };
@@ -961,7 +1007,7 @@ async function endRun(finished) {
   $('fUnlock').hidden = true; $('fGhost').hidden = true; $('split').hidden = true;
   if (!finished) {
     $('fKind').textContent = 'RUN OVER'; $('fName').textContent = 'Barrett hopped out!'; $('fTime').textContent = fmt(R.t);
-    $('fNote').textContent = "He's fine and sitting by the trail. Ease off over the rough stuff and he'll ride all the way.";
+    $('fNote').textContent = "He's fine and sitting by the trail. Ease off over the rough stuff and he'll ride all the way." + fpsNote(R);
     setTimeout(() => show('card'), 200); return;
   }
   const time = R.t; if (R.flat > 0) award('arrow');
@@ -984,7 +1030,7 @@ async function endRun(finished) {
   if (R.cup && !R.hearth) { const k = `${R.cup}_s${slot}`; const prev = app.cup[k]?.t; if (!prev || time < prev) { app.cup[k] = { t: time }; await S.setCup(R.cup, slot, time).catch(() => {}); } const l = cupLeader(R.cup); note += l && l.slot === slot ? ' You lead the Family Cup this week.' : ` Cup leader: ${nameOf(l.slot)} ${fmt(l.t)}.`; }
   const won = (app.challenges || []).filter(c => c.trail === t.id && time < c.t);
   if (won.length) { app.challenges = app.challenges.filter(c => !won.includes(c)); await S.setChallenges(slot, app.challenges).catch(() => {}); note += ` Challenge won against ${won.map(c => nameOf(c.from)).join(' and ')}!`; }
-  $('fNote').textContent = note.trim();
+  $('fNote').textContent = (note + fpsNote(R)).trim();
   const fg = $('fGhost'); if (R.ghostRun && !R.hearth) { const d = time - R.ghostRun.t; fg.hidden = false; fg.className = 'fghost ' + (d < 0 ? 'ahead' : 'behind'); fg.textContent = d < 0 ? `You beat ${nameOf(R.ghostRun.slot)}'s ghost by ${(-d).toFixed(2)} s` : `${nameOf(R.ghostRun.slot)}'s ghost was ${d.toFixed(2)} s faster`; } else fg.hidden = true;
   setTimeout(() => show('card'), 600);
 }
@@ -997,6 +1043,6 @@ function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, in
   const want = Math.atan2(tx - R.x, -(tz - R.z));
   let d = want - R.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); input.l = d < -.03 ? 1 : 0; input.r = d > .03 ? 1 : 0; input.g = 1; input.b = 0;
   { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of w.animals) { if (a.gone || a.r < .8 || a.kind === 'rattlesnake') continue; const ox = a.g.position.x - R.x, oz = a.g.position.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 30 && Math.abs(lat) < 4) { if (R.v > 9) { input.g = 0; input.b = 1; } if (!R._hk || R.t - R._hk > 2) { R._hk = R.t; honk(); } } } } }   // test autopilot only: brake for big animals
-if (TEST) { window.__game = { set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun(TRAILS.find(t => t.id === id) || TRAILS[0], o || {}), input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt) }; }
+if (TEST) { window.__game = { set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun(TRAILS.find(t => t.id === id) || TRAILS[0], o || {}), input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
 
 boot().catch(e => { console.error(e); $('bootMsg').textContent = 'Something went wrong loading the game. Pull down to reload.'; });
