@@ -1,7 +1,7 @@
 // Three family Easter eggs (Michael's picks, Dec 20):
 // "M + I" behind the Gerlach school at night, a wish on a star at the finish, and Barrett's rabbit.
 import * as THREE from 'three';
-import { M, canvasTex } from './world.js?v=20261221-0254';
+import { M, canvasTex } from './world.js?v=20261221-0306';
 
 // ---------- the Gerlach school, with an old cottonwood behind it carrying a carved heart ----------
 export function buildSchool(scene, ground, south = false) {
@@ -102,24 +102,62 @@ export function buildTennisBall(scene, w, seed) {
 }
 
 // ---------- the jackalope: a jackrabbit with antlers, out only after dark, and only now and then ----------
-export function buildJackalope(scene, w, makeRabbit) {
+// a proper black-tailed jackrabbit (long black-tipped ears, big haunches, black tail) with branching antlers and eye-shine in the headlights
+function jackalopeMesh() {
+  const fur = canvasTex(256, 128, (c, W, H) => { const gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#5d4c39'); gr.addColorStop(.35, '#8a7458'); gr.addColorStop(.62, '#a48d6e'); gr.addColorStop(.8, '#d9ccb4'); gr.addColorStop(1, '#ece4d4'); c.fillStyle = gr; c.fillRect(0, 0, W, H);
+    for (let k = 0; k < 2600; k++) { const x = Math.random() * W, y = Math.random() * H, l = 2 + Math.random() * 4, d = Math.random() < .5; c.strokeStyle = d ? `rgba(40,30,20,${.12 + Math.random() * .2})` : `rgba(240,228,205,${.08 + Math.random() * .16})`; c.lineWidth = .8; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (Math.random() - .5) * 1.5, y + l); c.stroke(); } });
+  const furM = new THREE.MeshStandardMaterial({ map: fur, roughness: 1 }), headM = furM, earM = new THREE.MeshStandardMaterial({ color: '#8f7a5e', roughness: 1 }), innerM = new THREE.MeshStandardMaterial({ color: '#b89a86', roughness: 1, side: THREE.DoubleSide });
+  const blackM = new THREE.MeshStandardMaterial({ color: '#1b1712', roughness: .9 }), whiteM = new THREE.MeshStandardMaterial({ color: '#efe9de', roughness: 1 }), noseM = new THREE.MeshStandardMaterial({ color: '#4a3a33', roughness: .5 });
+  const shineM = new THREE.MeshStandardMaterial({ color: '#fff4c8', emissive: '#ffd98a', emissiveIntensity: 3.2, roughness: .2 });
+  const antM = new THREE.MeshStandardMaterial({ color: '#c9b48e', roughness: .75 }), antBaseM = new THREE.MeshStandardMaterial({ color: '#7b6448', roughness: .9 });
+  const sph = (r, m, x, y, z, sx = 1, sy = 1, sz = 1, par) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; par.add(o); return o; };
+  const g = new THREE.Group(), bod = new THREE.Group(); g.add(bod);
+  sph(.16, furM, 0, .27, .01, .95, .9, 1.75, bod);                    // body
+  for (const x of [-1, 1]) sph(.12, furM, x * .075, .25, .13, .9, 1.05, 1.15, bod);   // big haunches
+  sph(.11, furM, 0, .28, -.2, 1, 1.05, 1.05, bod);                   // chest
+  sph(.05, blackM, 0, .33, .29, .9, .8, .9, bod); sph(.045, whiteM, 0, .3, .3, .9, .7, .8, bod);   // black-topped tail
+  const head = new THREE.Group(); head.position.set(0, .4, -.3); bod.add(head);
+  sph(.085, headM, 0, 0, 0, .85, .9, 1.15, head); sph(.05, headM, 0, -.02, -.08, .9, .8, 1, head); sph(.014, noseM, 0, -.01, -.13, 1, .8, .8, head);
+  for (const x of [-1, 1]) { sph(.017, blackM, x * .058, .02, -.035, 1, 1, 1, head); sph(.012, shineM, x * .068, .025, -.045, 1, 1, 1, head);
+    const ear = new THREE.Group(); ear.position.set(x * .03, .06, .03); ear.rotation.set(.42, 0, -x * .38); head.add(ear);
+    const e = sph(.04, earM, 0, .12, 0, .85, 3.0, .32, ear); const inn = new THREE.Mesh(new THREE.PlaneGeometry(.05, .19), innerM); inn.position.set(0, .12, -.012); ear.add(inn); sph(.024, blackM, 0, .232, 0, 1.1, 1.4, .5, ear); }
+  // antlers: a main beam sweeping up and back, with tines forward, like a young mule deer's
+  for (const x of [-1, 1]) { const tube = (pts, r0, m) => { const cv = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(x * p[0], p[1], p[2]))); const o = new THREE.Mesh(new THREE.TubeGeometry(cv, 12, r0, 6, false), m); o.castShadow = true; head.add(o); return cv; };
+    sph(.016, antBaseM, x * .05, .075, .005, 1, .8, 1, head);
+    const beam = tube([[.05, .07, .01], [.08, .14, .02], [.13, .22, .05], [.16, .3, .03], [.15, .36, -.03]], .011, antM);
+    for (const [u, dx, dy, dz] of [[.35, .02, .08, -.07], [.62, .04, .09, -.05], [.85, -.03, .07, -.04]]) { const b = beam.getPoint(u); tube([[b.x * x, b.y, b.z], [b.x * x + dx * .5, b.y + dy * .55, b.z + dz * .6], [b.x * x + dx, b.y + dy, b.z + dz]], .007, antM); } }
+  const legs = { fr: [], hd: [] };
+  for (const x of [-1, 1]) { const f = new THREE.Group(); f.position.set(x * .055, .23, -.2); bod.add(f); const fl = new THREE.Mesh(new THREE.CapsuleGeometry(.024, .13, 4, 8), furM); fl.position.y = -.09; f.add(fl); legs.fr.push(f);
+    const h = new THREE.Group(); h.position.set(x * .085, .2, .14); bod.add(h); const th = new THREE.Mesh(new THREE.CapsuleGeometry(.04, .08, 4, 8), furM); th.position.set(0, -.06, .02); h.add(th);
+    const ft = new THREE.Mesh(new THREE.CapsuleGeometry(.022, .17, 4, 8), furM); ft.rotation.x = Math.PI / 2 - .25; ft.position.set(0, -.17, -.02); h.add(ft); legs.hd.push(h); }
+  g.scale.setScalar(1.25); return { g, bod, head, legs };
+}
+
+export function buildJackalope(scene, w) {
   const at = w.finish.s * (.3 + Math.random() * .45);
   return { at, a: null, t: 0, seen: false, done: false, step(R, dt, cb) {
     if (this.done) return;
-    if (!this.a) { if (R.state !== 'go' || R.s < at) return; const side = Math.random() < .5 ? -1 : 1; const p = roadAt(w, R.s + 32, side * 13);
-      const a = makeRabbit(p.x, p.z); this.a = a; this.side = side; this.p0 = p; this.t = 0;
-      const ant = new THREE.MeshStandardMaterial({ color: '#cdbb98', roughness: .8 });
-      for (const sx of [-1, 1]) { const horn = new THREE.Group(); const main = new THREE.Mesh(new THREE.CylinderGeometry(.009, .015, .2, 5), ant); main.position.set(sx * .035, .095, 0); main.rotation.z = -sx * .35; horn.add(main);
-        for (const [h, r] of [[.09, -.95], [.15, .6]]) { const tine = new THREE.Mesh(new THREE.CylinderGeometry(.006, .01, .08, 4), ant); tine.position.set(sx * (.035 + h * .34) + (r < 0 ? sx * .025 : -sx * .01), h + .03, 0); tine.rotation.z = sx * r; horn.add(tine); }
-        horn.position.set(sx * .03, .33, -.3); horn.rotation.x = .25; a.g.add(horn); }   // on the head, between the ears (the head sits at the -z end)
-      a.g.scale.setScalar(1.15); return; }
-    this.t += dt; const a = this.a, p = this.p0, sd = this.side; const k = Math.min(1, this.t / 3.4);   // hops across the road ahead, then off into the sage
-    const cx = p.x + p.tz * sd * 13, cz = p.z - p.tx * sd * 13, lat = sd * 13 - sd * 26 * k; const x = cx - p.tz * lat, z = cz + p.tx * lat;
-    a.g.position.set(x, w.ground(x, z) + Math.abs(Math.sin(this.t * 9)) * .45, z); a.g.rotation.y = -Math.atan2(p.tz * sd, p.tx * sd);
-    a.legs.forEach((l, i) => l.rotation.x = Math.sin(this.t * 18) * (i % 2 ? .9 : -.9));
+    if (!this.a) { if (R.state !== 'go' || R.s < at) return; const side = Math.random() < .5 ? -1 : 1; const p = roadAt(w, R.s + 44, 0);
+      this.a = jackalopeMesh(); scene.add(this.a.g); this.side = side; this.p0 = p; this.t = 0; this.bolt = 0; return; }
+    // bounds out of the sage onto the road, sits up in the headlights and looks at you, then bolts off the far side
+    this.t += dt; const J = this.a, p = this.p0, sd = this.side, t = this.t;
+    const cx = p.x, cz = p.z; const near = Math.hypot(J.g.position.x - R.x, J.g.position.z - R.z);
+    if (!this.bolt && t > .9 && (t > 2.8 || near < 16)) this.bolt = t;
+    let lat, moving;
+    if (t < .9) { lat = sd * (13 - 12 * (t / .9)); moving = true; }
+    else if (!this.bolt) { lat = sd * 1; moving = false; }
+    else { const k = Math.min(1, (t - this.bolt) / 1.1); lat = sd * (1 - 16 * k); moving = k < 1; }
+    const x = cx + p.tz * lat, z = cz - p.tx * lat, y = w.ground(x, z);
+    const ph = t * 19, hop = moving ? Math.abs(Math.sin(ph * .5)) : 0;
+    J.g.position.set(x, y + hop * .42, z);
+    if (moving) J.g.rotation.y = Math.atan2(sd * p.tz, -sd * p.tx);   // head first across the road
+    else { const lx = R.x - x, lz = R.z - z; J.g.rotation.y = Math.atan2(-lx, -lz); }   // sitting up: faces the General
+    const sit = moving ? 0 : Math.min(1, (t - .9) / .25);
+    J.bod.rotation.x = moving ? Math.cos(ph * .5) * .3 : .6 * sit; J.bod.position.y = sit * .05; J.head.rotation.x = -.5 * sit;
+    J.legs.hd.forEach(l => l.rotation.x = moving ? Math.sin(ph * .5) * 1.1 : .3 * sit); J.legs.fr.forEach(l => l.rotation.x = moving ? -Math.sin(ph * .5) * .9 : -.5 * sit);
     const d = Math.hypot(x - R.x, z - R.z), fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw), ahead = ((x - R.x) * fx + (z - R.z) * fz) / Math.max(d, .01);
-    if (!this.seen && d < 45 && ahead > .5) { this.seen = true; cb.seen(); }
-    if (this.t > 4.2) { a.g.visible = false; this.done = true; this.a = null; } } };
+    if (!this.seen && d < 70 && ahead > .5) { this.seen = true; cb.seen(); }
+    if (this.bolt && t - this.bolt > 1.1) { scene.remove(J.g); this.done = true; this.a = null; } } };
 }
 
 // ---------- three Nevada flags along every trail: grab all three in one run for the Battle Born paint ----------

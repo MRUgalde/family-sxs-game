@@ -1,14 +1,14 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-0254';
-import { buildGeneral } from './general.js?v=20261221-0254';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-0254';
-import * as S from './store.js?v=20261221-0254';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-0254';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-0254';
-import * as A from './audio.js?v=20261221-0254';
-import { licenseFront, licenseBack } from './license.js?v=20261221-0254';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-0254';
+import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-0306';
+import { buildGeneral } from './general.js?v=20261221-0306';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-0306';
+import * as S from './store.js?v=20261221-0306';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-0306';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-0306';
+import * as A from './audio.js?v=20261221-0306';
+import { licenseFront, licenseBack } from './license.js?v=20261221-0306';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-0306';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -425,7 +425,7 @@ async function startRun(trail, opts = {}) {
   $('cBoost').hidden = !(powOn(app.driver) && held.has('spark'));
   if (powOn(app.driver) && held.has('lantern') && WEATHER[wx].night) G.spots.forEach((s, i) => s.intensity *= 1.6);
   const marks = []; if (powOn(app.driver) && held.has('lantern') && WEATHER[wx].night) for (const p of [...w.secrets, w.cache]) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: dustTex, color: '#ffe08a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.position.set(p.x, w.ground(p.x, p.z) + 2, p.z); m.scale.setScalar(3); sc.add(m); marks.push(m); }
-  const ball = buildTennisBall(sc, w, trail.seed), flags = buildNevadaFlags(sc, w), jack = !opts.replay && WEATHER[wx].night && (Math.random() < .4 || params.has('jack')) ? buildJackalope(sc, w, (x, z) => makeAnimal(sc, 'jackrabbit', x, z, w.ground(x, z), 0, 1, 1e9, Math.random)) : null;
+  const ball = buildTennisBall(sc, w, trail.seed), flags = buildNevadaFlags(sc, w), jack = !opts.replay && WEATHER[wx].night && (Math.random() < .4 || params.has('jack')) ? buildJackalope(sc, w) : null;
   const school = buildSchool(sc, w.ground, !!w.town.south), wish = buildWish(sc, [1, 2, 3, 4].map(nameOf).concat('Barrett')); const rabbit = { at: trail.len * (.2 + Math.random() * .45), done: Math.random() < .45 };
   const bd = BDAYS[app.driver]; const bday = !opts.replay && bd && ((bd[0] === now.getMonth() + 1 && bd[1] === now.getDate()) || ((S.sandbox || TEST) && (params.get('holiday') || localStorage.getItem('sxs-prev-holiday')) === 'bday')) ? buildBirthday(sc, w, nameOf(app.driver)) : null;
   if (bday) G.paint('bday' + app.driver);
