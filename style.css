@@ -505,3 +505,11 @@ body.unloading #hud{visibility:hidden}
 #hud .horn:active{color:var(--org);border-color:var(--org);transform:scale(.93)}
 @media (orientation:landscape) and (max-height:500px){#hud .horn{width:50px;height:50px;margin-bottom:0}#hud .horn::after{display:none}}
 .flatmini{border-color:rgba(255,120,80,.7)}.flatmini img{width:30px;height:30px;flex:none}.flatmini small{color:#ff8a5c}
+
+/* Michael, Dec 21: a switch for the big roof light bar, above the horn, in the same style */
+#hud .lbar{width:50px;height:50px}#hud .lbar svg{width:24px;height:24px}#hud .lbar::after{content:"LIGHT BAR";letter-spacing:.14em;white-space:nowrap}
+#hud .lbar.on{color:#ffd27a;border-color:#ffc35a;box-shadow:0 0 14px rgba(255,190,90,.75),0 4px 10px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.18)}
+.backarrow{position:fixed;left:50%;top:calc(150px + var(--sat));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none;opacity:0;transition:opacity .35s;z-index:25;color:#ffb36b;filter:drop-shadow(0 2px 4px rgba(0,0,0,.8))}
+.backarrow.show{opacity:1}.backarrow svg{width:46px;height:46px;transition:transform .15s linear}
+.backarrow small{font:800 10px var(--hd);letter-spacing:.2em;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.9)}
+@media (orientation:landscape) and (max-height:500px){.backarrow{top:calc(100px + var(--sat))}}

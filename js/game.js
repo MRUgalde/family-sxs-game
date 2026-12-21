@@ -372,9 +372,11 @@ function lightScene(sc, wx) {
   Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 240 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; sc.add(sun, sun.target);
   sun.userData.dir = new THREE.Vector3(w.sun[0], Math.max(w.sun[1], .07), w.sun[2]).normalize();   // a sun just under the horizon still lights from just above it
   const night = w.night, lamps = night ? 1 : (w.lamps || 0);
-  G.spots.forEach((s, i) => { s.intensity = lamps ? [60, 60, night || lamps >= .9 ? 150 : 0, 12][i] * lamps : 0; s.castShadow = false; });   // dusk turns the light bar on too, so the road ahead stays readable
-  G.barMat.emissiveIntensity = night || lamps >= .9 ? 3 : 0; G.ledMat.emissiveIntensity = 3 * lamps; G.headMat.emissiveIntensity = lamps ? 3 * lamps : .05; G.tailGlow.intensity = 2 * lamps;
-  G.glows.forEach((g, i) => { const on = i < 2 ? lamps : i === 2 ? (night || lamps >= .9 ? 1 : 0) : lamps; g.visible = on > 0; g.material.opacity = Math.min(1, on) * (night ? .9 : .35); });
+  G.spots.forEach((s, i) => { s.intensity = lamps && i !== 2 ? [60, 60, 0, 12][i] * lamps : 0; s.castShadow = false; });
+  G.barMat.emissiveIntensity = 0; G.ledMat.emissiveIntensity = 3 * lamps; G.headMat.emissiveIntensity = lamps ? 3 * lamps : .05; G.tailGlow.intensity = 2 * lamps;
+  G.glows.forEach((g, i) => { const on = i === 2 ? 0 : lamps; g.visible = on > 0; g.material.opacity = Math.min(1, on) * (night ? .9 : .35); });
+  // the roof light bar has its own switch (Michael, Dec 21); it starts on for night and dusk runs, as before, and the button turns it on or off
+  barWx = { night, lamps }; setBar(night || lamps >= .9);
   // dust in the air
   const N = 1800, g = new THREE.BufferGeometry(), p = new Float32Array(N * 3); for (let i = 0; i < N; i++) { p[i * 3] = (Math.random() - .5) * 90; p[i * 3 + 1] = Math.random() * 16; p[i * 3 + 2] = (Math.random() - .5) * 90; }
   g.setAttribute('position', new THREE.BufferAttribute(p, 3));
@@ -534,6 +536,12 @@ $('pRestart').onclick = () => { if (!run || run.state === 'replay') return; cons
 function pause(v) { if (!run) return; run.paused = v; show(v ? 'pause' : null); if (v) A.mute(); last = performance.now(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden && run && run.state === 'go') pause(true); });
 
+let barWx = { night: 0, lamps: 0 }, barOn = false;
+function setBar(on) { barOn = !!on; const { night, lamps } = barWx, k = night ? 1 : lamps >= .9 ? .8 : lamps > 0 ? .5 : .3;
+  G.spots[2].intensity = barOn ? 820 * k : 0; G.barMat.emissiveIntensity = barOn ? 3 : 0;
+  const gl = G.glows[2]; if (gl) { gl.visible = barOn; gl.material.opacity = night ? .9 : .5; }
+  const b = $('cBar'); if (b) { b.classList.toggle('on', barOn); b.setAttribute('aria-pressed', barOn ? 'true' : 'false'); } }
+$('cBar').addEventListener('pointerdown', e => { e.preventDefault(); setBar(!barOn); A.click(); haptic('light'); });
 function honk() { A.horn(); haptic('light'); if (run?.tut) run.tut.honked = true; if (!run || !W) return;
   const cp = G.car.position; const jal = W.town.jal;
   if (!run.jal && Math.hypot(cp.x - jal.x, cp.z - jal.z) < 45) { run.jal = true; jal.set(1); if (app.badges.jalisco) toast("Jalisco's is open", 'You honked out front'); else setTimeout(() => award('jalisco'), 900); }
@@ -796,6 +804,14 @@ function step(dt) {
       st.position.set(sx, sy, sz); scene.add(st); b.visible = false; fb.stand = st; fb.st0 = fb.t; }
     if (fb.stand) { const st = fb.stand, a = fb.t - fb.st0, dx = R.x - st.position.x, dz = R.z - st.position.z; st.rotation.y = Math.atan2(-dx, -dz);
       st.rotation.z = a < .6 ? Math.sin(a * 40) * .08 * (1 - a / .6) : 0; } }   // a quick shake-off, then he watches you
+  // back to the road (Michael, Dec 21): a little way off the trail, an arrow points back to it. It stays hidden on and near the
+  // secret shortcut and around the Y, so it never gives either away
+  { const el = $('backArrow'); let show = false, ang = 0;
+    if (go && !R.tut && !inf.onShort && !inf.onSpur && inf.d > ROAD_W / 2 + 10 && !(R.trail.fork && inf.s < 420)) {
+      let nearSc = false; const sh = w.short; if (sh) for (let k = 0; k < sh.SX.length; k += 3) if (Math.abs(sh.SX[k] - R.x) < 35 && Math.abs(sh.SZ[k] - R.z) < 35 && Math.hypot(sh.SX[k] - R.x, sh.SZ[k] - R.z) < 35) { nearSc = true; break; }
+      if (!nearSc && inf.i != null) { const j = Math.min(w.PX.length - 1, inf.i + 6), dx = w.PX[j] - R.x, dz = w.PZ[j] - R.z;
+        const ahead = dx * Math.sin(R.yaw) - dz * Math.cos(R.yaw), right = dx * Math.cos(R.yaw) + dz * Math.sin(R.yaw); ang = Math.atan2(right, ahead); show = true; } }
+    if (show !== el.classList.contains('show')) el.classList.toggle('show', show); if (show) el.firstElementChild.style.transform = `rotate(${ang.toFixed(3)}rad)`; }
   // HUD
   if (go || R.state === 'count') { $('tTime').textContent = fmt(R.t); }
   $('tSpeed').textContent = Math.round(Math.abs(R.v) * 2.237);

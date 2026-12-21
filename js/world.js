@@ -237,10 +237,18 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   // show, so wheels floated or sank and rocks and arrowheads hid under the mesh until you were on top of them.
   // meshY is the height of the ground exactly as it is drawn: the same grid and the same two triangles per square as the terrain chunks.
   const GCS = 128 / 22;
+  // Michael, Dec 21: "What is this stuff that appears in front of me on the road?" The drawn ground is flat between points
+  // 5.8 m apart, so next to a bank it could rise a hand's width above the road and cover it in a straight-edged wedge, which
+  // came and went as you drove closer. The ground's points near any road are now kept a little below the road surface.
+  function vY(X, Z) { let Y = ground(X, Z); const k = .05, reach = 8.3;
+    const n = nearest(X, Z, 2); if (n) { const e = n.d - (ROAD_W / 2 + 1.2); if (e < reach) Y = Math.min(Y, Math.min(PY[n.i], ground(PX[n.i], PZ[n.i])) - .12 + Math.max(0, e) * k); }   // the road's own height, creek dips included
+    const sc = nearShort(X, Z); if (sc && sc.d < 1.8 + reach) { const ys = ground(short.SX[sc.k], short.SZ[sc.k]); Y = Math.min(Y, ys - .12 + Math.max(0, sc.d - 1.8) * k); }
+    const sp = nearSpur(X, Z); if (sp && sp.d < ROAD_W / 2 + reach) Y = Math.min(Y, spur.y - .12 + Math.max(0, sp.d - ROAD_W / 2) * k);
+    return Y; }
   function meshY(x, z) { const gx = Math.floor(x / GCS), gz = Math.floor(z / GCS), u = x / GCS - gx, v = z / GCS - gz, X0 = gx * GCS, Z0 = gz * GCS, X1 = X0 + GCS, Z1 = Z0 + GCS;
-    const h01 = ground(X0, Z1), h10 = ground(X1, Z0);
-    if (u + v <= 1) { const h00 = ground(X0, Z0); return h00 + u * (h10 - h00) + v * (h01 - h00); }
-    const h11 = ground(X1, Z1); return h11 + (1 - u) * (h01 - h11) + (1 - v) * (h10 - h11); }
+    const h01 = vY(X0, Z1), h10 = vY(X1, Z0);
+    if (u + v <= 1) { const h00 = vY(X0, Z0); return h00 + u * (h10 - h00) + v * (h01 - h00); }
+    const h11 = vY(X1, Z1); return h11 + (1 - u) * (h01 - h11) + (1 - v) * (h10 - h11); }
   // what the eye sees: the road ribbon on the road (it follows the exact ground), the terrain mesh away from it
   function surf(x, z) { const n = nearest(x, z, 2); const g = ground(x, z); if (n && n.d < ROAD_W * .5 + .6) return g;
     const sc = nearShort(x, z); if (sc && sc.d < 2.2) return g; const sp = nearSpur(x, z); if (sp && sp.d < ROAD_W * .5 + .4) return g;
@@ -278,7 +286,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     const cx = Math.floor(GX[i] / CH) + dx, cz = Math.floor(GZ[i] / CH) + dz, k = cx + ',' + cz; if (made.has(k)) continue; made.add(k);
     const geo = new THREE.PlaneGeometry(CH, CH, SEG, SEG); geo.rotateX(-Math.PI / 2); geo.translate(cx * CH + CH / 2, 0, cz * CH + CH / 2);
     const p = geo.attributes.position, cols = [];
-    for (let v = 0; v < p.count; v++) { const X = p.getX(v), Z = p.getZ(v), Y = ground(X, Z); p.setY(v, Y);
+    for (let v = 0; v < p.count; v++) { const X = p.getX(v), Z = p.getZ(v), Y = vY(X, Z); p.setY(v, Y);
       const nn = fbm(X * .02 + off, Z * .02, 3); col.copy(sage).lerp(dirt, nn); col.lerp(nn > .5 ? rock2 : rock, ss(6, 16, Y - (PY[nearest(X, Z, 3)?.i ?? 0] || 0)) * .6);
       const nr = nearest(X, Z, 1); if (nr) col.lerp(gravel, 1 - ss(ROAD_W * .5, ROAD_W * .5 + 4, nr.d));
       if (trail.id === 'hole' || trail.id === 'empire') col.lerp(playa, ss(.55, .8, fbm(X * .004, Z * .004, 2)) * .5);
