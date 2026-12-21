@@ -14,7 +14,8 @@ export const LOOKS={
 // Back seats: slot 1 behind the driver when in back, otherwise slot 3.
 export function seating(driver){
  const shot=driver===2?1:2;const back=[1,2,3,4].filter(s=>s!==driver&&s!==shot);
- const behind=back.includes(1)?1:(back.includes(3)?3:back[0]);const other=back.find(s=>s!==behind);
+ // the family's default (Michael, Dec 21): Michael drives, Irene shotgun, Landon behind the driver, Payton back passenger side
+ const behind=driver===1?4:back.includes(1)?1:(back.includes(3)?3:back[0]);const other=back.find(s=>s!==behind);
  return {driver,shot,behind,other}}
 export function upgradeGeneral(G,p,dog){return G.upgrade(p,dog)}
 export function buildGeneral(){
