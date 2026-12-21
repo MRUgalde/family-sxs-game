@@ -101,7 +101,11 @@ for(const s of [-1,1]){box(.06,.04,.12,black,s*.8,1.2,-.95);box(.2,.12,.05,black
 const seatO=M({color:'#d9561a',roughness:.7}),seatK=M({color:'#1b1b1c',roughness:.8}),seatG=M({color:'#8d8f92',roughness:.7});
 const seatPos=[[-.36,-.48],[.36,-.48],[-.36,.42],[.36,.42]];
 seatPos.forEach(([x,z])=>{box(.46,.12,.46,seatK,x,.76,z);box(.46,.56,.1,seatK,x,1.08,z+.24,body,-.12);for(const s of [-1,1])box(.06,.5,.12,seatO,x+s*.21,1.06,z+.24,body,-.12);box(.36,.14,.11,seatG,x,1.33,z+.27,body,-.12)});
-const wheel=add(new THREE.TorusGeometry(.17,.02,8,24),black,-.36,1.13,-.82,body,-.9);
+// steering wheel: black rim, three spokes, tan-trimmed hub (from Michael's photo of the General's wheel, no logo); turns with the slide pad
+const swG=new THREE.Group();swG.position.set(-.36,1.13,-.82);swG.rotation.x=-.9;body.add(swG);const steerWheel=new THREE.Group();swG.add(steerWheel);
+const wheel=add(new THREE.TorusGeometry(.17,.022,8,28),black,0,0,0,steerWheel);
+for(const a of [Math.PI,0,-Math.PI/2]){const sp=add(new THREE.BoxGeometry(.15,.035,.02),black,Math.cos(a)*.09,Math.sin(a)*.09,0,steerWheel);sp.rotation.z=a}   // spokes at 3, 9 and 6 o'clock
+add(new THREE.BoxGeometry(.075,.11,.022),M({color:'#c4844f',roughness:.7}),0,-.045,.012,steerWheel);add(new THREE.BoxGeometry(.055,.09,.026),black,0,-.045,.014,steerWheel);   // tan-trimmed plate on the 6 o'clock spoke
 // rear cage rack
 const rk=blackGloss;
 for(const s of [-1,1]){tube([s*.66,.95,1.0],[s*.66,1.72,1.05],.028,rk);tube([s*.66,.95,1.92],[s*.66,1.72,1.92],.028,rk);tube([s*.66,1.72,1.05],[s*.66,1.72,1.95],.028,rk);tube([s*.66,1.3,1.0],[s*.66,1.3,1.92],.022,rk)}
@@ -173,5 +177,5 @@ const PAINTS={stock:['#5a5e64','#e8621c'],ikurrina:['#c8202a','#178a3c'],bday2:[
 function paint(n){if(!PAINTS[n])n='stock';const p=PAINTS[n];gray.color.set(p[0]);orange.color.set(p[1]);
  for(const [m,right] of sidePanels){const k=n+(right?'R':'L');if(!sideCache[k])sideCache[k]=sideTex(right,p[0],p[1]);if(m.material.map!==sideCache[k]){m.material.map=sideCache[k];m.material.needsUpdate=true}}
  const hk=n+'H';if(!sideCache[hk])sideCache[hk]=hoodTexOf(p[1]);if(hood.material.map!==sideCache[hk]){hood.material.map=sideCache[hk];hood.material.needsUpdate=true}}
-return {car,body,wheels,spots,tailGlow,barMat,ledMat,headMat,roofMat,barrett,seat,paint};
+return {car,body,wheels,steerWheel,spots,tailGlow,barMat,ledMat,headMat,roofMat,barrett,seat,paint};
 }

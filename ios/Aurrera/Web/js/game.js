@@ -1,14 +1,14 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-0437';
-import { buildGeneral } from './general.js?v=20261221-0437';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-0437';
-import * as S from './store.js?v=20261221-0437';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-0437';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-0437';
-import * as A from './audio.js?v=20261221-0437';
-import { licenseFront, licenseBack } from './license.js?v=20261221-0437';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-0437';
+import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-0518';
+import { buildGeneral } from './general.js?v=20261221-0518';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-0518';
+import * as S from './store.js?v=20261221-0518';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-0518';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-0518';
+import * as A from './audio.js?v=20261221-0518';
+import { licenseFront, licenseBack } from './license.js?v=20261221-0518';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-0518';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -465,7 +465,7 @@ bindPad('cL', 'l'); bindPad('cR', 'r');
 // slide-to-steer pad: the farther your thumb slides from where it landed, the harder the General turns
 { const z = $('steerZone'), knob = $('steerKnob'); let id = null, x0 = 0; const range = () => Math.max(40, z.clientWidth * .32);
   const fill = $('steerFill'); if (localStorage.getItem('sxs-steer-used')) z.classList.add('used');
-  const set = v => { input.ax = v; knob.style.transform = v == null ? '' : `translateX(${v * range()}px)`; const px = (v || 0) * range(); fill.style.width = Math.abs(px) + 'px'; fill.style.left = `calc(50% + ${Math.min(0, px)}px)`; };
+  const set = v => { input.ax = v; knob.style.transform = v == null ? '' : `translateX(${v * range()}px) rotate(${v * 120}deg)`; const px = (v || 0) * range(); fill.style.width = Math.abs(px) + 'px'; fill.style.left = `calc(50% + ${Math.min(0, px)}px)`; };
   z.addEventListener('pointerdown', e => { e.preventDefault(); A.unlock(); id = e.pointerId; x0 = e.clientX; try { z.setPointerCapture(id); } catch {} z.classList.add('on', 'used'); localStorage.setItem('sxs-steer-used', '1'); set(0); });
   z.addEventListener('pointermove', e => { if (e.pointerId !== id) return; set(Math.max(-1, Math.min(1, (e.clientX - x0) / range()))); });
   const end = e => { if (e.pointerId !== id) return; id = null; z.classList.remove('on'); set(null); };
@@ -657,7 +657,8 @@ function step(dt) {
   c.position.set(R.x, y + R.bob * .5, R.z);
   c.rotation.set(0, 0, 0); c.rotateY(-R.yaw); c.rotateX(pitch); c.rotateZ(-roll + R.steer * Math.min(1, R.v / 20) * .04);
   G.body.rotation.x = -Math.min(.04, Math.max(-.04, (thr - brk) * .03)); G.body.position.y = R.bob * .3;
-  for (const [k, wh] of G.wheels.entries()) { wh.spin.rotation.x -= R.v * dt / .385; if (wh.front) wh.w.rotation.y = -R.steer * .45; wh.w.scale.y = (R.flat > 0 && k === 1) ? .82 : 1; }
+  if (G.steerWheel) G.steerWheel.rotation.z = -R.steer * 1.9;   // the cab wheel turns with the slide pad
+  for (const [k, wh] of G.wheels.entries()) { wh.spin.rotation.x -= R.v * dt / .385; if (wh.front) wh.w.rotation.y = -R.steer * .5; wh.w.scale.y = (R.flat > 0 && k === 1) ? .82 : 1; }
   if (R.flat > 0) c.rotateZ(Math.sin(R.t * 18) * .012);
   // dust puffs
   if (Math.abs(R.v) > 4) { const n = Math.min(4, Math.floor(Math.abs(R.v) / 7) + (offroad ? 2 : 0) + (Math.abs(R.drift || 0) > .06 ? 1 : 0)); const pa = puffs.geometry.attributes.position;

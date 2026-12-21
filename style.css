@@ -440,3 +440,47 @@ body.tut .alert{top:calc(320px + var(--sat))}
 
 /* no page zoom anywhere: Safari ignores user-scalable=no, so every tappable thing and the whole driving HUD opt out of pinch and double-tap zoom */
 #hud,#hud *,#stage,#stage *,.toast,.toast *{touch-action:none}
+
+/* brake pedal art: drawn from the General's own brake pedal pad (Michael's photo, Dec 20), turned 90 degrees counterclockwise */
+.pedal .padart{position:absolute;left:50%;top:12px;transform:translateX(-50%);width:58px;height:51px;color:inherit;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))}
+.pedal.on .padart{filter:drop-shadow(0 0 6px rgba(255,255,255,.35))}
+@media (orientation:landscape) and (max-height:500px){.pedal.brake .padart{width:48px;height:42px;top:7px}}
+
+/* slide-pad knob: the General's steering wheel (Michael's photo, Dec 20), tan-trimmed spoke at 6 o'clock; it slides and turns with your thumb */
+.steerzone .track i.wheelknob{width:50px;height:50px;margin:-25px 0 0 -25px;background:none;box-shadow:none;border-radius:50%;filter:drop-shadow(0 3px 5px rgba(0,0,0,.6))}
+.steerzone .track i.wheelknob svg{width:50px;height:50px;display:block}
+@media (orientation:landscape) and (max-height:500px){.steerzone .track i.wheelknob,.steerzone .track i.wheelknob svg{width:44px;height:44px}.steerzone .track i.wheelknob{margin:-22px 0 0 -22px}}
+/* gas pedal art: the General's ribbed rubber gas pedal pad (Michael's photo, Dec 20), ribs vertical */
+.pedal.gas .padart{width:56px;height:89px;top:12px}
+@media (orientation:landscape) and (max-height:500px){.pedal.gas .padart{width:42px;height:67px;top:8px}}
+
+/* ---------- premium controls (Michael, Dec 20: "take the bubble from around each button") ----------
+   No panels behind the controls: the pedal pads, the steering wheel and the horn sit right on the scene, with soft shadows for bright ground.
+   Each button keeps its full touch area; only its look is gone. */
+#hud .pedal,#hud .pedal.on{background:none;box-shadow:none;border-radius:0;backdrop-filter:none;-webkit-backdrop-filter:none;transform:none}
+#hud .pedal b{font:800 11px var(--hd);letter-spacing:.26em;color:rgba(255,255,255,.9);text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 10px rgba(0,0,0,.6);transition:color .1s}
+#hud .pedal .padart{transition:transform .08s ease-out,filter .12s;filter:drop-shadow(0 6px 8px rgba(0,0,0,.55)) drop-shadow(0 1px 1px rgba(0,0,0,.8))}
+#hud .pedal.brake .padart{width:68px;height:60px;top:6px}
+#hud .pedal.gas .padart{width:66px;height:105px;top:4px}
+#hud .pedal.on .padart{transform:translateX(-50%) translateY(3px) scale(.93);filter:drop-shadow(0 2px 3px rgba(0,0,0,.7)) drop-shadow(0 0 14px color-mix(in srgb,var(--acc) 75%,transparent))}
+#hud .pedal.on b{color:var(--acc)}
+#hud .pedal::after{content:"";position:absolute;left:50%;bottom:6px;width:22px;height:3px;margin-left:-11px;border-radius:2px;background:var(--acc);opacity:.55;box-shadow:0 0 8px var(--acc);transition:opacity .1s,width .1s,margin .1s}
+#hud .pedal.on::after{opacity:1;width:34px;margin-left:-17px}
+#hud .horn{background:none;border:0;box-shadow:none;color:#fff;filter:drop-shadow(0 2px 4px rgba(0,0,0,.85))}
+#hud .horn svg{width:26px;height:26px}
+#hud .horn:active{color:var(--org);transform:scale(.92)}
+#hud .steerzone,#hud .steerzone.on{background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+#hud .steerzone .track{height:3px;border-radius:2px;background:rgba(255,255,255,.4);box-shadow:0 1px 3px rgba(0,0,0,.7)}
+#hud .steerzone .ticks{opacity:.55;filter:drop-shadow(0 1px 1px rgba(0,0,0,.8))}
+#hud .steerzone .fill{box-shadow:0 0 8px rgba(255,138,61,.7)}
+#hud .steerzone small{color:rgba(255,255,255,.8);text-shadow:0 1px 3px rgba(0,0,0,.9)}
+#hud .steerzone.on .track i.wheelknob{box-shadow:none;filter:drop-shadow(0 3px 5px rgba(0,0,0,.6)) drop-shadow(0 0 10px rgba(255,138,61,.55))}
+#hud .steerzone .track i.wheelknob,#hud .steerzone .track i.wheelknob svg{width:56px;height:56px}
+#hud .steerzone .track i.wheelknob{margin:-28px 0 0 -28px}
+@media (orientation:landscape) and (max-height:500px){#hud .pedal.brake .padart{width:56px;height:50px;top:4px}#hud .pedal.gas .padart{width:52px;height:82px;top:2px}#hud .steerzone .track i.wheelknob,#hud .steerzone .track i.wheelknob svg{width:48px;height:48px}#hud .steerzone .track i.wheelknob{margin:-24px 0 0 -24px}}
+#hud .steerzone small{margin-top:24px}
+@media (orientation:landscape) and (max-height:500px){#hud .steerzone small{margin-top:18px}}
+/* gas pedal 25% shorter (Michael, Dec 20) */
+#hud .pedal.gas{height:108px}
+#hud .pedal.gas .padart{width:66px;height:79px}
+@media (orientation:landscape) and (max-height:500px){#hud .pedal.gas{height:84px}#hud .pedal.gas .padart{width:52px;height:62px}}
