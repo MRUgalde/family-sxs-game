@@ -1,7 +1,8 @@
 // Real places along the trails, built from Michael's photos:
 // Cedarville's Main Street with The Country Hearth, and the Gerlach welcome sign at the start.
 import * as THREE from 'three';
-import { M, canvasTex, ROAD_W, foliage, foliageMesh } from './world.js?v=20261221-1344';
+import { M, canvasTex, ROAD_W, foliage, foliageMesh } from './world.js?v=20261221-1442';
+import * as MD from './models.js?v=20261221-1442';
 
 const box = (w, h, d, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.castShadow = m.receiveShadow = true; return m; };
 const plane = (w, h, mat) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
@@ -194,9 +195,12 @@ export function buildWaterTower() {
   const lad = new THREE.Group(); lad.position.set(-L - .1, 0, 0); g.add(lad); const lm = M({ color: '#3a3532', metalness: .5, roughness: .6 });
   for (const z of [-.25, .25]) { const r = box(.05, 9.4, .05, lm); r.position.set(-1.35, 4.7, z); lad.add(r); }
   for (let y = .4; y < 9.3; y += .35) { const r = box(.04, .04, .5, lm); r.position.set(-1.35, y, 0); lad.add(r); }
+  // the Meshy water tower (Dec 21) stands in for the hand-built tank and trestle when it has loaded
+  { const mt = MD.mesh('watertower'); if (mt) { const keep = new Set(); for (const o of [...g.children]) o.visible = false; mt.rotation.y = Math.PI / 2; g.add(mt); } }
   // the juniper beside it
   const jg = new THREE.IcosahedronGeometry(1, 3); { const p = jg.attributes.position; for (let i = 0; i < p.count; i++) { const n = 1 + (Math.random() - .5) * .08; p.setXYZ(i, p.getX(i) * n, p.getY(i) * n, p.getZ(i) * n); } jg.computeVertexNormals(); }
   const jun = new THREE.Mesh(jg, M({ color: '#2e4a24', roughness: 1 })); jun.scale.set(2.5, 4, 2.5); jun.position.set(5.6, 4, -2.5); jun.castShadow = true; g.add(jun);
+  { const mj = MD.mesh('juniper', 7.5); if (mj) { jun.visible = false; mj.position.set(5.6, 0, -2.5); g.add(mj); } }
   const jt = box(.4, 1, .4, M({ color: '#4a3a2c' })); jt.position.set(5.6, .5, -2.5); g.add(jt);
   // park sign
   const signT = canvasTex(512, 256, g2 => { g2.fillStyle = '#5b4232'; g2.beginPath(); g2.roundRect(4, 4, 504, 248, 18); g2.fill(); g2.strokeStyle = '#e9dfcf'; g2.lineWidth = 5; g2.stroke();
@@ -386,7 +390,10 @@ export function buildForkGate(spur, ground) {
 // place(sBack, side, setback) gives a spot beside the trail, sBack meters before the finish, facing the road.
 const rnd0 = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
 // big shaggy junipers with twisted, peeling trunks
-function juniper(h, rnd = rnd0) { const g = new THREE.Group(); const bark = M({ color: '#7a6a5a', roughness: 1, flatShading: true });
+// A Meshy tree in place of the hand-built one (the hand-built one is still made first, so every random draw stays the same)
+function withModel(g, name, h) { const m = MD.lod(name, h, 70); if (!m) return g; for (const c of [...g.children]) g.remove(c); m.rotation.y = (g.children.length + h * 7.3) % 6.283; g.add(m); return g; }
+function juniper(h, rnd = rnd0) { return withModel(juniperOld(h, rnd), 'juniper', h * 1.05); }
+function juniperOld(h, rnd = rnd0) { const g = new THREE.Group(); const bark = M({ color: '#7a6a5a', roughness: 1, flatShading: true });
   const n = 2 + Math.floor(rnd() * 2); for (let k = 0; k < n; k++) { const a = rnd() * 6.283, tilt = .15 + rnd() * .25; const t = new THREE.Mesh(new THREE.CylinderGeometry(.18 * h / 6, .34 * h / 6, h * .55, 7), bark);
     t.position.set(Math.cos(a) * .3, h * .25, Math.sin(a) * .3); t.rotation.set(Math.sin(a) * tilt, rnd(), Math.cos(a) * tilt); t.castShadow = true; g.add(t); }
   const fol = M({ color: '#3d5a34', roughness: 1, flatShading: true }); const geo = new THREE.IcosahedronGeometry(1, 1);
@@ -725,7 +732,8 @@ export function buildRedSummit(scene, ground, place, rnd = rnd0) {
 
 // Fox Mountain (Michael's photo and words, Dec 20): a normal high desert range. Red-brown two-track through tall sage toward a rimrock ridge,
 // camp spots nestled in quaking aspens and mountain mahogany groves at the finish
-function mahogany(h, rnd = rnd0) { const g = new THREE.Group(); const bark = M({ color: '#5e5048', roughness: 1, flatShading: true }), leaf = M({ color: '#3f5236', roughness: 1, flatShading: true }), leaf2 = M({ color: '#4c5e3e', roughness: 1, flatShading: true });
+function mahogany(h, rnd = rnd0) { return withModel(mahoganyOld(h, rnd), 'mahogany', h * 1.1); }
+function mahoganyOld(h, rnd = rnd0) { const g = new THREE.Group(); const bark = M({ color: '#5e5048', roughness: 1, flatShading: true }), leaf = M({ color: '#3f5236', roughness: 1, flatShading: true }), leaf2 = M({ color: '#4c5e3e', roughness: 1, flatShading: true });
   const n = 3 + Math.floor(rnd() * 3); for (let k = 0; k < n; k++) { const a = rnd() * 6.283, tilt = .3 + rnd() * .35; const t = new THREE.Mesh(new THREE.CylinderGeometry(.06 * h / 4, .14 * h / 4, h * .7, 6), bark);
     t.position.set(Math.cos(a) * .4, h * .3, Math.sin(a) * .4); t.rotation.set(Math.sin(a) * tilt, 0, Math.cos(a) * tilt); t.castShadow = true; g.add(t); }
   const geo = new THREE.IcosahedronGeometry(1, 1); for (let k = 0; k < 9; k++) { const c = new THREE.Mesh(geo, rnd() < .5 ? leaf : leaf2); const a = rnd() * 6.283, r = rnd() * h * .35;
@@ -753,6 +761,7 @@ export function buildFoxMountain(scene, ground, place, rnd = rnd0) {
   const ridge = new THREE.Mesh(hg, M({ color: '#8a8a62', roughness: 1 })); ridge.receiveShadow = true; put(ridge, -260, 1, 40); ridge.scale.set(240, 45, 120); ridge.position.y -= 4;
   const rimM = M({ color: '#3a3532', roughness: 1, flatShading: true }); const up = new THREE.Vector3(0, 1, 0);
   for (let k = 0; k < 90; k++) { const a = rnd() * 6.283; const r = .62 + rnd() * .03; const v = new THREE.Vector3(Math.cos(a) * r * 240, .78 * 45 - 1.5, Math.sin(a) * r * 120).applyAxisAngle(up, ridge.rotation.y).add(ridge.position);
-    const b = rock(3 + rnd() * 3, '#3a3532'); b.material = rimM; b.position.copy(v); b.scale.y = 1.2 + rnd(); b.rotation.y = rnd() * 6; t.add(b); }
+    const rr = 3 + rnd() * 3; const b = rock(rr, '#3a3532'); b.material = rimM; b.position.copy(v); b.scale.y = 1.2 + rnd(); b.rotation.y = rnd() * 6;
+    const mr = MD.lod('rimrock', rr * 2.6, 90); if (mr) { mr.position.copy(v); mr.position.y -= 1.2; mr.rotation.y = b.rotation.y; mr.scale.y *= .55 + b.scale.y * .3; t.add(mr); } else t.add(b); }
   return { update(time, lit) { camps[0].fire.set(lit, time); camps[1].fire.set(false, time); camps[2].fire.set(false, time); } };
 }

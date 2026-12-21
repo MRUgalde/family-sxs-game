@@ -16,6 +16,7 @@ export function seating(driver){
  const shot=driver===2?1:2;const back=[1,2,3,4].filter(s=>s!==driver&&s!==shot);
  const behind=back.includes(1)?1:(back.includes(3)?3:back[0]);const other=back.find(s=>s!==behind);
  return {driver,shot,behind,other}}
+export function upgradeGeneral(G,p,dog){return G.upgrade(p,dog)}
 export function buildGeneral(){
 // ---------- the General ----------
 const car=new THREE.Group();
@@ -77,24 +78,25 @@ for(const s of [-1,1])box(.3,.09,.06,headMat,s*.47,.76,-2.1,body,0,s*.3,0);
 // bumper
 const bm=black;tube([-.62,.55,-2.14],[.62,.55,-2.14],.03,bm);tube([-.62,.82,-2.12],[.62,.82,-2.12],.03,bm);
 for(const x of [-.62,.62]){tube([x,.55,-2.14],[x,.82,-2.12],.03,bm);tube([x,.82,-2.12],[x*.8,.95,-1.98],.03,bm)}
-const ledMat=M({color:'#222',emissive:'#ffffff',emissiveIntensity:0,roughness:.2});const ledFront=box(.5,.07,.06,ledMat,0,.68,-2.16);
+const ledMat=M({color:'#222',emissive:'#ffffff',emissiveIntensity:0,roughness:.2});let ledFront=box(.5,.07,.06,ledMat,0,.68,-2.16);
 box(.35,.14,.16,black,0,.48,-2.05);box(.04,.16,.02,M({color:'#f2c21b'}),0,.36,-2.15);
 // windshield, posts, roof
+let paneRef=null;
 const glass=new THREE.MeshPhysicalMaterial({color:'#bcc6cc',transparent:true,opacity:.24,roughness:.05,metalness:0,side:THREE.DoubleSide});
 // lower windshield, raked back toward the riders like the real General (Michael, Dec 20)
 {const y0=1.17,z0=-1.08,y1=1.85,z1=-.75,L=Math.hypot(y1-y0,z1-z0),ang=Math.atan2(z1-z0,y1-y0);
-const pane=new THREE.Group();pane.position.set(0,(y0+y1)/2,(z0+z1)/2);pane.rotation.x=ang;body.add(pane);
+const pane=new THREE.Group();paneRef=pane;pane.position.set(0,(y0+y1)/2,(z0+z1)/2);pane.rotation.x=ang;body.add(pane);
 const ws=new THREE.Mesh(new THREE.BoxGeometry(1.38,L,.012),glass);pane.add(ws);
 const fr=M({color:'#141414',roughness:.4});for(const [w,h,x,y] of [[1.42,.035,0,L/2],[1.42,.035,0,-L/2],[.035,L,-.7,0],[.035,L,.7,0]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,.03),fr);m.position.set(x,y,0);pane.add(m)}}
 box(1.36,.1,.35,black,0,1.15,-1.05);
 const post=(x,z,lean=0,top=1.86)=>tube([x,1.12,z],[x*.98,top,z+lean],.035,blackGloss);
-for(const s of [-1,1]){post(s*.7,-1.05,.31,1.84);post(s*.71,-.1);post(s*.71,.9)}
+const frontPosts=[];for(const s of [-1,1]){frontPosts.push(post(s*.7,-1.05,.31,1.84));post(s*.71,-.1);post(s*.71,.9)}
 const roofMat=M({color:'#121314',roughness:.3,metalness:.4,transparent:true,opacity:1});
 box(1.52,.05,1.78,roofMat,0,1.88,.12);box(1.52,.06,.12,roofMat,0,1.86,-.74);
 for(const s of [-1,1])box(.06,.08,1.78,roofMat,s*.76,1.84,.12);
 const barMat=M({color:'#1d1d1f',emissive:'#ffffff',emissiveIntensity:0,roughness:.2});
-box(1.12,.07,.08,black,0,1.97,-.7);const lightbar=box(1.08,.05,.02,barMat,0,1.97,-.745);
-for(const s of [-1,1])box(.03,.07,.06,black,s*.57,1.93,-.7);
+const lbHouse=box(1.12,.07,.08,black,0,1.97,-.7);const lightbar=box(1.08,.05,.02,barMat,0,1.97,-.745);
+const lbFeet=[-1,1].map(s=>box(.03,.07,.06,black,s*.57,1.93,-.7));
 for(const s of [-1,1]){box(.06,.04,.12,black,s*.8,1.2,-.95);box(.2,.12,.05,black,s*.92,1.22,-.98)}
 
 // seats
@@ -167,14 +169,14 @@ spots[2].target.position.set(0,0,-45);spots[3].target.position.set(0,0,-18);
 const tailGlow=new THREE.PointLight(0xff2010,0,4,2);tailGlow.position.set(0,.8,2.9);car.add(tailGlow);
 const SEATS={driver:[-.36,-.5],shot:[.36,-.5],behind:[-.36,.4],other:[.36,.4]};
 let riders=new THREE.Group();body.add(riders);
-function seat(driverSlot){body.remove(riders);riders=new THREE.Group();body.add(riders);
+let curSlot=1;function seat(driverSlot){curSlot=driverSlot;body.remove(riders);riders=new THREE.Group();body.add(riders);
  const s=seating(driverSlot);
  for(const k of ['driver','shot','behind','other']){const L=LOOKS[s[k]];const g=person(SEATS[k][0],SEATS[k][1],L.shirt,L.skin,L.hair,L.scale,L.long,k==='driver',L.cap);body.remove(g);riders.add(g)}
  riders.traverse(o=>{if(o.isMesh)o.castShadow=true})}
 seat(1);
 // paint schemes: stock gray/orange, and the Ikurriña (red, green and white) for finding every stone boy
 const PAINTS={stock:['#5a5e64','#e8621c'],ikurrina:['#c8202a','#178a3c'],bday2:['#ece6dc','#1f9aa6'],bday3:['#16171a','#d6336c'],bday4:['#2b4f7a','#f2b632'],battleborn:['#22489a','#c8cdd3']};
-function paint(n){if(!PAINTS[n])n='stock';const p=PAINTS[n];gray.color.set(p[0]);orange.color.set(p[1]);
+function paint(n){if(!PAINTS[n])n='stock';const p=PAINTS[n];gray.color.set(p[0]);orange.color.set(p[1]);paintU.uOn.value=n==='stock'?0:1;paintU.uBody.value.set(p[0]);paintU.uAcc.value.set(p[1]);
  for(const [m,right] of sidePanels){const k=n+(right?'R':'L');if(!sideCache[k])sideCache[k]=sideTex(right,p[0],p[1]);if(m.material.map!==sideCache[k]){m.material.map=sideCache[k];m.material.needsUpdate=true}}
  const hk=n+'H';if(!sideCache[hk])sideCache[hk]=hoodTexOf(p[1]);if(hood.material.map!==sideCache[hk]){hood.material.map=sideCache[hk];hood.material.needsUpdate=true}}
 // lamp glow: soft halos on the headlights, the roof light bar and the bumper bar, shown when the lamps are on
@@ -182,5 +184,53 @@ const glowTex=canvasTex(128,128,(g,W,H)=>{const r=g.createRadialGradient(64,64,0
 const glows=[];const glow=(x,y,z,sx,sy,col='#fff1d6')=>{const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:col,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0}));sp.position.set(x,y,z);sp.scale.set(sx,sy,1);sp.visible=false;sp.renderOrder=5;body.add(sp);glows.push(sp);return sp};
 for(const sx of [-1,1])glow(sx*.47,.76,-2.16,1.1,.75);
 glow(0,1.97,-.8,2.3,.55,'#f4f7ff');glow(0,.68,-2.2,1.2,.4,'#f4f7ff');
-return {car,body,wheels,steerWheel,glows,spots,tailGlow,barMat,ledMat,headMat,roofMat,barrett,seat,paint};
+// ---------- the Meshy General (Dec 21) ----------
+// The Meshy body replaces the hand-built shell. Its own wheels, roof, windshield, antenna and steering wheel come off:
+// the game's wheels roll and steer, the roof stays see-through, the locked windshield (one flat pane, lower, raked back)
+// and the turning steering wheel stay, and so do the riders, Barrett, the lamps and the paint schemes.
+let meshy=null;const paintU={uBody:{value:new THREE.Color('#5a5e64')},uAcc:{value:new THREE.Color('#e8621c')},uOn:{value:0}};
+function upgrade(p,dogMesh){if(meshy||!p)return false;
+ const S=2.1,Y=1.178,src=p.geo,pos=src.attributes.position,idx=src.index.array,keep=[];const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),n=new THREE.Vector3();
+ // the file is turned so the nose points -z: original x = z, original z = -x
+ for(let i=0;i<idx.length;i+=3){a.fromBufferAttribute(pos,idx[i]);b.fromBufferAttribute(pos,idx[i+1]);c.fromBufferAttribute(pos,idx[i+2]);n.subVectors(c,b).cross(a.clone().sub(b)).normalize();
+  const x=(a.z+b.z+c.z)/3,y=(a.y+b.y+c.y)/3,z=-(a.x+b.x+c.x)/3,nx=n.z,ny=n.y;
+  if(((x+.71)**2+(y+.38)**2<.0441||(x-.70)**2+(y+.38)**2<.0441)&&Math.abs(z)>.255)continue;   // wheels
+  if(y>.29&&x>-.38&&x<.55)continue;                                                       // cab roof
+  if(x>-.5&&x<-.27&&y>-.01&&y<.36&&Math.abs(z)<.33&&Math.abs(nx)>.45)continue;            // upright windshield
+  if(x>-.52&&x<-.25&&y>.02&&y<.4&&Math.abs(z)>.28&&Math.abs(z)<.45)continue;               // its upright A-pillars (the game's raked posts carry the locked pane)
+  if(x<-.48&&y>.03)continue;                                                               // whip antenna
+  if(Math.abs(x+.37)<.06&&Math.abs(y-.04)<.1&&Math.abs(z-.18)<.1)continue;                // its steering wheel
+  if(x>.5&&y>.26&&Math.abs(z)<.34&&Math.abs(ny)>.55)continue;                              // white lid over the bed, so Barrett shows
+  keep.push(idx[i],idx[i+1],idx[i+2])}
+ const geo=src.clone();geo.setIndex(keep);geo.scale(S,S,S);geo.translate(0,Y,0);geo.computeBoundingSphere();
+ const mat=p.mat.clone();mat.side=THREE.DoubleSide;mat.metalness=Math.min(mat.metalness,.35);mat.roughness=Math.max(mat.roughness,.45);
+ mat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,paintU);sh.fragmentShader='uniform vec3 uBody;uniform vec3 uAcc;uniform float uOn;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  { vec3 cc=diffuseColor.rgb; float mx=max(cc.r,max(cc.g,cc.b)),mn=min(cc.r,min(cc.g,cc.b)),sat=(mx-mn)/max(mx,1e-4); float lum=dot(cc,vec3(.2126,.7152,.0722));
+    float org=smoothstep(.5,.75,sat)*step(cc.b*1.6,cc.g)*step(cc.g,cc.r*.8)*smoothstep(.04,.1,mx);
+    float gry=(1.-smoothstep(.12,.28,sat))*smoothstep(.016,.04,mx)*(1.-smoothstep(.3,.55,mx));
+    diffuseColor.rgb=mix(diffuseColor.rgb,uAcc*(lum/.2),org*uOn); diffuseColor.rgb=mix(diffuseColor.rgb,uBody*min(lum/.055,1.6),gry*uOn); }`)};
+ mat.customProgramCacheKey=()=>'generalPaint';
+ meshy=new THREE.Mesh(geo,mat);meshy.castShadow=true;meshy.receiveShadow=true;
+ // hide the hand-built shell, keep what the game drives
+ const keepSet=new Set([lbHouse,lightbar,...lbFeet,ledFront,...frontPosts]);const keepMat=new Set([roofMat,barMat,ledMat,headMat]);
+ for(const o of [...body.children]){if(o===swG||o===riders||o===barrett||o===paneRef||o===G0.decor||o.isSprite||keepSet.has(o)||o.userData.tail)continue;if(o.isMesh&&keepMat.has(o.material)&&o.material!==roofMat)continue;o.visible=false}
+ body.add(meshy);
+ // see-through roof sized to the Meshy cage
+ const roof=new THREE.Mesh(new THREE.BoxGeometry(1.6,.035,1.9),roofMat);roof.position.set(0,1.93,.2);body.add(roof);
+ // lamps where the Meshy General has them
+ lbHouse.position.set(0,1.98,-.8);lightbar.position.set(0,1.98,-.845);lbFeet.forEach((f,k)=>f.position.set((k?1:-1)*.57,1.94,-.8));glows[2].position.set(0,1.98,-.9);
+ ledFront.position.set(0,.72,-2.03);glows[3].position.set(0,.72,-2.08);
+ for(const o of body.children)if(o.isMesh&&o.material===headMat){o.position.set(Math.sign(o.position.x)*.52,.97,-1.93);o.visible=true}
+ glows[0].position.set(-.52,.97,-1.98);glows[1].position.set(.52,.97,-1.98);
+ for(const o of body.children)if(o.userData.tail){o.position.set(Math.sign(o.position.x)*.6,.98,1.99)}
+ swG.position.set(-.38,1.24,-.8);
+ // seats in the Meshy cab
+ SEATS.driver[1]=-.3;SEATS.shot[1]=-.3;SEATS.behind[1]=.55;SEATS.other[1]=.55;seat(curSlot);
+ // wheels to the Meshy wheel wells, a touch bigger to fill them
+ for(const w of wheels){w.w.position.set(Math.sign(w.w.position.x)*.75,.38,w.front?-1.49:1.47);w.spin.scale.setScalar(1.09)}
+ // Barrett, lying in the bed (the dog group keeps its place so the hop-out still works)
+ if(dogMesh){for(const o of [...barrett.children])o.visible=false;dogMesh.scale.multiplyScalar(1.3/1.1/1.12);dogMesh.position.set((-.12-.05)/1.12,(1.27+.12)/1.12,(1.45-1.46)/1.12);dogMesh.rotation.y=Math.PI*.35;barrett.add(dogMesh)}
+ return true}
+const G0={car,body,wheels,steerWheel,glows,spots,tailGlow,barMat,ledMat,headMat,roofMat,barrett,seat,paint,upgrade,get meshy(){return meshy},wheelR:()=>meshy?.42:.385};
+return G0;
 }

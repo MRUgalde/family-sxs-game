@@ -36,6 +36,7 @@ final class AppScheme: NSObject, WKURLSchemeHandler {
         case "jpg", "jpeg": return "image/jpeg"
         case "svg": return "image/svg+xml"
         case "woff2": return "font/woff2"
+        case "glb": return "model/gltf-binary"
         default: return UTType(filenameExtension: file.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
         }
     }

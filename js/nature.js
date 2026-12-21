@@ -2,7 +2,8 @@
 // bright green leaves that flutter in the wind, groves along the creeks, by the campfire, and leaning over the road.
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { M, canvasTex } from './world.js?v=20261221-1344';
+import { M, canvasTex } from './world.js?v=20261221-1442';
+import * as MD from './models.js?v=20261221-1442';
 
 const barkTex = () => canvasTex(128, 512, g => {
   g.fillStyle = '#e9e6dc'; g.fillRect(0, 0, 128, 512);
@@ -13,21 +14,25 @@ const barkTex = () => canvasTex(128, 512, g => {
 });
 
 // spots: [{ x, z, r, n, lean: { x, z, a } }]; offRoad(x, z) says if a trunk can stand there
-export function buildAspens(scene, ground, spots, rnd, offRoad) {
+export function buildAspens(scene, ground, spots, rnd, offRoad, nearRoad = null) {
   const trees = [];
-  for (const sp of spots) for (let k = 0, tries = 0; k < sp.n && tries < sp.n * 6; tries++) {
+  for (const [si, sp] of spots.entries()) for (let k = 0, tries = 0; k < sp.n && tries < sp.n * 6; tries++) {
     const a = rnd() * 6.283, d = Math.sqrt(rnd()) * sp.r, x = sp.x + Math.cos(a) * d, z = sp.z + Math.sin(a) * d;
     if (!offRoad(x, z, !!sp.lean)) continue;
     const h = 6.5 + rnd() * 6, lean = sp.lean ? sp.lean.a * (.6 + rnd() * .6) : (rnd() - .5) * .12;
     const ldir = sp.lean ? Math.atan2(sp.lean.x - x, sp.lean.z - z) : rnd() * 6.283;
-    trees.push({ x, z, y: ground(x, z), h, r: .1 + rnd() * .1, lean, ldir }); k++; }
+    trees.push({ x, z, y: ground(x, z), h, r: .1 + rnd() * .1, lean, ldir, si, leanSpot: !!sp.lean }); k++; }
+  // Meshy aspens (Dec 21) stand in for most trees; the ones leaning over the creek road and the six with sheepherder carvings keep
+  // the hand-built white trunks, so the carvings sit on real bark. Every random draw below stays the same either way.
+  if (MD.has('aspen')) { const carve = new Set(); if (nearRoad) { const picks = trees.filter(t => { const d = nearRoad(t.x, t.z); return d > 4.5 && d < 11 && Math.abs(t.lean) < .3; }); const st = Math.max(1, Math.floor(picks.length / 6)); for (let k = 0; k < picks.length && carve.size < 6; k += st) carve.add(picks[k]); }
+    for (const t of trees) t.model = !t.leanSpot && !carve.has(t); }
   const group = new THREE.Group(); scene.add(group);
   const tmp = new THREE.Object3D(), q = new THREE.Quaternion(), axis = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), col = new THREE.Color();
   const tiltQ = t => { axis.set(Math.cos(t.ldir), 0, -Math.sin(t.ldir)); return q.setFromAxisAngle(axis, t.lean); };
   // trunks
   const tg = new THREE.CylinderGeometry(.8, 1, 1, 9, 1, true); tg.translate(0, .5, 0);
   const trunks = new THREE.InstancedMesh(tg, M({ map: barkTex(), roughness: .8 }), trees.length + 12); trunks.castShadow = true;
-  trees.forEach((t, i) => { tmp.position.set(t.x, t.y - .2, t.z); tmp.quaternion.copy(tiltQ(t)); tmp.scale.set(t.r, t.h * .92, t.r); tmp.updateMatrix(); trunks.setMatrixAt(i, tmp.matrix); });
+  trees.forEach((t, i) => { tmp.position.set(t.x, t.y - .2, t.z); tmp.quaternion.copy(tiltQ(t)); tmp.scale.set(t.r, t.h * .92, t.r); if (t.model) tmp.scale.setScalar(0); tmp.updateMatrix(); trunks.setMatrixAt(i, tmp.matrix); });
   // a few fallen trunks propped at a slant, like the grove photo
   let fi = trees.length; for (let k = 0; k < 12 && trees.length; k++) { const t = trees[Math.floor(rnd() * trees.length)]; if (t.leanUsed) continue; const a = rnd() * 6.283;
     const x = t.x + Math.cos(a) * 2.5, z = t.z + Math.sin(a) * 2.5; if (!offRoad(x, z, false)) continue; tmp.position.set(x, ground(x, z) - .1, z); axis.set(Math.cos(a), 0, -Math.sin(a));
@@ -48,8 +53,26 @@ export function buildAspens(scene, ground, spots, rnd, offRoad) {
     for (let k = 0; k < LPT; k++) { const a = rnd() * 6.283, u = rnd() * 2 - 1, rr = .45 + .55 * Math.cbrt(rnd());
       v.set(Math.cos(a) * Math.sqrt(1 - u * u) * rx * rr, cy + u * ry * rr, Math.sin(a) * Math.sqrt(1 - u * u) * rx * rr).applyQuaternion(q);
       tmp.position.set(t.x + v.x, t.y + v.y, t.z + v.z); tmp.rotation.set((rnd() - .5) * 1.6, rnd() * 6.283, (rnd() - .5) * 1.6); tmp.scale.setScalar(.8 + rnd() * .5); tmp.updateMatrix();
-      leaves.setMatrixAt(li, tmp.matrix); col.set(greens[Math.floor(rnd() * greens.length)]); col.offsetHSL(0, 0, (rnd() - .5) * .08); leaves.setColorAt(li, col); li++; } }
+      col.set(greens[Math.floor(rnd() * greens.length)]); col.offsetHSL(0, 0, (rnd() - .5) * .08); if (t.model) continue; leaves.setMatrixAt(li, tmp.matrix); leaves.setColorAt(li, col); li++; } }
   leaves.count = li; group.add(leaves);
+  // the Meshy aspens, one instanced batch per grove so groves out of view are skipped; they sway, turn gold in fall and go bare in winter
+  const seasonU = { value: 0 }; const mt = trees.filter(t => t.model);
+  if (mt.length) { const P = MD.get('aspen'); const mat = P.mat.clone(); mat.side = THREE.DoubleSide; mat.alphaTest = .4;
+    mat.onBeforeCompile = sh => { sh.uniforms.uT = uT; sh.uniforms.uSeason = seasonU; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        float ph = float(gl_InstanceID) * 1.7; float hh = max(position.y - .25, 0.); transformed.x += sin(uT * 1.3 + ph) * hh * hh * .05; transformed.z += cos(uT * 1.1 + ph) * hh * hh * .035;`);
+      sh.fragmentShader = 'uniform float uSeason;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        { vec3 cc = diffuseColor.rgb; float leaf = step(cc.b * 1.25, cc.g) * step(cc.r * .7, cc.g) * smoothstep(.05, .2, (max(cc.r, max(cc.g, cc.b)) - min(cc.r, min(cc.g, cc.b))) / max(max(cc.r, max(cc.g, cc.b)), 1e-4));
+          if (uSeason > 1.5 && leaf > .5) discard; float l = dot(cc, vec3(.3, .6, .1)); diffuseColor.rgb = mix(cc, vec3(1., .62, .08) * l * 1.9, leaf * step(.5, uSeason) * step(uSeason, 1.5)); }`); };
+    mat.customProgramCacheKey = () => 'aspenSeason';
+    const bySpot = new Map(); for (const t of mt) { if (!bySpot.has(t.si)) bySpot.set(t.si, []); bySpot.get(t.si).push(t); }
+    for (const list of bySpot.values()) { const cx = list.reduce((a, t) => a + t.x, 0) / list.length, cz = list.reduce((a, t) => a + t.z, 0) / list.length, cy = list.reduce((a, t) => a + t.y, 0) / list.length;
+      const lod = new THREE.LOD(); lod.position.set(cx, cy, cz); lod.userData.model = 'aspen';
+      for (const [geo, far, sh] of [[P.geo, 0, true], [P.lo, 120, false]]) { if (!geo) continue; const im = new THREE.InstancedMesh(geo, mat, list.length); im.castShadow = sh; im.receiveShadow = true;
+        list.forEach((t, i) => { tiltQ(t); tmp.position.set(t.x - cx, t.y - .15 - cy, t.z - cz); tmp.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(up, t.ldir * 3.1 + t.x)); const k = t.h * 1.08; tmp.scale.set(k * .8, k, k * .8); tmp.updateMatrix(); im.setMatrixAt(i, tmp.matrix); });
+        im.computeBoundingSphere(); im.userData.cull = true; lod.addLevel(im, far); }
+      group.add(lod); } }
+  const setSeason = season => { seasonU.value = season === 'winter' ? 2 : season === 'fall' ? 1 : 0;
+    if (season === 'winter') leaves.visible = false; else if (season === 'fall') { const c = new THREE.Color(), gold = ['#f2c21b', '#e8a21a', '#f4d03a', '#d8741a', '#f2b632']; for (let i = 0; i < leaves.count; i++) { c.set(gold[i % 5]); leaves.setColorAt(i, c); } if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true; } };
   // green undergrowth and yellow wildflowers under the groves
   const bg = new THREE.IcosahedronGeometry(1, 1); const bush = new THREE.InstancedMesh(bg, M({ color: '#ffffff', roughness: 1, flatShading: true }), spots.length * 26); let bi = 0;
   const gg = new THREE.ConeGeometry(.35, .7, 5); gg.translate(0, .3, 0); const grass = new THREE.InstancedMesh(gg, M({ color: '#ffffff', roughness: 1, flatShading: true }), spots.length * 140); let gi = 0;
@@ -64,15 +87,17 @@ export function buildAspens(scene, ground, spots, rnd, offRoad) {
     for (let k = 0; k < 60; k++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * (sp.r + 2), x = sp.x + Math.cos(a) * d, z = sp.z + Math.sin(a) * d; if (!offRoad(x, z, false)) continue;
       tmp.position.set(x, ground(x, z) + .3 + rnd() * .3, z); tmp.rotation.set(0, 0, 0); tmp.scale.setScalar(1); tmp.updateMatrix(); flowers.setMatrixAt(fl++, tmp.matrix); } }
   bush.count = bi; flowers.count = fl; grass.count = gi; grass.receiveShadow = true; group.add(bush, flowers, grass);
-  return { group, leaves, trees: trees.length, list: trees, update(t) { uT.value = t; } };
+  return { group, leaves, setSeason, trees: trees.length, list: trees, update(t) { uT.value = t; } };
 }
 
 // pale granite outcrops on the hillsides
 export function buildGraniteCliffs(scene, ground, spots, rnd) {
   const geo = new THREE.IcosahedronGeometry(1, 1); { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const n = .8 + rnd() * .4; p.setXYZ(i, p.getX(i) * n, p.getY(i) * n, p.getZ(i) * n); } geo.computeVertexNormals(); }
-  const mat = M({ color: '#cbc4b6', roughness: .95, flatShading: true });
+  const mat = M({ color: '#cbc4b6', roughness: .95, flatShading: true }); let gm = null;
   for (const s of spots) for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(geo, mat); const x = s.x + (rnd() - .5) * 18, z = s.z + (rnd() - .5) * 18;
-    m.position.set(x, ground(x, z) + 1, z); m.scale.set(5 + rnd() * 6, 4 + rnd() * 7, 4 + rnd() * 5); m.rotation.set(rnd() * .3, rnd() * 6, rnd() * .3); m.castShadow = m.receiveShadow = true; scene.add(m); }
+    m.position.set(x, ground(x, z) + 1, z); m.scale.set(5 + rnd() * 6, 4 + rnd() * 7, 4 + rnd() * 5); m.rotation.set(rnd() * .3, rnd() * 6, rnd() * .3); m.castShadow = m.receiveShadow = true;
+    const P = MD.get('outcrop'); if (P) { if (!gm) { gm = P.mat.clone(); gm.color.setRGB(1.85, 1.78, 1.64); } const o = MD.lod('outcrop', 1, 110); o.traverse(c => { if (c.isMesh) c.material = gm; });
+      o.position.set(x, ground(x, z) - .8, z); o.scale.set(m.scale.x * 2 / P.size.x, m.scale.y * 1.7 / P.size.y, m.scale.z * 2 / P.size.z); o.rotation.y = m.rotation.y; scene.add(o); } else scene.add(m); }
 }
 
 // Fly Geyser (from Michael's photo): orange, red and green mineral cones throwing white arcs of water,

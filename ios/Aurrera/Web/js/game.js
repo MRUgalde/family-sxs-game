@@ -1,14 +1,15 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-1344';
-import { buildGeneral } from './general.js?v=20261221-1344';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-1344';
-import * as S from './store.js?v=20261221-1344';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-1344';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-1344';
-import * as A from './audio.js?v=20261221-1344';
-import { licenseFront, licenseBack } from './license.js?v=20261221-1344';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-1344';
+import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-1442';
+import { buildGeneral, upgradeGeneral } from './general.js?v=20261221-1442';
+import * as M3 from './models.js?v=20261221-1442';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-1442';
+import * as S from './store.js?v=20261221-1442';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-1442';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-1442';
+import * as A from './audio.js?v=20261221-1442';
+import { licenseFront, licenseBack } from './license.js?v=20261221-1442';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-1442';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -53,6 +54,10 @@ const ghost = G.car.clone(true);
 const ghostMat = new THREE.MeshStandardMaterial({ color: '#cfeaff', emissive: '#4a9ad6', emissiveIntensity: .45, roughness: .4, transparent: true, opacity: .34, depthWrite: false });
 // the ghost: a see-through General that only replays its run
 ghost.traverse(o => { if (o.isMesh) { o.material = ghostMat; o.castShadow = false; } if (o.isLight) o.visible = false; });
+// the Meshy General and Barrett: swapped in once their files have loaded (the hand-built ones stay if they don't)
+function useModels() { if (G.meshy || !M3.has('general')) return; if (!G.upgrade(M3.get('general'), M3.mesh('barrett'))) return;
+  ghost.clear(); for (const ch of G.car.children) ghost.add(ch.clone(true)); ghost.traverse(o => { if (o.isMesh) { o.material = ghostMat; o.castShadow = false; } if (o.isLight) o.visible = false; if (o.isSprite) o.visible = false; }); }
+M3.ready.then(useModels);
 
 // sky dome (same look as the concept render)
 const skyU = { zen: { value: C('#2f6fc0') }, hor: { value: C('#bcd0de') }, gnd: { value: C('#8a7a62') }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: C('#fff3d6') }, glow: { value: 1 },
@@ -428,8 +433,9 @@ async function startRun(trail, opts = {}) {
   const now = new Date(); const prevS = S.sandbox || TEST ? (params.get('season') || localStorage.getItem('sxs-prev-season') || '') : '', prevH = S.sandbox || TEST ? (params.get('holiday') || localStorage.getItem('sxs-prev-holiday') || '') : '';
   const season = SEASONS[prevS] ? prevS : seasonOf(now); const hols = prevH === 'none' || prevH === 'bday' ? [] : HOLIDAYS.some(h => h.id === prevH) ? [prevH] : holidaysOn(now);
   const wxKeys = SEASON_WX[season].filter(k => k !== app.lastWx); const wx = opts.replay?.wx || opts.wx || params.get('wx') || (trail.golden && Math.random() < trail.golden ? (Math.random() < .6 ? 'sunset' : 'dusk') : trail.overcast && app.lastWx !== 'overcast' && season !== 'summer' && Math.random() < trail.overcast ? 'overcast' : wxKeys[Math.floor(Math.random() * wxKeys.length)]); if (!opts.replay) app.lastWx = wx;
+  await M3.waitReady(9000); useModels();
   const sc = new THREE.Scene(); const w = buildWorld(sc, trail, seeded(trail.seed * 7919), { snow: WEATHER[wx].precip === 'snow', wet: !!WEATHER[wx].wet });
-  if (w.aspens?.leaves) { if (season === 'winter') w.aspens.leaves.visible = false; else if (season === 'fall') { const c = new THREE.Color(), gold = ['#f2c21b', '#e8a21a', '#f4d03a', '#d8741a', '#f2b632']; for (let i = 0; i < w.aspens.leaves.count; i++) { c.set(gold[i % 5]); w.aspens.leaves.setColorAt(i, c); } w.aspens.leaves.instanceColor.needsUpdate = true; } }
+  if (w.aspens?.setSeason) w.aspens.setSeason(season); else if (w.aspens?.leaves) { if (season === 'winter') w.aspens.leaves.visible = false; else if (season === 'fall') { const c = new THREE.Color(), gold = ['#f2c21b', '#e8a21a', '#f4d03a', '#d8741a', '#f2b632']; for (let i = 0; i < w.aspens.leaves.count; i++) { c.set(gold[i % 5]); w.aspens.leaves.setColorAt(i, c); } w.aspens.leaves.instanceColor.needsUpdate = true; } }
   lightScene(sc, wx); scene = sc; W = w;
   if (w.lakeDecor?.setCalm) w.lakeDecor.setCalm(!!WEATHER[wx].calm || (WEATHER[wx].wind ?? .3) < .15);
   if (w.waterU) w.waterU.skyCol.value.set(WEATHER[wx].night ? '#0e1420' : WEATHER[wx].golden ? WEATHER[wx].mid : WEATHER[wx].hor); if (w.roadU) w.roadU.snowAmt.value = WEATHER[wx].precip === 'snow' ? .22 : 0;
@@ -453,7 +459,7 @@ async function startRun(trail, opts = {}) {
   if (ghostRun) sc.add(ghost);
   // Payton loves black horses: when she drives, an all-black horse leads the herds, and sometimes one runs alongside her
   let blackHorse = null;
-  if (app.driver === 3) { const paint = a => a.g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set('#111214'); o.material.roughness = .45; } });
+  if (app.driver === 3) { const paint = a => a.mdl && M3.has('blackhorse') ? (a.mdl.geometry = M3.get('blackhorse').geo, a.mdl.material = M3.get('blackhorse').mat) : a.g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set('#111214'); o.material.roughness = .45; } });
     const mh = w.secrets.find(x => x.id === 'mustang'); if (mh) paint(mh.herd[0]);
     w.animals.filter(a => a.kind === 'wild horses' && a.role !== 'mustang').forEach((a, k) => { if (k % 3 === 0) paint(a); });
     if (Math.random() < .6) blackHorse = { at: trail.len * (.25 + Math.random() * .45), a: null, t: 0, paint }; }
@@ -696,7 +702,7 @@ function step(dt) {
       const off = Math.max(-.13, Math.min(.13, w.ground(wx2, wz2) - plane + (offroad ? Math.sin(R.t * 31 + lx * 7 + lz * 3) * .02 * Math.min(1, R.v / 10) : 0)));
       wh.w.position.y = .38 + ((wh.w.position.y - .38) + (off - (wh.w.position.y - .38)) * Math.min(1, dt * 14)); } }
   if (G.steerWheel) G.steerWheel.rotation.z = -R.steer * 1.9;   // the cab wheel turns with the slide pad
-  for (const [k, wh] of G.wheels.entries()) { wh.spin.rotation.x -= R.v * dt / .385; if (wh.front) wh.w.rotation.y = -R.steer * .5; wh.w.scale.y = (R.flat > 0 && k === 1) ? .82 : 1; }
+  for (const [k, wh] of G.wheels.entries()) { wh.spin.rotation.x -= R.v * dt / G.wheelR(); if (wh.front) wh.w.rotation.y = -R.steer * .5; wh.w.scale.y = (R.flat > 0 && k === 1) ? .82 : 1; }
   if (R.flat > 0) c.rotateZ(Math.sin(R.t * 18) * .012);
   // dust puffs
   if (Math.abs(R.v) > 3) { R.dustAcc = (R.dustAcc || 0) + dt * (Math.abs(R.v) * 2.4 + (offroad ? 30 : 0) + (Math.abs(R.drift || 0) > .06 ? 40 : 0)); const pa = puffs.geometry.attributes.position, ag = puffs.geometry.attributes.age;
@@ -874,11 +880,11 @@ function ghostTag(R) { const el = $('gTag'); if (!R.ghostRun || R.state !== 'go'
 // Uses the camera's layer only, so game code that shows or hides things keeps working.
 const _cv = new THREE.Vector3();
 function buildCull(sc) { const list = [], skip = new Set([sky, stars, puffs, dust, precip, splashPts].filter(Boolean));
-  sc.traverse(o => { if (!(o.isMesh || o.isSprite || o.isLine || o.isPoints) || o.isInstancedMesh || skip.has(o)) return; for (let p = o; p; p = p.parent) if (p === G.car || p === ghost) return;
-    if (o.geometry && !o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); o.updateWorldMatrix(true, false); const r = (o.geometry?.boundingSphere?.radius || 1) * o.matrixWorld.getMaxScaleOnAxis(); if (r > 45) return; list.push({ o, d: 260 + r * 32 }); });
+  sc.traverse(o => { if (!(o.isMesh || o.isSprite || o.isLine || o.isPoints) || (o.isInstancedMesh && !o.userData.cull) || skip.has(o)) return; for (let p = o; p; p = p.parent) if (p === G.car || p === ghost) return;
+    if (o.geometry && !o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); o.updateWorldMatrix(true, false); const r = ((o.isInstancedMesh ? o.boundingSphere?.radius : 0) || o.geometry?.boundingSphere?.radius || 1) * o.matrixWorld.getMaxScaleOnAxis(); if (r > 45) return; list.push({ o, d: 260 + r * 32, c: o.isInstancedMesh ? o.boundingSphere.center.clone().applyMatrix4(o.matrixWorld) : null }); });
   return { list, k: 0 }; }
 function cullStep(R) { if (!R.cull) R.cull = buildCull(scene); const C = R.cull, far = scene.fog?.far || 3000, cp = camera.position; const n = C.list.length, per = Math.ceil(n / 6);
-  for (let j = 0; j < per; j++) { const e = C.list[C.k]; C.k = (C.k + 1) % n; _cv.setFromMatrixPosition(e.o.matrixWorld); const dd = Math.hypot(_cv.x - cp.x, _cv.z - cp.z); const on = dd < Math.min(far * 1.02, e.d); if (on) e.o.layers.enable(0); else e.o.layers.disable(0); } }
+  for (let j = 0; j < per; j++) { const e = C.list[C.k]; C.k = (C.k + 1) % n; if (e.c) _cv.copy(e.c); else _cv.setFromMatrixPosition(e.o.matrixWorld); const dd = Math.hypot(_cv.x - cp.x, _cv.z - cp.z); const on = dd < Math.min(far * 1.02, e.d); if (on) e.o.layers.enable(0); else e.o.layers.disable(0); } }
 
 // ---------- camera ----------
 function render(dt) {
@@ -914,7 +920,7 @@ function replayStep(dt) { const R = run, w = W, S2 = R.replay; R.rt = Math.max(0
   const x = S2[i][0] + (S2[j][0] - S2[i][0]) * u, z = S2[i][1] + (S2[j][1] - S2[i][1]) * u; let dy = S2[j][2] - S2[i][2]; if (dy > Math.PI) dy -= 6.283; if (dy < -Math.PI) dy += 6.283;
   const v = Math.hypot(S2[j][0] - S2[i][0], S2[j][1] - S2[i][1]) * 10; if (R.v - v > 5 && R.slow <= 0) R.slow = 1.2; R.v = v; R.x = x; R.z = z; R.yaw = S2[i][2] + dy * u;
   const c = G.car; const y = w.ground(x, z); c.position.set(x, y, z); c.rotation.set(0, -R.yaw, 0);
-  for (const wh of G.wheels) wh.spin.rotation.x -= v * dt / .385;
+  for (const wh of G.wheels) wh.spin.rotation.x -= v * dt / G.wheelR();
   R.camT -= dt; if (R.camT <= 0) { R.camMode = (R.camMode + 1) % 4; R.camT = 4.5; R.camPos = null;
     if (R.camMode === 1) { const k = Math.min(S2.length - 1, i + 35); const sx = S2[k][0], sz = S2[k][1], hd = S2[k][2]; R.trackCam = new THREE.Vector3(sx + Math.cos(hd) * 9, w.ground(sx, sz) + 2.4, sz + Math.sin(hd) * 9); } }
   if (i >= S2.length - 1) { R.end += dt; if (R.end > 1.5) { R.rt = 0; R.end = 0; } }

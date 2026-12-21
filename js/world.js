@@ -1,9 +1,10 @@
 // The trail world: terrain, the dirt road, Gerlach at the start, the finish line,
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261221-1344';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon } from './nature.js?v=20261221-1344';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildFoxMountain } from './towns.js?v=20261221-1344';
+import * as MD from './models.js?v=20261221-1442';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261221-1442';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon } from './nature.js?v=20261221-1442';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildFoxMountain } from './towns.js?v=20261221-1442';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -399,8 +400,8 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     for (let k = 0; k < 8; k++) { const i = atS(L * (.08 + k * .11 + rnd() * .05)); const sd = rnd() < .5 ? -1 : 1, off = 14 + rnd() * 26;
       spots.push({ x: PX[i] + Math.cos(PH[i]) * sd * off, z: PZ[i] + Math.sin(PH[i]) * sd * off, r: 7 + rnd() * 4, n: 9 + Math.floor(rnd() * 5) });
       if (k % 2) cliffs.push({ x: PX[i] + Math.cos(PH[i]) * sd * (off + 30), z: PZ[i] + Math.sin(PH[i]) * sd * (off + 30) }); }
-    aspens = buildAspens(scene, ground, spots, rnd, offRoad); buildGraniteCliffs(scene, ground, cliffs, rnd);
     const nearRoad = (x, z) => nearest(x, z, 3)?.d ?? 99; nearRoad.dir = (x, z) => { const n = nearest(x, z, 3); return Math.atan2(PX[n.i] - x, -(PZ[n.i] - z)); };
+    aspens = buildAspens(scene, ground, spots, rnd, offRoad, nearRoad); buildGraniteCliffs(scene, ground, cliffs, rnd);
     aspens.carvings = buildCarvings(scene, aspens.list, nearRoad, rnd); }
   if (trail.id === 'fox') {   // Fox Mountain: quaking aspen groves around the camp spots at the finish (own random stream so the trail layout stays the same)
     const fr = (() => { let q = 777; return () => (q = q * 16807 % 2147483647) / 2147483647; })(); const offRoad = (x, z) => info(x, z).d > ROAD_W / 2 + 3;
@@ -408,6 +409,10 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     const spots = [[46, 1, 20], [24, 1, 22], [84, -1, 22], [64, -1, 26], [0, -1, 24], [130, 1, 26], [-30, 1, 30]].map(([sb, sd, off]) => ({ ...pl(sb, sd, off), r: 9, n: 12 }));
     aspens = buildAspens(scene, ground, spots, fr, offRoad); }
   // stone boys on every trail's skyline, and sheep bands on the open range
+  // a cattle guard and its barbed-wire fence line across the range road (Meshy pieces, Dec 21; scenery only, drives like the road)
+  if (MD.has('cattleguard') && L > 900) { const cs = [.42, .36, .5, .3, .58].map(f => L * f).find(sv => !creeks.some(c => Math.abs(c.s - sv) < 45) && (!secrets.length || !secrets.some(q => Math.hypot(q.x - PX[atS(sv)], q.z - PZ[atS(sv)]) < 30)));
+    if (cs !== undefined) { const i = atS(cs), lx = Math.cos(PH[i]), lz = Math.sin(PH[i]); const cg = MD.mesh('cattleguard', ROAD_W + 3.2); cg.position.set(PX[i], ground(PX[i], PZ[i]) + .01, PZ[i]); cg.rotation.y = -PH[i]; cg.receiveShadow = true; scene.add(cg);
+      if (MD.has('fence')) for (const sd of [-1, 1]) for (let k = 0; k < 7; k++) { const off = sd * (ROAD_W / 2 + 4.8 + k * 6), fx = PX[i] + lx * off, fz = PZ[i] + lz * off; const f = MD.mesh('fence', 6.1); f.position.set(fx, ground(fx, fz) - .05, fz); f.rotation.y = -PH[i]; scene.add(f); } } }
   const stoneBoys = buildStoneBoys(scene, ground, { atS, L, PX, PZ, PH, PS }, rnd);
   const sheep = ['granite', 'red', 'stockade', 'fox', 'vya', 'boulder'].includes(trail.id) ? buildSheepBand(scene, ground, { atS, L, PX, PZ, PH, PS }, trail.id === 'granite' ? .2 : .44, rnd) : null;
 
@@ -599,6 +604,8 @@ function buildJaliscos(ground) {
   const halo = new THREE.Mesh(new THREE.PlaneGeometry(FW * 1.04, FH * 1.04), haloM); halo.position.set(.12, FH / 2, 0); halo.rotation.y = Math.PI / 2; g.add(halo);
   // the old false-front parapet behind the sign boards
   const par = new THREE.Mesh(new THREE.BoxGeometry(.3, 1.8, W), red); par.position.set(-.16, H + .9, 0); par.castShadow = true; g.add(par);
+  // the Meshy building (Dec 21) behind the painted false front and its neon
+  { const mj = MD.mesh('jaliscos', D + .4); if (mj) { body.visible = roof.visible = par.visible = false; const sz = MD.dims('jaliscos', D + .4); mj.rotation.y = Math.PI / 2; mj.scale.x *= Math.min(1.25, (W + .6) / sz.x); mj.position.set(-sz.z / 2 - .25, -.05, 0); g.add(mj); } }
   const light = new THREE.PointLight(0xff4a2a, 0, 34, 1.4); light.position.set(4, 4.5, 0); g.add(light);
   const light2 = new THREE.PointLight(0xffc070, 0, 12, 1.6); light2.position.set(1.5, 1.6, 0); g.add(light2);
   let lit = 0;
@@ -628,8 +635,17 @@ const LOOK = {
   'burros':      { L: 1.4, H: 1.1, W: .5,  body: '#8a8279', belly: '#d8d2c8', face: '#d8d2c8', legs: '#6e675f', speed: 4, ears: true },
   'coyote':      { L: 1.0, H: .55, W: .3,  body: '#a5896a', belly: '#e0d4c2', face: '#a5896a', legs: '#a5896a', speed: 8, ears: true, tail: true }
 };
+const MODEL_OF = { 'cattle': 'cattle', 'pronghorn': 'pronghorn', 'jackrabbit': 'jackrabbit', 'mule deer': 'muledeer', 'wild horses': 'horse', 'burros': 'burro', 'coyote': 'coyote' };
+// The Meshy animal stands in a body group that bobs and rocks with the stride the game already drives through the leg pivots,
+// so every herd, crossing and chase moves the same as before.
+export function modelBody(g, name, legs, opts = {}) { const m = MD.mesh(name); if (!m) return null; const body = new THREE.Group(); g.add(body); body.add(m);
+  const lift = opts.lift ?? .1, rock = opts.rock ?? .06, prev = { x: 0 }; m.onBeforeRender = () => { const a = legs[0]?.rotation.x || 0; body.position.y = Math.abs(Math.sin(a * 2)) * lift * m.scale.y; body.rotation.x = a * rock; prev.x = a; };
+  return m; }
 export function makeAnimal(scene, kind, x, z, y, roadHead, dir, sAt, rnd) {
   const s = LOOK[kind]; const g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
+  if (MD.has(MODEL_OF[kind])) { const legs = [0, 1, 2, 3].map(() => { const p = new THREE.Object3D(); g.add(p); return p; }); const mdl = modelBody(g, MODEL_OF[kind], legs, { lift: kind === 'jackrabbit' ? .5 : .08 });
+    const cross = roadHead + (dir > 0 ? Math.PI / 2 : -Math.PI / 2); g.rotation.y = -cross;
+    return { kind, g, legs, mdl, x, z, y, sAt, dir, cross, speed: s.speed * (.8 + rnd() * .4), r: Math.max(.5, s.L * .45), state: 'wait', t: 0, gone: false, wait: rnd() * .6 }; }
   const bm = M({ color: s.body, roughness: .9 }), lm = M({ color: s.legs, roughness: .9 }), fm = M({ color: s.face, roughness: .9 }), wm = M({ color: s.belly, roughness: .9 });
   const legH = s.H * .5, R = s.W / 2;
   const cap = (r, l, mat, px, py, pz, rx = 0, rz = 0, par = g) => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(.001, l), 4, 10), mat); m.position.set(px, py, pz); m.rotation.set(rx, 0, rz); m.castShadow = true; par.add(m); return m; };
@@ -654,6 +670,8 @@ export function makeAnimal(scene, kind, x, z, y, roadHead, dir, sAt, rnd) {
   return { kind, g, legs, x, z, y, sAt, dir, cross, speed: s.speed * (.8 + rnd() * .4), r: Math.max(.5, s.L * .45), state: 'wait', t: 0, gone: false, wait: rnd() * .6 };
 }
 function makeSnake(scene, x, z, y, sAt) {
+  if (MD.has('rattlesnake')) { const g = new THREE.Group(); g.position.set(x, y + .02, z); g.rotation.y = Math.random() * 6.28; scene.add(g); g.add(MD.mesh('rattlesnake'));
+    return { kind: 'rattlesnake', g, x, z, y, sAt, r: .45, state: 'wait', t: 0, gone: false, legs: [] }; }
   const g = new THREE.Group(); g.position.set(x, y + .05, z); scene.add(g);
   const m = M({ color: '#8c7a5a', roughness: .9 }); const dark = M({ color: '#4a3d2c', roughness: .9 });
   for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(.32 - i * .09, .055, 8, 24), i % 2 ? dark : m); t.rotation.x = Math.PI / 2; t.position.y = .05 + i * .07; g.add(t); }

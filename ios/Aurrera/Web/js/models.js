@@ -1,0 +1,68 @@
+// Meshy models (made for Aurrera!, Dec 21): the General, Barrett, the wildlife, trees, rocks, landmarks and roadside pieces.
+// Each file is one mesh with one textured material. They load in the background; anything that hasn't loaded
+// (or fails) keeps the game's own hand-built version, so a slow connection never stops a run.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// head = which way the animal's head points in the file (x, z); the game wants heads at -z.
+// fit = which size to set: 'len' (longest flat side), 'h' (height). size in meters.
+const CFG = {
+  general: { yaw: -Math.PI / 2, raw: true },
+  barrett: { head: [-.3, .95], fit: 'len', size: 1.1 },
+  cattle: { head: [0, 1], fit: 'len', size: 2.3 }, horse: { head: [0, 1], fit: 'len', size: 2.2 }, blackhorse: { head: [0, 1], fit: 'len', size: 2.2 },
+  burro: { head: [-.45, .9], fit: 'len', size: 1.8 }, muledeer: { head: [1, 0], fit: 'len', size: 1.9 }, pronghorn: { head: [0, 1], fit: 'len', size: 1.4 },
+  coyote: { head: [.55, .85], fit: 'len', size: 1.2 }, jackrabbit: { head: [.8, .6], fit: 'h', size: .55 }, jackalope: { head: [0, 1], fit: 'h', size: .6 },
+  rattlesnake: { head: [0, 1], fit: 'len', size: .5 },
+  aspen: { fit: 'h', size: 1, metal: 0 }, juniper: { fit: 'h', size: 1, metal: 0 }, mahogany: { fit: 'h', size: 1, metal: 0 },
+  outcrop: { fit: 'len', size: 1, metal: 0 }, rimrock: { fit: 'len', size: 1, metal: 0 },
+  watertower: { fit: 'h', size: 12 }, jaliscos: { fit: 'len', size: 12 }, empirestore: { fit: 'len', size: 25 }, countryhearth: { fit: 'len', size: 14 }, stockadecabin: { fit: 'len', size: 5 },
+  fence: { fit: 'len', size: 6 }, cattleguard: { fit: 'len', size: 5 }, sheepwagon: { fit: 'len', size: 4 }, stoneboys: { fit: 'h', size: 2 },
+};
+const store = {};
+const params = new URLSearchParams(location.search);
+const OFF = params.get('models') === 'off';
+const base = new URL('../models/', import.meta.url);
+
+function prep(name, gltf, lo) {
+  let src = null; gltf.scene.traverse(o => { if (o.isMesh && !src) src = o; }); if (!src) return null;
+  const c = CFG[name], geo = src.geometry.clone(); src.updateWorldMatrix(true, false); geo.applyMatrix4(src.matrixWorld); if (lo) lo.applyMatrix4(src.matrixWorld);
+  const mat = src.material; mat.side = THREE.DoubleSide; mat.shadowSide = THREE.FrontSide;
+  if (c.metal !== undefined) mat.metalness = c.metal; else mat.metalness = Math.min(mat.metalness, .25);
+  mat.roughness = Math.max(mat.roughness, .55);
+  for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) if (mat[k]) mat[k].anisotropy = 4;
+  if (c.raw) { geo.rotateY(c.yaw); return { geo, mat, raw: true }; }
+  const both = f => { f(geo); if (lo) f(lo); };
+  if (c.head) both(g => g.rotateY(Math.PI - Math.atan2(c.head[0], c.head[1])));
+  geo.computeBoundingBox(); let b = geo.boundingBox; const s = b.getSize(new THREE.Vector3());
+  const k = (c.fit === 'h' ? s.y : Math.max(s.x, s.z)) || 1;
+  both(g => { g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); g.scale(c.size / k, c.size / k, c.size / k); g.computeBoundingBox(); g.computeBoundingSphere(); });
+  return { geo, lo: lo || null, mat, size: geo.boundingBox.getSize(new THREE.Vector3()) };
+}
+
+const loader = new GLTFLoader();
+// a lighter copy (about a fifth of the triangles) for trees and rocks seen from farther away
+const LO = new Set(['juniper', 'mahogany', 'rimrock', 'outcrop', 'aspen']);
+function loGeo(buf) { const dv = new DataView(buf), nv = dv.getUint32(0, true), ni = dv.getUint32(4, true); const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buf, 8, nv * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(buf, 8 + nv * 12, nv * 3), 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(buf, 8 + nv * 24, nv * 2), 2)); if (ni) g.setIndex(new THREE.BufferAttribute(nv > 65535 ? new Uint32Array(buf, 8 + nv * 32, ni) : new Uint16Array(buf, 8 + nv * 32, ni), 1)); return g; }
+function loadOne(name) {
+  const lo = LO.has(name) ? fetch(new URL('lo/' + name + '.bin', base).href).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && loGeo(b)).catch(() => null) : Promise.resolve(null);
+  return Promise.all([loader.loadAsync(new URL(name + '.glb', base).href), lo]).then(([g, l]) => { const p = prep(name, g, l); if (p) store[name] = p; }).catch(e => console.warn('model', name, e?.message || e));
+}
+// the General and Barrett first (every run), then the rest
+export const ready = OFF ? Promise.resolve() : loadOne('general').then(() => loadOne('barrett')).then(() => Promise.all(Object.keys(CFG).filter(n => !store[n] && n !== 'general' && n !== 'barrett').map(loadOne)));
+let done = false; ready.then(() => { done = true; });
+export const isReady = () => done;
+// wait for the models, but never longer than ms
+export function waitReady(ms = 8000) { return Promise.race([ready, new Promise(r => setTimeout(r, ms))]); }
+export const has = n => !!store[n];
+export const get = n => store[n] || null;
+// a mesh of the model, base on the ground at the origin, head toward -z, scaled to `size` meters (or the default)
+export function mesh(n, size) { const p = store[n]; if (!p) return null; const m = new THREE.Mesh(p.geo, p.mat); m.castShadow = true; m.receiveShadow = true;
+  if (size) { const c = CFG[n]; const k = size / (c.fit === 'h' ? p.size.y : Math.max(p.size.x, p.size.z)); m.scale.setScalar(k); } m.userData.model = n; return m; }
+// the same, as a level-of-detail object: full detail up close, the lighter copy past `far` meters (if there is one)
+export function lod(n, size, far = 80) { const m = mesh(n, size); if (!m) return null; const p = store[n]; if (!p.lo) return m;
+  const l = new THREE.LOD(); l.scale.copy(m.scale); m.scale.set(1, 1, 1); m.userData.model = null; const lm = new THREE.Mesh(p.lo, p.mat); lm.receiveShadow = true;
+  l.addLevel(m, 0); l.addLevel(lm, far); l.userData.model = n; return l; }
+// size of the model at a given fit size
+export function dims(n, size) { const p = store[n]; if (!p) return null; const c = CFG[n]; const k = size ? size / (c.fit === 'h' ? p.size.y : Math.max(p.size.x, p.size.z)) : 1; return p.size.clone().multiplyScalar(k); }

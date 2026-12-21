@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261221-1344';
+export const VERSION = '20261221-1442';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -100,6 +100,13 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'The General, Barrett and the wildlife are new 3D models. The wheels still roll and steer, the roof stays see-through, and Barrett rides where you can see him.',
+    'New aspens, junipers, mountain mahogany, granite outcrops and rimrock; a new water tower and Jalisco\'s building; stone boys, the sheep wagon, and cattle guards across the range roads.',
+    'Desert ground with real texture, sagebrush, rolling hills, tire dust, sharper shadows, and the General leans and dives over the bumps.',
+    'Sunset glow, rain that splashes, snow that sparkles and builds on the road, creeks that ripple, and willows along the water.',
+    'The dirt road now shows tire tracks and washboard.',
+    'Premium pedals and a steering wheel that turns as you slide.' ] },
+  { v: '20261221-0254', items: [
     'Empire runs now leave Gerlach out the south end of town.',
     "Barrett's tennis ball is hidden beside every trail. Find it and he settles right down.",
     'Three Nevada flags stand along every trail. Grab all three in one run to unlock the blue and silver Battle Born paint.',

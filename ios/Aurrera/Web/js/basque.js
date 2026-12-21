@@ -1,13 +1,15 @@
 // Basque Nevada: stone boys on the skylines, sheepherder carvings in the aspens, sheep bands with their dog,
 // and a sheep wagon camp with bread in the dutch oven. Sheep always move off unharmed.
 import * as THREE from 'three';
-import { M, canvasTex } from './world.js?v=20261221-1344';
+import { M, canvasTex } from './world.js?v=20261221-1442';
+import * as MD from './models.js?v=20261221-1442';
 
 // ---------- stone boys (harri mutilak): tall stacked-rock cairns on the high ground ----------
 function stoneBoy(rnd) {
   const g = new THREE.Group(); const geo = new THREE.DodecahedronGeometry(1, 0); const mats = ['#7d756c', '#8a8178', '#6c645c'].map(c => M({ color: c, roughness: 1, flatShading: true }));
   let y = 0; const H = 2.6 + rnd() * 1.2; while (y < H) { const r = .75 - (y / H) * .4 + (rnd() - .5) * .12; const s = new THREE.Mesh(geo, mats[Math.floor(rnd() * 3)]); s.scale.set(r, .22 + rnd() * .08, r * (.8 + rnd() * .3)); s.position.set((rnd() - .5) * .12, y + .2, (rnd() - .5) * .12); s.rotation.y = rnd() * 6; s.castShadow = true; g.add(s); y += .34; }
-  const cap = new THREE.Mesh(geo, mats[0]); cap.scale.set(.3, .28, .3); cap.position.y = y + .2; g.add(cap); return g;
+  const cap = new THREE.Mesh(geo, mats[0]); cap.scale.set(.3, .28, .3); cap.position.y = y + .2; g.add(cap);
+  const mb = MD.mesh('stoneboys', H + .2); if (mb) { for (const c of [...g.children]) g.remove(c); mb.rotation.y = H * 5; g.add(mb); } return g;
 }
 export function buildStoneBoys(scene, ground, T, rnd) {
   const list = [];
@@ -81,6 +83,8 @@ export function buildSheepCamp(scene, ground, x, z, face) {
   const pipe = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 1.2, 8), M({ color: '#2a2a2a', metalness: .6 })); pipe.position.set(.5, 2.8, .8); g.add(pipe);
   const wg = new THREE.TorusGeometry(.5, .06, 6, 16); for (const [wx, wz] of [[-1.15, -1.4], [1.15, -1.4], [-1.15, 1.4], [1.15, 1.4]]) { const w = new THREE.Mesh(wg, wood); w.position.set(wx, .55, wz); w.rotation.y = Math.PI / 2; g.add(w); }
   const tongue = new THREE.Mesh(new THREE.BoxGeometry(.12, .12, 2), wood); tongue.position.set(0, .6, -3.2); tongue.rotation.x = .25; g.add(tongue);
+  // the Meshy sheep wagon (Dec 21) in place of the hand-built one; the fire ring and the bread stay
+  { const mw = MD.mesh('sheepwagon', 4.6); if (mw) { for (const c of [...g.children]) c.visible = false; mw.rotation.y = -Math.PI / 2; g.add(mw); } }
   // fire ring with the dutch oven
   const ring = new THREE.Group(); ring.position.set(2.6, 0, -2.2); g.add(ring); const st = M({ color: '#6e655c', roughness: 1, flatShading: true });
   for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283; const r = new THREE.Mesh(new THREE.DodecahedronGeometry(.2, 0), st); r.position.set(Math.cos(a) * .75, .1, Math.sin(a) * .75); ring.add(r); }

@@ -24,11 +24,15 @@ for f in ['index.html', 'style.css', 'manifest.webmanifest', 'icon-180.png', 'ic
 for f in os.listdir(os.path.join(ROOT, 'js')):
     if f.endswith('.js'):
         shutil.copy2(os.path.join(ROOT, 'js', f), os.path.join(WEB, 'js', f))
+if os.path.isdir(os.path.join(ROOT, 'models')):
+    shutil.copytree(os.path.join(ROOT, 'models'), os.path.join(WEB, 'models'))
 
 # three.js, bundled
 need = {'three.module.js': 'build/three.module.js',
         'addons/geometries/RoundedBoxGeometry.js': 'examples/jsm/geometries/RoundedBoxGeometry.js',
-        'addons/objects/Reflector.js': 'examples/jsm/objects/Reflector.js'}
+        'addons/objects/Reflector.js': 'examples/jsm/objects/Reflector.js',
+        'addons/loaders/GLTFLoader.js': 'examples/jsm/loaders/GLTFLoader.js',
+        'addons/utils/BufferGeometryUtils.js': 'examples/jsm/utils/BufferGeometryUtils.js'}
 for dst, src in need.items():
     out = os.path.join(VEN, 'three', dst)
     os.makedirs(os.path.dirname(out), exist_ok=True)
