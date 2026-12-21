@@ -1,14 +1,14 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-0306';
-import { buildGeneral } from './general.js?v=20261221-0306';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-0306';
-import * as S from './store.js?v=20261221-0306';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-0306';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-0306';
-import * as A from './audio.js?v=20261221-0306';
-import { licenseFront, licenseBack } from './license.js?v=20261221-0306';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-0306';
+import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-0421';
+import { buildGeneral } from './general.js?v=20261221-0421';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-0421';
+import * as S from './store.js?v=20261221-0421';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-0421';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-0421';
+import * as A from './audio.js?v=20261221-0421';
+import { licenseFront, licenseBack } from './license.js?v=20261221-0421';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-0421';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
