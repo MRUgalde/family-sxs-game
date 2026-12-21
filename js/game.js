@@ -1,14 +1,14 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-0020';
-import { buildGeneral } from './general.js?v=20261221-0020';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-0020';
-import * as S from './store.js?v=20261221-0020';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-0020';
-import { buildSchool, buildWish, rabbitStep, buildBirthday } from './eggs.js?v=20261221-0020';
-import * as A from './audio.js?v=20261221-0020';
-import { licenseFront, licenseBack } from './license.js?v=20261221-0020';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-0020';
+import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-0202';
+import { buildGeneral } from './general.js?v=20261221-0202';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-0202';
+import * as S from './store.js?v=20261221-0202';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-0202';
+import { buildSchool, buildWish, rabbitStep, buildBirthday } from './eggs.js?v=20261221-0202';
+import * as A from './audio.js?v=20261221-0202';
+import { licenseFront, licenseBack } from './license.js?v=20261221-0202';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-0202';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -90,6 +90,7 @@ async function boot() {
   await afterJoin();
 }
 async function afterJoin() {
+  S.flushOutbox().then(n => { if (n) toast('Caught up', 'Runs saved with no signal reached the family board'); }).catch(() => {});
   app.players = await S.getPlayers().catch(() => ({}));
   const missing = SLOTS.some(s => !app.players['s' + s.slot]?.name);
   if (missing) { buildFamilyForm(); show('family'); return; }
@@ -461,7 +462,7 @@ addEventListener('keyup', e => { if (typing(e)) return; if (keys[e.key]) input[k
 $('pauseBtn').onclick = () => pause(true);
 $('pResume').onclick = () => pause(false);
 $('pQuit').onclick = () => { pause(false); home(); };
-$('pRestart').onclick = () => { if (!run || run.state === 'replay') return; const t = run.trail, cup = run.cup; pause(false); A.unlock(); startRun(t, { quick: true, cup }); };
+$('pRestart').onclick = () => { if (!run || run.state === 'replay') return; const t = run.trail, cup = run.cup, tut = !!run.tut, wx = run.wx; pause(false); A.unlock(); startRun(t, tut ? { quick: true, tutorial: true, wx } : { quick: true, cup }); };
 function pause(v) { if (!run) return; run.paused = v; show(v ? 'pause' : null); if (v) A.mute(); last = performance.now(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden && run && run.state === 'go') pause(true); });
 
@@ -580,8 +581,8 @@ function step(dt) {
   if (cw && cw.t >= 0 && cw.t < 1.6) { cw.t += dt; const u = Math.min(1, cw.t / 1.6); cw.obj.position.y = cw.y - u * .35; cw.obj.rotation.y += dt * 2; }
   // --- secrets ---
   for (const sc of w.secrets) { if (R.secretsDone[sc.id]) continue; const d = Math.hypot(R.x - sc.x, R.z - sc.z);
-    if (sc.need === 'stop') { if (d < sc.r && Math.abs(R.v) < .8) { R.stopT += dt; if (R.stopT > 1.2) { R.stopT = 0;
-          if (sc.dark && !(wx.night || wx.golden)) { if (!R.warned[sc.id]) { R.warned[sc.id] = 1; toast('The campfire is cold', 'Come back around sunset or after dark'); } }
+    if (sc.need === 'stop') { const ST = R.stopTs || (R.stopTs = {}); if (d < sc.r && Math.abs(R.v) < .8) { ST[sc.id] = (ST[sc.id] || 0) + dt; if (ST[sc.id] > 1.2) { ST[sc.id] = 0;
+          if (sc.dark && !(wx.night || wx.golden)) { if (!R.warned[sc.id]) { R.warned[sc.id] = 1; toast(sc.id === 'bread' ? 'The bread is still baking' : 'The campfire is cold', 'Come back around sunset or after dark'); } }
           else { R.secretsDone[sc.id] = 1; if (sc.id === 'fishin' && w.trout) w.trout.t = 0; award(sc.id); } } } }
     if (sc.need === 'slow' && d < sc.r + 8) { if (Math.abs(R.v) < 6.5 && d < sc.r) { R.secretsDone[sc.id] = 1; R.mustangT = 0; for (const h of sc.herd) { h.state = 'gallop'; h.t = 0; } toast('The mustangs run with you', 'Keep it easy'); setTimeout(() => award('mustang'), 3500); }
       else if (Math.abs(R.v) > 9 && !R.warned[sc.id]) { R.warned[sc.id] = 1; R.secretsDone[sc.id] = 1; for (const h of sc.herd) { h.state = 'flee'; h.t = 0; h.fleeDir = Math.atan2(h.g.position.x - R.x, -(h.g.position.z - R.z)); } toast('Too fast, the horses spooked', 'Come back slow next time'); } } }
@@ -596,6 +597,7 @@ function step(dt) {
   // Barrett warnings and the hop-out
   if (go && R.bar < 45 && R.barkCool <= 0) { A.bark(); R.barkCool = 2.4; alertMsg("Ease off, Barrett's slipping"); }
   $('mBarrett').classList.toggle('warn', R.bar < 45); $('mFuel').classList.toggle('warn', R.fuel < 25); $('mWater').classList.toggle('warn', R.water < 25); $('mDamage').classList.toggle('warn', R.dmg > 70);
+  if (R.thrown && !R.tut) R.bar = 0;   // one big hit: nothing settles him back in
   if (go && R.bar <= 0 && !R.tut) { R.bar = 0; R.state = 'lost'; R.lostT = 0; barrettHopsOut(); A.bark(); haptic('error'); }
   if (R.state === 'lost') { R.lostT += dt; R.v *= Math.pow(.2, dt); if (R.lostT > 2.6 && !R.cardShown) { R.cardShown = true; endRun(false); } }
   // --- ground follow, pitch and roll ---
@@ -724,7 +726,7 @@ function setM(id, v) { const i = $(id).firstElementChild.nextElementSibling; i.s
 
 function hit(power, what) { haptic('hit', power / 25); if (TEST) (run.hits = run.hits || []).push([what, +power.toFixed(1), +run.t.toFixed(1), run._av || 0, W.obstacles.map(o => [+(o.x - run.x).toFixed(1), +(o.z - run.z).toFixed(1), o.r]).filter(a => Math.hypot(a[0], a[1]) < 6), +run.yaw.toFixed(2)]);
   const R = run; R.hitCool = .6; R.dmg = Math.min(100, R.dmg + (2 + power * .6) * (hasPow(R, 'horseshoe') ? .75 : 1));
-  const barLoss = 4 + power * 1.0; if (barLoss > 12 && hasPow(R, 'feather') && !R.featherUsed) { R.featherUsed = true; toast('Sage Hen Feather', 'Barrett shrugged it off'); } else { R.bar -= barLoss; if (power >= 20) R.bar = 0; }   // one big hit (about 45 mph into a rock or a cow) throws Barrett out
+  const barLoss = 4 + power * 1.0; if (barLoss > 12 && hasPow(R, 'feather') && !R.featherUsed) { R.featherUsed = true; toast('Sage Hen Feather', 'Barrett shrugged it off'); } else { R.bar -= barLoss; if (power >= 20) R.thrown = true; }   // one big hit (about 45 mph into a rock or a cow) throws Barrett out
   if (power > 15 && R.held.size && !R.dropped) dropHex(R); R.shake = Math.min(1, .2 + power * .03); A.thump(power / 8);
   if (power > 8) alertMsg(what === 'rock' ? 'Rock!' : 'Look out!');
 }
@@ -831,7 +833,8 @@ async function endRun(finished) {
     else note = `Your best is ${fmt(myBest)}.`;
     if (!rec || time < rec.t) { await S.setRecord(t.id, slot, time); if (R.rec.length) await S.setGhost(t.id, slot, time, S.packGhost(R.rec), R.wx); note = `New family record! ${note}`; }
     else note += ` Family record: ${nameOf(rec.slot)} ${fmt(rec.t)}.`;
-    if (idx >= 0 && !app.progress[t.id]) { await S.markDone(slot, t.id); app.progress[t.id] = true; const next = TRAILS[idx + 1];
+    const bi = TRAILS.findIndex(x => x.id === base.id);   // the Country Hearth finish counts as finishing the Cedarville run
+    if (bi >= 0 && !app.progress[base.id]) { await S.markDone(slot, base.id); app.progress[base.id] = true; const next = TRAILS[bi + 1];
       if (next) { $('fUnlock').hidden = false; $('fUnlock').textContent = `Unlocked: ${next.name}`; app.trail = next.id; localStorage.setItem('sxs-trail', next.id); } }
   } catch (e) { console.warn(e); note += ' (Saved on this phone; the family board will catch up.)'; }
   if (R.cup && !R.hearth) { const k = `${R.cup}_s${slot}`; const prev = app.cup[k]?.t; if (!prev || time < prev) { app.cup[k] = { t: time }; await S.setCup(R.cup, slot, time).catch(() => {}); } const l = cupLeader(R.cup); note += l && l.slot === slot ? ' You lead the Family Cup this week.' : ` Cup leader: ${nameOf(l.slot)} ${fmt(l.t)}.`; }
@@ -850,6 +853,6 @@ function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, in
   const want = Math.atan2(tx - R.x, -(tz - R.z));
   let d = want - R.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); input.l = d < -.03 ? 1 : 0; input.r = d > .03 ? 1 : 0; input.g = 1; input.b = 0;
   { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of w.animals) { if (a.gone || a.r < .8 || a.kind === 'rattlesnake') continue; const ox = a.g.position.x - R.x, oz = a.g.position.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 30 && Math.abs(lat) < 4) { if (R.v > 9) { input.g = 0; input.b = 1; } if (!R._hk || R.t - R._hk > 2) { R._hk = R.t; honk(); } } } } }   // test autopilot only: brake for big animals
-if (TEST) { window.__game = { set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: id => startRun(TRAILS.find(t => t.id === id) || TRAILS[0]), input, home, endRun, S }; }
+if (TEST) { window.__game = { set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun(TRAILS.find(t => t.id === id) || TRAILS[0], o || {}), input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt) }; }
 
 boot().catch(e => { console.error(e); $('bootMsg').textContent = 'Something went wrong loading the game. Pull down to reload.'; });

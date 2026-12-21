@@ -1,6 +1,6 @@
 // Family data: Firebase Realtime Database behind the family code, with a local
 // fallback so the game still plays if the phone is offline.
-import { firebaseConfig, LAYOUT_AT } from './config.js?v=20261221-0020';
+import { firebaseConfig, LAYOUT_AT } from './config.js?v=20261221-0202';
 
 const V = '10.12.2';
 let fb = null, db = null, auth = null, uid = null;
@@ -10,7 +10,7 @@ const LS = 'sxs-family-v1';
 const local = (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch { return {}; } })();
 const saveLocal = () => { try { localStorage.setItem(LS, JSON.stringify(local)); } catch {} };
 const lget = p => p.split('/').reduce((o, k) => (o && k in o ? o[k] : undefined), local);
-function lset(p, v) { const ks = p.split('/'); let o = local; for (const k of ks.slice(0, -1)) o = o[k] = (o[k] && typeof o[k] === 'object') ? o[k] : {}; o[ks.at(-1)] = v; saveLocal(); }
+function lset(p, v, later) { const ks = p.split('/'); let o = local; for (const k of ks.slice(0, -1)) o = o[k] = (o[k] && typeof o[k] === 'object') ? o[k] : {}; o[ks.at(-1)] = v; if (!later) saveLocal(); else { clearTimeout(lset.t); lset.t = setTimeout(saveLocal, 800); } }
 
 export function normCode(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 24); }
 
@@ -54,12 +54,42 @@ export async function clearFamilyRuns() {
     if (mode === 'online') { const s = await fb.get(ref(`family/${sec}`)); const v = s.exists() ? s.val() : {};
       for (const k of Object.keys(v)) { await fb.remove(ref(`family/${sec}/${k}`)); n++; } }
   }
-  saveLocal(); return n;
+  saveLocal(); outbox = outbox.filter(e => !secs.includes(e.p.split('/')[1])); saveOb(); return n;
 }
 
 const ref = p => fb.ref(db, p);
-async function rget(p) { if (boxed(p)) return sget(p); if (mode !== 'online') return lget(p); const s = await fb.get(ref(p)); return s.exists() ? s.val() : undefined; }
-async function rset(p, v) { if (boxed(p)) { sset(p, v); return; } lset(p, v); if (mode === 'online') await fb.set(ref(p), v); }
+const late = ms => new Promise(r => setTimeout(() => r(LATE), ms)); const LATE = Symbol('late');
+// Reads: the family board when there's signal (kept on the phone as the last copy), the phone's copy when there isn't.
+async function rget(p) { if (boxed(p)) return sget(p); if (mode !== 'online') return lget(p);
+  if (stalled) return lget(p);   // the connection already timed out once: don't keep the player waiting
+  const s = await Promise.race([fb.get(ref(p)), late(4000)]).catch(() => LATE); if (s === LATE) { stalled = true; return lget(p); }
+  const v = s.exists() ? s.val() : undefined; if (p.startsWith('family/') && v !== undefined) lset(p, v, true); return v; }
+// Writes: always to the phone first. Family-board writes also go in an outbox until the board confirms them,
+// so a run finished with no signal still reaches the family later, and the game never waits on a dead connection.
+const OB = 'sxs-outbox-v1';
+let outbox = (() => { try { return JSON.parse(localStorage.getItem(OB)) || []; } catch { return []; } })();
+const saveOb = () => { try { localStorage.setItem(OB, JSON.stringify(outbox.slice(-400))); } catch {} };
+let obN = Date.now();
+function queue(e) { if (!e.p.startsWith('family/')) return null; e.id = ++obN; outbox.push(e); saveOb(); return e.id; }
+function unqueue(id) { const n = outbox.length; outbox = outbox.filter(e => e.id !== id); if (outbox.length !== n) saveOb(); }
+let stalled = false;   // set when the board stops answering; cleared the moment any write is confirmed
+async function send(p, v, id) { const w = fb.set(ref(p), v).then(() => { stalled = false; unqueue(id); }, e => { unqueue(id); throw e; });
+  if (stalled) { w.catch(() => {}); return; } const r = await Promise.race([w, late(2500)]); if (r === LATE) { stalled = true; w.catch(() => {}); } }
+async function rset(p, v) { if (boxed(p)) { sset(p, v); return; } lset(p, v); const id = queue({ p, v }); if (mode === 'online') await send(p, v, id); }
+export function pendingCount() { return outbox.length; }
+// Send what was saved with no signal. Times only replace a slower time, unlocks and badges add up, run counts add up.
+export async function flushOutbox() {
+  if (mode !== 'online' || !outbox.length) return 0; let n = 0;
+  for (const e of outbox.slice()) {
+    try { const cur = await Promise.race([fb.get(ref(e.p)), late(4000)]); if (cur === LATE) break; const sv = cur.exists() ? cur.val() : undefined; let v = e.v;
+      const sec = e.p.split('/')[1];
+      if (e.delta) { const d = e.delta, st = sv || {}; v = { runs: (st.runs || 0) + d.runs, fin: (st.fin || 0) + d.fin, miles: Math.round(((st.miles || 0) + d.miles) * 10) / 10, tr: { ...(st.tr || {}) } }; for (const [k, c] of Object.entries(d.tr)) v.tr[k] = (v.tr[k] || 0) + c; }
+      else if (['best', 'record', 'ghost', 'cup'].includes(sec)) { if (sv && sv.t != null && v && v.t != null && sv.t <= v.t) { unqueue(e.id); continue; } }
+      else if (['progress', 'badges', 'caches'].includes(sec) && sv && typeof sv === 'object' && v && typeof v === 'object') v = { ...v, ...sv };   // keep everything already on the board, add what's new
+      else if (sec === 'license' && sv) { unqueue(e.id); continue; }
+      await fb.set(ref(e.p), v); lset(e.p, v); unqueue(e.id); n++; }
+    catch (err) { console.warn('outbox', e.p, err); unqueue(e.id); } }
+  return n; }
 
 export async function isMember() {
   if (mode !== 'online') return !!local.joined;
@@ -132,8 +162,10 @@ export async function setChallenges(slot, list) { await rset(fam(`challenges/s${
 export async function getLicenses() { return (await rget(fam('license'))) || {}; }
 export async function setLicense(slot, issued) { await rset(fam(`license/s${slot}`), { issued }); }
 export async function getStats() { return (await rget(fam('stats'))) || {}; }
-export async function addRun(slot, trailId, finished, miles) { const st = (await rget(fam(`stats/s${slot}`))) || {}; st.runs = (st.runs || 0) + 1; if (finished) st.fin = (st.fin || 0) + 1;
-  st.miles = Math.round(((st.miles || 0) + miles) * 10) / 10; st.tr = st.tr || {}; st.tr[trailId] = (st.tr[trailId] || 0) + 1; await rset(fam(`stats/s${slot}`), st); return st; }
+export async function addRun(slot, trailId, finished, miles) { const p = fam(`stats/s${slot}`); const st = (await rget(p)) || {}; st.runs = (st.runs || 0) + 1; if (finished) st.fin = (st.fin || 0) + 1;
+  st.miles = Math.round(((st.miles || 0) + miles) * 10) / 10; st.tr = st.tr || {}; st.tr[trailId] = (st.tr[trailId] || 0) + 1;
+  if (boxed(p)) { sset(p, st); return st; } lset(p, st);
+  const id = queue({ p, delta: { runs: 1, fin: finished ? 1 : 0, miles, tr: { [trailId]: 1 } } }); if (mode === 'online') await send(p, st, id); return st; }
 
 export async function getCup() { return (await rget(fam('cup'))) || {}; }
 export async function setCup(key, slot, t) { await rset(fam(`cup/${key}_s${slot}`), { t, at: Date.now() }); }
