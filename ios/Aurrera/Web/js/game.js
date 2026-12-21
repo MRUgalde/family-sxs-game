@@ -1,14 +1,14 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-0421';
-import { buildGeneral } from './general.js?v=20261221-0421';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-0421';
-import * as S from './store.js?v=20261221-0421';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-0421';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-0421';
-import * as A from './audio.js?v=20261221-0421';
-import { licenseFront, licenseBack } from './license.js?v=20261221-0421';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-0421';
+import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-0423';
+import { buildGeneral } from './general.js?v=20261221-0423';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-0423';
+import * as S from './store.js?v=20261221-0423';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-0423';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-0423';
+import * as A from './audio.js?v=20261221-0423';
+import { licenseFront, licenseBack } from './license.js?v=20261221-0423';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-0423';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -101,7 +101,7 @@ async function afterJoin() {
 $('codeJoin').onclick = async () => { const v = $('codeIn').value; $('codeErr').textContent = '';
   if (S.normCode(v).length < 4) { $('codeErr').textContent = 'Use at least 4 letters or numbers.'; return; }
   $('codeJoin').disabled = true; const ok = await S.join(v); $('codeJoin').disabled = false;
-  if (ok) afterJoin(); else $('codeErr').textContent = "That code doesn't match. Check with whoever made it."; };
+  if (ok === true) afterJoin(); else $('codeErr').textContent = ok === 'error' ? "Couldn't reach the family board. Check the signal and tap Join again." : "That code doesn't match. Check with whoever made it."; };
 $('codeNew').onclick = async () => { const v = $('codeIn').value; $('codeErr').textContent = '';
   if (S.normCode(v).length < 4) { $('codeErr').textContent = 'Type the code you want first, at least 4 letters or numbers, then tap this again.'; return; }
   $('codeNew').disabled = true; const r = await S.createCode(v); $('codeNew').disabled = false;

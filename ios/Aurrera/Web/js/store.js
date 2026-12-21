@@ -1,6 +1,6 @@
 // Family data: Firebase Realtime Database behind the family code, with a local
 // fallback so the game still plays if the phone is offline.
-import { firebaseConfig, LAYOUT_AT } from './config.js?v=20261221-0421';
+import { firebaseConfig, LAYOUT_AT } from './config.js?v=20261221-0423';
 
 const V = '10.12.2';
 let fb = null, db = null, auth = null, uid = null;
@@ -27,7 +27,8 @@ export async function init() {
     ]);
     fb = { ...a, ...d };
     const appI = app.initializeApp(firebaseConfig);
-    try { auth = a.initializeAuth(appI, { persistence: [a.indexedDBLocalPersistence, a.browserLocalPersistence] }); } catch { auth = a.getAuth(appI); }   // initializeAuth: the iPhone app's web view hangs on getAuth's popup helper db = d.getDatabase(appI);
+    try { auth = a.initializeAuth(appI, { persistence: [a.indexedDBLocalPersistence, a.browserLocalPersistence] }); } catch { auth = a.getAuth(appI); }   // initializeAuth: the iPhone app's web view hangs on getAuth's popup helper
+    db = d.getDatabase(appI);
     const cred = await a.signInAnonymously(auth); uid = cred.user.uid;
     mode = 'online';
   } catch (e) { console.warn('Playing offline:', e); mode = 'local'; }
@@ -99,14 +100,14 @@ export async function isMember() {
 export async function join(code) {
   code = normCode(code); if (code.length < 4) return false;
   if (mode !== 'online') { local.joined = true; saveLocal(); return true; }
-  try { await fb.set(ref(`members/${uid}`), code); local.joined = true; saveLocal(); return true; } catch { return false; }
+  try { await Promise.race([fb.set(ref(`members/${uid}`), code), late(8000).then(() => { throw new Error('slow'); })]); local.joined = true; saveLocal(); return true; } catch (e) { console.warn('join', e); return /permission/i.test(String(e?.code || e?.message)) ? false : 'error'; }
 }
 // First phone only: make the family code. Fails if a code already exists.
 export async function createCode(code) {
   code = normCode(code); if (code.length < 4) return 'short';
   if (mode !== 'online') { local.joined = true; saveLocal(); return 'ok'; }
   try { await fb.set(ref(`joinCodes/${code}`), true); } catch { return 'taken'; }
-  return (await join(code)) ? 'ok' : 'error';
+  return (await join(code)) === true ? 'ok' : 'error';
 }
 
 const fam = p => `family/${p}`;
