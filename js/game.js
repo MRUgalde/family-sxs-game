@@ -1,14 +1,14 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-0544';
-import { buildGeneral } from './general.js?v=20261221-0544';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-0544';
-import * as S from './store.js?v=20261221-0544';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-0544';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-0544';
-import * as A from './audio.js?v=20261221-0544';
-import { licenseFront, licenseBack } from './license.js?v=20261221-0544';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-0544';
+import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-1332';
+import { buildGeneral } from './general.js?v=20261221-1332';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-1332';
+import * as S from './store.js?v=20261221-1332';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-1332';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-1332';
+import * as A from './audio.js?v=20261221-1332';
+import { licenseFront, licenseBack } from './license.js?v=20261221-1332';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-1332';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -56,10 +56,10 @@ ghost.traverse(o => { if (o.isMesh) { o.material = ghostMat; o.castShadow = fals
 
 // sky dome (same look as the concept render)
 const skyU = { zen: { value: C('#2f6fc0') }, hor: { value: C('#bcd0de') }, gnd: { value: C('#8a7a62') }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: C('#fff3d6') }, glow: { value: 1 },
-  mid: { value: C('#ffffff') }, midAmt: { value: 0 }, cloud: { value: 0 }, cover: { value: 0 }, cloudCol: { value: C('#ffffff') }, cloudLit: { value: C('#ffffff') } };
+  mid: { value: C('#ffffff') }, midAmt: { value: 0 }, cloud: { value: 0 }, cover: { value: 0 }, cloudCol: { value: C('#ffffff') }, cloudLit: { value: C('#ffffff') }, gold: { value: 0 } };
 const skyMat = new THREE.ShaderMaterial({ uniforms: skyU, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
   vertexShader: `varying vec3 vD;void main(){vD=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader: `uniform vec3 zen,hor,gnd,sunDir,sunCol,mid,cloudCol,cloudLit;uniform float glow,midAmt,cloud,cover;varying vec3 vD;
+  fragmentShader: `uniform vec3 zen,hor,gnd,sunDir,sunCol,mid,cloudCol,cloudLit;uniform float glow,midAmt,cloud,cover,gold;varying vec3 vD;
  float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
  float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
  float fbm(vec2 p){float a=.5,v=0.;for(int k=0;k<5;k++){v+=a*vn(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}
@@ -67,10 +67,13 @@ const skyMat = new THREE.ShaderMaterial({ uniforms: skyU, side: THREE.BackSide, 
  float s=max(dot(d,sd),0.);
  if(h>0.){c=mix(c,mid,midAmt*exp(-pow((h-.14)/.11,2.))*(.55+.45*pow(s,2.)));}
  c+=sunCol*(pow(s,1400.)*30.*glow+pow(s,12.)*.35*glow+pow(s,3.)*.08*glow);
+ if(gold>0.){vec3 hd=normalize(vec3(d.x,.0001,d.z)),hz=normalize(vec3(sd.x,.0001,sd.z));float az=max(dot(hd,hz),0.);
+  float band=exp(-max(h,0.)*8.)*(.3+.7*pow(az,3.));c+=mix(vec3(1.,.5,.22),sunCol,.45)*band*.5*gold;
+  c+=sunCol*pow(s,60.)*.9*gold;c=mix(c,c*vec3(1.04,.9,1.08),gold*.35*(1.-az)*smoothstep(0.,.3,h));}
  if(cloud>0.&&h>.005){vec2 uv=d.xz/(h+.06)*.9;float n=fbm(uv*vec2(.55,2.2)+vec2(3.,1.));
   float den=smoothstep(.44-cover,.64-cover,n)*cloud*smoothstep(.005,.06,h)*(1.-smoothstep(.35,.7,h));
-  float lit=clamp(pow(s,2.5)*1.6+.25*(1.-smoothstep(0.,.25,h)),0.,1.);
-  vec3 cc=mix(cloudCol,cloudLit,lit);c=mix(c,cc,min(1.,den*1.25));}
+  float lit=clamp(pow(s,2.5)*1.6+.25*(1.-smoothstep(0.,.25,h))+gold*pow(s,5.)*1.4,0.,1.);
+  vec3 cc=mix(cloudCol,cloudLit,lit)+cloudLit*gold*pow(s,10.)*.7;c=mix(c,cc,min(1.,den*1.25));}
  gl_FragColor=vec4(pow(max(c,0.),vec3(1./2.2)),1.);}` });
 const sky = new THREE.Mesh(new THREE.SphereGeometry(12000, 32, 16), skyMat);
 const stars = (() => { const g = new THREE.BufferGeometry(), p = []; for (let i = 0; i < 1500; i++) { const th = Math.random() * 6.283, ph = Math.acos(1 - Math.random() * .95); p.push(Math.sin(ph) * Math.cos(th) * 11000, Math.cos(ph) * 11000, Math.sin(ph) * Math.sin(th) * 11000); }
@@ -343,11 +346,11 @@ $('goBtn').onclick = () => { A.unlock(); startRun(TRAILS.find(t => t.id === app.
 function loading(msg) { $('loadMsg').textContent = msg; show('loading'); return new Promise(r => setTimeout(r, 60)); }
 
 // ---------- weather & lighting ----------
-let sun, hemi, dust, puffs, puffAge, puffI = 0, precip = null;
+let sun, hemi, dust, puffs, puffAge, puffI = 0, precip = null, rings = null;
 function lightScene(sc, wx) {
   const w = WEATHER[wx];
   skyU.zen.value.set(w.zen); skyU.hor.value.set(w.hor); skyU.gnd.value.set(w.gnd); skyU.sunDir.value.set(...w.sun).normalize(); skyU.sunCol.value.set(w.sunCol); skyU.glow.value = w.glow;
-  skyU.mid.value.set(w.mid || w.hor); skyU.midAmt.value = w.midAmt || 0; skyU.cloud.value = w.cloud || 0; skyU.cover.value = w.cover || 0; skyU.cloudCol.value.set(w.cloudCol || '#fff'); skyU.cloudLit.value.set(w.cloudLit || '#fff');
+  skyU.gold.value = w.golden ? 1 : 0; skyU.mid.value.set(w.mid || w.hor); skyU.midAmt.value = w.midAmt || 0; skyU.cloud.value = w.cloud || 0; skyU.cover.value = w.cover || 0; skyU.cloudCol.value.set(w.cloudCol || '#fff'); skyU.cloudLit.value.set(w.cloudLit || '#fff');
   sc.add(sky); sky.material = skyMat; stars.visible = !!(w.night || w.stars); stars.material.transparent = true; stars.material.opacity = w.night ? 1 : (w.stars || 0); sc.add(stars);
   sc.fog = new THREE.Fog(w.fog, w.fogN, w.fogF);
   hemi = new THREE.HemisphereLight(w.hemiSky || (w.night ? 0x334466 : 0xcfe2ff), w.hemiGnd || (w.night ? 0x111111 : 0x8a7458), w.hemi * (w.night ? 1.2 : 1)); sc.add(hemi);
@@ -367,13 +370,20 @@ function lightScene(sc, wx) {
   if (w.precip) { const snow = w.precip === 'snow', N2 = snow ? 2600 : 1800, pp = new Float32Array(N2 * (snow ? 3 : 6)), pg2 = new THREE.BufferGeometry();
     for (let i = 0; i < N2; i++) { const x = (Math.random() - .5) * 70, y = Math.random() * 26, z = (Math.random() - .5) * 70; if (snow) pp.set([x, y, z], i * 3); else pp.set([x, y, z, x - .1, y - 1.1, z], i * 6); }
     pg2.setAttribute('position', new THREE.BufferAttribute(pp, 3));
-    precip = snow ? new THREE.Points(pg2, new THREE.PointsMaterial({ color: '#ffffff', size: .32, map: dustTex, transparent: true, opacity: .95, depthWrite: false })) : new THREE.LineSegments(pg2, new THREE.LineBasicMaterial({ color: '#c8d4de', transparent: true, opacity: .45, depthWrite: false }));
+    precip = snow ? new THREE.Points(pg2, new THREE.PointsMaterial({ color: '#ffffff', size: .28, map: dustTex, transparent: true, opacity: .95, depthWrite: false })) : new THREE.LineSegments(pg2, new THREE.LineBasicMaterial({ color: '#d4dde6', transparent: true, opacity: .34, depthWrite: false }));
     precip.userData.snow = snow; precip.frustumCulled = false; sc.add(precip); }
+  // raindrops hitting the ground: little rings that open and fade all around the General
+  if (rings) { sc.remove(rings); rings = null; }
+  if (w.precip === 'rain') { const RN = 260, rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(RN * 3).fill(-9999), 3)); rg.setAttribute('age', new THREE.BufferAttribute(new Float32Array(RN).fill(9), 1));
+    rings = new THREE.Points(rg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { scale: dustScaleU, col: { value: new THREE.Color('#e6eef4') } },
+      vertexShader: `attribute float age; uniform float scale; varying float vA; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.); mv.xyz *= 1. - .6 / length(mv.xyz); gl_Position = projectionMatrix * mv; vA = clamp(age / .45, 0., 1.); gl_PointSize = vA >= 1. ? 0. : 1.0 * scale / -mv.z; }`,
+      fragmentShader: `uniform vec3 col; varying float vA; void main(){ vec2 p = gl_PointCoord - .5; p.y *= 2.2; float d = length(p), r = .06 + .4 * vA; float k = smoothstep(r - .09, r, d) * smoothstep(r + .06, r, d); gl_FragColor = vec4(col, k * (1. - vA) * .85); }` }));
+    rings.frustumCulled = false; rings.userData.i = 0; sc.add(rings); }
   // dust puffs behind the wheels
   const PN = 700, pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PN * 3).fill(-9999), 3)); puffAge = new Float32Array(PN).fill(99);
   pg.setAttribute('age', new THREE.BufferAttribute(new Float32Array(PN).fill(99), 1)); pg.setAttribute('seed', new THREE.BufferAttribute(Float32Array.from({ length: PN }, () => Math.random()), 1));
-  const SN = 160, sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SN * 3).fill(-9999), 3)); splashAge = new Float32Array(SN).fill(99);
-  splashPts = new THREE.Points(sg, new THREE.PointsMaterial({ color: '#e8f4f7', size: .7, map: dustTex, transparent: true, opacity: .8, depthWrite: false })); sc.add(splashPts);
+  const SN = 420, sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SN * 3).fill(-9999), 3)); splashAge = new Float32Array(SN).fill(99);
+  splashPts = new THREE.Points(sg, new THREE.PointsMaterial({ color: '#f2f9fb', size: .6, map: dustTex, transparent: true, opacity: .9, depthWrite: false })); splashPts.frustumCulled = false; splashPts.renderOrder = 3; sc.add(splashPts);
   // tire dust: each puff starts small and dense at the tire, then swells, drifts up and thins out (Michael, Dec 20: "dust trails behind the tires")
   const dcol = new THREE.Color(w.precip === 'snow' ? '#f4f6f8' : w.wet ? '#6a5a48' : night ? '#6a5d4e' : '#c4a47a');
   puffs = new THREE.Points(pg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: true,
@@ -422,6 +432,7 @@ async function startRun(trail, opts = {}) {
   if (w.aspens?.leaves) { if (season === 'winter') w.aspens.leaves.visible = false; else if (season === 'fall') { const c = new THREE.Color(), gold = ['#f2c21b', '#e8a21a', '#f4d03a', '#d8741a', '#f2b632']; for (let i = 0; i < w.aspens.leaves.count; i++) { c.set(gold[i % 5]); w.aspens.leaves.setColorAt(i, c); } w.aspens.leaves.instanceColor.needsUpdate = true; } }
   lightScene(sc, wx); scene = sc; W = w;
   if (w.lakeDecor?.setCalm) w.lakeDecor.setCalm(!!WEATHER[wx].calm || (WEATHER[wx].wind ?? .3) < .15);
+  if (w.waterU) w.waterU.skyCol.value.set(WEATHER[wx].night ? '#0e1420' : WEATHER[wx].golden ? WEATHER[wx].mid : WEATHER[wx].hor); if (w.roadU) w.roadU.snowAmt.value = WEATHER[wx].precip === 'snow' ? .22 : 0;
   if (w.lakeDecor) w.lakeDecor.setSky(WEATHER[wx].golden ? WEATHER[wx].mid : WEATHER[wx].hor, WEATHER[wx].night ? .05 : WEATHER[wx].golden ? .16 : .07);
   { const lit = WEATHER[wx].night ? 1 : WEATHER[wx].golden ? .55 : 0; [...(w.town?.winMats || []), ...(w.cedar?.winMats || []), ...(w.finScene?.winMats || [])].forEach(m => m.emissiveIntensity = .9 * lit); }
   G.paint(paintFor(opts.replay ? opts.replay.slot : app.driver));
@@ -695,7 +706,7 @@ function step(dt) {
       puffAge[puffI] = 0; ag.setX(puffI, 0); puffI = (puffI + 1) % puffAge.length; } }
   { const pa = puffs.geometry.attributes.position, ag = puffs.geometry.attributes.age, wnd = (wx.wind || .2) * .8, pv = puffs.userData.v, dk = Math.pow(.25, dt); for (let k = 0; k < puffAge.length; k++) { if (puffAge[k] > 3) continue; puffAge[k] += dt; ag.setX(k, puffAge[k]);
       let vx = 0, vz = 0; if (pv) { vx = pv[k * 2] *= dk; vz = pv[k * 2 + 1] *= dk; } pa.setXYZ(k, pa.getX(k) + (vx + wnd) * dt, pa.getY(k) + dt * (.7 - puffAge[k] * .16), pa.getZ(k) + vz * dt); if (puffAge[k] > 3) pa.setXYZ(k, 0, -9999, 0); } pa.needsUpdate = true; ag.needsUpdate = true; }
-  { const pa = splashPts.geometry.attributes.position; for (let k = 0; k < splashAge.length; k++) { if (splashAge[k] > 1) continue; splashAge[k] += dt; pa.setY(k, pa.getY(k) + dt * (2.2 - splashAge[k] * 5)); if (splashAge[k] > 1) pa.setXYZ(k, 0, -9999, 0); } pa.needsUpdate = true; }
+  { const pa = splashPts.geometry.attributes.position, sv = splashPts.userData.v; for (let k = 0; k < splashAge.length; k++) { if (splashAge[k] > 1) continue; splashAge[k] += dt; if (sv) { sv[k * 3 + 1] -= 9.8 * dt; pa.setXYZ(k, pa.getX(k) + sv[k * 3] * dt, pa.getY(k) + sv[k * 3 + 1] * dt, pa.getZ(k) + sv[k * 3 + 2] * dt); if (sv[k * 3 + 1] < 0 && pa.getY(k) < W.ground(pa.getX(k), pa.getZ(k)) + .55) splashAge[k] = 2; } if (splashAge[k] > 1) pa.setXYZ(k, 0, -9999, 0); } pa.needsUpdate = true; }
   // record for the ghost
   if (go) { R.recT += dt; while (R.recT >= .1) { R.recT -= .1; R.rec.push([R.x, R.z, R.yaw]); } }
   // progress and finish
@@ -734,8 +745,14 @@ function step(dt) {
   if (dust.visible) { dust.position.set(R.x, y, R.z); dust.rotation.y += dt * .3 * wx.wind; }
   if (precip) { const pa = precip.geometry.attributes.position, sn = precip.userData.snow, st2 = sn ? 3 : 6, n2 = pa.count / (sn ? 1 : 2), fall = sn ? 2.2 : 26, ox = precip.userData.ox ?? R.x, oz = precip.userData.oz ?? R.z, mx = R.x - ox, mz = R.z - oz; precip.userData.ox = R.x; precip.userData.oz = R.z;
     const arr = pa.array; for (let i = 0; i < n2; i++) { const b = i * st2; let px = arr[b] - mx, py = arr[b + 1] - fall * dt, pz = arr[b + 2] - mz; if (sn) { px += Math.sin(R.t * 1.3 + i) * .6 * dt + wx.wind * dt * 1.5; }
-      if (py < -2) py += 28; if (px > 35) px -= 70; if (px < -35) px += 70; if (pz > 35) pz -= 70; if (pz < -35) pz += 70; arr[b] = px; arr[b + 1] = py; arr[b + 2] = pz; if (!sn) { arr[b + 3] = px - .15; arr[b + 4] = py - 1.1; arr[b + 5] = pz; } }
+      if (py < -2) py += 28; if (px > 35) px -= 70; if (px < -35) px += 70; if (pz > 35) pz -= 70; if (pz < -35) pz += 70; arr[b] = px; arr[b + 1] = py; arr[b + 2] = pz; if (!sn) { arr[b + 3] = px - .2 - wx.wind * .5; arr[b + 4] = py - 1.5; arr[b + 5] = pz; } }
     precip.position.set(R.x, y, R.z); pa.needsUpdate = true; }
+  if (rings) { const rp = rings.geometry.attributes.position, ra = rings.geometry.attributes.age, n = rp.count; rings.userData.acc = (rings.userData.acc || 0) + dt * 220;
+    while (rings.userData.acc >= 1) { rings.userData.acc -= 1; const i = rings.userData.i; rings.userData.i = (i + 1) % n; const a = Math.random() * 6.283, d = 2 + Math.random() * 24; const x = R.x + Math.cos(a) * d, z = R.z + Math.sin(a) * d; rp.setXYZ(i, x, w.ground(x, z) + .08, z); ra.setX(i, 0); }
+    for (let i = 0; i < n; i++) { const a = ra.getX(i); if (a < 9) ra.setX(i, a + dt); } rp.needsUpdate = true; ra.needsUpdate = true; }
+  // snow builds up on the road through the run; the creeks keep flowing
+  if (w.roadU && wx.precip === 'snow') w.roadU.snowAmt.value = Math.min(.72, .22 + R.t / 150);
+  if (w.waterU) w.waterU.wTime.value += dt;
   if (R.H) stepHolidays(R.H, R, w, dt, { dark: !!(wx.night || wx.golden), bump: kind => { R.v *= .78; R.bar -= 2; alertMsg({ reindeer: 'Reindeer crossing!', leprechaun: 'Watch the leprechauns!', bunny: 'Bunnies on the road!', turkey: 'Turkeys crossing!', pumpkin: 'Rolling pumpkins!' }[kind] || 'Look out!'); },
     pickup: (kind, n, of) => { A.click(); if (kind === 'shamrock') { R.boost = Math.max(R.boost, 6); toast('Shamrock!', 'Six seconds of luck'); } else if (kind === 'heart') { R.bar = Math.min(100, R.bar + 15); toast('A heart for Barrett', 'He settled right down'); } else toast(`Egg ${n} of ${of}`, n === of ? 'You found them all!' : 'Keep looking along the trail'); } });
   if (R.deco) R.deco.update(R.t, Math.abs(R.v));
@@ -806,8 +823,11 @@ async function foundShortcut(trail, short) { if (run?.tut) return; if (short.nam
   const key = 'sc_' + trail.id; if (!app.badges[key]) { app.badges[key] = Date.now(); try { await S.addBadge(app.driver, key); } catch {} }
   const n = Object.keys(app.badges).filter(k => k.startsWith('sc_')).length; if (n >= 3) award('scout'); }
 let splashPts = null, splashAge = null, splashI = 0;
-function splash(R) { if (!splashPts) return; const pa = splashPts.geometry.attributes.position; const n = Math.min(4, 1 + Math.floor(Math.abs(R.v) / 4)); const y = W.ground(R.x, R.z) + .7;
-  for (let k = 0; k < n; k++) { const sd = Math.random() < .5 ? -1 : 1; pa.setXYZ(splashI, R.x - Math.cos(R.yaw) * .9 * sd + (Math.random() - .5), y + Math.random() * .3, R.z - Math.sin(R.yaw) * .9 * sd + (Math.random() - .5)); splashAge[splashI] = 0; splashI = (splashI + 1) % splashAge.length; } }
+function splash(R) { if (!splashPts) return; const pa = splashPts.geometry.attributes.position, sv = splashPts.userData.v || (splashPts.userData.v = new Float32Array(splashAge.length * 3)); const n = Math.min(9, 2 + Math.floor(Math.abs(R.v) / 3)); const y = W.ground(R.x, R.z) + .66;
+  const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw), rx = Math.cos(R.yaw), rz = Math.sin(R.yaw);   // water thrown up and out from the wheels, the way a real crossing sprays
+  for (let k = 0; k < n; k++) { const sd = Math.random() < .5 ? -1 : 1, fr = Math.random() < .5 ? 1.4 : -1.4; pa.setXYZ(splashI, R.x + rx * .85 * sd + fx * fr + (Math.random() - .5) * .3, y + Math.random() * .15, R.z + rz * .85 * sd + fz * fr + (Math.random() - .5) * .3);
+    const out = 1.5 + Math.random() * 2.5 + Math.abs(R.v) * .12; sv[splashI * 3] = rx * sd * out + fx * R.v * .25; sv[splashI * 3 + 1] = 3 + Math.random() * 2.6 + Math.abs(R.v) * .1; sv[splashI * 3 + 2] = rz * sd * out + fz * R.v * .25;
+    splashAge[splashI] = 0; splashI = (splashI + 1) % splashAge.length; } }
 function setM(id, v) { const i = $(id).firstElementChild.nextElementSibling; i.style.width = Math.max(0, Math.min(100, id === 'mDamage' ? v : v)) + '%'; }
 
 function hit(power, what) { haptic('hit', power / 25); if (TEST) (run.hits = run.hits || []).push([what, +power.toFixed(1), +run.t.toFixed(1), run._av || 0, W.obstacles.map(o => [+(o.x - run.x).toFixed(1), +(o.z - run.z).toFixed(1), o.r]).filter(a => Math.hypot(a[0], a[1]) < 6), +run.yaw.toFixed(2)]);

@@ -1,9 +1,9 @@
 // The trail world: terrain, the dirt road, Gerlach at the start, the finish line,
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261221-0544';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon } from './nature.js?v=20261221-0544';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildFoxMountain } from './towns.js?v=20261221-0544';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261221-1332';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon } from './nature.js?v=20261221-1332';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildFoxMountain } from './towns.js?v=20261221-1332';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -17,6 +17,14 @@ export const fbm = (x, z, o = 4) => { let s = 0, a = .5, f = 1, n = 0; for (let 
 
 export const ROAD_W = 7;
 const _bg = {};
+// ---------- ripple normal map for moving water ----------
+let _rn = null;
+function rippleNormal() { if (_rn) return _rn; const N = 128, h = new Float32Array(N * N);
+  for (let k = 0; k < 26; k++) { const fx = 1 + Math.floor(Math.random() * 5), fy = 2 + Math.floor(Math.random() * 9), ph = Math.random() * 6.3, a = .6 / (fx + fy); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) h[y * N + x] += Math.sin((x / N * fx + y / N * fy) * 6.283 + ph) * a; }
+  _rn = canvasTex(N, N, (g) => { const d = g.createImageData(N, N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const dx = h[y * N + (x + 1) % N] - h[y * N + (x + N - 1) % N], dy = h[((y + 1) % N) * N + x] - h[((y + N - 1) % N) * N + x]; const i = (y * N + x) * 4;
+    d.data[i] = 128 - dx * 300; d.data[i + 1] = 128 - dy * 300; d.data[i + 2] = 255; d.data[i + 3] = 255; } g.putImageData(d, 0, 0); }, false);
+  _rn.wrapS = _rn.wrapT = THREE.RepeatWrapping; return _rn; }
+
 // ---------- desert ground detail texture ----------
 let _gd = null;
 function groundDetail() { if (_gd) return _gd;
@@ -171,6 +179,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     if (!n) return { d: onShort ? 0 : 999, s: 0, i: 0, head: 0, onShort: onShort && !onSpur, onSpur, spurU: onSpur ? sp.u : 0, shortU: sc ? sc.u : 0, inCreek };
     return { d: onShort ? Math.min(n.d, 0) : n.d, s: PS[n.i], i: n.i, head: PH[n.i], onShort: onShort && !onSpur, onSpur, spurU: onSpur ? sp.u : 0, shortU: sc ? sc.u : 0, inCreek }; }
 
+  const roadU = { snowAmt: { value: 0 } }, waterU = { skyCol: { value: new THREE.Color('#bcd0de') }, wTime: { value: 0 } };
   // ---------- textures ----------
   // desert ground detail (Michael, Dec 20: "real sagebrush, rock and dirt textures"): fine sand grain, pebbles with little shadows,
   // dried crust cracks and a few twigs. Kept mostly gray so the terrain's own colors show through; also used as a bump map.
@@ -227,7 +236,13 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       for (const s of [-1, 1]) { const X = PX[i] + nx * hw * s, Z = PZ[i] + nz * hw * s; pos.push(X, ground(X, Z) + .05, Z); uv.push(s < 0 ? 0 : 1, PS[i] / 9); }
       if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
-    const road = new THREE.Mesh(geo, M({ map: roadTex, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 })); road.receiveShadow = true; scene.add(road); }
+    const roadMat = M({ map: roadTex, roughness: env.wet ? .52 : 1, color: env.wet ? '#c4bcb2' : '#ffffff', polygonOffset: true, polygonOffsetFactor: -2 }); roadMat.userData.u = roadU;
+    // snow piles up between and beside the tire tracks as the run goes on; rain darkens the dirt and gives it a sheen
+    roadMat.onBeforeCompile = sh => { Object.assign(sh.uniforms, roadU); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float snowAmt;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        { float u = vMapUv.x; float tracks = exp(-pow((u - .3) / .07, 2.)) + exp(-pow((u - .7) / .07, 2.)); float n = fract(sin(dot(floor(vMapUv * vec2(40., 12.)), vec2(12.9898, 78.233))) * 43758.5453);
+          float m = clamp((1. - tracks * 1.15) * (.75 + .25 * n), 0., 1.); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .95, .97), snowAmt * m); }`); };
+    const road = new THREE.Mesh(geo, roadMat); road.receiveShadow = true; scene.add(road); }
 
   // shortcut two-track
   if (short) { const pos = [], uv = [], idx = []; const hw = 1.8; let acc = 0;
@@ -259,8 +274,16 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
     const wt = canvasTex(128, 256, (g, w, h) => { g.fillStyle = '#4f7d86'; g.fillRect(0, 0, w, h); for (let i = 0; i < 160; i++) { g.strokeStyle = `rgba(220,240,245,${.08 + Math.random() * .18})`; g.lineWidth = 1 + Math.random() * 2; g.beginPath(); const x = Math.random() * w, y = Math.random() * h; g.moveTo(x, y); g.quadraticCurveTo(x + 6, y + 8, x, y + 18); g.stroke(); } });
     wt.wrapS = wt.wrapT = THREE.RepeatWrapping;
-    const mat = new THREE.MeshStandardMaterial({ map: wt, color: '#9fc6cc', transparent: true, opacity: .78, roughness: .15, metalness: .1, side: THREE.DoubleSide, depthWrite: false });
-    const wm = new THREE.Mesh(geo, mat); wm.renderOrder = 2; scene.add(wm); waters.push(wt);
+    // moving creek water (Michael, Dec 21: "improve the effects"): ripples that catch the sun, the sky mirrored at a low angle, foam along the banks
+    const rn = rippleNormal();
+    const mat = new THREE.MeshStandardMaterial({ map: wt, color: '#86aeb2', normalMap: rn, normalScale: new THREE.Vector2(.55, .55), transparent: true, opacity: .84, roughness: .07, metalness: .05, side: THREE.DoubleSide, depthWrite: false });
+    mat.userData.u = waterU; mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, waterU);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 skyCol; uniform float wTime;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          { float e = min(vMapUv.x, 1. - vMapUv.x); float f = smoothstep(.14, .0, e) * (.55 + .45 * sin(vMapUv.y * 9. + wTime * 2.6 + vMapUv.x * 7.)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .95, .95), f * .7); diffuseColor.a = max(diffuseColor.a, f); }`)
+        .replace('#include <opaque_fragment>', `{ vec3 vd = normalize(vViewPosition); float fr = pow(1. - clamp(dot(normal, vd), 0., 1.), 3.); outgoingLight = mix(outgoingLight, skyCol, fr * .6); }
+          #include <opaque_fragment>`); };
+    const wm = new THREE.Mesh(geo, mat); wm.renderOrder = 2; scene.add(wm); waters.push(wt); if (!waters.includes(rn)) waters.push(rn);
     // trees along the banks, kept away from the road
     const trunkM = M({ color: '#5b4636', roughness: 1 }), leafA = M({ color: '#6f8a4a', roughness: .9 }), leafB = M({ color: '#8b9a52', roughness: .9 });
     for (let k = 0; k < 22; k++) { const t = (rnd() < .5 ? -1 : 1) * (14 + rnd() * 130); const sd = rnd() < .5 ? -1 : 1; const m = Math.sin(t * .025 + c.ph) * 7 * ss(10, 40, Math.abs(t)); const off = sd * (6 + rnd() * 7);
@@ -428,7 +451,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   const hexSpot = (() => { const i = atS(L * .55); const sd = rnd() < .5 ? -1 : 1; const lat = (ROAD_W / 2 - 1.2) * sd; return { x: PX[i] + Math.cos(PH[i]) * lat, z: PZ[i] + Math.sin(PH[i]) * lat }; })();
   prof('before 6');
   for (const sc of secrets) if (sc.herd) animals.push(...sc.herd);
-  return { crawdad, stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, ground, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, animals, town, creeks, short, arrows, secrets, fire, trout, waters };
+  return { crawdad, stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, ground, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, animals, town, creeks, short, arrows, secrets, fire, trout, waters, roadU, waterU };
 }
 
 // ---------- Gerlach ----------
