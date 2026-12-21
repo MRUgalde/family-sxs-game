@@ -270,6 +270,8 @@ function drawAppIcon() { const box = $('appIconBox'); box.hidden = !inApp; if (!
 $('aboutBack').onclick = () => show('home');
 $('badgeRow').onclick = () => { drawBadges(); drawCaches(); show('badgeScreen'); };
 
+// bring the open finish line, Start button included, into view
+function showOpenFL(at = 'nearest') { requestAnimationFrame(() => { const el = document.querySelector('#trails .trailopen'); if (el) el.scrollIntoView({ block: at, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }); }
 function drawHome() {
   $('drivers').innerHTML = SLOTS.map(s => `<button class="tile" data-slot="${s.slot}" aria-pressed="${s.slot === app.driver}"><span class="face" style="background:${FACE[s.slot]}">${esc(nameOf(s.slot)).charAt(0)}</span>${esc(nameOf(s.slot))}</button>`).join('');
   { const ik = ikOK(app.driver), bb = bbOK(app.driver), hx = heldBy(app.driver).length > 0, pr = $('paintRow'); pr.hidden = !(ik || bb || hx); const cur = paintFor(app.driver); let h = '';
@@ -291,8 +293,11 @@ function drawHome() {
   const rows = TRAILS.slice(0, Math.min(TRAILS.length, open + 1)).map((tr, i) => { const locked = i >= open; const b = app.bests[`${tr.id}_s${app.driver}`]?.t;
     return `<button class="trail ${locked ? 'locked' : ''}" data-id="${tr.id}" aria-pressed="${tr.id === app.trail}" ${locked ? 'disabled' : ''}><span><span class="num">${String(i + 1).padStart(2, '0')}</span><span><b>${tr.name}</b><small>${locked ? 'Finish the trail above to open it' : (b ? 'Your best ' + fmt(b) : 'Not run yet')}</small></span></span>${locked ? '<span class="lock">Locked</span>' : ''}</button>`; });
   const rest = TRAILS.length - open - 1; if (rest > 0) rows.push(`<div class="more">${rest} more finish lines to unlock</div>`);
-  $('trails').innerHTML = rows.join('');
-  document.querySelectorAll('#trails .trail:not(.locked)').forEach(b => b.onclick = () => { app.trail = b.dataset.id; localStorage.setItem('sxs-trail', app.trail); drawHome(); });
+  // the chosen finish line opens in place: its details and the Start button sit right under its name
+  const hero = $('hero'), fresh = app.openFL !== t.id; app.openFL = t.id;
+  $('trails').innerHTML = rows.map(r => r.includes(`data-id="${t.id}"`) ? `<div class="trailopen">${r}</div>` : r).join('');
+  const box = document.querySelector('#trails .trailopen'); if (box) { box.appendChild(hero); hero.classList.toggle('anim', fresh); }
+  document.querySelectorAll('#trails .trail:not(.locked)').forEach(b => b.onclick = () => { if (b.dataset.id === app.trail) return; app.trail = b.dataset.id; localStorage.setItem('sxs-trail', app.trail); drawHome(); showOpenFL(); });
   // badges: earned first, then the ones still to hunt
   const got = BADGES.filter(b => app.badges[b.id]).length; $('badgeCount').textContent = `${got} of ${BADGES.length}`;
   const order = [...BADGES].sort((a, b) => (app.badges[b.id] ? 1 : 0) - (app.badges[a.id] ? 1 : 0));
@@ -305,7 +310,7 @@ function drawHome() {
   // someone beat your time
   const seen = +localStorage.getItem('sxs-seen-s' + app.driver) || 0; const nb = (app.beaten || []).filter(x => x.at > seen).at(-1); const bb = $('beaten');
   if (nb) { const tr = TRAILS.find(x => x.id === nb.trail); bb.hidden = false; bb.innerHTML = `<span><b>${esc(nameOf(nb.by))} beat your time</b>${tr ? tr.name : ''} by ${(nb.theirs - nb.t).toFixed(2)} s</span><span class="go">Race the ghost ›</span>`;
-    bb.onclick = () => { localStorage.setItem('sxs-seen-s' + app.driver, Date.now()); app.trail = nb.trail; app.ghostPick = 's' + nb.by; drawHome(); document.getElementById('home').scrollTo(0, 0); }; } else bb.hidden = true;
+    bb.onclick = () => { localStorage.setItem('sxs-seen-s' + app.driver, Date.now()); app.trail = nb.trail; app.ghostPick = 's' + nb.by; drawHome(); showOpenFL('center'); }; } else bb.hidden = true;
   // Family Cup card
   const cup = cupInfo(); const lead = cupLeader(cup.key); const mineCup = app.cup[`${cup.key}_s${app.driver}`]?.t; const daysLeft = Math.max(0, Math.ceil((cup.ends - Date.now()) / 864e5));
   $('cup').hidden = false; $('cup').innerHTML = `${CUP_SVG}<span><small>FAMILY CUP · THIS WEEK</small><b>${cup.trail.name} · ${WEATHER[cup.wx].label}</b><span class="sub">${lead ? `Leader: ${esc(nameOf(lead.slot))} ${fmt(lead.t)}` : 'No times yet. Set the first one.'}${mineCup ? ` · Yours ${fmt(mineCup)}` : ''} · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left</span></span><span class="go">Run the Cup ›</span>`;
@@ -313,7 +318,7 @@ function drawHome() {
   // a challenge waiting for this driver
   const ch = (app.challenges || []).at(-1); const cb = $('challenge');
   if (ch) { const tr = TRAILS.find(x => x.id === ch.trail); cb.hidden = false; cb.innerHTML = `<span><b>${esc(nameOf(ch.from))} challenged you</b>${tr ? tr.name : ''}: beat ${fmt(ch.t)}</span><span class="go">Take it ›</span>`;
-    cb.onclick = () => { app.trail = ch.trail; app.ghostPick = 's' + ch.from; drawHome(); document.getElementById('home').scrollTo(0, 0); }; } else cb.hidden = true;
+    cb.onclick = () => { app.trail = ch.trail; app.ghostPick = 's' + ch.from; drawHome(); showOpenFL('center'); }; } else cb.hidden = true;
   // rivalries: head-to-head trail wins against each family member
   $('rivals').innerHTML = SLOTS.filter(x => x.slot !== app.driver).map(x => { const [w2, l2] = headToHead(app.driver, x.slot); const cls = w2 > l2 ? 'lead' : w2 < l2 ? 'trail' : '';
     return `<div class="rival"><b>vs ${esc(nameOf(x.slot))}</b><span class="score ${cls}">${w2} – ${l2}</span><small>${w2 + l2 ? (w2 > l2 ? `You lead on ${w2} of ${w2 + l2} shared trails` : w2 < l2 ? `${esc(nameOf(x.slot))} leads on ${l2} of ${w2 + l2} shared trails` : 'Dead even') : 'No shared trails yet'}</small></div>`; }).join('');

@@ -68,7 +68,10 @@
   <h3 class="lbl">Driver</h3>
   <div id="drivers" class="drivers" role="group" aria-label="Who's driving"></div>
   <h3 class="lbl" id="extrasLbl" hidden>Extras you earned</h3><div id="paintRow" class="paintrow" hidden></div>
-  <div class="hero" id="hero">
+  <h3 class="lbl">Finish lines</h3>
+  <div id="trails" class="trails"></div>
+  <!-- the chosen finish line's details and Start button; drawn inside its row in the list -->
+  <div class="hero inrow" id="hero">
     <svg class="art" viewBox="0 0 400 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3d5c"/><stop offset=".55" stop-color="#d98a4e"/><stop offset="1" stop-color="#f3c9a8"/></linearGradient></defs>
       <rect width="400" height="180" fill="url(#sky)"/><circle cx="300" cy="104" r="22" fill="#ffd9a0" opacity=".9"/>
@@ -85,8 +88,6 @@
       <div class="ghostpick"><small>RACE A GHOST</small><div id="ghostPick" class="chips" role="group" aria-label="Which ghost to race"></div></div>
     </div>
   </div>
-  <h3 class="lbl">Finish lines</h3>
-  <div id="trails" class="trails"></div>
   </div>
   <div class="tabpane" data-pane="badges" hidden>
   <h3 class="lbl">Trail Badges <span id="badgeCount" class="lbl-note"></span></h3>

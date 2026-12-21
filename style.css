@@ -76,6 +76,14 @@ input:focus{border-color:var(--org)}
 .trail .num{font:800 15px var(--hd);color:var(--mut);width:22px}
 .trail[aria-pressed=true]{border-color:var(--org);background:linear-gradient(90deg,rgba(232,98,28,.22),var(--panel))}
 .trail.locked{opacity:.45}
+.trailopen{border:1px solid var(--org);border-radius:var(--r2);overflow:hidden;box-shadow:var(--shadow);scroll-margin:14px}
+.trailopen .trail{border:0;border-radius:0}
+.hero.inrow{margin:0;border:0;border-radius:0;box-shadow:none;background:linear-gradient(180deg,rgba(232,98,28,.10),var(--panel) 60%)}
+.hero.inrow .art,.hero.inrow #heroKicker,.hero.inrow #heroName{display:none}
+.hero.inrow .hero-body{margin-top:0;padding:4px 14px 14px}
+.hero.inrow.anim .hero-body{animation:flOpen .26s ease-out}
+@keyframes flOpen{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.hero.inrow.anim .hero-body{animation:none}}
 .trail .lock{font:700 11px var(--bd);color:var(--mut);text-transform:uppercase;letter-spacing:.12em}
 .more{color:var(--mut);font-size:13px;text-align:center;padding:4px}
 .badges{display:flex;flex-wrap:wrap;gap:4px 2px;padding:8px 0 0 18px}
