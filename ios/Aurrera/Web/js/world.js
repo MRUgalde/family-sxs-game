@@ -1,9 +1,9 @@
 // The trail world: terrain, the dirt road, Gerlach at the start, the finish line,
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261221-1332';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon } from './nature.js?v=20261221-1332';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildFoxMountain } from './towns.js?v=20261221-1332';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261221-1344';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon } from './nature.js?v=20261221-1344';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildFoxMountain } from './towns.js?v=20261221-1344';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -17,6 +17,58 @@ export const fbm = (x, z, o = 4) => { let s = 0, a = .5, f = 1, n = 0; for (let 
 
 export const ROAD_W = 7;
 const _bg = {};
+// ---------- creekside plants: crossed cards with painted willow, cottonwood and rush foliage (Michael, Dec 21: "improve the green trees by the water") ----------
+const _fol = {};
+function cardGeo(planes) { const pos = [], nor = [], uv = [], idx = []; let base = 0;
+  for (const [w, h, y0, ry, rx = 0] of planes) { const q = new THREE.PlaneGeometry(w, h); q.translate(0, y0 + h / 2, 0); if (rx) q.rotateX(rx); q.rotateY(ry); const p = q.attributes.position, u = q.attributes.uv;
+    for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(0, 1, 0); uv.push(u.getX(i), u.getY(i)); } const ix = [...q.index.array]; for (const i of ix) idx.push(base + i); for (let t = 0; t < ix.length; t += 3) idx.push(base + ix[t], base + ix[t + 2], base + ix[t + 1]); base += p.count; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g; }
+function lcg(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+function foliageTex(kind) { const R = lcg(kind === 'willow' ? 11 : kind === 'leafy' ? 23 : 37);
+  return canvasTex(256, 256, (g, W, H) => { g.clearRect(0, 0, W, H); g.lineCap = 'round';
+    if (kind === 'willow') {   // coyote willow: thin upright reddish stems, long narrow silver-green leaves
+      for (let k = 0; k < 26; k++) { let x = W * (.1 + R() * .8), y = H, a = -Math.PI / 2 + (R() - .5) * .6; g.strokeStyle = R() < .5 ? '#7a4a34' : '#8b6a4e'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x, y);
+        for (let j = 0; j < 9; j++) { a += (R() - .5) * .18; x += Math.cos(a) * 24; y += Math.sin(a) * 24; g.lineTo(x, y); } g.stroke(); }
+      for (let k = 0; k < 900; k++) { const x = W * (.05 + R() * .9), y = H * (.04 + Math.pow(R(), .8) * .9), l = 8 + R() * 10, a = -Math.PI / 2 + (R() - .5) * 1.4; const t = R();
+        g.strokeStyle = t < .4 ? 'rgba(122,146,86,.95)' : t < .75 ? 'rgba(150,170,108,.95)' : t < .92 ? 'rgba(96,120,70,.95)' : 'rgba(190,200,160,.9)'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); } }
+    else if (kind === 'leafy') {   // cottonwood crown: clumps of round leaves, darker inside, sunlit on top
+      for (let k = 0; k < 1300; k++) { const a = R() * 6.283, r = Math.sqrt(R()) * 118, x = W / 2 + Math.cos(a) * r, y = H / 2 + Math.sin(a) * r * .9; const lit = (H / 2 - y) / 120; const t = R() + lit * .35;
+        g.fillStyle = t < .35 ? 'rgba(70,98,46,.96)' : t < .7 ? 'rgba(98,128,58,.96)' : t < 1 ? 'rgba(128,156,72,.96)' : 'rgba(170,190,104,.96)'; g.beginPath(); g.ellipse(x, y, 4 + R() * 4, 3 + R() * 3, R() * 3, 0, 7); g.fill(); }
+      g.globalCompositeOperation = 'destination-out'; for (let k = 0; k < 60; k++) { g.beginPath(); g.arc(R() * W, R() * H, 3 + R() * 9, 0, 7); g.fill(); } g.globalCompositeOperation = 'source-over'; }
+    else {   // rushes and cattails at the water's edge
+      for (let k = 0; k < 90; k++) { const x = W * (.05 + R() * .9), h = H * (.45 + R() * .5), lean = (R() - .5) * 30; const t = R(); g.strokeStyle = t < .5 ? '#6f8a3a' : t < .8 ? '#89a24a' : '#a5a868'; g.lineWidth = 2 + R() * 1.5;
+        g.beginPath(); g.moveTo(x, H); g.quadraticCurveTo(x + lean * .3, H - h * .6, x + lean, H - h); g.stroke(); if (R() < .16) { g.fillStyle = '#5a3a24'; g.beginPath(); g.ellipse(x + lean * .9, H - h + 14, 4, 14, lean * .01, 0, 7); g.fill(); } } } }); }
+export function foliage(kind) { if (_fol[kind]) return _fol[kind]; const tex = foliageTex(kind); tex.anisotropy = 4;
+  const mat = new THREE.MeshStandardMaterial({ map: tex, alphaTest: .5, roughness: .95, color: '#ffffff' }); mat.userData.depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: .5 });
+  const geo = kind === 'willow' ? cardGeo([[2.3, 2.2, -1, 0], [2.3, 2.2, -1, Math.PI / 4], [2.3, 2.2, -1, Math.PI / 2], [2.3, 2.2, -1, Math.PI * .75]])
+    : kind === 'leafy' ? cardGeo([[2.3, 2.1, -1.05, 0], [2.3, 2.1, -1.05, Math.PI / 3], [2.3, 2.1, -1.05, Math.PI * 2 / 3], [2.2, 2.2, -1.1, 0, Math.PI / 2]])
+    : cardGeo([[1, .9, 0, 0], [1, .9, 0, Math.PI / 3], [1, .9, 0, Math.PI * 2 / 3]]);
+  return (_fol[kind] = { geo, mat }); }
+export function foliageMesh(kind) { const f = foliage(kind); const m = new THREE.Mesh(f.geo, f.mat); m.customDepthMaterial = f.mat.userData.depth; m.castShadow = true; return m; }
+
+// ---------- the dirt road: two packed tire tracks with washboard, a loose gravel crown, pebbles and soft edges ----------
+let _rt = null;
+function roadTexture() { if (_rt) return _rt;
+  _rt = canvasTex(512, 2048, (g, W, H) => { const T1 = .35 * W, T2 = .65 * W, TW = .1 * W;
+    g.fillStyle = '#9d8360'; g.fillRect(0, 0, W, H);
+    // long, slow color variation and fine grain
+    const d = g.getImageData(0, 0, W, H), D = d.data; for (let y = 0; y < H; y++) { const slow = Math.sin(y / H * 6.283 * 3) * 6 + Math.sin(y / H * 6.283 * 7 + 1.3) * 4;
+      for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, n = (Math.random() - .5) * 26 + slow; D[i] = Math.max(0, Math.min(255, D[i] + n)); D[i + 1] = Math.max(0, Math.min(255, D[i + 1] + n * .92)); D[i + 2] = Math.max(0, Math.min(255, D[i + 2] + n * .8)); } } g.putImageData(d, 0, 0);
+    // packed tire tracks: darker, smoother, with washboard ripples across them
+    for (const c of [T1, T2]) { const gr = g.createLinearGradient(c - TW, 0, c + TW, 0); gr.addColorStop(0, 'rgba(80,60,40,0)'); gr.addColorStop(.25, 'rgba(84,63,42,.38)'); gr.addColorStop(.5, 'rgba(78,58,38,.5)'); gr.addColorStop(.75, 'rgba(84,63,42,.38)'); gr.addColorStop(1, 'rgba(80,60,40,0)'); g.fillStyle = gr; g.fillRect(c - TW, 0, TW * 2, H);
+      for (let y = 0; y < H; y += 2) { const wb = Math.sin(y / 68 * 6.283) * .5 + .5; g.fillStyle = `rgba(${wb > .5 ? '235,215,185' : '50,36,24'},${Math.abs(wb - .5) * .14})`; g.fillRect(c - TW * .8, y, TW * 1.6, 2); }
+      for (let k = 0; k < 140; k++) { const x = c + (Math.random() - .5) * TW * 1.3, y = Math.random() * H; g.strokeStyle = 'rgba(60,44,30,.18)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - .5) * 2, y + 30 + Math.random() * 90); g.stroke(); } }
+    // loose gravel: on the crown between the tracks and along the shoulders, with little shadows
+    for (let k = 0; k < 9000; k++) { const zone = Math.random(); const x = zone < .45 ? W * (.43 + Math.random() * .14) : zone < .72 ? W * (.15 + Math.random() * .1) : zone < .99 ? W * (.75 + Math.random() * .1) : Math.random() * W; const y = Math.random() * H, r = .8 + Math.pow(Math.random(), 3) * 3.6, t = Math.random();
+      g.fillStyle = 'rgba(40,28,18,.35)'; g.beginPath(); g.ellipse(x + r * .35, y + r * .4, r, r * .75, 0, 0, 7); g.fill();
+      g.fillStyle = t < .45 ? '#b8a07e' : t < .75 ? '#8a7257' : t < .92 ? '#d6c4a6' : '#6e5e52'; g.beginPath(); g.ellipse(x, y, r, r * .75, Math.random() * 3, 0, 7); g.fill(); }
+    // soft, ragged edges that fade into the desert (alpha)
+    g.globalCompositeOperation = 'destination-out';
+    for (let y = 0; y < H; y += 4) { const j1 = Math.sin(y * .013) * 6 + Math.sin(y * .051 + 2) * 4 + (Math.random() - .5) * 6, j2 = Math.sin(y * .011 + 1) * 6 + Math.sin(y * .047) * 4 + (Math.random() - .5) * 6;
+      for (const [x0, x1, flip] of [[0, .14 * W + j1, 0], [.86 * W + j2, W, 1]]) { const gr = g.createLinearGradient(x0, 0, x1, 0); gr.addColorStop(0, `rgba(0,0,0,${flip ? 0 : 1})`); gr.addColorStop(1, `rgba(0,0,0,${flip ? 1 : 0})`); g.fillStyle = gr; g.fillRect(x0, y, x1 - x0, 4); } }
+    g.globalCompositeOperation = 'source-over'; });
+  _rt.anisotropy = 8; _rt.wrapS = _rt.wrapT = THREE.RepeatWrapping; return _rt; }
+
 // ---------- ripple normal map for moving water ----------
 let _rn = null;
 function rippleNormal() { if (_rn) return _rn; const N = 128, h = new Float32Array(N * N);
@@ -193,7 +245,11 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   tmat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP
       vec4 dA = texture2D( map, vMapUv ); vec4 dB = texture2D( map, vMapUv * .173 + .31 );   // two scales of the same detail hide the tiling
       diffuseColor *= mix( dA, dA * dB * 1.18, .5 ) * 1.04;
-    #endif`); };
+    #endif`)
+    if (env.snow) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{ float snowy = smoothstep(.78, .92, dot(vColor.rgb, vec3(.333)));   // snow sparkles in the light
+        vec2 q = floor(vMapUv * 210.); float h = fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453); vec3 vd = normalize(vViewPosition);
+        float glint = step(.985, h) * (.5 + .5 * sin(h * 80. + dot(vd, vec3(31., 17., 23.)))); outgoingLight += vec3(glint * snowy * 1.6); }
+      #include <opaque_fragment>`); };
   const made = new Set(); const col = new THREE.Color();
   for (let i = 0; i < pts.length; i += 10) for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
     const cx = Math.floor(PX[i] / CH) + dx, cz = Math.floor(PZ[i] / CH) + dz, k = cx + ',' + cz; if (made.has(k)) continue; made.add(k);
@@ -204,7 +260,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       const nr = nearest(X, Z, 1); if (nr) col.lerp(gravel, 1 - ss(ROAD_W * .5, ROAD_W * .5 + 4, nr.d));
       if (trail.id === 'hole' || trail.id === 'empire') col.lerp(playa, ss(.55, .8, fbm(X * .004, Z * .004, 2)) * .5);
       if (trail.id === 'stockade') { const df = Math.hypot(X - PX[finishI], Z - PZ[finishI]); col.lerp(meadow, (1 - ss(90, 230, df)) * (.7 + fbm(X * .03, Z * .03, 2) * .3) * (nr ? ss(ROAD_W * .5, ROAD_W * .5 + 3, nr.d) : 1)); }
-      if (env.snow) { const nr2 = nearest(X, Z, 1); const onRoad = nr2 ? 1 - ss(ROAD_W * .3, ROAD_W * .5 + 1, nr2.d) : 0; col.lerp(snowC, (.6 + fbm(X * .05, Z * .05, 2) * .4) * (1 - onRoad * .55)); }
+      if (env.snow) { const nr2 = nearest(X, Z, 1); const onRoad = nr2 ? 1 - ss(ROAD_W * .3, ROAD_W * .5 + 1, nr2.d) : 0; const cover = Math.min(1, ss(.28, .62, fbm(X * .022 + off, Z * .022, 3)) * .55 + .5 + fbm(X * .09, Z * .09, 2) * .25); col.lerp(snowC, cover * (1 - onRoad * .55)); }
       if (env.wet) col.multiplyScalar(.74);
       const vv = .85 + fbm(X * .2, Z * .2, 2) * .3; cols.push(col.r * vv, col.g * vv, col.b * vv); }
     geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
@@ -226,23 +282,21 @@ export function buildWorld(scene, trail, rnd, env = {}) {
 
   prof('before 2');
   // ---------- road ribbon ----------
-  const roadTex = canvasTex(256, 1024, (g, w, h) => { g.fillStyle = '#977c5b'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 9000; i++) { const v = Math.random(); g.fillStyle = v < .5 ? `rgba(70,52,34,${Math.random() * .35})` : `rgba(235,220,195,${Math.random() * .3})`; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2); }
-    for (const c of [.3, .7]) { const gr = g.createLinearGradient(w * (c - .09), 0, w * (c + .09), 0); gr.addColorStop(0, 'rgba(90,68,45,0)'); gr.addColorStop(.5, 'rgba(80,60,40,.55)'); gr.addColorStop(1, 'rgba(90,68,45,0)'); g.fillStyle = gr; g.fillRect(w * (c - .09), 0, w * .18, h); }
-    const e = g.createLinearGradient(0, 0, w, 0); e.addColorStop(0, 'rgba(164,139,106,1)'); e.addColorStop(.12, 'rgba(164,139,106,0)'); e.addColorStop(.88, 'rgba(164,139,106,0)'); e.addColorStop(1, 'rgba(164,139,106,1)'); g.fillStyle = e; g.fillRect(0, 0, w, h); });
+  const roadTex = roadTexture();
   roadTex.wrapS = roadTex.wrapT = THREE.RepeatWrapping;
-  { const pos = [], uv = [], idx = []; const hw = ROAD_W / 2;
+  { const pos = [], uv = [], idx = []; const hw = ROAD_W / 2 + 1.2;   // a little wider than the road: its soft edges fade into the desert
     for (let i = 0; i < pts.length; i++) { const nx = Math.cos(PH[i]), nz = Math.sin(PH[i]);
       for (const s of [-1, 1]) { const X = PX[i] + nx * hw * s, Z = PZ[i] + nz * hw * s; pos.push(X, ground(X, Z) + .05, Z); uv.push(s < 0 ? 0 : 1, PS[i] / 9); }
       if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
-    const roadMat = M({ map: roadTex, roughness: env.wet ? .52 : 1, color: env.wet ? '#c4bcb2' : '#ffffff', polygonOffset: true, polygonOffsetFactor: -2 }); roadMat.userData.u = roadU;
+    const roadMat = M({ map: roadTex, bumpMap: roadTex, bumpScale: .35, transparent: true, depthWrite: false, roughness: env.wet ? .52 : 1, color: env.wet ? '#c4bcb2' : '#ffffff', polygonOffset: true, polygonOffsetFactor: -2 }); roadMat.userData.u = roadU;
     // snow piles up between and beside the tire tracks as the run goes on; rain darkens the dirt and gives it a sheen
     roadMat.onBeforeCompile = sh => { Object.assign(sh.uniforms, roadU); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float snowAmt;')
       .replace('#include <map_fragment>', `#include <map_fragment>
-        { float u = vMapUv.x; float tracks = exp(-pow((u - .3) / .07, 2.)) + exp(-pow((u - .7) / .07, 2.)); float n = fract(sin(dot(floor(vMapUv * vec2(40., 12.)), vec2(12.9898, 78.233))) * 43758.5453);
+        { vec4 lo = texture2D(map, vec2(.5, vMapUv.y * .071 + .37)); diffuseColor.rgb *= mix(vec3(1.), lo.rgb * 1.18, .35); }   // slow color changes along the road, so the pattern never repeats
+        { float u = vMapUv.x; float tracks = exp(-pow((u - .35) / .055, 2.)) + exp(-pow((u - .65) / .055, 2.)); float n = fract(sin(dot(floor(vMapUv * vec2(40., 12.)), vec2(12.9898, 78.233))) * 43758.5453);
           float m = clamp((1. - tracks * 1.15) * (.75 + .25 * n), 0., 1.); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .95, .97), snowAmt * m); }`); };
-    const road = new THREE.Mesh(geo, roadMat); road.receiveShadow = true; scene.add(road); }
+    const road = new THREE.Mesh(geo, roadMat); road.renderOrder = 1; road.receiveShadow = true; scene.add(road); }
 
   // shortcut two-track
   if (short) { const pos = [], uv = [], idx = []; const hw = 1.8; let acc = 0;
@@ -290,7 +344,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       const x = c.cx + c.ux * t + c.nx * (m + off), z = c.cz + c.uz * t + c.nz * (m + off); const nn = nearest(x, z); if (nn && nn.d < 9) continue;
       const tree = new THREE.Group(); tree.position.set(x, ground(x, z), z); scene.add(tree); const hgt = 3 + rnd() * 4;
       const tr = new THREE.Mesh(new THREE.CylinderGeometry(.12, .22, hgt, 7), trunkM); tr.position.y = hgt / 2; tr.rotation.z = (rnd() - .5) * .2; tr.castShadow = true; tree.add(tr);
-      for (let b = 0; b < 4; b++) { const r = 1.1 + rnd() * 1.3; const l = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), rnd() < .5 ? leafA : leafB); l.position.set((rnd() - .5) * 2, hgt + (rnd() - .3) * 1.4, (rnd() - .5) * 2); l.scale.y = .8; l.castShadow = true; tree.add(l); } } }
+      for (let b = 0; b < 4; b++) { const r = 1.1 + rnd() * 1.3; const l = foliageMesh(rnd() < .5 ? 'leafy' : 'willow'); l.position.set((rnd() - .5) * 2, hgt + (rnd() - .3) * 1.4, (rnd() - .5) * 2); l.scale.set(r, r * .85, r); l.rotation.y = r * 7; tree.add(l); } } }
 
   // arrowheads: obsidian points on the road that give you a flat
   const arrows = [];
