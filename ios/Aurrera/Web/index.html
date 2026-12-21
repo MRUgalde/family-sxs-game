@@ -13,7 +13,7 @@
 
 <title>Aurrera!</title>
 <link href="vendor/fonts.css" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261221-0202">
+<link rel="stylesheet" href="style.css?v=20261221-0243">
 </head>
 <body>
 <div id="stage"></div>
@@ -96,6 +96,8 @@
   <div class="tabpane" data-pane="family" hidden>
   <h3 class="lbl">Trail Licenses</h3>
   <div id="licenses" class="licgrid"></div>
+  <h3 class="lbl">Sunset postcards</h3>
+  <div id="pcWall" class="pcwall"></div>
   <h3 class="lbl">Rivalries</h3>
   <div id="rivals" class="rivals"></div>
   <h3 class="lbl">Family Cup trophies</h3>
@@ -160,6 +162,13 @@
   </div>
 </section>
 
+<section id="pcScreen" class="screen">
+  <header class="top"><div><small class="kick" id="pcKick">SUNSET POSTCARD</small><h2 class="h2" id="pcTitle"></h2></div><button id="pcBack" class="btn secondary sm">Back</button></header>
+  <img id="pcImg" class="pcimg" alt="">
+  <div class="row pcrow"><button id="pcShare" class="btn primary">Share or save</button><button id="pcDel" class="btn ghost">Remove</button></div>
+  <p class="muted small center" id="pcHint">You can also press and hold the picture to save it.</p>
+</section>
+
 <section id="loading" class="screen overlay"><div class="loadbox"><div class="hex sm spin"></div><b id="loadMsg">Building the trail…</b></div></section>
 
 <!-- race HUD -->
@@ -180,6 +189,8 @@
     </div>
   </div>
   <div id="heldHex" class="heldhex"></div>
+  <button id="cPhoto" class="iconbtn photo" aria-label="Snap a sunset postcard" hidden><svg viewBox="0 0 24 24"><path d="M3 8h4.2l1.6-2.5h6.4L16.8 8H21v12H3Z M8 13.8a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z M9.7 13.8a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0Z" fill="currentColor" fill-rule="evenodd"/></svg></button>
+  <div id="flash" class="flash" hidden></div>
   <div class="speed"><b id="tSpeed">0</b><small>mph</small></div>
   <div id="alert" class="alert" aria-live="polite"></div>
   <div id="coach" class="coach" hidden aria-live="polite"><div class="cohead"><small id="coStep"></small><button id="coSkip" class="linkbtn">Skip training</button></div><b id="coT"></b><span id="coS"></span><div class="codots" id="coDots"></div><button id="coNext" class="btn secondary sm" hidden>Got it</button></div>
@@ -216,6 +227,6 @@
 </section>
 
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
-<script type="module" src="js/game.js?v=20261221-0202"></script>
+<script type="module" src="js/game.js?v=20261221-0243"></script>
 </body>
 </html>

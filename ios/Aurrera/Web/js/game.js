@@ -1,14 +1,14 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-0202';
-import { buildGeneral } from './general.js?v=20261221-0202';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-0202';
-import * as S from './store.js?v=20261221-0202';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-0202';
-import { buildSchool, buildWish, rabbitStep, buildBirthday } from './eggs.js?v=20261221-0202';
-import * as A from './audio.js?v=20261221-0202';
-import { licenseFront, licenseBack } from './license.js?v=20261221-0202';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-0202';
+import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261221-0243';
+import { buildGeneral } from './general.js?v=20261221-0243';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261221-0243';
+import * as S from './store.js?v=20261221-0243';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261221-0243';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261221-0243';
+import * as A from './audio.js?v=20261221-0243';
+import { licenseFront, licenseBack } from './license.js?v=20261221-0243';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261221-0243';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -68,7 +68,7 @@ const app = { cup: {}, challenges: [], caches: {}, hexes: {}, hexLocks: {}, ghos
 // ---------- screens ----------
 function show(id) { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('show', s.id === id); document.body.classList.toggle('on-home', id === 'home'); }
 function tab(name) { document.querySelectorAll('#tabbar .tab').forEach(b => { b.classList.toggle('on', b.dataset.tab === name); b.setAttribute('aria-selected', b.dataset.tab === name); });
-  document.querySelectorAll('#home .tabpane').forEach(p => p.hidden = p.dataset.pane !== name); $('home').scrollTop = 0; }
+  document.querySelectorAll('#home .tabpane').forEach(p => p.hidden = p.dataset.pane !== name); $('home').scrollTop = 0; if (name === 'family') drawPostcards(); }
 document.querySelectorAll('#tabbar .tab').forEach(b => b.onclick = () => tab(b.dataset.tab));
 function toast(a, b) { if (run?.tut) return; const t = $('toast'); $('toT1').textContent = a; $('toT2').textContent = b || ''; t.hidden = false; t.style.animation = 'none'; t.offsetHeight; t.style.animation = ''; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 3000); }
 async function award(id) { const slot = app.driver; if (app.badges[id] || run?.tut) return; app.badges[id] = Date.now(); haptic('success');
@@ -239,8 +239,8 @@ $('badgeRow').onclick = () => { drawBadges(); drawCaches(); show('badgeScreen');
 
 function drawHome() {
   $('drivers').innerHTML = SLOTS.map(s => `<button class="tile" data-slot="${s.slot}" aria-pressed="${s.slot === app.driver}"><span class="face" style="background:${FACE[s.slot]}">${esc(nameOf(s.slot)).charAt(0)}</span>${esc(nameOf(s.slot))}</button>`).join('');
-  { const ik = ikOK(app.driver), hx = heldBy(app.driver).length > 0, pr = $('paintRow'); pr.hidden = !(ik || hx); const cur = ik ? (localStorage.getItem('sxs-paint-' + app.driver) || 'stock') : 'stock'; let h = '';
-    if (ik) h += `<div class="xrow"><span>Paint</span><button class="btn sm secondary" data-p="stock" aria-pressed="${cur === 'stock'}">Stock</button><button class="btn sm ik" data-p="ikurrina" aria-pressed="${cur === 'ikurrina'}">Ikurriña</button></div>`;
+  { const ik = ikOK(app.driver), bb = bbOK(app.driver), hx = heldBy(app.driver).length > 0, pr = $('paintRow'); pr.hidden = !(ik || bb || hx); const cur = paintFor(app.driver); let h = '';
+    if (ik || bb) h += `<div class="xrow"><span>Paint</span><button class="btn sm secondary" data-p="stock" aria-pressed="${cur === 'stock'}">Stock</button>${ik ? `<button class="btn sm ik" data-p="ikurrina" aria-pressed="${cur === 'ikurrina'}">Ikurriña</button>` : ''}${bb ? `<button class="btn sm bb" data-p="battleborn" aria-pressed="${cur === 'battleborn'}">Battle Born</button>` : ''}</div>`;
     if (hx) { const on = powOn(app.driver); h += `<div class="xrow"><span>Loose Hex powers</span><button class="btn sm secondary" data-h="0" aria-pressed="${!on}">Off</button><button class="btn sm secondary" data-h="1" aria-pressed="${on}">On</button></div>`; }
     pr.innerHTML = h; $('extrasLbl').hidden = pr.hidden; pr.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { localStorage.setItem('sxs-paint-' + app.driver, b.dataset.p); drawHome(); });
     pr.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { localStorage.setItem('sxs-hexpow-' + app.driver, b.dataset.h); drawHome(); }); G.paint(cur); }
@@ -390,7 +390,7 @@ async function startRun(trail, opts = {}) {
   if (w.lakeDecor?.setCalm) w.lakeDecor.setCalm(!!WEATHER[wx].calm || (WEATHER[wx].wind ?? .3) < .15);
   if (w.lakeDecor) w.lakeDecor.setSky(WEATHER[wx].golden ? WEATHER[wx].mid : WEATHER[wx].hor, WEATHER[wx].night ? .05 : WEATHER[wx].golden ? .16 : .07);
   { const lit = WEATHER[wx].night ? 1 : WEATHER[wx].golden ? .55 : 0; [...(w.town?.winMats || []), ...(w.cedar?.winMats || []), ...(w.finScene?.winMats || [])].forEach(m => m.emissiveIntensity = .9 * lit); }
-  { const sl = opts.replay ? opts.replay.slot : app.driver; G.paint(ikOK(sl) && localStorage.getItem('sxs-paint-' + sl) === 'ikurrina' ? 'ikurrina' : 'stock'); }
+  G.paint(paintFor(opts.replay ? opts.replay.slot : app.driver));
   G.seat(opts.replay ? opts.replay.slot : app.driver); resetBarrett(); sc.add(G.car); placeCar(w, 0, 2, 0);
   if (opts.replay) { run = { replay: opts.replay.s, info: opts.replay, rt: 0, speedX: 1, trail, wx, w, state: 'replay', x: 0, z: 2, yaw: 0, v: 0, camMode: 0, camT: 0, slow: 0, shake: 0, camPos: null, end: 0, steer: 0 };
     $('rpName').textContent = `${nameOf(opts.replay.slot)} · ${trail.name} · ${fmt(opts.replay.t)}`; $('rpSpeed').textContent = '1x'; $('replayBar').hidden = false; show(null); last = performance.now(); raf = requestAnimationFrame(loop); return; }
@@ -425,13 +425,15 @@ async function startRun(trail, opts = {}) {
   $('cBoost').hidden = !(powOn(app.driver) && held.has('spark'));
   if (powOn(app.driver) && held.has('lantern') && WEATHER[wx].night) G.spots.forEach((s, i) => s.intensity *= 1.6);
   const marks = []; if (powOn(app.driver) && held.has('lantern') && WEATHER[wx].night) for (const p of [...w.secrets, w.cache]) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: dustTex, color: '#ffe08a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.position.set(p.x, w.ground(p.x, p.z) + 2, p.z); m.scale.setScalar(3); sc.add(m); marks.push(m); }
-  const school = buildSchool(sc, w.ground), wish = buildWish(sc, [1, 2, 3, 4].map(nameOf).concat('Barrett')); const rabbit = { at: trail.len * (.2 + Math.random() * .45), done: Math.random() < .45 };
+  const ball = buildTennisBall(sc, w, trail.seed), flags = buildNevadaFlags(sc, w), jack = !opts.replay && WEATHER[wx].night && (Math.random() < .4 || params.has('jack')) ? buildJackalope(sc, w, (x, z) => makeAnimal(sc, 'jackrabbit', x, z, w.ground(x, z), 0, 1, 1e9, Math.random)) : null;
+  const school = buildSchool(sc, w.ground, !!w.town.south), wish = buildWish(sc, [1, 2, 3, 4].map(nameOf).concat('Barrett')); const rabbit = { at: trail.len * (.2 + Math.random() * .45), done: Math.random() < .45 };
   const bd = BDAYS[app.driver]; const bday = !opts.replay && bd && ((bd[0] === now.getMonth() + 1 && bd[1] === now.getDate()) || ((S.sandbox || TEST) && (params.get('holiday') || localStorage.getItem('sxs-prev-holiday')) === 'bday')) ? buildBirthday(sc, w, nameOf(app.driver)) : null;
   if (bday) G.paint('bday' + app.driver);
   const H = buildHolidays(sc, w, hols); const deco = decorateGeneral(G, hols, H.flagTex || (() => null));
-  run = { bday, school, wish, rabbit, wished: false, wishT: 0, season, hols, H, deco, trail, wx, w, t: 0, x: 0, z: 2, yaw: 0, v: 0, steer: 0, slip: 0, dmg: 0, bar: 100, fuel: 100, water: 100, state: 'count', countT: opts.quick ? 1.7 : 3.6, rec: [], recT: 0, ghostRun, record, devils,
+  run = { ball, flags, jack, bday, school, wish, rabbit, wished: false, wishT: 0, season, hols, H, deco, trail, wx, w, t: 0, x: 0, z: 2, yaw: 0, v: 0, steer: 0, slip: 0, dmg: 0, bar: 100, fuel: 100, water: 100, state: 'count', countT: opts.quick ? 1.7 : 3.6, rec: [], recT: 0, ghostRun, record, devils,
     held, powers: powOn(app.driver), tokens, marks, boost: 0, boostUsed: false, turqUsed: false, featherUsed: false, dropped: false, cacheT: 0, cacheDone: false, cup: opts.cup || null, cps: CP, gcp, cpI: 0, hearthT, hearthDone: false, blackHorse, slow: 0, hitCool: 0, barkCool: 0, flat: 0, inCreek: false, creekClean: true, creekV: 0, shortMin: 1, shortMax: 0, shortDone: false, stopT: 0, secretsDone: {}, mustangT: -1, warned: {}, shake: 0, bob: 0, bobV: 0, s: 0, dist: 0, lost: false, jal: false, camPos: null };
   document.body.classList.toggle('tut', !!opts.tutorial); if (opts.tutorial) { run.tut = { i: 0, at: 0, ok: 0 }; tutShow(run); } else $('coach').hidden = true;
+  $('cPhoto').hidden = !WEATHER[wx].golden || !!opts.tutorial;
   $('hud').hidden = false; show(null); $('pBar').style.width = '0%'; $('pGhost').style.display = ghostRun ? 'block' : 'none';
   $('tGhost').textContent = ghostRun ? `vs ${nameOf(ghostRun.slot)} ${fmt(ghostRun.t)}` : (record ? `Record ${fmt(record.t)}` : 'No record yet'); $('tGap').hidden = true; $('gTag').hidden = true;
   const tc = $('titleCard'); if (opts.quick) { tc.hidden = true; } else { $('tcName').textContent = opts.tutorial ? 'Driver training' : trail.name; $('tcSky').textContent = WEATHER[wx].label + (hols.length ? ' · ' + HOLIDAYS.find(h => h.id === hols[0]).name : ''); tc.hidden = false; tc.style.animation = 'none'; tc.offsetHeight; tc.style.animation = '';
@@ -473,6 +475,32 @@ function honk() { A.horn(); haptic('light'); if (run?.tut) run.tut.honked = true
   if (W.sheep) { const [x, z] = W.sheep.center(); if (Math.hypot(x - cp.x, z - cp.z) < 45) W.sheep.hurry = 6; }
   for (const a of W.animals) if (a.kind !== 'rattlesnake' && !a.gone && Math.hypot(a.g.position.x - cp.x, a.g.position.z - cp.z) < 35) { a.state = 'flee'; a.fleeDir = Math.atan2(a.g.position.x - cp.x, -(a.g.position.z - cp.z)); }
 }
+
+// ---------- sunset postcards ----------
+let lastSnap = 0;
+async function snapPostcard() { const R = run; if (!R || R.state === 'replay' || R.paused || performance.now() - lastSnap < 2500) return; lastSnap = performance.now();
+  renderer.render(scene, camera); const src = renderer.domElement; const W = 600, H = 440, ph = 400, pw = 560;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  x.fillStyle = '#f4ecdc'; x.fillRect(0, 0, W, H);
+  const sw = src.width, sh = src.height, want = pw / (ph - 40), cw = Math.min(sw, sh * want), ch = cw / want; x.drawImage(src, (sw - cw) / 2, (sh - ch) * .42, cw, ch, 20, 20, pw, ph - 40);
+  x.fillStyle = '#2a231c'; x.font = 'italic 700 26px "Barlow Condensed", Arial'; x.fillText(`Greetings from ${R.trail.name}`, 22, H - 24);
+  x.font = '600 13px Barlow, Arial'; x.fillStyle = '#7a6a58'; x.textAlign = 'right'; x.fillText(`AURRERA! · ${nameOf(app.driver).toUpperCase()} · ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase()}`, W - 22, H - 26);
+  const img = c.toDataURL('image/jpeg', .74);
+  const f = $('flash'); f.hidden = false; f.style.animation = 'none'; f.offsetHeight; f.style.animation = ''; setTimeout(() => f.hidden = true, 460); A.click(); haptic('medium');
+  try { await S.addPostcard(app.driver, R.trail.id, img); toast('Postcard saved', 'Find it in the Family tab'); } catch { toast('Postcard not saved', 'Try again in a moment'); } }
+$('cPhoto').addEventListener('pointerdown', e => { e.preventDefault(); snapPostcard(); });
+let pcList = [], pcCur = null;
+async function drawPostcards() { const all = await S.getPostcards().catch(() => ({})); pcList = Object.entries(all).map(([id, v]) => ({ id, ...v })).filter(p => p.img).sort((a, b) => b.at - a.at).slice(0, 24);
+  $('pcWall').innerHTML = pcList.length ? pcList.map((p, i) => `<button data-pc="${i}"><img src="${p.img}" alt="">${esc(nameOf(p.slot))} · ${esc(TRAILS.find(t => t.id === p.trail)?.name || '')}</button>`).join('')
+    : '<p class="empty">No postcards yet. On a sunset or dusk run, tap the camera button to snap one.</p>';
+  document.querySelectorAll('#pcWall [data-pc]').forEach(b => b.onclick = () => openPostcard(pcList[+b.dataset.pc])); }
+function openPostcard(p) { pcCur = p; $('pcImg').src = p.img; $('pcTitle').textContent = TRAILS.find(t => t.id === p.trail)?.name || 'Postcard';
+  $('pcKick').textContent = `${nameOf(p.slot).toUpperCase()} · ${new Date(p.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase()}`; show('pcScreen'); }
+$('pcBack').onclick = () => { show('home'); tab('family'); };
+$('pcShare').onclick = async () => { if (!pcCur) return; try { const blob = await (await fetch(pcCur.img)).blob(); const file = new File([blob], `aurrera-${pcCur.trail}.jpg`, { type: 'image/jpeg' });
+    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'Aurrera! postcard' }); return; }
+    const a = document.createElement('a'); a.href = pcCur.img; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); } catch (e) { if (e?.name !== 'AbortError') toast('Press and hold the picture', 'to save it to Photos'); } };
+$('pcDel').onclick = async () => { if (!pcCur || !confirm('Remove this postcard from the family wall?')) return; await S.removePostcard(pcCur.id).catch(() => {}); show('home'); tab('family'); };
 
 // ---------- Barrett ----------
 function resetBarrett() { const b = G.barrett; if (b.parent !== barrettHome.parent) barrettHome.parent.add(b); b.position.copy(barrettHome.pos); b.rotation.copy(barrettHome.rot); b.userData.fall = null; }
@@ -662,6 +690,10 @@ function step(dt) {
   // family Easter eggs
   if (R.bday) { R.bday.update(R.t, dt); const ck = R.bday.cake; if (!ck.taken && Math.hypot(R.x - ck.x, R.z - ck.z) < 2.4) { ck.taken = true; ck.o.visible = false; A.click(); R.boost = Math.max(R.boost, 6); toast(`Happy birthday, ${nameOf(app.driver)}!`, 'Zorionak! Cake makes you faster'); } }
   if (R.school) R.school.update(dt);
+  { const b = R.ball; b.update(R.t); if (!b.taken && R.state === 'go' && Math.hypot(R.x - b.x, R.z - b.z) < 2.3) { b.taken = true; b.g.visible = false; A.bark(); haptic('success'); R.bar = Math.min(100, R.bar + 20); toast('Fetch!', "Barrett's got his tennis ball"); } }
+  { const F = R.flags; F.update(R.t); if (R.state === 'go' && !R.tut) for (const f of F.flags) if (!f.taken && Math.hypot(R.x - f.x, R.z - f.z) < 2.4) { f.taken = true; f.g.visible = false; F.got++; A.click(); haptic('light');
+      if (F.got < 3) toast(`Nevada flag ${F.got} of 3`, 'Battle Born'); else if (bbOK(app.driver)) toast('All three Nevada flags', 'Battle Born'); else { app.badges.bb_flags = Date.now(); S.addBadge(app.driver, 'bb_flags').catch(() => {}); haptic('success'); toast('Battle Born paint unlocked', 'Blue and silver. Pick it under Paint on the home screen'); } } }
+  if (R.jack) R.jack.step(R, dt, { seen: () => { const k = 'sxs-jack-s' + app.driver, n = (+localStorage.getItem(k) || 0) + 1; localStorage.setItem(k, n); haptic('success'); toast('A jackalope!', n > 1 ? `You've seen it ${n} times now` : 'Hardly anybody ever sees one'); } });
   if (R.wish) { R.wish.update(dt); if (!R.wished && R.state === 'go' && wx.night && !wx.cloud && !wx.precip && L - R.s < 45 && Math.abs(R.v) < .4) { R.wishT += dt; if (R.wishT > 4) { R.wished = true; R.wish.start(R.x, w.ground(R.x, R.z), R.z, R.yaw); setTimeout(() => toast('Make a wish', 'The whole family is up there tonight'), 1800); } } else if (Math.abs(R.v) >= .4) R.wishT = 0; }
   if (R.rabbit && R.state === 'go') rabbitStep(R, w, dt, () => makeAnimal(scene, 'jackrabbit', R.x, R.z, w.ground(R.x, R.z), 0, 1, 1e9, Math.random), {
     start: () => { A.bark(); alertMsg('Barrett spotted a jackrabbit!'); },
@@ -678,6 +710,8 @@ function dropHex(R) { if (R.tut) return; const ids = [...R.held]; const id = ids
 async function signCache(trail) { if (run?.tut) return; const c = await S.signCache(trail.id, app.driver).catch(() => null); if (c) app.caches[trail.id] = c; else { app.caches[trail.id] = { ...(app.caches[trail.id] || {}), ['s' + app.driver]: Date.now() }; }
   const who = SLOTS.filter(s => app.caches[trail.id]['s' + s.slot]).map(s => nameOf(s.slot)).join(', '); toast(`Geocache: ${CACHES[trail.id]}`, `Logbook: ${who}`); A.click();
   if (Object.values(app.caches).filter(x => x['s' + app.driver]).length >= 5) award('caches'); }
+const bbOK = slot => !!((slot === app.driver ? app.badges : app.allBadges['s' + slot]) || {}).bb_flags;   // all three Nevada flags in one run
+const paintFor = slot => { const c = localStorage.getItem('sxs-paint-' + slot); return c === 'ikurrina' && ikOK(slot) ? 'ikurrina' : c === 'battleborn' && bbOK(slot) ? 'battleborn' : 'stock'; };
 const ikOK = slot => Object.keys((slot === app.driver ? app.badges : app.allBadges['s' + slot]) || {}).filter(k => k.startsWith('sb_')).length >= TRAILS.length;
 // earned extras are optional: each driver turns them on in the Extras row on the home screen
 const powOn = slot => localStorage.getItem('sxs-hexpow-' + slot) === '1';
@@ -853,6 +887,6 @@ function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, in
   const want = Math.atan2(tx - R.x, -(tz - R.z));
   let d = want - R.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); input.l = d < -.03 ? 1 : 0; input.r = d > .03 ? 1 : 0; input.g = 1; input.b = 0;
   { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of w.animals) { if (a.gone || a.r < .8 || a.kind === 'rattlesnake') continue; const ox = a.g.position.x - R.x, oz = a.g.position.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 30 && Math.abs(lat) < 4) { if (R.v > 9) { input.g = 0; input.b = 1; } if (!R._hk || R.t - R._hk > 2) { R._hk = R.t; honk(); } } } } }   // test autopilot only: brake for big animals
-if (TEST) { window.__game = { set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun(TRAILS.find(t => t.id === id) || TRAILS[0], o || {}), input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt) }; }
+if (TEST) { window.__game = { set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun(TRAILS.find(t => t.id === id) || TRAILS[0], o || {}), input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt) }; }
 
 boot().catch(e => { console.error(e); $('bootMsg').textContent = 'Something went wrong loading the game. Pull down to reload.'; });

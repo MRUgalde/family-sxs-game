@@ -425,3 +425,15 @@ body.tut .alert{top:calc(320px + var(--sat))}
 .iconpick{display:grid;justify-items:center;gap:6px;padding:10px;border-radius:var(--r);border:1px solid var(--line);background:var(--panel2);color:var(--ink);font:700 14px var(--hd);text-transform:uppercase;letter-spacing:.04em;cursor:pointer}
 .iconpick img{width:72px;height:72px;border-radius:16px;box-shadow:0 6px 16px rgba(0,0,0,.4)}
 .iconpick[aria-pressed="true"]{border-color:var(--org);background:rgba(232,98,28,.16)}
+.paintrow .bb{background:linear-gradient(135deg,#22489a 0 62%,#c8cdd3 62%);color:#fff;text-shadow:0 1px 2px #000}
+/* sunset postcards */
+.iconbtn.photo{position:absolute;right:calc(16px + var(--sar));top:calc(150px + var(--sat));width:52px;height:52px;pointer-events:auto;background:rgba(14,12,10,.72);border:1px solid rgba(255,190,120,.55);color:#ffd8a8}
+.flash{position:fixed;inset:0;background:#fff;pointer-events:none;animation:flash .45s ease-out forwards;z-index:40}
+@keyframes flash{from{opacity:.85}to{opacity:0}}
+.pcwall{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pcwall button{padding:0;border:0;background:none;cursor:pointer;display:grid;gap:3px;color:var(--mut);font:600 11px var(--bd);text-align:left}
+.pcwall img{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:6px;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+.pcwall .empty{grid-column:1/-1;color:var(--mut);font-size:14px}
+.pcimg{display:block;width:100%;max-height:calc(100dvh - 230px);object-fit:contain;margin-top:14px;border-radius:6px;box-shadow:0 14px 34px rgba(0,0,0,.45)}
+.pcrow{display:flex;gap:10px;margin-top:14px}.pcrow .btn{flex:1}
+@media (orientation:landscape) and (max-height:500px){.iconbtn.photo{top:calc(84px + var(--sat))}}

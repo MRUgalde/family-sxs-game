@@ -1,6 +1,6 @@
 // Family data: Firebase Realtime Database behind the family code, with a local
 // fallback so the game still plays if the phone is offline.
-import { firebaseConfig, LAYOUT_AT } from './config.js?v=20261221-0202';
+import { firebaseConfig, LAYOUT_AT } from './config.js?v=20261221-0243';
 
 const V = '10.12.2';
 let fb = null, db = null, auth = null, uid = null;
@@ -47,7 +47,7 @@ export function setSandbox(on) { sandbox = !!on; localStorage.setItem('sxs-test'
 export function resetSandbox() { sb = {}; saveSb(); }
 // Clears every run, time, ghost, badge and unlock from the family board (names stay). For wiping test runs before the family plays.
 export async function clearFamilyRuns() {
-  const secs = ['progress', 'best', 'record', 'ghost', 'badges', 'beaten', 'caches', 'hexes', 'hexlock', 'challenges', 'cup', 'license', 'stats'];
+  const secs = ['progress', 'best', 'record', 'ghost', 'badges', 'beaten', 'caches', 'hexes', 'hexlock', 'challenges', 'cup', 'license', 'stats', 'postcards'];
   let n = 0;
   for (const sec of secs) {
     if (local.family) delete local.family[sec];
@@ -158,6 +158,11 @@ export async function setHexLock(key, n) { await rset(fam(`hexlock/${key}`), n);
 export async function getChallenges(slot) { return ((await rget(fam(`challenges/s${slot}`))) || []).filter(c => fresh(c.trail, c.at)); }
 export async function setChallenges(slot, list) { await rset(fam(`challenges/s${slot}`), list.slice(-8)); }
 // Weekly Family Cup: family/cup/<weekKey>_s<slot> = { t, at }
+// ---------- sunset postcards ----------
+export async function addPostcard(slot, trail, img) { const at = Date.now(); await rset(fam(`postcards/${at}_s${slot}`), { slot, trail, at, img }); return at; }
+export async function getPostcards() { return (await rget(fam('postcards'))) || {}; }
+export async function removePostcard(id) { const p = fam(`postcards/${id}`); outbox = outbox.filter(e => e.p !== p); saveOb(); if (boxed(p)) { const o = sget(fam('postcards')); if (o) { delete o[id]; saveSb(); } return; } const o = lget(fam('postcards')); if (o) { delete o[id]; saveLocal(); } if (mode === 'online') await Promise.race([fb.remove(ref(p)), late(2500)]).catch(() => {}); }
+
 // ---------- Trail Licenses and driving records ----------
 export async function getLicenses() { return (await rget(fam('license'))) || {}; }
 export async function setLicense(slot, issued) { await rset(fam(`license/s${slot}`), { issued }); }

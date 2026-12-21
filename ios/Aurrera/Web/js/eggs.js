@@ -1,11 +1,11 @@
 // Three family Easter eggs (Michael's picks, Dec 20):
 // "M + I" behind the Gerlach school at night, a wish on a star at the finish, and Barrett's rabbit.
 import * as THREE from 'three';
-import { M, canvasTex } from './world.js?v=20261221-0202';
+import { M, canvasTex } from './world.js?v=20261221-0243';
 
 // ---------- the Gerlach school, with an old cottonwood behind it carrying a carved heart ----------
-export function buildSchool(scene, ground) {
-  const g = new THREE.Group(); scene.add(g); const sx = -50, sz = 20; g.position.set(sx, ground(sx, sz), sz); g.rotation.y = Math.PI / 2;
+export function buildSchool(scene, ground, south = false) {
+  const g = new THREE.Group(); scene.add(g); const sx = south ? 50 : -50, sz = south ? -20 : 20; g.position.set(sx, ground(sx, sz), sz); g.rotation.y = Math.PI / 2 + (south ? Math.PI : 0);
   const wall = M({ color: '#c9b79a', roughness: .9 }), trim = M({ color: '#5a6a7a', roughness: .7 }), roofM = M({ color: '#6e6a66', roughness: .6, metalness: .3 });
   const b = new THREE.Mesh(new THREE.BoxGeometry(18, 4.2, 9), wall); b.position.y = 2.1; b.castShadow = b.receiveShadow = true; g.add(b);
   const r = new THREE.Mesh(new THREE.BoxGeometry(18.8, .4, 9.8), roofM); r.position.y = 4.4; g.add(r);
@@ -85,4 +85,53 @@ export function buildBirthday(scene, w, name) {
   const cpnt = at(w.finish.s * .5, 0); cake.position.set(cpnt.x, w.ground(cpnt.x, cpnt.z) + .4, cpnt.z); cake.scale.setScalar(1.4); g.add(cake);
   return { cake: { x: cpnt.x, z: cpnt.z, taken: false, o: cake },
     update(t, dt) { balloons.forEach(q => q.b.position.y += Math.sin(t * 1.4 + q.ph) * .003); const pa = cg.attributes.position; for (let i = 0; i < CN; i++) { let y = pa.getY(i) - dt * (1.2 + (i % 5) * .2); if (y < 0) y += 14; pa.setXYZ(i, pa.getX(i) + Math.sin(t * 2 + i) * .01, y, pa.getZ(i)); } pa.needsUpdate = true; cake.rotation.y += dt; } };
+}
+
+// ---------- shared: a point beside the road at distance s ----------
+function roadAt(w, s, off) { const N = w.PS.length; let i = 0; while (i < N - 1 && w.PS[i] < s) i++; const j = Math.min(N - 1, i + 1); let tx = w.PX[j] - w.PX[i], tz = w.PZ[j] - w.PZ[i]; const n = Math.hypot(tx, tz) || 1; tx /= n; tz /= n;
+  return { x: w.PX[i] - tz * off, z: w.PZ[i] + tx * off, tx, tz }; }
+
+// ---------- Barrett's tennis ball: one hidden beside every trail, always in the same spot ----------
+export function buildTennisBall(scene, w, seed) {
+  const u = ((seed * 9301 + 49297) % 233280) / 233280, side = (seed % 2 ? 1 : -1);
+  const p = roadAt(w, w.finish.s * (.22 + u * .6), side * 3.3);   // just off the edge of the road, tucked by a sage
+  const g = new THREE.Group(); g.position.set(p.x, w.ground(p.x, p.z) + .26, p.z); scene.add(g);
+  const tex = canvasTex(256, 128, c => { c.fillStyle = '#d7f23a'; c.fillRect(0, 0, 256, 128); c.strokeStyle = '#f6f9e8'; c.lineWidth = 10; c.beginPath(); for (let x = 0; x <= 256; x += 4) { const y = 64 + Math.sin(x / 256 * Math.PI * 4) * 38; x ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); });
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(.24, 18, 12), new THREE.MeshStandardMaterial({ map: tex, roughness: .95, emissive: '#3a4a00', emissiveIntensity: .25 })); ball.castShadow = true; g.add(ball);
+  return { x: p.x, z: p.z, g, taken: false, update(t) { if (!this.taken) ball.rotation.y = t * .6; } };
+}
+
+// ---------- the jackalope: a jackrabbit with antlers, out only after dark, and only now and then ----------
+export function buildJackalope(scene, w, makeRabbit) {
+  const at = w.finish.s * (.3 + Math.random() * .45);
+  return { at, a: null, t: 0, seen: false, done: false, step(R, dt, cb) {
+    if (this.done) return;
+    if (!this.a) { if (R.state !== 'go' || R.s < at) return; const side = Math.random() < .5 ? -1 : 1; const p = roadAt(w, R.s + 32, side * 13);
+      const a = makeRabbit(p.x, p.z); this.a = a; this.side = side; this.p0 = p; this.t = 0;
+      const ant = new THREE.MeshStandardMaterial({ color: '#cdbb98', roughness: .8 });
+      for (const sx of [-1, 1]) { const horn = new THREE.Group(); const main = new THREE.Mesh(new THREE.CylinderGeometry(.018, .03, .34, 5), ant); main.position.y = .17; main.rotation.z = sx * .35; horn.add(main);
+        for (const [h, r] of [[.15, .9], [.26, -.7]]) { const tine = new THREE.Mesh(new THREE.CylinderGeometry(.012, .018, .14, 4), ant); tine.position.set(sx * (.06 + h * .3), h, 0); tine.rotation.z = sx * r; horn.add(tine); }
+        horn.position.set(sx * .05, .5, .2); a.g.add(horn); }
+      a.g.scale.setScalar(1.15); return; }
+    this.t += dt; const a = this.a, p = this.p0, sd = this.side; const k = Math.min(1, this.t / 3.4);   // hops across the road ahead, then off into the sage
+    const cx = p.x + p.tz * sd * 13, cz = p.z - p.tx * sd * 13, lat = sd * 13 - sd * 26 * k; const x = cx - p.tz * lat, z = cz + p.tx * lat;
+    a.g.position.set(x, w.ground(x, z) + Math.abs(Math.sin(this.t * 9)) * .45, z); a.g.rotation.y = -Math.atan2(p.tz * sd, p.tx * sd);
+    a.legs.forEach((l, i) => l.rotation.x = Math.sin(this.t * 18) * (i % 2 ? .9 : -.9));
+    const d = Math.hypot(x - R.x, z - R.z), fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw), ahead = ((x - R.x) * fx + (z - R.z) * fz) / Math.max(d, .01);
+    if (!this.seen && d < 45 && ahead > .5) { this.seen = true; cb.seen(); }
+    if (this.t > 4.2) { a.g.visible = false; this.done = true; this.a = null; } } };
+}
+
+// ---------- three Nevada flags along every trail: grab all three in one run for the Battle Born paint ----------
+export function buildNevadaFlags(scene, w) {
+  const tex = canvasTex(256, 160, c => { c.fillStyle = '#1d3f9a'; c.fillRect(0, 0, 256, 160);
+    c.save(); c.translate(52, 50); c.strokeStyle = '#e8e3c2'; c.lineWidth = 3; c.beginPath(); c.arc(0, 4, 30, Math.PI * .25, Math.PI * .75, true); c.stroke(); c.fillStyle = '#d8dde2';
+    c.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 7 : 17, a = -Math.PI / 2 + k * Math.PI / 5; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fill(); c.restore();
+    c.fillStyle = '#d8dde2'; c.font = '700 15px Barlow, Arial'; c.textAlign = 'center'; c.fillText('NEVADA', 52, 102); c.font = 'italic 700 13px Barlow, Arial'; c.fillText('BATTLE BORN', 52, 24); });
+  const pole = new THREE.MeshStandardMaterial({ color: '#c8ccd2', metalness: .6, roughness: .35 }), cloth = new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: .8 });
+  const flags = [.28, .55, .8].map((f, k) => { const p = roadAt(w, w.finish.s * f, (k % 2 ? 1 : -1) * 1.6); const g = new THREE.Group(); g.position.set(p.x, w.ground(p.x, p.z), p.z); scene.add(g);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(.035, .04, 2.2, 6), pole); m.position.y = 1.1; m.castShadow = true; g.add(m);
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(1.1, .69, 8, 1), cloth); fl.position.set(.56, 1.82, 0); g.add(fl);
+    return { x: p.x, z: p.z, g, fl, taken: false }; });
+  return { flags, got: 0, update(t) { for (const f of flags) if (!f.taken) { const pa = f.fl.geometry.attributes.position; for (let i = 0; i < pa.count; i++) { const x = pa.getX(i); pa.setZ(i, Math.sin(t * 5 + x * 5) * .06 * (x + .55)); } pa.needsUpdate = true; } } };
 }

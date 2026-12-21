@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261221-0202';
+export const VERSION = '20261221-0243';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -100,6 +100,12 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'Empire runs now leave Gerlach out the south end of town.',
+    "Barrett's tennis ball is hidden beside every trail. Find it and he settles right down.",
+    'Three Nevada flags stand along every trail. Grab all three in one run to unlock the blue and silver Battle Born paint.',
+    'Something with antlers hops around out there after dark.',
+    'Sunset postcards: on a sunset or dusk run, tap the camera to snap one. They all go on the family postcard wall in the Family tab.' ] },
+  { v: '20261221-0202', items: [
     'No signal on the trail? The finish card no longer waits, and those runs reach the family board the next time there is signal.',
     'The home screen shows the last family board even with no signal.',
     'The Sheep Camp badge can be earned in daylight now.',

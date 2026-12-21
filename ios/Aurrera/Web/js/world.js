@@ -1,9 +1,9 @@
 // The trail world: terrain, the dirt road, Gerlach at the start, the finish line,
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261221-0202';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon } from './nature.js?v=20261221-0202';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildFoxMountain } from './towns.js?v=20261221-0202';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261221-0243';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon } from './nature.js?v=20261221-0243';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildFoxMountain } from './towns.js?v=20261221-0243';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -281,7 +281,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
 
 
   // ---------- Gerlach: water tower, a few buildings, start banner ----------
-  const town = buildGerlach(scene, ground);
+  const town = buildGerlach(scene, ground, !trail.fork);   // Empire heads south: same Gerlach, driven out the other end
 
   // ---------- finish line ----------
   const fin = { x: PX[finishI], z: PZ[finishI], head: PH[finishI], s: PS[finishI] };
@@ -371,7 +371,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
 }
 
 // ---------- Gerlach ----------
-function buildGerlach(scene, ground) {
+function buildGerlach(scene, ground, south = false) {
   const g = new THREE.Group(); scene.add(g);
   const flagTex = canvasTex(1024, 128, (c, w, h) => { for (let x = 0; x < 32; x++) for (let y = 0; y < 4; y++) { c.fillStyle = (x + y) % 2 ? '#111' : '#f2f2ee'; c.fillRect(x * 32, y * 32, 32, 32); } c.fillStyle = 'rgba(232,98,28,.95)'; c.fillRect(300, 18, 424, 92); c.fillStyle = '#fff'; c.font = '900 64px Arial Black,Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('GERLACH', 512, 66); });
   const pm = M({ color: '#5a4634', roughness: 1 }); for (const x of [-5.2, 5.2]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.12, .14, 5.2, 8), pm); p.position.set(x, 2.6, -2); p.castShadow = true; g.add(p); }
@@ -397,7 +397,12 @@ function buildGerlach(scene, ground) {
   // Jalisco's on Main Street: dark until you honk out front
   const jal = buildJaliscos(ground); g.add(jal.group);
   winMats.push(...mainWins);
-  return { winMats, jal };
+  // Empire runs leave town southbound: turn the whole town half way around the start so Main Street is driven the
+  // other way (the start banner stays ahead). The town sits on flat ground, so everything keeps its height.
+  if (south) { for (const c of g.children) { if (Math.abs(c.position.x) < 6 && Math.abs(c.position.z) < 3) continue;
+      const y0 = ground(c.position.x, c.position.z); c.position.x *= -1; c.position.z *= -1; c.position.y += ground(c.position.x, c.position.z) - y0; c.rotation.y += Math.PI; }
+    jal.x = -jal.x; jal.z = -jal.z; }
+  return { winMats, jal, south };
 }
 
 // Jalisco's on Gerlach Main Street: today's one-story false-front shape, dressed in its old neon front.
