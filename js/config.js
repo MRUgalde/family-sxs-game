@@ -27,6 +27,9 @@ export const TRAILS = [
   { id: 'granite',   name: 'Granite Mountain',  len: 1650, seed: 11, side: -1, hills: .6, creeks: [.32, .68], shortcut: 'Doobie Lane', secrets: ['fishin', 'campfire'], fork: 'R' },
   { id: 'red',       name: 'Red Mountain',      len: 1800, seed: 23, side: 1,  hills: .8, creeks: [.5], secrets: ['mustang'], fork: 'R' },
   { id: 'squaw',     name: 'Squaw Reservoir',   len: 2050, seed: 53, side: -1, hills: .7, creeks: [.45], shortcut: true, lake: 'lava', fork: 'L', overcast: .35 },
+  // High Rock Canyon (Michael, Dec 21, Batch 3): the canyon that used to sit near the end of the Squaw run, as its own run. Same seed as Squaw,
+  // so the road and the canyon walls are the same ones; it ends just past the canyon at the Little High Rock Hilton. Opens with Squaw.
+  { id: 'highrock',  name: 'High Rock Canyon',  len: 1620, seed: 53, side: -1, hills: .7, creeks: [.569], secrets: ['jaquith'], fork: 'L', overcast: .35, added: true, after: 'squaw' },
   { id: 'stockade',  name: 'Stockade',          len: 2300, seed: 83, side: 1,  hills: .8, fork: 'L' },
   { id: 'fox',       name: 'Fox Mountain',      len: 2550, seed: 41, side: 1,  hills: .9, fork: 'L' },
   { id: 'hole',      name: 'Hole in the Ground',len: 2800, seed: 71, side: -1, hills: 1, shortcut: true, creeks: [.975], fork: 'L' },
@@ -37,7 +40,9 @@ export const TRAILS = [
 ];
 
 // Family slots. Real names are typed in once and saved in the family database.
-TRAILS.forEach((t, i) => { t.diff = i / (TRAILS.length - 1); });
+{ const base = TRAILS.filter(t => !t.added); base.forEach((t, i) => { t.diff = i / (base.length - 1); }); }   // added runs don't shift the others
+for (const t of TRAILS) if (t.added) t.diff = TRAILS.find(x => x.id === t.after).diff + .03;
+export const BASE_TRAILS = TRAILS.filter(t => !t.added);
 
 export const SLOTS = [
   { slot: 1, hint: 'Dad',      look: 'Dark gray cap' },
@@ -77,13 +82,14 @@ export const BADGES = [
   { id: 'wagon',    name: 'Sheep Camp',        field: '#7a2e1a', icon: 'wagon', hint: 'Somewhere off the Stockade trail a herder parked his wagon. Pay a visit.', secret: true },
   { id: 'bread',    name: 'Sheepherder Bread', field: '#7a2e1a', icon: 'bread', hint: "The herder's dutch oven only comes off the coals around sunset or after dark." },
   { id: 'picon',    name: 'Picon Punch',       field: '#4a3566', icon: 'glass', hint: 'Swing the General back and forth down the road like you are dancing the jota.' },
+  { id: 'jaquith',  name: 'George N. Jaquith', field: '#7a2e1a', icon: 'chisel', hint: 'An emigrant signed the wall of High Rock Canyon in July 1852. Stop and read it.' },
   { id: 'arrow',    name: 'Patch Job',         field: '#3a3a40', icon: 'arrow', hint: 'Lose a fight with an arrowhead, but cross the finish anyway.' }
 ];
 
 // Geocaches: one ammo can hidden on every trail, with a family logbook and a prize from that place.
 export const CACHES = {
   empire: 'Gypsum crystal', granite: 'Obsidian flake', red: 'Red jasper', squaw: 'Old fishing lure', stockade: 'Horseshoe nail',
-  fox: 'Fox Mountain pin', hole: 'Crater pebble', boulder: 'Reservoir agate', vya: 'Vya post office stamp', cedarville: 'Country Hearth pie token', alturas: 'Modoc County patch' };
+  fox: 'Fox Mountain pin', hole: 'Crater pebble', boulder: 'Reservoir agate', vya: 'Vya post office stamp', cedarville: 'Country Hearth pie token', alturas: 'Modoc County patch', highrock: 'Wagon-tire nail' };
 
 // Loose Hexes: six bolted teal tokens, each starting on its own trail. Whoever holds one gets its power.
 // A hard hit can knock one loose onto that trail; the next family member to run it can grab it, and whoever
