@@ -531,9 +531,10 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   // a cattle guard and its barbed-wire fence line across the range road (from Michael's photos, Dec 21): green steel rails over a
   // shallow dirt pit, concrete sills where the road meets the grate, heavy side beams, triangle wings tying into the fence.
   // Scenery only: the General drives over it like the road.
+  let cgS = null;   /* where the cattle guard sits, so no rock lands in front of its narrow gap */
   if (L > 900) { const bendAt = sv => { let d = PH[atS(sv + 30)] - PH[atS(sv - 30)]; d = Math.atan2(Math.sin(d), Math.cos(d)); return Math.abs(d); };   /* Dec 22: only on a straight stretch, so the fence never pokes into a bend of the road */
     const cs = [.42, .36, .5, .3, .58, .46, .39, .54].map(f => L * f).find(sv => bendAt(sv) < .2 && !creeks.some(c => Math.abs(c.s - sv) < 45) && (!secrets.length || !secrets.some(q => Math.hypot(q.x - PX[atS(sv)], q.z - PZ[atS(sv)]) < 30)));
-    if (cs !== undefined) { const i = atS(cs), lx = Math.cos(PH[i]), lz = Math.sin(PH[i]); const g = buildCattleGuard(); g.position.set(PX[i], ground(PX[i], PZ[i]), PZ[i]); g.rotation.y = -PH[i]; scene.add(g);
+    if (cs !== undefined) { cgS = cs; const i = atS(cs), lx = Math.cos(PH[i]), lz = Math.sin(PH[i]); const g = buildCattleGuard(); g.position.set(PX[i], ground(PX[i], PZ[i]), PZ[i]); g.rotation.y = -PH[i]; scene.add(g);
       if (MD.has('fence')) for (const sd of [-1, 1]) for (let k = 0; k < 7; k++) { const off = sd * (CG_W / 2 + 3.1 + k * 6), fx = PX[i] + lx * off, fz = PZ[i] + lz * off; const f = MD.mesh('fence', 6.1); f.position.set(fx, ground(fx, fz) - .05, fz); f.rotation.y = -PH[i]; f.userData.solid = 'box'; scene.add(f); } } }
   const stoneBoys = buildStoneBoys(scene, ground, { atS, L, PX, PZ, PH, PS }, rnd);
   const sheep = ['granite', 'red', 'stockade', 'fox', 'vya', 'boulder'].includes(trail.id) ? buildSheepBand(scene, ground, { atS, L, PX, PZ, PH, PS }, trail.id === 'granite' ? .2 : .44, rnd) : null;
@@ -597,7 +598,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     const n = Math.round(L / (110 - 55 * D)); const inst = new THREE.InstancedMesh(rg, rm, n); const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
     for (let k = 0; k < n; k++) { const sAt = 200 + rnd() * (L - 260); const i = Math.min(pts.length - 1, i0 + Math.round(sAt / (total / N)));
       const lat = rnd() < .35 ? (rnd() - .5) * (ROAD_W - 2) : (rnd() < .5 ? -1 : 1) * (ROAD_W / 2 - .3 + rnd() * 3); const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat;
-      if (creekAt(x, z)) { k--; continue; } const r = .35 + rnd() * .45; s.set(r, r * .75, r * 1.05); p.set(x, topY(x, z) + r * .2, z); q.setFromEuler(new THREE.Euler(rnd(), rnd() * 6, rnd())); m.compose(p, q, s); inst.setMatrixAt(k, m);
+      if (creekAt(x, z) || (cgS !== null && Math.abs(sAt - cgS) < 22)) { k--; continue; } const r = .35 + rnd() * .45; s.set(r, r * .75, r * 1.05); p.set(x, topY(x, z) + r * .2, z); q.setFromEuler(new THREE.Euler(rnd(), rnd() * 6, rnd())); m.compose(p, q, s); inst.setMatrixAt(k, m);
       c.set(rnd() < .5 ? '#6b4a38' : '#57504a'); inst.setColorAt(k, c); obstacles.push({ x, z, r: r * .95, kind: 'rock' }); }
     inst.castShadow = true; scene.add(inst); }
   // Stockade is a rocky road in real life (Michael, Dec 22, Batch 4): the most rocks in the road on average of any run, but never a wall
@@ -607,7 +608,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     const rg = boulderGeo(), n = 12, inst = new THREE.InstancedMesh(rg, M({ color: '#ffffff', roughness: .92 }), n), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
     const mine = []; let k = 0;
     for (let t = 0; t < 400 && k < n; t++) { const sAt = 230 + (k + sr()) * (L - 330) / n, i = atS(sAt); const lat = (sr() < .5 ? -1 : 1) * (.6 + sr() * (ROAD_W / 2 - 1.3)); const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat;
-      if (creekAt(x, z) || [...obstacles, ...mine].some(o => Math.hypot(o.x - x, o.z - z) < 14)) continue; const r = .3 + sr() * .3;
+      if (creekAt(x, z) || (cgS !== null && Math.abs(sAt - cgS) < 22) || [...obstacles, ...mine].some(o => Math.hypot(o.x - x, o.z - z) < 14)) continue; const r = .3 + sr() * .3;
       s.set(r, r * .7, r * 1.05); p.set(x, topY(x, z) + r * .18, z); q.setFromEuler(new THREE.Euler(sr(), sr() * 6, sr())); m.compose(p, q, s); inst.setMatrixAt(k, m); c.set(sr() < .5 ? '#6b4a38' : '#57504a'); inst.setColorAt(k, c);
       mine.push({ x, z, r: r * .95, kind: 'rock' }); k++; }
     inst.count = k; inst.castShadow = true; scene.add(inst); obstacles.push(...mine);
