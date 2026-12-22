@@ -587,3 +587,19 @@ body.nightrun .mphgauge .face{fill:#08101f}body.nightrun .mphgauge .read b{color
 .backarrow{top:calc(184px + var(--sat))}
 @media (orientation:landscape) and (max-height:500px){.split{top:calc(120px + var(--sat))}.backarrow{top:calc(110px + var(--sat))}}
 .alert{top:calc(236px + var(--sat))}@media (orientation:landscape) and (max-height:500px){.alert{top:calc(84px + var(--sat))}}
+/* ---------- banner band (Michael, Dec 21): every banner sits in the band just under the top bar, never over the road ahead.
+   Row A: one banner at a time (badge, flat tire, finds). Row B: split time, short alerts and the back-to-trail arrow. --bandA/--bandB come from the top bar's height. */
+:root{--bandA:calc(146px + var(--sat));--bandB:calc(216px + var(--sat))}
+.toast,.earnmini{top:var(--bandA)}
+.toast{padding:8px 16px 8px 10px;gap:10px}
+.toast b{font-size:19px}.toast span{font-size:12px;margin-top:2px}
+.toast.badge{padding:8px 16px 8px 10px}.toast.badge .hex{width:34px;height:39px}.toast.badge b{font-size:21px}
+.split{top:var(--bandB);padding:3px 14px}
+.split b{font-size:26px}
+.alert{top:var(--bandB);font-size:20px}
+.backarrow{top:var(--bandB)}
+.backarrow svg{width:38px;height:38px}
+body.tut .alert{top:var(--bandB)}
+@media (orientation:landscape) and (max-height:500px){.toast,.earnmini{top:var(--bandA)}.split,.alert,.backarrow,body.tut .alert{top:var(--bandB)}}
+/* no page gestures, text selection or press-and-hold menus anywhere on the dashboard, so a resting thumb is never cancelled */
+#hud .controls.dash,#hud .controls.dash *{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}

@@ -97,17 +97,17 @@ function show(id) { for (const s of document.querySelectorAll('.screen')) s.clas
 function tab(name) { document.querySelectorAll('#tabbar .tab').forEach(b => { b.classList.toggle('on', b.dataset.tab === name); b.setAttribute('aria-selected', b.dataset.tab === name); });
   document.querySelectorAll('#home .tabpane').forEach(p => p.hidden = p.dataset.pane !== name); $('home').scrollTop = 0; if (name === 'family') drawPostcards(); }
 document.querySelectorAll('#tabbar .tab').forEach(b => b.onclick = () => tab(b.dataset.tab));
-function toast(a, b) { if (run?.tut) return; const t = $('toast'); $('toT1').textContent = a; $('toT2').textContent = b || ''; t.hidden = false; t.style.animation = 'none'; t.offsetHeight; t.style.animation = ''; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 3000); }
+function toast(a, b) { if (run?.tut) return; const t = $('toast'); $('earnMini').hidden = $('flatMini').hidden = true; $('toT1').textContent = a; $('toT2').textContent = b || ''; t.hidden = false; t.style.animation = 'none'; t.offsetHeight; t.style.animation = ''; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 3000); }
 async function award(id) { const slot = app.driver; if (app.badges[id] || run?.tut) return; app.badges[id] = Date.now(); haptic('success');
   const b = BADGES.find(x => x.id === id); try { await S.addBadge(slot, id); } catch (e) { console.warn(e); }
   if (b) { badgeToast(b); A.click(); } }
 // Michael, Dec 21: a badge mid-run must not cover the road. While driving it shows as a small strip at the top edge,
 // and the full celebration plays on the finish card.
 function badgeToast(b) { if (run && ['go', 'count', 'lost'].includes(run.state)) { (run.newBadges = run.newBadges || []).push(b); return badgeMini(b); } badgeFull(b); }
-function badgeMini(b) { const e = $('earnMini'); $('emHex').innerHTML = medal(b, true); $('emName').textContent = b.name;
+function badgeMini(b) { const e = $('earnMini'); $('toast').hidden = $('flatMini').hidden = true; $('emHex').innerHTML = medal(b, true); $('emName').textContent = b.name;
   e.hidden = false; e.style.animation = 'none'; e.offsetHeight; e.style.animation = ''; clearTimeout(badgeMini.h); badgeMini.h = setTimeout(() => e.hidden = true, 2800); }
 // the flat-tire strip: same place and size as a badge strip, with a picture of the arrowhead you ran over (Michael, Dec 21)
-function flatMini(pic) { const e = $('flatMini'); $('fmPic').src = pic || ''; $('fmPic').hidden = !pic; e.hidden = false; e.style.animation = 'none'; e.offsetHeight; e.style.animation = ''; clearTimeout(flatMini.h); flatMini.h = setTimeout(() => e.hidden = true, 3200); haptic('error'); }
+function flatMini(pic) { const e = $('flatMini'); $('toast').hidden = $('earnMini').hidden = true; $('fmPic').src = pic || ''; $('fmPic').hidden = !pic; e.hidden = false; e.style.animation = 'none'; e.offsetHeight; e.style.animation = ''; clearTimeout(flatMini.h); flatMini.h = setTimeout(() => e.hidden = true, 3200); haptic('error'); }
 function badgeFull(b) { const e = $('earn'); $('earnMedal').innerHTML = medal(b, true); $('earnName').textContent = b.name; $('earnSub').textContent = 'Added to your Trail Badges';
   e.hidden = false; e.style.animation = 'none'; e.offsetHeight; e.style.animation = ''; [...e.querySelectorAll('.medalwrap,.rays')].forEach(x => { x.style.animation = 'none'; x.offsetHeight; x.style.animation = ''; });
   if (run) run.slow = 1.4; clearTimeout(badgeToast.h); badgeToast.h = setTimeout(() => e.hidden = true, 3200); }
@@ -532,16 +532,26 @@ const kb = { g: 0, b: 0 }, tp = new Map(); let steerId = null, steerX0 = 0;
   const set = v => { input.ax = v; knob.style.transform = v == null ? '' : `translateX(${v * range()}px) rotate(${v * 120}deg)`; const px = (v || 0) * range(); fill.style.width = Math.abs(px) + 'px'; fill.style.left = `calc(50% + ${Math.min(0, px)}px)`; };
   const inR = (el, x, y, m) => { if (!el || !el.offsetParent) return false; const r = el.getBoundingClientRect(); return x >= r.left - m && x <= r.right + m && y >= r.top - m && y <= r.bottom + m; };
   const hudOn = () => !!run && getComputedStyle($('hud')).visibility !== 'hidden' && !$('hud').hidden;
-  const sync = () => { let g = 0, b = 0; const live = hudOn();
-    if (live) for (const [id, p] of tp) { if (id === steerId) continue; if (inR(gas, p.x, p.y, 14)) g = 1; else if (inR(brake, p.x, p.y, 12)) b = 1; }
+  // generous pedal areas (Michael, Dec 21: "make it more sensitive to just a light touch"): a thumb resting anywhere from the
+  // gap between the pedals out to the screen edge, from a little above the pedal down to the bottom, holds full gas. No pressure needed.
+  const zones = () => { const gr = gas.getBoundingClientRect(), br = brake.getBoundingClientRect(), mid = (br.right + gr.left) / 2;
+    return { g: { l: mid, r: innerWidth + 40, t: gr.top - 44, b: innerHeight + 40 }, b: { l: br.left - 16, r: mid, t: br.top - 36, b: innerHeight + 40 } }; };
+  const inZ = (q, x, y) => x >= q.l && x <= q.r && y >= q.t && y <= q.b;
+  const sync = () => { let g = 0, b = 0; const live = hudOn(); const Z = live && tp.size ? zones() : null;
+    if (live) for (const [id, p] of tp) { if (id === steerId) continue; if (inZ(Z.g, p.x, p.y)) g = 1; else if (inZ(Z.b, p.x, p.y)) b = 1; }
     if (live && steerId == null) for (const [id, p] of tp) if (inR(z, p.x, p.y, 16) && !inR(gas, p.x, p.y, 14) && !inR(brake, p.x, p.y, 12)) { steerId = id; steerX0 = p.x; z.classList.add('on', 'used'); localStorage.setItem('sxs-steer-used', '1'); A.unlock(); break; }
     if (steerId != null && (!live || !tp.has(steerId))) { steerId = null; z.classList.remove('on'); set(null); }
     if (steerId != null) set(Math.max(-1, Math.min(1, (tp.get(steerId).x - steerX0) / range())));
     input.g = g || kb.g ? 1 : 0; input.b = b || kb.b ? 1 : 0; gas.classList.toggle('on', !!g); brake.classList.toggle('on', !!b); if (g || b) A.unlock(); };
   window.syncTouch = sync;
-  const down = e => { tp.set(e.pointerId, { x: e.clientX, y: e.clientY }); sync(); };
-  const move = e => { const p = tp.get(e.pointerId); if (!p) return; p.x = e.clientX; p.y = e.clientY; sync(); };
-  const up = e => { if (!tp.delete(e.pointerId)) return; sync(); };
+  // iPhone touches come from touch events, which list every finger on the screen each time, so a finger is never lost;
+  // the pointer listeners below are for a mouse or pen.
+  const fromTouches = e => { for (const k of [...tp.keys()]) if (typeof k === 'string') tp.delete(k); for (const t of e.touches) tp.set('t' + t.identifier, { x: t.clientX, y: t.clientY }); sync(); };
+  for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) addEventListener(ev, fromTouches, { capture: true, passive: true });
+  const isT = e => e.pointerType === 'touch' && 'ontouchstart' in window;
+  const down = e => { if (isT(e)) return; tp.set(e.pointerId, { x: e.clientX, y: e.clientY }); sync(); };
+  const move = e => { if (isT(e)) return; const p = tp.get(e.pointerId); if (!p) return; p.x = e.clientX; p.y = e.clientY; sync(); };
+  const up = e => { if (isT(e)) return; if (!tp.delete(e.pointerId)) return; sync(); };
   addEventListener('pointerdown', down, { capture: true, passive: true }); addEventListener('pointermove', move, { capture: true, passive: true });
   addEventListener('pointerup', up, { capture: true, passive: true }); addEventListener('pointercancel', up, { capture: true, passive: true });
   addEventListener('blur', () => { tp.clear(); sync(); });
@@ -967,7 +977,7 @@ const tagV = new THREE.Vector3();
 function ghostTag(R) { const el = $('gTag'); if (!R.ghostRun || R.state !== 'go' || R.gap == null || R.t < 2) { el.hidden = true; return; }
   camera.updateMatrixWorld(); tagV.copy(ghost.position); tagV.y += 2.4; tagV.project(camera); const W2 = innerWidth, H2 = innerHeight; let x = (tagV.x + 1) / 2 * W2, y = (1 - tagV.y) / 2 * H2;
   const behindCam = tagV.z > 1; if (behindCam) { x = W2 - x; y = H2 * 2; }
-  const mx = 70, top = 120, bot = H2 - 210; const off = behindCam || x < mx || x > W2 - mx || y < top || y > bot;
+  const mx = 70, top = bandBot + 24, bot = H2 - (dashPx || 210) - 20; const off = behindCam || x < mx || x > W2 - mx || y < top || y > bot;
   const cx = W2 / 2, cy = (top + bot) / 2; if (off) { const dx = x - cx, dy = y - cy; const sx = dx ? ((dx > 0 ? W2 - mx : mx) - cx) / dx : 1e9, sy = dy ? ((dy > 0 ? bot : top) - cy) / dy : 1e9; const k2 = Math.min(Math.abs(sx), Math.abs(sy)); x = cx + dx * k2; y = cy + dy * k2; }
   el.hidden = false; el.style.left = x + 'px'; el.style.top = y + 'px'; el.className = 'gtag ' + (R.gap <= 0 ? 'ahead' : 'behind');
   el.firstElementChild.style.setProperty('--a', (off ? Math.atan2(y - cy, x - cx) * 180 / Math.PI + 90 : 180) + 'deg');
@@ -985,6 +995,10 @@ function cullStep(R) { if (!R.cull) R.cull = buildCull(scene); const C = R.cull,
 
 // ---------- camera ----------
 // the dash strip covers the bottom of the screen, so the picture is lifted to frame the General in the space above it
+// the banner band: just under the top bar, above the road ahead (Michael, Dec 21: banners covered the course at speed)
+function setBand() { const hb = document.querySelector('#hud .hudbar'); if (!hb) return; const b = hb.getBoundingClientRect().bottom; if (!b) return; const st = document.documentElement.style;
+  st.setProperty('--bandA', Math.round(b + 8) + 'px'); st.setProperty('--bandB', Math.round(b + 8 + (innerWidth > innerHeight ? 52 : 70)) + 'px'); bandBot = b + 8 + (innerWidth > innerHeight ? 52 : 70); }
+let bandBot = 200;
 function setLift(px) { px = Math.round(px); if (px === curLift) return; curLift = px; if (px) camera.setViewOffset(innerWidth, innerHeight, 0, px, innerWidth, innerHeight); else camera.clearViewOffset(); }
 function render(dt) {
   const R = run, c = G.car; fwd.set(Math.sin(R.yaw), 0, -Math.cos(R.yaw)); if (scene) try { cullStep(R); } catch (e) { console.warn('cull', e); }
@@ -998,8 +1012,8 @@ function render(dt) {
   if (R.state === 'unload') { const cp = c.position, a = Math.min(1, R.unT / 5);   // low, ahead and off to the side, watching the General come down the ramp
     camera.position.set(-8.2 + a * 1.2, R.rig.groundY + 2.4 - a * .4, -.6 + a * .4); camera.lookAt(cp.x * .5, cp.y + .9 - a * .2, cp.z + (1 - a) * 1.5);
     sun.position.copy(cp).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(cp); renderer.render(scene, camera); return; }
-  if (!dashPx) dashPx = $('dash').offsetHeight; setLift(dashPx * (innerWidth > innerHeight ? 1.2 : .55));
-  const k = 1 + Math.min(1, Math.abs(R.v) / 26) * .3; const portrait = innerWidth < innerHeight;
+  if (!dashPx) { dashPx = $('dash').offsetHeight; setBand(); } setLift(dashPx * (innerWidth > innerHeight ? 1.2 : .55));
+  const k = 1 + Math.min(1, Math.abs(R.v) / 26) * .1; const portrait = innerWidth < innerHeight;
   const back = (portrait ? 8.6 : 7.4) * k, up = (portrait ? 4.6 : 3.7) * k;   // classic chase view, low behind the General (Michael, Dec 20)
   tmpV.copy(c.position).addScaledVector(fwd, -back); tmpV.y += up;
   if (R.state === 'count' && WEATHER[R.wx].golden) {          // golden-hour runs open low, looking into the sun, then rise into the chase cam
@@ -1011,8 +1025,10 @@ function render(dt) {
     camera.position.copy(p0.lerp(tmpV, u)); camera.lookAt(l0.lerp(l1, u)); R.camPos = null;
     sun.position.copy(c.position).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(c.position); renderer.render(scene, camera); return; }
   { const f = baseFov + Math.min(1, Math.max(0, R.v) / 26) * (baseFov > 60 ? 5 : 4); if (Math.abs(camera.fov - f) > .03) { camera.fov += (f - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } }   // a touch wider at speed, the road ahead stays in view
-  if (!R.camPos) R.camPos = tmpV.clone(); R.camPos.lerp(tmpV, 1 - Math.pow(.02, dt));
-  camera.position.copy(R.camPos);
+  // smooth the camera's offset from the General, not its spot on the map: before, at speed the camera trailed several metres
+  // further back and the General shrank into the distance (Michael, Dec 21). Turns still swing smoothly.
+  tmpV.sub(c.position); if (!R.camPos) R.camPos = tmpV.clone(); R.camPos.lerp(tmpV, 1 - Math.pow(.02, dt));
+  camera.position.copy(c.position).add(R.camPos);
   // pressed against a wall, the chase camera slides in toward the General instead of ending up inside the building
   if (W?.solids) { const cp = c.position; for (let it = 0; it < 2; it++) for (const b of W.solids) { const p = camera.position; if (p.y > b.top + .3) continue;
       const dx = p.x - b.x, dz = p.z - b.z; if (dx * dx + dz * dz > (b.r + 1) ** 2) continue; const u = dx * b.ax + dz * b.az, v = dx * b.bx + dz * b.bz; if (Math.abs(u) > b.hu + .45 || Math.abs(v) > b.hv + .45) continue;
@@ -1090,6 +1106,6 @@ function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, in
   const want = Math.atan2(tx - R.x, -(tz - R.z));
   let d = want - R.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); input.l = d < -.03 ? 1 : 0; input.r = d > .03 ? 1 : 0; input.g = 1; input.b = 0;
   { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of w.animals) { if (a.gone || a.r < .8 || a.kind === 'rattlesnake') continue; const ox = a.g.position.x - R.x, oz = a.g.position.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 30 && Math.abs(lat) < 4) { if (R.v > 9) { input.g = 0; input.b = 1; } if (!R._hk || R.t - R._hk > 2) { R._hk = R.t; honk(); } } } } }   // test autopilot only: brake for big animals
-if (TEST) { window.__game = { carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun(TRAILS.find(t => t.id === id) || TRAILS[0], o || {}), input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
+if (TEST) { window.__game = { toast: (a, b) => toast(a, b), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun(TRAILS.find(t => t.id === id) || TRAILS[0], o || {}), input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
 
 boot().catch(e => { console.error(e); $('bootMsg').textContent = 'Something went wrong loading the game. Pull down to reload.'; });

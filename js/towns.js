@@ -554,7 +554,7 @@ function nowhereStation() { const g = new THREE.Group(); const green = M({ color
   const dial = new THREE.Mesh(new THREE.CylinderGeometry(.32, .32, .1, 18), M({ color: '#e8e6e0' })); dial.rotation.x = Math.PI / 2; dial.position.set(1, 2.25, 5.5); g.add(dial);
   return { group: g, wins }; }
 
-function nowhereSign() { const g = new THREE.Group(); const wm = M({ color: '#f4f3ef', roughness: .5 });
+function nowhereSign() { const g = new THREE.Group(); g.name = 'nowhereSign'; const wm = M({ color: '#f4f3ef', roughness: .5 });
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(.14, .17, 8.4, 10), wm); pole.position.y = 4.2; pole.castShadow = true; g.add(pole);
   const draw = c => { c.fillStyle = '#f7f6f1'; c.beginPath(); c.roundRect(4, 4, 632, 274, 26); c.fill(); c.lineWidth = 12; c.strokeStyle = '#4a4a48'; c.stroke(); c.lineWidth = 5; c.strokeStyle = '#1f6a3c'; c.beginPath(); c.roundRect(22, 22, 596, 238, 18); c.stroke();
     text(c, 'Welcome To', 320, 98, 86, '#1f6a3c', 'italic 800', 'Georgia,serif'); text(c, 'Nowhere', 320, 196, 92, '#1f6a3c', 'italic 800', 'Georgia,serif'); };
@@ -562,9 +562,10 @@ function nowhereSign() { const g = new THREE.Group(); const wm = M({ color: '#f4
   const back = new THREE.Mesh(sign.geometry, sign.material); back.rotation.y = Math.PI; back.position.set(0, 8.8, -.12); g.add(back);
   const edge = box(4.3, 1.95, .2, M({ color: '#4a4a48', roughness: .6 })); edge.position.set(0, 8.8, 0); g.add(edge);
   sign.material.emissive = new THREE.Color('#ffffff'); sign.material.emissiveMap = sign.material.map; sign.material.emissiveIntensity = 0;
-  const p2 = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 4.2, 8), wm); p2.position.set(1.6, 2.1, 0); g.add(p2);
+  // the small gas sign stands on its own two legs beside the tall pole, not across it (Michael, Dec 21)
+  const GX = 2.6; for (const lx of [GX - .95, GX + .95]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(.07, .08, 3.95, 8), wm); leg.position.set(lx, 1.97, 0); leg.castShadow = true; g.add(leg); }
   const gas = signBoard(2.3, 1.15, 360, c => { c.fillStyle = '#fff'; c.fillRect(0, 0, 360, 180); c.fillStyle = '#1f6a3c'; c.fillRect(0, 0, 360, 84); text(c, 'UNLEADED', 180, 44, 52, '#fff', '900', 'Arial'); text(c, 'GASOLINE', 180, 124, 44, '#1f6a3c', '900', 'Arial'); c.strokeStyle = '#333'; c.lineWidth = 6; c.strokeRect(3, 3, 354, 174); });
-  gas.position.set(.3, 3.4, .1); g.add(gas); const gb = new THREE.Mesh(gas.geometry, gas.material); gb.rotation.y = Math.PI; gb.position.set(.3, 3.4, -.02); g.add(gb);
+  gas.position.set(GX, 3.4, .1); g.add(gas); const gb = new THREE.Mesh(gas.geometry, gas.material); gb.rotation.y = Math.PI; gb.position.set(GX, 3.4, -.1); g.add(gb);
   return { group: g, signM: sign.material }; }
 
 function gypsumPlant() { const g = new THREE.Group(); const ct = corrTex('#cdbb8e'); ct.repeat.set(4, 3); const tan = M({ map: ct, roughness: .9 });

@@ -463,7 +463,9 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       spots.push({ x: PX[i] + Math.cos(PH[i]) * sd * off, z: PZ[i] + Math.sin(PH[i]) * sd * off, r: 7 + rnd() * 4, n: 9 + Math.floor(rnd() * 5) });
       if (k % 2) cliffs.push({ x: PX[i] + Math.cos(PH[i]) * sd * (off + 30), z: PZ[i] + Math.sin(PH[i]) * sd * (off + 30) }); }
     const nearRoad = (x, z) => nearest(x, z, 3)?.d ?? 99; nearRoad.dir = (x, z) => { const n = nearest(x, z, 3); return Math.atan2(PX[n.i] - x, -(PZ[n.i] - z)); };
-    aspens = buildAspens(scene, ground, spots, rnd, offRoad, nearRoad); buildGraniteCliffs(scene, ground, cliffs, rnd);
+    aspens = buildAspens(scene, ground, spots, rnd, offRoad, nearRoad);
+    const clearOf = (x, z, r) => { const n = info(x, z), sc = nearShort(x, z), sp = nearSpur(x, z); return n.d > ROAD_W / 2 + r + 3 && !(sc && sc.d < r + 4) && !(sp && sp.d < ROAD_W / 2 + r + 3); };
+    buildGraniteCliffs(scene, ground, cliffs, rnd, clearOf);
     aspens.carvings = buildCarvings(scene, aspens.list, nearRoad, rnd); }
   if (trail.id === 'fox') {   // Fox Mountain: quaking aspen groves around the camp spots at the finish (own random stream so the trail layout stays the same)
     const fr = (() => { let q = 777; return () => (q = q * 16807 % 2147483647) / 2147483647; })(); const offRoad = (x, z) => info(x, z).d > ROAD_W / 2 + 3;
@@ -476,7 +478,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   // Scenery only: the General drives over it like the road.
   if (L > 900) { const cs = [.42, .36, .5, .3, .58].map(f => L * f).find(sv => !creeks.some(c => Math.abs(c.s - sv) < 45) && (!secrets.length || !secrets.some(q => Math.hypot(q.x - PX[atS(sv)], q.z - PZ[atS(sv)]) < 30)));
     if (cs !== undefined) { const i = atS(cs), lx = Math.cos(PH[i]), lz = Math.sin(PH[i]); const g = buildCattleGuard(); g.position.set(PX[i], ground(PX[i], PZ[i]), PZ[i]); g.rotation.y = -PH[i]; scene.add(g);
-      if (MD.has('fence')) for (const sd of [-1, 1]) for (let k = 0; k < 7; k++) { const off = sd * (CG_W / 2 + 3.1 + k * 6), fx = PX[i] + lx * off, fz = PZ[i] + lz * off; const f = MD.mesh('fence', 6.1); f.position.set(fx, ground(fx, fz) - .05, fz); f.rotation.y = -PH[i]; scene.add(f); } } }
+      if (MD.has('fence')) for (const sd of [-1, 1]) for (let k = 0; k < 7; k++) { const off = sd * (CG_W / 2 + 3.1 + k * 6), fx = PX[i] + lx * off, fz = PZ[i] + lz * off; const f = MD.mesh('fence', 6.1); f.position.set(fx, ground(fx, fz) - .05, fz); f.rotation.y = -PH[i]; f.userData.solid = 'box'; scene.add(f); } } }
   const stoneBoys = buildStoneBoys(scene, ground, { atS, L, PX, PZ, PH, PS }, rnd);
   const sheep = ['granite', 'red', 'stockade', 'fox', 'vya', 'boulder'].includes(trail.id) ? buildSheepBand(scene, ground, { atS, L, PX, PZ, PH, PS }, trail.id === 'granite' ? .2 : .44, rnd) : null;
 
@@ -579,17 +581,26 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   // ---------- solid buildings (Michael, Dec 21: "I shouldn't be able to drive through buildings.") ----------
   // Every building, landmark, parked rig, wagon and fence gets a box on the ground that the General can't pass through.
   // Boxes come from the walls that reach the ground, so overhanging signs, roofs and trees don't block anything.
+  // ---------- nothing stands on a shortcut's track (Michael, Dec 21: "another obstacle in a shortcut and I drove right through it") ----------
+  // Trees, rocks and scenery that landed on a shortcut are taken out. Cans, arrowheads, animals and the sheep are left alone.
+  const clearedOnShort = { list: [] }; clearedOnShort.n = (() => { if (!short) return 0; const keep = new Set(); const mark = o => { if (o) keep.add(o); };
+    for (const p of pickups) mark(p.g); for (const a of arrows) mark(a.g); for (const a of animals) mark(a.g); if (sheep) { mark(sheep.g); mark(sheep.group); for (const sh of sheep.list || []) mark(sh.g); }
+    const kept = o => { for (let q = o; q; q = q.parent) if (keep.has(q) || q.userData?.keep || q.userData?.animal) return true; return false; };
+    const bb = new THREE.Box3(), gone = new Set(); scene.updateMatrixWorld(true);
+    scene.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || kept(o)) return; bb.setFromObject(o); if (!isFinite(bb.min.x) || bb.max.y - bb.min.y < .5 || Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) > 20) return;   // props only: never ground, sky or road pieces
+      const cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, hr = Math.min(bb.max.x - bb.min.x, bb.max.z - bb.min.z) / 2;
+      const n = nearShort(cx, cz); if (!n || n.d > 2.4 + hr * .7) return; if (bb.min.y > ground(cx, cz) + 2.2) return;   // overhead things (a sign arm) can stay
+      let u = o; while (u.parent && u.parent !== scene && !u.parent.userData?.town) { bb.setFromObject(u.parent); if (Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) > 14) break; u = u.parent; } gone.add(u); });
+    clearedOnShort.list = []; for (const u of gone) { bb.setFromObject(u); clearedOnShort.list.push(`${u.userData?.model || u.name || u.type}:${u.children.length}:${(bb.max.x - bb.min.x).toFixed(1)}x${(bb.max.y - bb.min.y).toFixed(1)}x${(bb.max.z - bb.min.z).toFixed(1)}`); u.parent?.remove(u); } return gone.size; })();
   const solids = buildSolids(scene);
   mergeTown(town.g, new Set(town.winMats));   // after the solids, which read the separate walls
-  return { solids, crawdad, stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, washAt: i => WB[Math.max(0, Math.min(WB.length - 1, i))] || 0, ground, meshY, surf, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, animals, town, creeks, short, arrows, secrets, fire, trout, waters, roadU, waterU };
+  return { clearedOnShort: clearedOnShort.n, clearedList: clearedOnShort.list, solids, crawdad, stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, washAt: i => WB[Math.max(0, Math.min(WB.length - 1, i))] || 0, ground, meshY, surf, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, animals, town, creeks, short, arrows, secrets, fire, trout, waters, roadU, waterU };
 }
 
 // ---------- Gerlach ----------
 function buildGerlach(scene, ground, south = false) {
   const g = new THREE.Group(); g.userData.town = 1; scene.add(g);
-  const flagTex = canvasTex(1024, 128, (c, w, h) => { for (let x = 0; x < 32; x++) for (let y = 0; y < 4; y++) { c.fillStyle = (x + y) % 2 ? '#111' : '#f2f2ee'; c.fillRect(x * 32, y * 32, 32, 32); } c.fillStyle = 'rgba(232,98,28,.95)'; c.fillRect(300, 18, 424, 92); c.fillStyle = '#fff'; c.font = '900 64px Arial Black,Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('GERLACH', 512, 66); });
-  const pm = M({ color: '#5a4634', roughness: 1 }); for (const x of [-5.2, 5.2]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.12, .14, 5.2, 8), pm); p.position.set(x, 2.6, -2); p.castShadow = true; g.add(p); }
-  const ban = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 1.2), M({ map: flagTex, side: THREE.DoubleSide, roughness: .9 })); ban.position.set(0, 4.4, -2); g.add(ban);
+  // no checkered start banner: the Welcome to Gerlach sign says where you are (Michael, Dec 21: it was redundant and blocked the sign)
   // the water tower park, where every run starts
   const tower = buildWaterTower(); tower.position.set(15, ground(15, -14), -14); tower.rotation.y = .3; g.add(tower);
   // a few low buildings along the road
@@ -697,7 +708,7 @@ function buildJaliscos(ground) {
 // ---------- cattle guard (Michael's photos): local x runs across the road, z along it ----------
 const CG_W = ROAD_W + 1.2, CG_L = 2.6;
 let _cgM = null;
-function buildCattleGuard() { const g = new THREE.Group(); g.userData.model = 'cattleguard';
+function buildCattleGuard() { const g = new THREE.Group(); g.userData.model = 'cattleguard'; g.userData.solidParts = 1;   // the wings at the road edges are solid; rails and sills stay drivable
   if (!_cgM) { const pitT = canvasTex(128, 256, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#8a7c6a'); gr.addColorStop(.08, '#4a3f34'); gr.addColorStop(.2, '#2a221b'); gr.addColorStop(.5, '#1f1914'); gr.addColorStop(.8, '#2a221b'); gr.addColorStop(.92, '#4a3f34'); gr.addColorStop(1, '#8a7c6a'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
         for (let k = 0; k < 700; k++) { c.fillStyle = `rgba(${170 + Math.random() * 60},${150 + Math.random() * 50},${120 + Math.random() * 40},${.06 + Math.random() * .12})`; c.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2); } });
     _cgM = { steel: M({ color: '#2f7d68', roughness: .55, metalness: .45 }), steelDark: M({ color: '#245e50', roughness: .6, metalness: .4 }), conc: M({ color: '#b9b3a8', roughness: .95 }),
@@ -853,7 +864,7 @@ function solidOf(c, mode) { c.updateWorldMatrix(true, true); const e = c.matrixW
 function buildSolids(scene) { const out = [];
   const add = (c, mode) => { if (!c || c.userData.soft) return; const s = solidOf(c, mode); if (s && s.hu > .05 && s.hv > .05) { s.r = Math.hypot(s.hu, s.hv); out.push(s); } };
   for (const root of scene.children) {
-    if (root.userData.town) { for (const c of root.children) add(c, c.userData.solid || (c.userData.solidBox ? 'box' : 'auto')); }
+    if (root.userData.town || root.userData.solidParts) { for (const c of root.children) add(c, c.userData.solid || (c.userData.solidBox ? 'box' : 'auto')); }
     else if (root.userData.solid || root.userData.solidBox) add(root, root.userData.solid || 'box'); }
   return out; }
 

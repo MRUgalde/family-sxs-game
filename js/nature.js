@@ -91,13 +91,15 @@ export function buildAspens(scene, ground, spots, rnd, offRoad, nearRoad = null)
 }
 
 // pale granite outcrops on the hillsides
-export function buildGraniteCliffs(scene, ground, spots, rnd) {
+export function buildGraniteCliffs(scene, ground, spots, rnd, clearOf = () => true) {
   const geo = new THREE.IcosahedronGeometry(1, 1); { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const n = .8 + rnd() * .4; p.setXYZ(i, p.getX(i) * n, p.getY(i) * n, p.getZ(i) * n); } geo.computeVertexNormals(); }
   const mat = M({ color: '#cbc4b6', roughness: .95, flatShading: true }); let gm = null;
   for (const s of spots) for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(geo, mat); const x = s.x + (rnd() - .5) * 18, z = s.z + (rnd() - .5) * 18;
     m.position.set(x, ground(x, z) + 1, z); m.scale.set(5 + rnd() * 6, 4 + rnd() * 7, 4 + rnd() * 5); m.rotation.set(rnd() * .3, rnd() * 6, rnd() * .3); m.castShadow = m.receiveShadow = true;
+    // never on the road, a shortcut or the Y, and solid like any other rock (Michael, Dec 21: drove through one on a shortcut)
+    if (!clearOf(x, z, Math.max(m.scale.x, m.scale.z) * 1.05)) continue; m.userData.solid = 'auto';
     const P = MD.get('outcrop'); if (P) { if (!gm) { gm = P.mat.clone(); gm.color.setRGB(1.85, 1.78, 1.64); } const o = MD.lod('outcrop', 1, 110); o.traverse(c => { if (c.isMesh) c.material = gm; });
-      o.position.set(x, ground(x, z) - .8, z); o.scale.set(m.scale.x * 2 / P.size.x, m.scale.y * 1.7 / P.size.y, m.scale.z * 2 / P.size.z); o.rotation.y = m.rotation.y; scene.add(o); } else scene.add(m); }
+      o.position.set(x, ground(x, z) - .8, z); o.scale.set(m.scale.x * 2 / P.size.x, m.scale.y * 1.7 / P.size.y, m.scale.z * 2 / P.size.z); o.rotation.y = m.rotation.y; o.userData.solid = 'auto'; scene.add(o); } else scene.add(m); }
 }
 
 // Fly Geyser (from Michael's photo): orange, red and green mineral cones throwing white arcs of water,
