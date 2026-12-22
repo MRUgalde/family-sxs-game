@@ -839,6 +839,10 @@ function corrugatedTex(rnd) { return canvasTex(256, 256, (c, w, h) => { for (let
   for (let k = 0; k < 70; k++) { const x = rnd() * w, y = rnd() * h, r = 2 + rnd() * 12; const gr = c.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(120,58,24,.75)'); gr.addColorStop(1, 'rgba(120,58,24,0)'); c.fillStyle = gr; c.fillRect(x - r, y - r, 2 * r, 2 * r); }
   for (let k = 0; k < 9; k++) { c.fillStyle = 'rgba(20,16,14,.9)'; c.beginPath(); c.arc(rnd() * w, rnd() * h, 1.5 + rnd() * 2.5, 0, 6.3); c.fill(); }
   for (let y = 0; y < h; y += 64) { c.fillStyle = 'rgba(60,50,44,.5)'; c.fillRect(0, y, w, 2); } }); }
+function hiltonSign(rnd, x, y, z) {   // the hand-painted board over the door, copied from Michael's photos: white letters on weathered brown
+  const st = canvasTex(512, 96, (c, w, h) => { c.fillStyle = '#5a3e2a'; c.fillRect(0, 0, w, h); for (let k = 0; k < 60; k++) { c.fillStyle = `rgba(30,20,12,${.1 + rnd() * .2})`; c.fillRect(0, rnd() * h, w, 1); }
+    c.fillStyle = '#f2efe6'; c.textAlign = 'center'; c.textBaseline = 'middle'; const tx = 'The Little High Rock Hilton'; let fs = 46; do { c.font = `bold ${fs}px "Trebuchet MS", sans-serif`; fs -= 2; } while (c.measureText(tx).width > w - 36 && fs > 20); c.fillText(tx, w / 2, h / 2 + 2); });
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.25, .24), M({ map: st, roughness: .9 })); sg.material.emissive = new THREE.Color(0xffffff); sg.material.emissiveMap = st; sg.material.emissiveIntensity = .28; sg.position.set(x, y, z); sg.name = 'hiltonSign'; return sg; }
 function hiltonShack(rnd) { const g = new THREE.Group(); g.name = 'hiltonShack';
   const W = 3.4, D = 2.8, Hf = 2.5, Hb = 2.05, tin = corrugatedTex(rnd); tin.wrapS = tin.wrapT = THREE.RepeatWrapping;
   const wm = M({ map: tin, roughness: .7, metalness: .1 }), frame = M({ color: '#6b5a48', roughness: 1 });
@@ -852,10 +856,7 @@ function hiltonShack(rnd) { const g = new THREE.Group(); g.name = 'hiltonShack';
       c.fillStyle = '#2e2a26'; for (const y of [18, 104]) c.fillRect(0, y, 40, 6); c.fillRect(48, 60, 6, 8); });
     const d = new THREE.Mesh(new THREE.PlaneGeometry(.85, 1.9), M({ map: dt, roughness: .9 })); d.position.set(-.5, .97, D / 2 + .02); g.add(d);
     for (const [x, y] of [[-.95, .95], [-.05, .95]]) { const post = new THREE.Mesh(new THREE.BoxGeometry(.08, 1.95, .06), frame); post.position.set(x, y, D / 2 + .02); g.add(post); } }
-  // the hand-painted sign over the door, copied from Michael's photos
-  { const st = canvasTex(512, 96, (c, w, h) => { c.fillStyle = '#5a3e2a'; c.fillRect(0, 0, w, h); for (let k = 0; k < 60; k++) { c.fillStyle = `rgba(30,20,12,${.1 + rnd() * .2})`; c.fillRect(0, rnd() * h, w, 1); }
-      c.fillStyle = '#f2efe6'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold 44px "Trebuchet MS", sans-serif'; c.fillText('The Little High Rock Hilton', w / 2, h / 2 + 2); });
-    const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.9, .36), M({ map: st, roughness: .9 })); sg.position.set(-.2, 2.16, D / 2 + .04); g.add(sg); }
+  g.add(hiltonSign(rnd, -.2, 2.16, D / 2 + .04));
   return g; }
 export function buildCampFinish(scene, o) {
   const { ground, topY, camp: c, rnd } = o; const g = new THREE.Group(); g.name = 'campFinish'; g.userData.solidParts = true; scene.add(g);
@@ -888,13 +889,14 @@ export function buildCampFinish(scene, o) {
   else {
     // the rock fire ring, about 15 ft out from the Hilton's door
     const p = at(13, 5.5), dl = Math.hypot(c.sx - p.x, c.sz - p.z) || 1, ux = (c.sx - p.x) / dl, uz = (c.sz - p.z) / dl;   /* the Hilton, and the way out its door */
-    const doorX = p.x + ux * 1.4 - uz * .5, doorZ = p.z + uz * 1.4 + ux * .5;   /* the door is left of center on the front wall */
+    const HM = MD.scene('scenery/high-rock-hilton'), FZ = HM ? 2.56 : 1.4, DXo = HM ? .25 : .5;   /* front wall and door offset of the Meshy shack, or the stand-in */
+    const doorX = p.x + ux * FZ - uz * DXo, doorZ = p.z + uz * FZ + ux * DXo;   /* the door is left of center on the front wall */
     const f = { x: doorX + ux * 4.6, z: doorZ + uz * 4.6 }; fire = { x: f.x, z: f.z }; const fr = fireRing(false);   /* Michael, Dec 22: about 15 ft out from the Hilton door */ fr.set(false, 0); fr.group.position.set(f.x, ground(f.x, f.z), f.z); fr.group.scale.setScalar(1.1); fr.group.userData.soft = true; g.add(fr.group);
     // the Little High Rock Hilton across the clearing on the right, door toward the clearing, talus behind it
     const face = Math.atan2(c.sx - p.x, c.sz - p.z);
-    let sh = null; const MDS = MD.scene('scenery/hilton'); if (MDS) { sh = MDS; sh.name = 'hiltonShack'; } else sh = hiltonShack(rnd);
+    let sh = null; if (HM) { sh = new THREE.Group(); sh.name = 'hiltonShack'; sh.add(HM); sh.add(hiltonSign(rnd, -.25, 2.12, 2.6)); } else sh = hiltonShack(rnd);
     sh.position.set(p.x, ground(p.x, p.z) - .05, p.z); sh.rotation.y = face; g.add(sh); shack = { x: p.x, z: p.z };
-    for (let k = 0; k < 5; k++) { const sd = k % 2 ? 1 : -1, lat = 2.1 + rnd() * .6, fw = .4 + rnd() * 1;   /* loose rocks along the front corners, clear of the door (Michael, Dec 22) */
+    for (let k = 0; k < 5; k++) { const sd = k % 2 ? 1 : -1, lat = 2.1 + rnd() * .6, fw = FZ - 1 + rnd() * 1;   /* loose rocks along the front corners, clear of the door (Michael, Dec 22) */
       const qx = p.x + ux * fw + uz * lat * sd, qz = p.z + uz * fw - ux * lat * sd; const r = rock(.18 + rnd() * .15, '#6a625a'); r.position.set(qx, ground(qx, qz) + .12, qz); r.userData.soft = true; g.add(r); }
     for (let k = 0; k < 34; k++) { const q = at(16 + rnd() * 9, -2 + rnd() * 18); const b = bigBoulder(.7 + rnd() * 1.4, rnd, ['#5a4438', '#6a5244', '#4a3a32', '#7a5a48']); b.position.set(q.x, ground(q.x, q.z) + .3, q.z); g.add(b); } }
   return { group: g, fire, shack };
