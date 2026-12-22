@@ -2,8 +2,8 @@
 // Cedarville's Main Street with The Country Hearth, and the Gerlach welcome sign at the start.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { M, canvasTex, ROAD_W, foliage, foliageMesh } from './world.js?v=20261222-0540';
-import * as MD from './models.js?v=20261222-0540';
+import { M, canvasTex, ROAD_W, foliage, foliageMesh } from './world.js?v=20261222-1403';
+import * as MD from './models.js?v=20261222-1403';
 
 const box = (w, h, d, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.castShadow = m.receiveShadow = true; return m; };
 const plane = (w, h, mat) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
@@ -823,6 +823,113 @@ export function buildRedFinish(scene, o) {
   // a few junipers out on the sage hillside to the left, and along the rim above the wall
   for (let k = 0; k < 14; k++) { const left = k < 10, t = L - 90 + rnd() * 130, p = at(t, left ? -(18 + rnd() * 34) : 24 + rnd() * 20); const j = juniper(3 + rnd() * 2.5, rnd); j.position.set(p.x, ground(p.x, p.z), p.z); j.rotation.y = rnd() * 6; g.add(j); }
   return { group: g, wall: true, willows: wills };
+}
+
+// Batch 3 finishes (Michael's photos, Dec 21). camp = the stop spot past the finish line: (fx, fz) ahead, (rx, rz) to the driver's right.
+// Squaw: a small flat dirt clearing on the reservoir bench, a row of big angular boulders along its edge toward the water, and a
+// metal fire pit ring. High Rock: a small dirt clearing just out of the canyon, a rock fire ring off to one side and the Little
+// High Rock Hilton, a corrugated tin shack with a plywood door, rocks at the door and a talus pile behind. No vehicles, no logos.
+function bigBoulder(s, rnd, cols = ['#5e5650', '#6a6058', '#4e4842', '#746a5e']) { const g = new THREE.DodecahedronGeometry(1, 1); const p = g.attributes.position, cl = [], c = new THREE.Color(), li = new THREE.Color('#9a9a86');
+  const seed = rnd() * 100; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + Math.sin(x * 3.1 + seed) * Math.cos(z * 2.7 + y * 1.9) * .16;
+    p.setXYZ(i, x * k * 1.25, Math.max(-.55, y * k * .78), z * k); }
+  g.computeVertexNormals(); const base = new THREE.Color(cols[Math.floor(rnd() * cols.length)]);
+  for (let i = 0; i < p.count; i++) { c.copy(base).lerp(li, Math.max(0, p.getY(i)) * .35 * (Math.sin(p.getX(i) * 9 + seed) * .5 + .5)); c.multiplyScalar(.9 + Math.sin(i * 1.7) * .08); cl.push(c.r, c.g, c.b); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); const m = new THREE.Mesh(g, M({ vertexColors: true, roughness: .95, flatShading: true })); m.scale.setScalar(s); m.rotation.y = rnd() * 6; m.castShadow = m.receiveShadow = true; return m; }
+function corrugatedTex(rnd) { return canvasTex(256, 256, (c, w, h) => { for (let x = 0; x < w; x++) { const v = 128 + Math.sin(x / w * Math.PI * 2 * 18) * 38; c.fillStyle = `rgb(${v * .78 | 0},${v * .8 | 0},${v * .82 | 0})`; c.fillRect(x, 0, 1, h); }
+  for (let k = 0; k < 70; k++) { const x = rnd() * w, y = rnd() * h, r = 2 + rnd() * 12; const gr = c.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(120,58,24,.75)'); gr.addColorStop(1, 'rgba(120,58,24,0)'); c.fillStyle = gr; c.fillRect(x - r, y - r, 2 * r, 2 * r); }
+  for (let k = 0; k < 9; k++) { c.fillStyle = 'rgba(20,16,14,.9)'; c.beginPath(); c.arc(rnd() * w, rnd() * h, 1.5 + rnd() * 2.5, 0, 6.3); c.fill(); }
+  for (let y = 0; y < h; y += 64) { c.fillStyle = 'rgba(60,50,44,.5)'; c.fillRect(0, y, w, 2); } }); }
+function hiltonSign(rnd, x, y, z) {   // the hand-painted board over the door, copied from Michael's photos: white letters on weathered brown
+  const st = canvasTex(512, 96, (c, w, h) => { c.fillStyle = '#5a3e2a'; c.fillRect(0, 0, w, h); for (let k = 0; k < 60; k++) { c.fillStyle = `rgba(30,20,12,${.1 + rnd() * .2})`; c.fillRect(0, rnd() * h, w, 1); }
+    c.fillStyle = '#f2efe6'; c.textAlign = 'center'; c.textBaseline = 'middle'; const tx = 'The Little High Rock Hilton'; let fs = 46; do { c.font = `bold ${fs}px "Trebuchet MS", sans-serif`; fs -= 2; } while (c.measureText(tx).width > w - 36 && fs > 20); c.fillText(tx, w / 2, h / 2 + 2); });
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.25, .24), M({ map: st, roughness: .9 })); sg.material.emissive = new THREE.Color(0xffffff); sg.material.emissiveMap = st; sg.material.emissiveIntensity = .28; sg.position.set(x, y, z); sg.name = 'hiltonSign'; return sg; }
+function hiltonShack(rnd) { const g = new THREE.Group(); g.name = 'hiltonShack';
+  const W = 3.4, D = 2.8, Hf = 2.5, Hb = 2.05, tin = corrugatedTex(rnd); tin.wrapS = tin.wrapT = THREE.RepeatWrapping;
+  const wm = M({ map: tin, roughness: .7, metalness: .1 }), frame = M({ color: '#6b5a48', roughness: 1 });
+  const wall = (w, h0, h1, x, z, ry) => { const geo = new THREE.BufferGeometry(); const v = [-w / 2, 0, 0, w / 2, 0, 0, w / 2, h1, 0, -w / 2, h0, 0]; geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, w / 1.6, 0, w / 1.6, h1 / 2.4, 0, h0 / 2.4], 2)); geo.setIndex([0, 1, 2, 0, 2, 3]); geo.computeVertexNormals(); const m = new THREE.Mesh(geo, wm); m.material.side = THREE.DoubleSide; m.position.set(x, 0, z); m.rotation.y = ry; m.castShadow = m.receiveShadow = true; g.add(m); };
+  wall(W, Hf, Hf, 0, D / 2, 0); wall(W, Hb, Hb, 0, -D / 2, Math.PI); wall(D, Hb, Hf, W / 2, 0, -Math.PI / 2); wall(D, Hf, Hb, -W / 2, 0, Math.PI / 2);
+  // shed roof sloping to the back, a little overhang
+  { const r = new THREE.Mesh(new THREE.BoxGeometry(W + .5, .05, D + .5), wm); const ang = Math.atan2(Hf - Hb, D); r.rotation.x = ang; r.position.set(0, (Hf + Hb) / 2 + .05, 0); r.castShadow = true; g.add(r); }
+  // plywood door with strap hinges, a step of flat rocks in front
+  { const dt = canvasTex(64, 128, (c, w, h) => { c.fillStyle = '#9a7e58'; c.fillRect(0, 0, w, h); for (let k = 0; k < 40; k++) { c.fillStyle = `rgba(${90 + rnd() * 40 | 0},${70 + rnd() * 30 | 0},${45 + rnd() * 20 | 0},.35)`; c.fillRect(0, rnd() * h, w, 1 + rnd() * 2); }
+      c.fillStyle = '#2e2a26'; for (const y of [18, 104]) c.fillRect(0, y, 40, 6); c.fillRect(48, 60, 6, 8); });
+    const d = new THREE.Mesh(new THREE.PlaneGeometry(.85, 1.9), M({ map: dt, roughness: .9 })); d.position.set(-.5, .97, D / 2 + .02); g.add(d);
+    for (const [x, y] of [[-.95, .95], [-.05, .95]]) { const post = new THREE.Mesh(new THREE.BoxGeometry(.08, 1.95, .06), frame); post.position.set(x, y, D / 2 + .02); g.add(post); } }
+  g.add(hiltonSign(rnd, -.2, 2.16, D / 2 + .04));
+  return g; }
+export function buildCampFinish(scene, o) {
+  const { ground, topY, camp: c, rnd } = o; const g = new THREE.Group(); g.name = 'campFinish'; g.userData.solidParts = true; scene.add(g);
+  const at = (t, d) => ({ x: c.sx + c.fx * t + c.rx * d, z: c.sz + c.fz * t + c.rz * d });
+  // the dirt clearing: packed bare dirt with a scatter of pebbles, faded at the edge
+  { const tex = canvasTex(256, 256, (cx, w, h) => { cx.fillStyle = '#8a7560'; cx.fillRect(0, 0, w, h);
+      for (let k = 0; k < 2200; k++) { const x = rnd() * w, y = rnd() * h, r = .6 + rnd() * 2.2; cx.fillStyle = ['#7a6550', '#9a8670', '#6e5c4a', '#a8957e', '#5e5044'][k % 5]; cx.globalAlpha = .4 + rnd() * .5; cx.beginPath(); cx.arc(x, y, r, 0, 6.3); cx.fill(); }
+      cx.globalAlpha = 1; const gr = cx.createRadialGradient(w / 2, h / 2, w * .32, w / 2, h / 2, w * .5); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); cx.globalCompositeOperation = 'destination-in'; cx.fillStyle = gr; cx.fillRect(0, 0, w, h); });
+    const R = c.r + 3, RN = 10, SN = 36, pos = [], uv = [], idx = [];
+    for (let i = 0; i <= RN; i++) for (let j = 0; j < SN; j++) { const rr = R * i / RN, a = j / SN * 6.283, x = c.x + Math.cos(a) * rr, z = c.z + Math.sin(a) * rr; pos.push(x - c.x, topY(x, z) + .05, z - c.z); uv.push(.5 + Math.cos(a) * rr / R / 2, .5 + Math.sin(a) * rr / R / 2); }
+    for (let i = 0; i < RN; i++) for (let j = 0; j < SN; j++) { const a = i * SN + j, b = i * SN + (j + 1) % SN; idx.push(a, a + SN, b, b, a + SN, b + SN); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, M({ map: tex, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -4, side: THREE.DoubleSide })); m.position.set(c.x, 0, c.z); m.renderOrder = 1; m.receiveShadow = true; m.userData.soft = true; g.add(m); }
+  let fire = null, shack = null;
+  if (c.kind === 'squaw') {
+    // a row of big angular boulders along the edge toward the water, a few more around the far side
+    // big boulders lining the whole edge of the clearing (Michael, Dec 22: "more big boulders ... lining the perimeter"), the way in left open
+    const ox = c.x - c.sx, oz = c.z - c.sz, R0 = c.r + .5;
+    for (let k = 0; k < 19; k++) { const a = k / 19 * 6.283 + (rnd() - .5) * .05;   /* spaced so small gaps show between them (Michael, Dec 22) */ const fa = Math.cos(a), ra = Math.sin(a); if (fa < -.8) continue;   /* behind = where the road comes in */
+      const rr = R0 + (rnd() - .5) * .8, x = c.x + (c.fx * fa + c.rx * ra) * rr, z = c.z + (c.fz * fa + c.rz * ra) * rr; const sz = 1.4 + rnd() * .3;
+      const b = bigBoulder(sz, rnd); b.position.set(x, ground(x, z) + sz * .3, z); g.add(b); }
+    // the metal fire pit: a rusty steel ring with a lip, ash and a few charred ends inside
+    const f = at(2, -7.4); fire = { x: f.x, z: f.z }; const fp = new THREE.Group(); fp.name = 'firePit';   /* Michael, Dec 22: near the boulders by the reservoir */ fp.position.set(f.x, ground(f.x, f.z), f.z);
+    const steel = M({ color: '#5a3a28', roughness: .7, metalness: .55, side: THREE.DoubleSide });
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(.62, .62, .34, 28, 1, true), steel); ring.position.y = .17; ring.castShadow = true; fp.add(ring);
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(.64, .035, 6, 28), steel); lip.rotation.x = Math.PI / 2; lip.position.y = .34; fp.add(lip);
+    const ash = new THREE.Mesh(new THREE.CircleGeometry(.6, 20), M({ color: '#3a3430', roughness: 1 })); ash.rotation.x = -Math.PI / 2; ash.position.y = .1; fp.add(ash);
+    for (let k = 0; k < 3; k++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.04, .05, .5, 6), M({ color: '#1e1a16', roughness: 1 })); l.rotation.set(Math.PI / 2, 0, k * 1.2); l.position.set((rnd() - .5) * .2, .15, (rnd() - .5) * .2); fp.add(l); }
+    g.add(fp); }
+  else {
+    // the rock fire ring, about 15 ft out from the Hilton's door
+    const p = at(13, 5.5), dl = Math.hypot(c.sx - p.x, c.sz - p.z) || 1, ux = (c.sx - p.x) / dl, uz = (c.sz - p.z) / dl;   /* the Hilton, and the way out its door */
+    const HM = MD.scene('scenery/high-rock-hilton'), FZ = HM ? 2.56 : 1.4, DXo = HM ? .25 : .5;   /* front wall and door offset of the Meshy shack, or the stand-in */
+    const doorX = p.x + ux * FZ - uz * DXo, doorZ = p.z + uz * FZ + ux * DXo;   /* the door is left of center on the front wall */
+    const f = { x: doorX + ux * 4.6, z: doorZ + uz * 4.6 }; fire = { x: f.x, z: f.z }; const fr = fireRing(false);   /* Michael, Dec 22: about 15 ft out from the Hilton door */ fr.set(false, 0); fr.group.position.set(f.x, ground(f.x, f.z), f.z); fr.group.scale.setScalar(1.1); fr.group.userData.soft = true; g.add(fr.group);
+    // the Little High Rock Hilton across the clearing on the right, door toward the clearing, talus behind it
+    const face = Math.atan2(c.sx - p.x, c.sz - p.z);
+    let sh = null; if (HM) { sh = new THREE.Group(); sh.name = 'hiltonShack'; sh.add(HM); sh.add(hiltonSign(rnd, -.25, 2.12, 2.6)); } else sh = hiltonShack(rnd);
+    sh.position.set(p.x, ground(p.x, p.z) - .05, p.z); sh.rotation.y = face; g.add(sh); shack = { x: p.x, z: p.z };
+    for (let k = 0; k < 5; k++) { const sd = k % 2 ? 1 : -1, lat = 2.1 + rnd() * .6, fw = FZ - 1 + rnd() * 1;   /* loose rocks along the front corners, clear of the door (Michael, Dec 22) */
+      const qx = p.x + ux * fw + uz * lat * sd, qz = p.z + uz * fw - ux * lat * sd; const r = rock(.18 + rnd() * .15, '#6a625a'); r.position.set(qx, ground(qx, qz) + .12, qz); r.userData.soft = true; g.add(r); }
+    for (let k = 0; k < 34; k++) { const q = at(16 + rnd() * 9, -2 + rnd() * 18); const b = bigBoulder(.7 + rnd() * 1.4, rnd, ['#5a4438', '#6a5244', '#4a3a32', '#7a5a48']); b.position.set(q.x, ground(q.x, q.z) + .3, q.z); g.add(b); } }
+  return { group: g, fire, shack };
+}
+// George N. Jaquith's inscription (Michael's photos, Dec 21): "GEORGE. N. JAQUITH / JULY THE. 16th 1852. / from. WIS." pecked into a smooth
+// oval panel of dark red-brown rock on the canyon wall, at the foot of a tall cliff beside a squared boulder. The panel is his own close-up
+// photo, so the letters are exactly as carved.
+export function buildJaquith(scene, ground, o) {
+  const g = new THREE.Group(); g.name = 'jaquith'; g.userData.solidParts = true; scene.add(g); const { x, z, face, rnd } = o; const y = ground(x, z);
+  // the cliff it's on: a tall face of red-brown rock with lighter cracked patches
+  const cg = new THREE.BoxGeometry(1, 1, 1, 4, 6, 2); { const p = cg.attributes.position, cl = [], a = new THREE.Color('#97867a'), b = new THREE.Color('#ad9786'), d = new THREE.Color('#86685a'), cc = new THREE.Color();
+    for (let i = 0; i < p.count; i++) { const front = p.getZ(i) > .45; if (!front) p.setX(i, p.getX(i) * (1 + (rnd() - .5) * .2)); p.setZ(i, p.getZ(i) * (front ? 1 : 1 + (rnd() - .5) * .4)); cc.copy(a).lerp(rnd() < .5 ? b : d, rnd() * .7); cl.push(cc.r, cc.g, cc.b); }
+    cg.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); cg.computeVertexNormals(); }
+  const rockT = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#d8d2ca'; c.fillRect(0, 0, w, h);   /* mottled, cracked rock to match the photo's surface */
+    for (let k = 0; k < 1800; k++) { const v = 150 + rnd() * 105 | 0; c.fillStyle = `rgba(${v},${v * .95 | 0},${v * .9 | 0},.35)`; c.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 9, 1 + rnd() * 5); }
+    c.strokeStyle = 'rgba(70,58,50,.55)'; for (let k = 0; k < 26; k++) { c.lineWidth = .6 + rnd() * 1.6; c.beginPath(); let x = rnd() * w, y = rnd() * h; c.moveTo(x, y); for (let j = 0; j < 6; j++) { x += (rnd() - .5) * 40; y += (rnd() - .3) * 34; c.lineTo(x, y); } c.stroke(); } });
+  rockT.wrapS = rockT.wrapT = THREE.RepeatWrapping; rockT.repeat.set(3, 4);
+  const cliff = new THREE.Mesh(cg, M({ map: rockT, vertexColors: true, roughness: 1, flatShading: true, emissive: '#97867a', emissiveIntensity: .22 }));   /* same fill light as the photo panel, so the two match in shade */ cliff.scale.set(12, 18, 5); cliff.position.set(x, y + 9 - 1.5, z); cliff.rotation.y = face; cliff.castShadow = cliff.receiveShadow = true; cliff.translateZ(-2.5); g.add(cliff);
+  // broken blocks standing out of the face around the panel, so the wall reads as fractured rock and not a slab
+  for (const [lx, ly, w, h, dz] of [[-4.2, 2.4, 2.6, 4.8, .6], [4.3, 2, 2.4, 4, .5], [-1.2, 5.6, 4.2, 2.4, .45], [2.6, 5.2, 3, 2.8, .7], [-5.4, 7.5, 3.2, 5, .9], [5.2, 7, 2.8, 6, .8], [0, 9.5, 5, 4, .6], [-2.6, .4, 1.6, 1.2, .35], [2.8, .3, 1.8, 1, .3]]) {
+    const b = new THREE.Mesh(cg, cliff.material); b.scale.set(w, h, 1.2 + dz); b.position.set(x, y + ly, z); b.rotation.y = face + (rnd() - .5) * .25; b.translateX(lx); b.translateZ(dz - (1.2 + dz) / 2); b.rotation.z = (rnd() - .5) * .12; b.castShadow = b.receiveShadow = true; g.add(b); }
+  // the panel: his photo on the cliff face, its edges fading into the rock
+  const tex = new THREE.TextureLoader().load(new URL('../models/props/jaquith.jpg', import.meta.url).href); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const am = canvasTex(256, 198, (c, w, h) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.filter = 'blur(13px)'; c.fillStyle = '#fff';   /* an uneven, wide feather: the photo's rock fades into the cliff with no straight edge */
+    const gr = c.createRadialGradient(w * .5, h * .5, 0, w * .5, h * .5, w * .5); gr.addColorStop(0, '#fff'); gr.addColorStop(.42, '#fff'); gr.addColorStop(.62, 'rgba(255,255,255,.55)'); gr.addColorStop(.86, 'rgba(255,255,255,0)');
+    c.save(); c.translate(w * .5, h * .5); c.scale(1, h / w * 1.05); c.translate(-w * .5, -h * .5); c.fillStyle = gr; c.fillRect(0, 0, w, h); c.restore();
+    c.globalCompositeOperation = 'destination-out'; for (let k = 0; k < 22; k++) { const a = k / 22 * 6.283 + rnd() * .3; c.fillStyle = `rgba(0,0,0,${.25 + rnd() * .35})`; c.beginPath(); c.ellipse(w * (.5 + Math.cos(a) * .4), h * (.5 + Math.sin(a) * .38), w * (.05 + rnd() * .06), h * (.05 + rnd() * .06), rnd() * 3, 0, 6.3); c.fill(); } }, false);
+  const pm = M({ map: tex, alphaMap: am, transparent: true, roughness: .95, polygonOffset: true, polygonOffsetFactor: -2, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: .22 });   /* readable when the wall is in shade */
+  const panel = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 3.24), pm); panel.position.set(x, y + 2.35, z); panel.rotation.y = face; panel.translateZ(.04); panel.userData.soft = true; g.add(panel);
+  // the squared boulder beside it
+  const sb = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.4, 2, 2, 2, 2), M({ color: '#6a4c40', roughness: 1, flatShading: true })); { const p = sb.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * (1 + (rnd() - .5) * .12), p.getY(i), p.getZ(i) * (1 + (rnd() - .5) * .12)); sb.geometry.computeVertexNormals(); }
+  sb.position.set(x, y + 1.1, z); sb.rotation.y = face + .2; sb.translateX(-5.4); sb.translateZ(1); sb.castShadow = sb.receiveShadow = true; g.add(sb);
+  return { x, z };
 }
 
 // Fox Mountain (Michael's photo and words, Dec 20): a normal high desert range. Red-brown two-track through tall sage toward a rimrock ridge,

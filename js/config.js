@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261222-0540';
+export const VERSION = '20261222-1403';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -106,6 +106,11 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'New run: High Rock Canyon. The canyon that used to be part of the Squaw run is now its own run, with taller, broken canyon walls. It opens with Squaw.',
+    'In High Rock Canyon, watch the cliff on your right for the George N. Jaquith carving from July 16, 1852. Stop and look at it to earn the George N. Jaquith badge.',
+    'High Rock Canyon ends in a dirt clearing at the Little High Rock Hilton, with a rock fire ring out front.',
+    'Squaw Reservoir now ends in a dirt clearing beside the reservoir, ringed with big boulders and a metal fire pit.' ] },
+  { v: '20261222-0540', items: [
     'Red Mountain now ends up a narrow creek bed. Drive through the finish line and the General stops among thick willows, with the shallow rocky creek on your left and a tall broken rock wall on your right.',
     'Granite Mountain has the most aspens of any run: the road now runs through eight more aspen groves. Their trunks are solid, so stay on the road.' ] },
   { v: '20261222-0332', items: [

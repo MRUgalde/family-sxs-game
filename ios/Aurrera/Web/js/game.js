@@ -1,15 +1,15 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261222-0540';
-import { buildGeneral, upgradeGeneral } from './general.js?v=20261222-0540';
-import * as M3 from './models.js?v=20261222-0540';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261222-0540';
-import * as S from './store.js?v=20261222-0540';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261222-0540';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261222-0540';
-import * as A from './audio.js?v=20261222-0540';
-import { licenseFront, licenseBack } from './license.js?v=20261222-0540';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261222-0540';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261222-1403';
+import { buildGeneral, upgradeGeneral } from './general.js?v=20261222-1403';
+import * as M3 from './models.js?v=20261222-1403';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261222-1403';
+import * as S from './store.js?v=20261222-1403';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261222-1403';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261222-1403';
+import * as A from './audio.js?v=20261222-1403';
+import { licenseFront, licenseBack } from './license.js?v=20261222-1403';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261222-1403';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -215,9 +215,10 @@ async function tutDone(R) { const T = R.tut; T.end = true; tutHi.forEach(e => e.
   $('coach').classList.add('done'); $('coSkip').hidden = true; $('coStep').textContent = 'TRAINING COMPLETE'; $('coT').textContent = 'Nice driving'; $('coS').textContent = 'Your Trail License is ready.'; $('coNext').hidden = true; $('coDots').innerHTML = '';
   A.split(true); haptic('success'); const slot = app.driver; if (!app.licenses['s' + slot]) { const issued = Date.now(); app.licenses['s' + slot] = { issued }; await S.setLicense(slot, issued).catch(() => {}); }
   setTimeout(() => { if (run !== R) return; $('coach').hidden = true; stopRun(); $('hud').hidden = true; openLicense(slot, true); }, 1800); }
-function unlockedCount(prog) { if (S.sandbox) return TRAILS.length; let n = 1; for (const t of TRAILS) { if (prog[t.id]) n++; else break; } return Math.min(n, TRAILS.length); }
+function unlockedCount(prog) { if (S.sandbox) return TRAILS.length; let n = 1; for (const t of TRAILS) { if (prog[t.id] || (t.after && prog[t.after])) n++; else break; }   /* an added run opens with the run before it and never holds back the ones after */ return Math.min(n, TRAILS.length); }
 const FACE = { 1: '#3b4148', 2: '#2f7f86', 3: '#8a2e3b', 4: '#556070' };
 const ICON = {
+  chisel: '<path d="M4 20l7-7M10 14l2-2 6-8 2 2-8 6-2 2" stroke="#fff" stroke-width="2" fill="none"/><path d="M3 21h7" stroke="#fff" stroke-width="2"/>',
   fish: '<path d="M3 12c3-4 9-5 13-2l4-3v10l-4-3c-4 3-10 2-13-2z" fill="#fff"/>',
   horse: '<path d="M6 20v-6l-2-1 3-6 4-2 2-3 1 3 3 2 2 5-2 1-2-2-1 2v7h-2v-5H8v5z" fill="#fff"/>',
   fire: '<path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 3 3 5 1-2 1-5 0-9z" fill="#fff"/>',
@@ -335,7 +336,7 @@ function drawHome() {
 // ---------- Weekly Family Cup ----------
 function cupInfo(at = new Date()) { const day = (at.getDay() + 6) % 7; const mon = new Date(at.getFullYear(), at.getMonth(), at.getDate() - day); const ends = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 7);
   const key = 'W' + mon.getFullYear() + String(mon.getMonth() + 1).padStart(2, '0') + String(mon.getDate()).padStart(2, '0'); const n = Math.floor((mon.getTime() + 3 * 864e5) / 6048e5);
-  return { key, trail: TRAILS[n % 6], wx: ['sunset', 'night', 'morning', 'dust', 'midday', 'wind'][n % 6], ends, mon }; }
+  return { key, trail: BASE_TRAILS[n % 6], wx: ['sunset', 'night', 'morning', 'dust', 'midday', 'wind'][n % 6], ends, mon }; }
 function cupLeader(key) { let best = null; for (const [k, v] of Object.entries(app.cup)) { if (!k.startsWith(key + '_s')) continue; const slot = +k.split('_s')[1]; if (!best || v.t < best.t) best = { slot, t: v.t }; } return best; }
 function cupWins() { const cur = cupInfo().key; const keys = new Set(Object.keys(app.cup).map(k => k.split('_s')[0]).filter(k => k < cur)); const wins = {}; for (const k of keys) { const l = cupLeader(k); if (l) wins[l.slot] = (wins[l.slot] || 0) + 1; } return wins; }
 const CUP_SVG = '<svg class="cupic" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 6h20v10a10 10 0 0 1-20 0z" fill="#f2b632"/><path d="M14 9H7v4a7 7 0 0 0 8 7M34 9h7v4a7 7 0 0 1-8 7" fill="none" stroke="#f2b632" stroke-width="3"/><path d="M21 26h6v8h-6z" fill="#c98a2a"/><rect x="14" y="34" width="20" height="6" rx="2" fill="#e2b043"/><path d="M19 10l2 4 4 .5-3 3 1 4-4-2-4 2 1-4-3-3 4-.5z" fill="#fff4c8" opacity=".8"/></svg>';
@@ -677,7 +678,7 @@ function step(dt) {
   if (TEST && autoDrive && go) autopilot(R, inf);
   const thr = go ? input.g : 0, brk = go ? input.b : 0;
   // Granite ends in the aspen clearing and Red Mountain in its willow creek bed: past the finish line the General rolls in and stops right there
-  if (R.state === 'done' && (w.clearing || w.redDraw) && R.v > 0) { const left = Math.max(.6, (w.clearing || w.redDraw).stopS - inf.s); R.v = Math.max(0, R.v - Math.max(3, R.v * R.v / (2 * left)) * dt); input.ax = null; }
+  if (R.state === 'done' && (w.clearing || w.redDraw || w.campStop) && R.v > 0) { const left = Math.max(.6, (w.clearing || w.redDraw || w.campStop).stopS - inf.s); R.v = Math.max(0, R.v - Math.max(3, R.v * R.v / (2 * left)) * dt); input.ax = null; }
   const st = input.ax != null && !(TEST && autoDrive) ? input.ax : (input.r - input.l); R.steer += (st - R.steer) * Math.min(1, dt * 7);
   if (thr) R.v += (R.boost > 0 ? 13 : 10) * dt * Math.max(0, 1 - R.v / maxV); else R.v -= (.7 + Math.abs(R.v) * .03) * dt * Math.sign(R.v);
   if (R.v > maxV) R.v -= 12 * dt;
@@ -907,7 +908,7 @@ async function signCache(trail) { if (run?.tut) return; const c = await S.signCa
   if (Object.values(app.caches).filter(x => x['s' + app.driver]).length >= 5) award('caches'); }
 const bbOK = slot => !!((slot === app.driver ? app.badges : app.allBadges['s' + slot]) || {}).bb_flags;   // all three Nevada flags in one run
 const paintFor = slot => { const c = localStorage.getItem('sxs-paint-' + slot); return c === 'ikurrina' && ikOK(slot) ? 'ikurrina' : c === 'battleborn' && bbOK(slot) ? 'battleborn' : 'stock'; };
-const ikOK = slot => Object.keys((slot === app.driver ? app.badges : app.allBadges['s' + slot]) || {}).filter(k => k.startsWith('sb_')).length >= TRAILS.length;
+const ikOK = slot => Object.keys((slot === app.driver ? app.badges : app.allBadges['s' + slot]) || {}).filter(k => k.startsWith('sb_')).length >= BASE_TRAILS.length;
 // earned extras are optional: each driver turns them on in the Extras row on the home screen
 const powOn = slot => localStorage.getItem('sxs-hexpow-' + slot) === '1';
 const hasPow = (R, id) => !!(R && R.powers && R.held && R.held.has(id));
@@ -944,7 +945,7 @@ function basqueStep(R, w, dt, go) {
 }
 async function markTrail(prefix, trailId, badge, goal) { if (run?.tut) return; const key = prefix + trailId; if (!app.badges[key]) { app.badges[key] = Date.now(); try { await S.addBadge(app.driver, key); } catch {} }
   const n = Object.keys(app.badges).filter(k => k.startsWith(prefix)).length; if (n >= goal) award(badge);
-  if (prefix === 'sb_' && n === TRAILS.length) { setTimeout(() => toast('Ikurriña paint unlocked', 'Every stone boy found. Pick it under Paint on the home screen.'), 3600); } }
+  if (prefix === 'sb_' && n === BASE_TRAILS.length) { setTimeout(() => toast('Ikurriña paint unlocked', 'Every stone boy found. Pick it under Paint on the home screen.'), 3600); } }
 async function foundShortcut(trail, short) { if (run?.tut) return; if (short.name === 'Doobie Lane') award('dooby');
   const key = 'sc_' + trail.id; if (!app.badges[key]) { app.badges[key] = Date.now(); try { await S.addBadge(app.driver, key); } catch {} }
   const n = Object.keys(app.badges).filter(k => k.startsWith('sc_')).length; if (n >= 3) award('scout'); }
@@ -1104,7 +1105,7 @@ async function endRun(finished) {
     else note += ` Family record: ${nameOf(rec.slot)} ${fmt(rec.t)}.`;
     const bi = TRAILS.findIndex(x => x.id === base.id);   // the Country Hearth finish counts as finishing the Cedarville run
     if (bi >= 0 && !app.progress[base.id]) { await S.markDone(slot, base.id); app.progress[base.id] = true; const next = TRAILS[bi + 1];
-      if (next) { $('fUnlock').hidden = false; $('fUnlock').textContent = `Unlocked: ${next.name}`; app.trail = next.id; localStorage.setItem('sxs-trail', next.id); } }
+      if (next && !base.added) { $('fUnlock').hidden = false; $('fUnlock').textContent = `Unlocked: ${next.name}`; app.trail = next.id; localStorage.setItem('sxs-trail', next.id); } }
   } catch (e) { console.warn(e); note += ' (Saved on this phone; the family board will catch up.)'; }
   if (R.cup && !R.hearth) { const k = `${R.cup}_s${slot}`; const prev = app.cup[k]?.t; if (!prev || time < prev) { app.cup[k] = { t: time }; await S.setCup(R.cup, slot, time).catch(() => {}); } const l = cupLeader(R.cup); note += l && l.slot === slot ? ' You lead the Family Cup this week.' : ` Cup leader: ${nameOf(l.slot)} ${fmt(l.t)}.`; }
   const won = (app.challenges || []).filter(c => c.trail === t.id && time < c.t);

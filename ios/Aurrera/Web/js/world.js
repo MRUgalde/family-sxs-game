@@ -2,10 +2,10 @@
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as MD from './models.js?v=20261222-0540';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261222-0540';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261222-0540';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildFoxMountain } from './towns.js?v=20261222-0540';
+import * as MD from './models.js?v=20261222-1403';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261222-1403';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261222-1403';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261222-1403';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -194,6 +194,12 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   function drawAt(x, z, n = nearest(x, z)) { if (!rdr || !n) return null; const t = PS[n.i]; if (t < rdr.s0 || t > rdr.s1) return null; const a = PH[n.i];
     return { t, d: (x - PX[n.i]) * Math.cos(a) + (z - PZ[n.i]) * Math.sin(a), w: ss(rdr.s0, rdr.s0 + 32, t) * (1 - ss(L + 30, rdr.s1, t)) }; }
   const inDraw = (x, z) => { const q = drawAt(x, z); return !!q && q.w > .05 && q.d > -13 && q.d < 30; };
+  // ---------- Squaw and High Rock finishes (Michael, Dec 21, Batch 3): past the finish line the General rolls into a small flat dirt
+  // clearing and stops. Squaw's sits on the reservoir bench, lined with big boulders, with a metal fire pit; High Rock's, just out of the
+  // canyon, has a rock fire ring off to one side and the Little High Rock Hilton.
+  const camp = (trail.id === 'squaw' || trail.id === 'highrock') ? (() => { const i = atS(L + 11), a = PH[i]; const rx = Math.cos(a), rz = Math.sin(a);
+    return { kind: trail.id, i, stopS: L + 11, sx: PX[i], sz: PZ[i], fx: Math.sin(a), fz: -Math.cos(a), rx, rz, x: PX[i] + rx * 2, z: PZ[i] + rz * 2, r: 12 }; })() : null;
+  const inCamp = (x, z) => !!camp && Math.hypot(x - camp.x, z - camp.z) < camp.r + 1;
   // ---------- hidden shortcut: a two-track that cuts a long bend ----------
   let short = null;
   if (trail.shortcut) { let best = null;
@@ -246,6 +252,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     const sp = nearSpur(x, z); if (sp && sp.d < 16) { const w = ss(ROAD_W * .5 + 1, ROAD_W * .5 + 14, sp.d); h = spur.y * (1 - w) + h * w; }
     if (clr) { const dc = Math.hypot(x - clr.x, z - clr.z); if (dc < clr.r + 14) { const w = ss(clr.r - 3, clr.r + 14, dc); h = PY[clr.i] * (1 - w) + h * w; }   // the meadow lies nearly flat
       const f = finCreek(x, z); if (f) h -= 1.3 * (1 - ss(2, 6.5, f.dd)) * (1 - ss(clr.ck.len - 25, clr.ck.len, Math.abs(f.t))); }
+    if (camp) { const dc = Math.hypot(x - camp.x, z - camp.z); if (dc < camp.r + 12) { const w = ss(camp.r - 2, camp.r + 12, dc); h = PY[camp.i] * (1 - w) + h * w; } }   // the clearing lies flat
     if (rdr) { const q = drawAt(x, z, n); if (q && q.w > 0) h += q.w * (-1.3 * (1 - ss(6, 10, Math.abs(q.d))) + 15 * ss(8, 26, q.d) + 8 * ss(10, 45, -q.d)); }   // the draw: a creek bed between a steep right bank and a sage hillside
     h -= creekDip(x, z);
     if (lake) { const e = lakeE(x, z); if (e < 1.35) { const bottom = lake.y - 3 * (1 - Math.min(1, e)) - .3; const w = ss(.82, 1.3, e); h = Math.min(h, bottom * (1 - w) + h * w); } }
@@ -348,7 +355,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   { const pos = [], uv = [], idx = [], wbv = []; const hw = ROAD_W / 2 + 1.2;   // a little wider than the road: its soft edges fade into the desert
     for (let i = 0; i < pts.length; i++) { const nx = Math.cos(PH[i]), nz = Math.sin(PH[i]);
       for (const s of [-1, 1]) { const X = PX[i] + nx * hw * s, Z = PZ[i] + nz * hw * s; pos.push(X, ground(X, Z) + .05, Z); uv.push(s < 0 ? 0 : 1, PS[i] / 9); wbv.push(WB[i]); }
-      if (i && !(clr && PS[i] > clr.stopS + 7) && !(rdr && PS[i] > rdr.stopS + 7)) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }   // Granite's road ends in the clearing
+      if (i && !(clr && PS[i] > clr.stopS + 7) && !(rdr && PS[i] > rdr.stopS + 7) && !(camp && PS[i] > camp.stopS + 6)) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }   // Granite's road ends in the clearing
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('wb', new THREE.Float32BufferAttribute(wbv, 1)); geo.setIndex(idx); geo.computeVertexNormals();
     const roadMat = M({ map: roadTex, bumpMap: roadTex, bumpScale: .35, transparent: true, depthWrite: false, roughness: env.wet ? .52 : 1, color: env.wet ? '#c4bcb2' : '#ffffff', polygonOffset: true, polygonOffsetFactor: -2 }); roadMat.userData.u = roadU;
     // snow piles up between and beside the tire tracks as the run goes on; rain darkens the dirt and gives it a sheen
@@ -462,6 +469,9 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       fire = buildCamp(scene, ground, x, z); secrets.push({ id, x, z, r: 9, need: 'stop', dark: true, label: 'Campfire Stories' }); }
     if (id === 'geyser') { const i = atS(L * .36); const sd = -trail.side; const x = PX[i] + Math.cos(PH[i]) * 34 * sd, z = PZ[i] + Math.sin(PH[i]) * 34 * sd;
       geyser = buildFlyGeyser(scene, ground, x, z); secrets.push({ id, x, z, r: 16, need: 'stop', label: 'Fly Geyser' }); }
+    if (id === 'jaquith') { const i = atS(L - 200), a = PH[i], sd = 1; const rx = Math.cos(a) * sd, rz = Math.sin(a) * sd;   // George N. Jaquith's 1852 inscription, on the canyon wall at the driver's right
+      const wall = buildJaquith(scene, ground, { x: PX[i] + rx * 9.5, z: PZ[i] + rz * 9.5, face: Math.atan2(-rx, -rz), rnd });
+      secrets.push({ id, x: PX[i] + rx * 3, z: PZ[i] + rz * 3, r: 9, need: 'stop', label: 'George N. Jaquith', wall }); }
     if (id === 'mustang') { const i = atS(L * .42); const sd = trail.side; const x = PX[i] + Math.cos(PH[i]) * 30 * sd, z = PZ[i] + Math.sin(PH[i]) * 30 * sd;
       const herd = []; for (let h = 0; h < 5; h++) { const hx = x + (rnd() - .5) * 12, hz = z + (rnd() - .5) * 12; const a = makeAnimal(scene, 'wild horses', hx, hz, ground(hx, hz), rnd() * 6, 1, 1e9, rnd); a.role = 'mustang'; a.state = 'graze'; herd.push(a); }
       secrets.push({ id, x, z, r: 16, need: 'slow', herd, label: 'Mustang Run' }); }
@@ -548,7 +558,8 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   if (trail.id === 'stockade') finScene = buildStockade(scene, ground, place);
   if (trail.id === 'fox') finScene = buildFoxMountain(scene, ground, place, (() => { let q = 515; return () => (q = q * 16807 % 2147483647) / 2147483647; })());
   let crawdad = null; if (trail.id === 'red') { const rr = (() => { let q = 4242; return () => (q = q * 16807 % 2147483647) / 2147483647; })(); finScene = buildRedFinish(scene, { ground, topY, L, rnd: rr, waterMat: creekMat0, at: (t, d) => { const i = atS(t), a = PH[i]; return { x: PX[i] + Math.cos(a) * d, z: PZ[i] + Math.sin(a) * d, face: a }; } }); if (creeks[0]) crawdad = buildRedCreek(scene, ground, creeks[0], rr, place, L - creeks[0].s).crawdad; }
-  if (trail.id === 'squaw') buildRockCanyon(scene, ground, place, 760, 470, (x, z) => { if (!short || x < short.minX || x > short.maxX || z < short.minZ || z > short.maxZ) return false; for (let k = 0; k < short.SX.length; k += 2) if (Math.hypot(x - short.SX[k], z - short.SZ[k]) < 16) return true; return false; }, (() => { let q = 991; return () => (q = q * 16807 % 2147483647) / 2147483647; })());
+  if (trail.id === 'highrock') { const cy = buildRockCanyon(scene, ground, place, L - 1290, L - 1580, (x, z) => { if (!short || x < short.minX || x > short.maxX || z < short.minZ || z > short.maxZ) return false; for (let k = 0; k < short.SX.length; k += 2) if (Math.hypot(x - short.SX[k], z - short.SZ[k]) < 16) return true; return false; }, (() => { let q = 991; return () => (q = q * 16807 % 2147483647) / 2147483647; })()); const jq = secrets.find(q => q.id === 'jaquith')?.wall; if (jq) for (const ch of [...cy.children]) if ((ch.geometry?.type === 'IcosahedronGeometry' || ch.userData.ledge) && Math.hypot(ch.position.x - jq.x, ch.position.z - jq.z) < 10) cy.remove(ch); }   /* keep the carving in view */
+  const campScene = camp ? buildCampFinish(scene, { ground, topY, camp, rnd: (() => { let q = 4711; return () => (q = q * 16807 % 2147483647) / 2147483647; })() }) : null;
   if (trail.id === 'cedarville') {
     cedar = buildCedarville(scene, ground, place); cedar.lotS = info(cedar.lot.x, cedar.lot.z).s; }
 
@@ -564,7 +575,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
         const x = PX[i] + Math.cos(PH[i]) * d * side + (R2() - .5) * 8, z = PZ[i] + Math.sin(PH[i]) * d * side + (R2() - .5) * 8;
         const nn = nearest(x, z); if (nn && nn.d < ROAD_W * .5 + 2) continue; if (townFlat(x, z) > .5 && R2() < .7) continue;
         const a = R2(), b = R2(), e = R2(), r = R2(), cp = R2(), br = R2();   // same six draws as the old bushes
-        const sc = .7 + a * .9; s.set(sc * (1 + b * .35), sc * (.8 + ((a * 7.31 + b * 3.7) % 1) * .4), sc * (1 + e * .35)); p.set(x, ground(x, z) - .05, z); if (inClear(x, z) || (finCreek(x, z)?.dd ?? 9) < 4 || inDraw(x, z)) s.set(0, 0, 0); q.setFromAxisAngle(up, r * 6); m.compose(p, q, s); inst.setMatrixAt(k, m);
+        const sc = .7 + a * .9; s.set(sc * (1 + b * .35), sc * (.8 + ((a * 7.31 + b * 3.7) % 1) * .4), sc * (1 + e * .35)); p.set(x, ground(x, z) - .05, z); if (inClear(x, z) || (finCreek(x, z)?.dd ?? 9) < 4 || inDraw(x, z) || inCamp(x, z)) s.set(0, 0, 0); q.setFromAxisAngle(up, r * 6); m.compose(p, q, s); inst.setMatrixAt(k, m);
         c.set(cp < .5 ? '#c9cdb8' : cp < .8 ? '#b8bd9c' : '#d8d2b4').multiplyScalar(.82 + br * .22); inst.setColorAt(k, c); k++; made++; } };
     place(rnd, count);
     { let sd = (trail.seed * 7919 + 13) % 2147483647 || 1; place(() => (sd = (sd * 16807) % 2147483647) / 2147483647, extra); }
@@ -631,7 +642,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   const solids = buildSolids(scene);
   mergeTown(town.g, new Set(town.winMats));   // after the solids, which read the separate walls
   const trunks = trail.id === 'granite' && aspens ? aspens.list.filter(t => !t.fallen).map(t => ({ x: t.x, z: t.z, r: .3 })) : [];   // aspen trunks are solid (Batch 2)
-  return { trunks, redDraw: rdr ? { stopS: rdr.stopS, sx: rdr.sx, sz: rdr.sz, fx: rdr.fx, fz: rdr.fz, rx: rdr.rx, rz: rdr.rz, wall: finScene?.wall } : null, clearing: clr ? { stopS: clr.stopS, x: clr.x, z: clr.z, sx: clr.sx, sz: clr.sz, fx: clr.fx, fz: clr.fz, rx: clr.rx, rz: clr.rz, fire: clearing?.fire, creek: clr.ck } : null, clearedOnShort: clearedOnShort.n, clearedList: clearedOnShort.list, solids, crawdad, stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, washAt: i => WB[Math.max(0, Math.min(WB.length - 1, i))] || 0, ground, meshY, surf, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, animals, town, creeks, short, arrows, secrets, fire, trout, waters, roadU, waterU };
+  return { campStop: camp ? { kind: camp.kind, stopS: camp.stopS, sx: camp.sx, sz: camp.sz, fx: camp.fx, fz: camp.fz, rx: camp.rx, rz: camp.rz, fire: campScene?.fire, shack: campScene?.shack } : null, trunks, redDraw: rdr ? { stopS: rdr.stopS, sx: rdr.sx, sz: rdr.sz, fx: rdr.fx, fz: rdr.fz, rx: rdr.rx, rz: rdr.rz, wall: finScene?.wall } : null, clearing: clr ? { stopS: clr.stopS, x: clr.x, z: clr.z, sx: clr.sx, sz: clr.sz, fx: clr.fx, fz: clr.fz, rx: clr.rx, rz: clr.rz, fire: clearing?.fire, creek: clr.ck } : null, clearedOnShort: clearedOnShort.n, clearedList: clearedOnShort.list, solids, crawdad, stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, washAt: i => WB[Math.max(0, Math.min(WB.length - 1, i))] || 0, ground, meshY, surf, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, animals, town, creeks, short, arrows, secrets, fire, trout, waters, roadU, waterU };
 }
 
 // ---------- Gerlach ----------

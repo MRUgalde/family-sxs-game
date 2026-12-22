@@ -29,7 +29,7 @@ export function portrait(slot, ghost = false) {
 
 const fmtT = t => { if (t == null) return '–'; const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(2).padStart(5, '0')}`; };
 const fmtD = ms => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase();
-const SHORT = { empire: 'Empire', granite: 'Granite Mtn', red: 'Red Mtn', squaw: 'Squaw Res.', stockade: 'Stockade', fox: 'Fox Mtn', hole: 'Hole in Ground', boulder: 'Boulder Res.', vya: 'Vya', cedarville: 'Cedarville', alturas: 'Alturas' };
+const SHORT = { empire: 'Empire', granite: 'Granite Mtn', red: 'Red Mtn', squaw: 'Squaw Res.', highrock: 'High Rock', stockade: 'Stockade', fox: 'Fox Mtn', hole: 'Hole in Ground', boulder: 'Boulder Res.', vya: 'Vya', cedarville: 'Cedarville', alturas: 'Alturas' };
 
 // Mountains and sage behind the fields, drawn once
 const BG = `<svg class="licbg" viewBox="0 0 320 202" preserveAspectRatio="none" aria-hidden="true">

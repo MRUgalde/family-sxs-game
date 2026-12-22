@@ -20,6 +20,7 @@ const CFG = {
   'vehicles/truck': { head: [-1, 0], fit: 'len', size: 6.75 }, 'vehicles/trailer': { scene: true },
   'props/arrowhead-white': { fit: 'len', size: .6, metal: 0 }, 'props/arrowhead-red': { fit: 'len', size: .6, metal: 0 }, 'props/arrowhead-dark': { fit: 'len', size: .6, metal: 0 },
   'barrett-standing': { head: [0, 1], fit: 'len', size: 1.46 },
+  'scenery/high-rock-hilton': { scene: true },   // the Little High Rock Hilton (Meshy, Dec 22), real size, door toward +z
   'willows/willow-young': { scene: true }, 'willows/willow-tall': { scene: true }, 'willows/willow-wide': { scene: true },   // Red Mountain finish (Meshy, Dec 22), real size in meters
   fence: { fit: 'len', size: 6 }, cattleguard: { fit: 'len', size: 5 }, sheepwagon: { fit: 'len', size: 4 }, stoneboys: { fit: 'h', size: 2 },
 };
