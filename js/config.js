@@ -22,21 +22,22 @@ export const firebaseConfig = {
 // every run under about 3.5 minutes. creeks = where creeks cross (share of the trail),
 // shortcut = a hidden shortcut on this trail (only some trails have one), secrets = hidden badges.
 export const TRAILS = [
-  // Michael's order, easiest to hardest (Dec 20).
+  // Michael's order, easiest to hardest (Dec 20). Lengths set Dec 22 (Batch 5) so run times step up evenly in this order:
+  // Empire about 1:00, each run about 14 s longer, Alturas the longest at about 3:30 in a clean test drive, so a real drive stays under 4:00.
   { id: 'empire',    name: 'Empire',            len: 1500, seed: 37, side: -1, hills: .5, shortcut: true },
   { id: 'granite',   name: 'Granite Mountain',  len: 1650, seed: 11, side: -1, hills: .6, creeks: [.32, .68], shortcut: 'Doobie Lane', secrets: ['fishin', 'campfire'], fork: 'R' },
-  { id: 'red',       name: 'Red Mountain',      len: 1800, seed: 23, side: 1,  hills: .8, creeks: [.5], secrets: ['mustang'], fork: 'R' },
-  { id: 'squaw',     name: 'Squaw Reservoir',   len: 2050, seed: 53, side: -1, hills: .7, creeks: [.45], shortcut: true, lake: 'lava', fork: 'L', overcast: .35 },
-  // High Rock Canyon (Michael, Dec 21, Batch 3): the canyon that used to sit near the end of the Squaw run, as its own run. Same seed as Squaw,
-  // so the road and the canyon walls are the same ones; it ends just past the canyon at the Little High Rock Hilton. Opens with Squaw.
-  { id: 'highrock',  name: 'High Rock Canyon',  len: 1620, seed: 53, side: -1, hills: .7, creeks: [.569], secrets: ['jaquith'], fork: 'L', overcast: .35, added: true, after: 'squaw' },
-  { id: 'stockade',  name: 'Stockade',          len: 2300, seed: 83, side: 1,  hills: .8, fork: 'L' },
-  { id: 'fox',       name: 'Fox Mountain',      len: 2550, seed: 41, side: 1,  hills: .9, fork: 'L' },
-  { id: 'hole',      name: 'Hole in the Ground',len: 2800, seed: 71, side: -1, hills: 1, shortcut: true, creeks: [.975], fork: 'L' },
-  { id: 'boulder',   name: 'Boulder Reservoir', len: 3050, seed: 67, side: 1,  hills: .7, lake: 'pond', golden: .5, fork: 'R' },
-  { id: 'vya',       name: 'Vya',               len: 3350, seed: 97, side: -1, hills: .9, creeks: [.6], shortcut: true, secrets: ['geyser'], fork: 'R' },
-  { id: 'cedarville',name: 'Cedarville',        len: 3650, seed: 101,side: 1,  hills: 1, fork: 'L' },
-  { id: 'alturas',   name: 'Alturas',           len: 3900, seed: 113,side: -1, hills: .8, creeks: [.3], shortcut: true, fork: 'L' }
+  { id: 'red',       name: 'Red Mountain',      len: 1970, seed: 23, side: 1,  hills: .8, creeks: [.5], secrets: ['mustang'], fork: 'R' },
+  { id: 'squaw',     name: 'Squaw Reservoir',   len: 2600, seed: 53, side: -1, hills: .7, creeks: [.45], shortcut: true, lake: 'lava', fork: 'L', overcast: .35 },
+  { id: 'stockade',  name: 'Stockade',          len: 2680, seed: 83, side: 1,  hills: .8, fork: 'L' },
+  { id: 'fox',       name: 'Fox Mountain',      len: 3080, seed: 41, side: 1,  hills: .9, fork: 'L' },
+  { id: 'hole',      name: 'Hole in the Ground',len: 3690, seed: 71, side: -1, hills: 1, shortcut: true, creeks: [.975], fork: 'L' },
+  { id: 'boulder',   name: 'Boulder Reservoir', len: 3570, seed: 67, side: 1,  hills: .7, lake: 'pond', golden: .5, fork: 'R' },
+  // High Rock Canyon (Michael, Dec 21, Batch 3): the canyon that used to sit near the end of the Squaw run, as its own run, ending just past the
+  // canyon at the Little High Rock Hilton. Michael, Dec 22 (Batch 5): it unlocks after Boulder Reservoir and before Vya, and finishing it opens Vya.
+  { id: 'highrock',  name: 'High Rock Canyon',  len: 4150, seed: 53, side: -1, hills: .7, creeks: [.569], secrets: ['jaquith'], fork: 'L', overcast: .35, added: true, after: 'boulder', gate: true },
+  { id: 'vya',       name: 'Vya',               len: 4380, seed: 97, side: -1, hills: .9, creeks: [.6], shortcut: true, secrets: ['geyser'], fork: 'R' },
+  { id: 'cedarville',name: 'Cedarville',        len: 4615, seed: 101,side: 1,  hills: 1, fork: 'L' },
+  { id: 'alturas',   name: 'Alturas',           len: 4760, seed: 113,side: -1, hills: .8, creeks: [.3], shortcut: true, fork: 'L' }
 ];
 
 // Family slots. Real names are typed in once and saved in the family database.

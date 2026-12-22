@@ -215,7 +215,7 @@ async function tutDone(R) { const T = R.tut; T.end = true; tutHi.forEach(e => e.
   $('coach').classList.add('done'); $('coSkip').hidden = true; $('coStep').textContent = 'TRAINING COMPLETE'; $('coT').textContent = 'Nice driving'; $('coS').textContent = 'Your Trail License is ready.'; $('coNext').hidden = true; $('coDots').innerHTML = '';
   A.split(true); haptic('success'); const slot = app.driver; if (!app.licenses['s' + slot]) { const issued = Date.now(); app.licenses['s' + slot] = { issued }; await S.setLicense(slot, issued).catch(() => {}); }
   setTimeout(() => { if (run !== R) return; $('coach').hidden = true; stopRun(); $('hud').hidden = true; openLicense(slot, true); }, 1800); }
-function unlockedCount(prog) { if (S.sandbox) return TRAILS.length; let n = 1; for (const t of TRAILS) { if (prog[t.id] || (t.after && prog[t.after])) n++; else break; }   /* an added run opens with the run before it and never holds back the ones after */ return Math.min(n, TRAILS.length); }
+function unlockedCount(prog) { if (S.sandbox) return TRAILS.length; let n = 1; for (const t of TRAILS) { if (prog[t.id] || (t.after && !t.gate && prog[t.after]) || (t.gate && TRAILS.slice(TRAILS.indexOf(t) + 1).some(x => prog[x.id]))) n++; else break; }   /* a gate run (High Rock, Dec 22) holds back the ones after it, but never takes away a run someone already reached */   /* an added run opens with the run before it and never holds back the ones after */ return Math.min(n, TRAILS.length); }
 const FACE = { 1: '#3b4148', 2: '#2f7f86', 3: '#8a2e3b', 4: '#556070' };
 const ICON = {
   chisel: '<path d="M4 20l7-7M10 14l2-2 6-8 2 2-8 6-2 2" stroke="#fff" stroke-width="2" fill="none"/><path d="M3 21h7" stroke="#fff" stroke-width="2"/>',
@@ -887,6 +887,7 @@ function step(dt) {
   if (R.bday) { R.bday.update(R.t, dt); const ck = R.bday.cake; if (!ck.taken && Math.hypot(R.x - ck.x, R.z - ck.z) < 2.4) { ck.taken = true; ck.o.visible = false; A.click(); R.boost = Math.max(R.boost, 6); toast(`Happy birthday, ${nameOf(app.driver)}!`, 'Zorionak! Cake makes you faster'); } }
   if (R.school) R.school.update(dt);
   { const b = R.ball; b.update(R.t); if (!b.taken && R.state === 'go' && Math.hypot(R.x - b.x, R.z - b.z) < 2.3) { b.taken = true; b.g.visible = false; A.bark(); haptic('success'); R.bar = Math.min(100, R.bar + 20); toast('Fetch!', "Barrett's got his tennis ball"); } }
+  { const T = w.treats; if (T) { T.update(R.t); if (R.state === 'go' && !R.tut) for (const q of T) if (!q.taken && Math.hypot(R.x - q.x, R.z - q.z) < 2.3) { q.taken = true; q.g.visible = false; A.click(); haptic('light'); R.bar = Math.min(100, R.bar + 8); toast('Treat!', 'Barrett +8'); } } }   // Barrett's bone treats (Dec 22)
   { const F = R.flags; F.update(R.t); if (R.state === 'go' && !R.tut) for (const f of F.flags) if (!f.taken && Math.hypot(R.x - f.x, R.z - f.z) < 2.4) { f.taken = true; f.g.visible = false; F.got++; A.click(); haptic('light');
       if (F.got < 3) toast(`Nevada flag ${F.got} of 3`, 'Battle Born'); else if (bbOK(app.driver)) toast('All three Nevada flags', 'Battle Born'); else { app.badges.bb_flags = Date.now(); S.addBadge(app.driver, 'bb_flags').catch(() => {}); haptic('success'); toast('Battle Born paint unlocked', 'Blue and silver. Pick it under Paint on the home screen'); } } }
   if (R.jack) R.jack.step(R, dt, { seen: () => { const k = 'sxs-jack-s' + app.driver, n = (+localStorage.getItem(k) || 0) + 1; localStorage.setItem(k, n); haptic('success'); toast('A jackalope!', n > 1 ? `You've seen it ${n} times now` : 'Hardly anybody ever sees one'); } });
@@ -1105,7 +1106,7 @@ async function endRun(finished) {
     else note += ` Family record: ${nameOf(rec.slot)} ${fmt(rec.t)}.`;
     const bi = TRAILS.findIndex(x => x.id === base.id);   // the Country Hearth finish counts as finishing the Cedarville run
     if (bi >= 0 && !app.progress[base.id]) { await S.markDone(slot, base.id); app.progress[base.id] = true; const next = TRAILS[bi + 1];
-      if (next && !base.added) { $('fUnlock').hidden = false; $('fUnlock').textContent = `Unlocked: ${next.name}`; app.trail = next.id; localStorage.setItem('sxs-trail', next.id); } }
+      if (next && (!base.added || base.gate)) { $('fUnlock').hidden = false; $('fUnlock').textContent = `Unlocked: ${next.name}`; app.trail = next.id; localStorage.setItem('sxs-trail', next.id); } }
   } catch (e) { console.warn(e); note += ' (Saved on this phone; the family board will catch up.)'; }
   if (R.cup && !R.hearth) { const k = `${R.cup}_s${slot}`; const prev = app.cup[k]?.t; if (!prev || time < prev) { app.cup[k] = { t: time }; await S.setCup(R.cup, slot, time).catch(() => {}); } const l = cupLeader(R.cup); note += l && l.slot === slot ? ' You lead the Family Cup this week.' : ` Cup leader: ${nameOf(l.slot)} ${fmt(l.t)}.`; }
   const won = (app.challenges || []).filter(c => c.trail === t.id && time < c.t);
