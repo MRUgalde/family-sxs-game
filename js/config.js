@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261222-1518';
+export const VERSION = '20261222-1704';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -107,6 +107,10 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'Run times now step up from one finish line to the next: Empire is the shortest at about a minute, each run is a little longer than the one before, and Alturas is the longest.',
+    'High Rock Canyon now opens after Boulder Reservoir, and finishing it opens Vya. If you already reached Vya, you keep it.',
+    "Watch the road for Barrett's bone treats on every run. Each one tops up his bar a little; his tennis ball is still the big one." ] },
+  { v: '20261222-1518', items: [
     'Stockade now ends in a grassy clearing. Drive through the finish line and the General stops in the grass, with a small stream on your right and junipers all around.',
     'At the Stockade clearing, an old weathered board cabin and a gray metal shed stand side by side on the left, and a falling-apart round wooden corral sits across the stream.',
     'Stockade is a rocky road: it has the most rocks in the road of any run, with room to steer around them.' ] },

@@ -2,10 +2,10 @@
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as MD from './models.js?v=20261222-1518';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261222-1518';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261222-1518';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261222-1518';
+import * as MD from './models.js?v=20261222-1704';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261222-1704';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261222-1704';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261222-1704';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -531,8 +531,10 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   // a cattle guard and its barbed-wire fence line across the range road (from Michael's photos, Dec 21): green steel rails over a
   // shallow dirt pit, concrete sills where the road meets the grate, heavy side beams, triangle wings tying into the fence.
   // Scenery only: the General drives over it like the road.
-  if (L > 900) { const cs = [.42, .36, .5, .3, .58].map(f => L * f).find(sv => !creeks.some(c => Math.abs(c.s - sv) < 45) && (!secrets.length || !secrets.some(q => Math.hypot(q.x - PX[atS(sv)], q.z - PZ[atS(sv)]) < 30)));
-    if (cs !== undefined) { const i = atS(cs), lx = Math.cos(PH[i]), lz = Math.sin(PH[i]); const g = buildCattleGuard(); g.position.set(PX[i], ground(PX[i], PZ[i]), PZ[i]); g.rotation.y = -PH[i]; scene.add(g);
+  let cgS = null;   /* where the cattle guard sits, so no rock lands in front of its narrow gap */
+  if (L > 900) { const bendAt = sv => { let d = PH[atS(sv + 30)] - PH[atS(sv - 30)]; d = Math.atan2(Math.sin(d), Math.cos(d)); return Math.abs(d); };   /* Dec 22: only on a straight stretch, so the fence never pokes into a bend of the road */
+    const cs = [.42, .36, .5, .3, .58, .46, .39, .54].map(f => L * f).find(sv => bendAt(sv) < .2 && !creeks.some(c => Math.abs(c.s - sv) < 45) && (!secrets.length || !secrets.some(q => Math.hypot(q.x - PX[atS(sv)], q.z - PZ[atS(sv)]) < 30)));
+    if (cs !== undefined) { cgS = cs; const i = atS(cs), lx = Math.cos(PH[i]), lz = Math.sin(PH[i]); const g = buildCattleGuard(); g.position.set(PX[i], ground(PX[i], PZ[i]), PZ[i]); g.rotation.y = -PH[i]; scene.add(g);
       if (MD.has('fence')) for (const sd of [-1, 1]) for (let k = 0; k < 7; k++) { const off = sd * (CG_W / 2 + 3.1 + k * 6), fx = PX[i] + lx * off, fz = PZ[i] + lz * off; const f = MD.mesh('fence', 6.1); f.position.set(fx, ground(fx, fz) - .05, fz); f.rotation.y = -PH[i]; f.userData.solid = 'box'; scene.add(f); } } }
   const stoneBoys = buildStoneBoys(scene, ground, { atS, L, PX, PZ, PH, PS }, rnd);
   const sheep = ['granite', 'red', 'stockade', 'fox', 'vya', 'boulder'].includes(trail.id) ? buildSheepBand(scene, ground, { atS, L, PX, PZ, PH, PS }, trail.id === 'granite' ? .2 : .44, rnd) : null;
@@ -567,7 +569,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   if (trail.id === 'stockade') finScene = buildStockade(scene, ground, place, clr);
   if (trail.id === 'fox') finScene = buildFoxMountain(scene, ground, place, (() => { let q = 515; return () => (q = q * 16807 % 2147483647) / 2147483647; })());
   let crawdad = null; if (trail.id === 'red') { const rr = (() => { let q = 4242; return () => (q = q * 16807 % 2147483647) / 2147483647; })(); finScene = buildRedFinish(scene, { ground, topY, L, rnd: rr, waterMat: creekMat0, at: (t, d) => { const i = atS(t), a = PH[i]; return { x: PX[i] + Math.cos(a) * d, z: PZ[i] + Math.sin(a) * d, face: a }; } }); if (creeks[0]) crawdad = buildRedCreek(scene, ground, creeks[0], rr, place, L - creeks[0].s).crawdad; }
-  if (trail.id === 'highrock') { const cy = buildRockCanyon(scene, ground, place, L - 1290, L - 1580, (x, z) => { if (!short || x < short.minX || x > short.maxX || z < short.minZ || z > short.maxZ) return false; for (let k = 0; k < short.SX.length; k += 2) if (Math.hypot(x - short.SX[k], z - short.SZ[k]) < 16) return true; return false; }, (() => { let q = 991; return () => (q = q * 16807 % 2147483647) / 2147483647; })()); const jq = secrets.find(q => q.id === 'jaquith')?.wall; if (jq) for (const ch of [...cy.children]) if ((ch.geometry?.type === 'IcosahedronGeometry' || ch.userData.ledge) && Math.hypot(ch.position.x - jq.x, ch.position.z - jq.z) < 10) cy.remove(ch); }   /* keep the carving in view */
+  if (trail.id === 'highrock') { const cy = buildRockCanyon(scene, ground, place, 330, 40,   /* the canyon fills the last stretch before the finish, however long the run */ (x, z) => { if (!short || x < short.minX || x > short.maxX || z < short.minZ || z > short.maxZ) return false; for (let k = 0; k < short.SX.length; k += 2) if (Math.hypot(x - short.SX[k], z - short.SZ[k]) < 16) return true; return false; }, (() => { let q = 991; return () => (q = q * 16807 % 2147483647) / 2147483647; })()); const jq = secrets.find(q => q.id === 'jaquith')?.wall; if (jq) for (const ch of [...cy.children]) if ((ch.geometry?.type === 'IcosahedronGeometry' || ch.userData.ledge) && Math.hypot(ch.position.x - jq.x, ch.position.z - jq.z) < 10) cy.remove(ch); }   /* keep the carving in view */
   const campScene = camp ? buildCampFinish(scene, { ground, topY, camp, rnd: (() => { let q = 4711; return () => (q = q * 16807 % 2147483647) / 2147483647; })() }) : null;
   if (trail.id === 'cedarville') {
     cedar = buildCedarville(scene, ground, place); cedar.lotS = info(cedar.lot.x, cedar.lot.z).s; }
@@ -596,7 +598,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     const n = Math.round(L / (110 - 55 * D)); const inst = new THREE.InstancedMesh(rg, rm, n); const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
     for (let k = 0; k < n; k++) { const sAt = 200 + rnd() * (L - 260); const i = Math.min(pts.length - 1, i0 + Math.round(sAt / (total / N)));
       const lat = rnd() < .35 ? (rnd() - .5) * (ROAD_W - 2) : (rnd() < .5 ? -1 : 1) * (ROAD_W / 2 - .3 + rnd() * 3); const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat;
-      if (creekAt(x, z)) { k--; continue; } const r = .35 + rnd() * .45; s.set(r, r * .75, r * 1.05); p.set(x, topY(x, z) + r * .2, z); q.setFromEuler(new THREE.Euler(rnd(), rnd() * 6, rnd())); m.compose(p, q, s); inst.setMatrixAt(k, m);
+      if (creekAt(x, z) || (cgS !== null && Math.abs(sAt - cgS) < 22)) { k--; continue; } const r = .35 + rnd() * .45; s.set(r, r * .75, r * 1.05); p.set(x, topY(x, z) + r * .2, z); q.setFromEuler(new THREE.Euler(rnd(), rnd() * 6, rnd())); m.compose(p, q, s); inst.setMatrixAt(k, m);
       c.set(rnd() < .5 ? '#6b4a38' : '#57504a'); inst.setColorAt(k, c); obstacles.push({ x, z, r: r * .95, kind: 'rock' }); }
     inst.castShadow = true; scene.add(inst); }
   // Stockade is a rocky road in real life (Michael, Dec 22, Batch 4): the most rocks in the road on average of any run, but never a wall
@@ -606,7 +608,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     const rg = boulderGeo(), n = 12, inst = new THREE.InstancedMesh(rg, M({ color: '#ffffff', roughness: .92 }), n), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
     const mine = []; let k = 0;
     for (let t = 0; t < 400 && k < n; t++) { const sAt = 230 + (k + sr()) * (L - 330) / n, i = atS(sAt); const lat = (sr() < .5 ? -1 : 1) * (.6 + sr() * (ROAD_W / 2 - 1.3)); const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat;
-      if (creekAt(x, z) || [...obstacles, ...mine].some(o => Math.hypot(o.x - x, o.z - z) < 14)) continue; const r = .3 + sr() * .3;
+      if (creekAt(x, z) || (cgS !== null && Math.abs(sAt - cgS) < 22) || [...obstacles, ...mine].some(o => Math.hypot(o.x - x, o.z - z) < 14)) continue; const r = .3 + sr() * .3;
       s.set(r, r * .7, r * 1.05); p.set(x, topY(x, z) + r * .18, z); q.setFromEuler(new THREE.Euler(sr(), sr() * 6, sr())); m.compose(p, q, s); inst.setMatrixAt(k, m); c.set(sr() < .5 ? '#6b4a38' : '#57504a'); inst.setColorAt(k, c);
       mine.push({ x, z, r: r * .95, kind: 'rock' }); k++; }
     inst.count = k; inst.castShadow = true; scene.add(inst); obstacles.push(...mine);
@@ -621,6 +623,18 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   { let sAt = 380, red = true; while (sAt < L - 80) { const i = Math.min(pts.length - 1, i0 + Math.round(sAt / (total / N))); const lat = (rnd() - .5) * (ROAD_W - 2.5);
       const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat; pickups.push(makeCan(scene, red ? 'fuel' : 'water', x, z, topY(x, z)));
       red = !red; sAt += 260 + rnd() * 200; } }
+  // Barrett's treats (Michael, Dec 22, Batch 5): small dog-bone treats lying on the road on every run, each a little refill of his bar
+  // (his tennis ball stays the big one). Three on the easy runs, up to five on the long ones, and five on rocky Stockade. Own random
+  // stream, so nothing else on the trail moves.
+  const treats = []; { const tr = (() => { let q = trail.seed * 7919 + 17; return () => (q = q * 16807 % 2147483647) / 2147483647; })();
+    const n = trail.id === 'stockade' ? 5 : 3 + (D >= .5 ? 1 : 0) + (D >= .8 ? 1 : 0);
+    const boneM = M({ color: '#efe3c8', roughness: .7, emissive: '#5a4a30', emissiveIntensity: .35 }), shaft = new THREE.CylinderGeometry(.075, .075, .44, 8), knob = new THREE.SphereGeometry(.1, 10, 8);
+    for (let k = 0, t = 0; k < n && t < 200; t++) { const sAt = L * (.1 + (k + .2 + tr() * .6) * .82 / n), i = atS(sAt), lat = (tr() - .5) * (ROAD_W - 2.6); const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat;
+      if (creekAt(x, z) || [...obstacles, ...pickups].some(o => Math.hypot(o.x - x, o.z - z) < 7)) continue;
+      const g = new THREE.Group(); const b = new THREE.Mesh(shaft, boneM); b.rotation.z = Math.PI / 2; b.castShadow = true; g.add(b);
+      for (const sx of [-.22, .22]) for (const sz of [-.07, .07]) { const kb = new THREE.Mesh(knob, boneM); kb.position.set(sx, 0, sz); kb.castShadow = true; g.add(kb); }
+      const y0 = topY(x, z) + .38; g.position.set(x, y0, z); g.scale.setScalar(1.35); g.name = 'treat'; scene.add(g); treats.push({ x, z, g, y0, ph: tr() * 6, taken: false }); k++; } }
+  treats.update = time => { for (const q of treats) if (!q.taken) { q.g.rotation.y = time * 1.6 + q.ph; q.g.position.y = q.y0 + Math.sin(time * 2.4 + q.ph) * .08; } };
   // a red can on the hidden shortcut too, so taking it never strands you without fuel (Michael ran dry on one, Dec 21)
   if (short) { const k = Math.floor(short.SX.length * .55), x = short.SX[k], z = short.SZ[k]; pickups.push(makeCan(scene, 'fuel', x, z, topY(x, z))); }
 
@@ -667,7 +681,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   const solids = buildSolids(scene);
   mergeTown(town.g, new Set(town.winMats));   // after the solids, which read the separate walls
   const trunks = trail.id === 'granite' && aspens ? aspens.list.filter(t => !t.fallen).map(t => ({ x: t.x, z: t.z, r: .3 })) : [];   // aspen trunks are solid (Batch 2)
-  return { campStop: camp ? { kind: camp.kind, stopS: camp.stopS, sx: camp.sx, sz: camp.sz, fx: camp.fx, fz: camp.fz, rx: camp.rx, rz: camp.rz, fire: campScene?.fire, shack: campScene?.shack } : null, trunks, redDraw: rdr ? { stopS: rdr.stopS, sx: rdr.sx, sz: rdr.sz, fx: rdr.fx, fz: rdr.fz, rx: rdr.rx, rz: rdr.rz, wall: finScene?.wall } : null, clearing: clr ? { stopS: clr.stopS, x: clr.x, z: clr.z, sx: clr.sx, sz: clr.sz, fx: clr.fx, fz: clr.fz, rx: clr.rx, rz: clr.rz, fire: clearing?.fire, creek: clr.ck } : null, clearedOnShort: clearedOnShort.n, clearedList: clearedOnShort.list, solids, crawdad, stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, washAt: i => WB[Math.max(0, Math.min(WB.length - 1, i))] || 0, ground, meshY, surf, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, animals, town, creeks, short, arrows, secrets, fire, trout, waters, roadU, waterU };
+  return { campStop: camp ? { kind: camp.kind, stopS: camp.stopS, sx: camp.sx, sz: camp.sz, fx: camp.fx, fz: camp.fz, rx: camp.rx, rz: camp.rz, fire: campScene?.fire, shack: campScene?.shack } : null, trunks, redDraw: rdr ? { stopS: rdr.stopS, sx: rdr.sx, sz: rdr.sz, fx: rdr.fx, fz: rdr.fz, rx: rdr.rx, rz: rdr.rz, wall: finScene?.wall } : null, clearing: clr ? { stopS: clr.stopS, x: clr.x, z: clr.z, sx: clr.sx, sz: clr.sz, fx: clr.fx, fz: clr.fz, rx: clr.rx, rz: clr.rz, fire: clearing?.fire, creek: clr.ck } : null, clearedOnShort: clearedOnShort.n, clearedList: clearedOnShort.list, solids, crawdad, stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, washAt: i => WB[Math.max(0, Math.min(WB.length - 1, i))] || 0, ground, meshY, surf, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, treats, animals, town, creeks, short, arrows, secrets, fire, trout, waters, roadU, waterU };
 }
 
 // ---------- Gerlach ----------
