@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { M, canvasTex } from './world.js?v=20261222-1403';
-import * as MD from './models.js?v=20261222-1403';
+import { M, canvasTex } from './world.js?v=20261222-1518';
+import * as MD from './models.js?v=20261222-1518';
 
 const barkTex = () => canvasTex(128, 512, g => {
   g.fillStyle = '#e9e6dc'; g.fillRect(0, 0, 128, 512);
@@ -242,7 +242,7 @@ export function buildGraniteClearing(scene, o) {
     var grassM = M({ map: grassT, transparent: true, depthWrite: false, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
     var meadow = new THREE.Mesh(geo, grassM); meadow.position.set(clr.x, 0, clr.z); meadow.renderOrder = 1; meadow.receiveShadow = true; g.add(meadow); }
   // tufts of meadow grass and a scatter of small flowers, kept off the two-track and out of the fire pit
-  const fire = { x: clr.sx + clr.rx * 5.5 + clr.fx * 1, z: clr.sz + clr.rz * 5.5 + clr.fz * 1 };
+  const fire = o.fire === false ? { x: 1e9, z: 1e9 } : { x: clr.sx + clr.rx * 5.5 + clr.fx * 1, z: clr.sz + clr.rz * 5.5 + clr.fz * 1 };   // Stockade's meadow has no fire ring
   { const blade = mergeGeometries([0, 1, 2, 3, 4].map(i => { const b = new THREE.ConeGeometry(.018, .26 + (i % 3) * .05, 3); b.translate(0, .12, 0); b.rotateZ(.32 + (i % 2) * .12); b.rotateY(i * 1.26); return b; })), bm = M({ color: '#ffffff', roughness: 1 });   // a tuft of thin blades leaning out, not one spike const bm = M({ color: '#ffffff', roughness: 1 });
     const n = 1300, inst = new THREE.InstancedMesh(blade, bm, n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color(); let k = 0;
     for (let t = 0; t < n * 3 && k < n; t++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * (R - 1), u = Math.sin(a) * d, v = Math.cos(a) * d, [x, z] = toW(u, v);
@@ -255,7 +255,7 @@ export function buildGraniteClearing(scene, o) {
       m4.compose(p.set(x, surf(x, z) + .22 + rnd() * .1, z), q.identity(), s.setScalar(1)); fl.setMatrixAt(f, m4); col.set(['#f2d24a', '#f0ece0', '#c9a8e0', '#f2e6a0'][f % 4]); fl.setColorAt(f++, col); }
     fl.count = f; g.add(fl); var flowers = fl; }
   // the fire ring: about 16 rocks around a charred pit, sitting in the grass
-  { const geo = new THREE.IcosahedronGeometry(1, 1); { const pp = geo.attributes.position; for (let i = 0; i < pp.count; i++) { const n = .78 + rnd() * .44; pp.setXYZ(i, pp.getX(i) * n, pp.getY(i) * n * .8, pp.getZ(i) * n); } geo.computeVertexNormals(); }
+  if (o.fire !== false) { const geo = new THREE.IcosahedronGeometry(1, 1); { const pp = geo.attributes.position; for (let i = 0; i < pp.count; i++) { const n = .78 + rnd() * .44; pp.setXYZ(i, pp.getX(i) * n, pp.getY(i) * n * .8, pp.getZ(i) * n); } geo.computeVertexNormals(); }
     const ring = new THREE.Group(); ring.name = 'fireRing'; const y0 = surf(fire.x, fire.z); ring.position.set(fire.x, y0, fire.z); g.add(ring);
     const cols = ['#b9a68a', '#9c968c', '#c4b296', '#8a857c', '#a89478', '#7d7770'];
     for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283 + (rnd() - .5) * .2, rr = .78 + (rnd() - .5) * .1, sc = .14 + rnd() * .1;
@@ -267,18 +267,18 @@ export function buildGraniteClearing(scene, o) {
     const charM = M({ color: '#1f1a16', roughness: 1 }); for (let k = 0; k < 3; k++) { const lg = new THREE.Mesh(new THREE.CylinderGeometry(.05, .06, .55 + rnd() * .2, 6), charM); lg.rotation.set(Math.PI / 2, 0, k * 1.1 + rnd() * .4); lg.position.set((rnd() - .5) * .3, .08, (rnd() - .5) * .3); ring.add(lg); } }
   // the creek: clear water over a stony bed, willow clumps along both banks
   if (waterMat) { const c = clr.ck, pos = [], uv = [], idx = []; let n = 0;
-    for (let t = -c.len + 26; t <= c.len - 26; t += 3) { const m = Math.sin(t * .05 + c.ph) * c.amp, bx = c.cx + c.ux * t + c.nx * m, bz = c.cz + c.uz * t + c.nz * m, y = ground(bx, bz) + .56;
-      for (const sd of [-1, 1]) { pos.push(bx + c.nx * 2.3 * sd, y, bz + c.nz * 2.3 * sd); uv.push(sd < 0 ? 0 : 1, t / 12); }
+    for (let t = -c.len + 26; t <= c.len - 26; t += 3) { const m = Math.sin(t * .05 + c.ph) * c.amp, bx = c.cx + c.ux * t + c.nx * m, bz = c.cz + c.uz * t + c.nz * m, y = ground(bx, bz) + (c.wy ?? .56);
+      for (const sd of [-1, 1]) { pos.push(bx + c.nx * (c.hw ?? 2.3) * sd - c.cx, y, bz + c.nz * (c.hw ?? 2.3) * sd - c.cz); uv.push(sd < 0 ? 0 : 1, t / 12); }
       if (n) { const a = (n - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } n++; }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
-    const wm = new THREE.Mesh(geo, waterMat); wm.renderOrder = 2; g.add(wm);
+    const wm = new THREE.Mesh(geo, waterMat); wm.position.set(c.cx, 0, c.cz); wm.renderOrder = 2; g.add(wm);   /* built around the creek's own middle, so the far-scenery culling sees where it is */
     const wil = [M({ color: '#5f7a3e', roughness: 1, flatShading: true }), M({ color: '#748a4c', roughness: 1, flatShading: true }), M({ color: '#4f6a36', roughness: 1, flatShading: true })], bg = new THREE.IcosahedronGeometry(1, 1);
-    for (let k = 0; k < 34; k++) { const t = -c.len + 30 + rnd() * (2 * c.len - 60), sd = rnd() < .5 ? -1 : 1, m = Math.sin(t * .05 + c.ph) * c.amp, off = sd * (3 + rnd() * 2.2);
+    for (let k = 0; k < (c.wil ?? 34); k++) { const t = -c.len + 30 + rnd() * (2 * c.len - 60), sd = rnd() < .5 ? -1 : 1, m = Math.sin(t * .05 + c.ph) * c.amp, off = sd * ((c.hw ?? 2.3) + .7 + rnd() * 2.2);
       const x = c.cx + c.ux * t + c.nx * (m + off), z = c.cz + c.uz * t + c.nz * (m + off); const s = .7 + rnd() * .9;
       const b = new THREE.Mesh(bg, wil[k % 3]); b.position.set(x, ground(x, z) + s * .5, z); b.scale.set(s * (1 + rnd() * .5), s * (1.1 + rnd() * .6), s * (1 + rnd() * .5)); b.castShadow = true; g.add(b); }
     const st = M({ color: '#8f887c', roughness: .95, flatShading: true }); const sg = new THREE.IcosahedronGeometry(1, 0);
     for (let k = 0; k < 40; k++) { const t = -c.len + 28 + rnd() * (2 * c.len - 56), m = Math.sin(t * .05 + c.ph) * c.amp, off = (rnd() - .5) * 5; const x = c.cx + c.ux * t + c.nx * (m + off), z = c.cz + c.uz * t + c.nz * (m + off), s = .12 + rnd() * .22;
-      const r = new THREE.Mesh(sg, st); r.position.set(x, ground(x, z) + .45 + s * .2, z); r.scale.set(s * 1.3, s * .7, s); r.rotation.y = rnd() * 6; g.add(r); } }
+      const r = new THREE.Mesh(sg, st); r.position.set(x, ground(x, z) + (c.wy ?? .56) - .11 + s * .2, z); r.scale.set(s * 1.3, s * .7, s); r.rotation.y = rnd() * 6; g.add(r); } }
   const SEASON = { summer: '#ffffff', spring: '#f2ffe8', fall: '#e8d48a', winter: '#f4f6f8' };
   return { group: g, fire, setSeason(se) { grassM.color.set(SEASON[se] || '#ffffff'); const snowy = se === 'winter'; meadow.visible = tufts.visible = flowers.visible = !snowy; } };   // in winter the meadow lies under the snow; willows stay as the other creeks have them
 }

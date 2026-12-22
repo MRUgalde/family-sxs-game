@@ -2,8 +2,8 @@
 // Cedarville's Main Street with The Country Hearth, and the Gerlach welcome sign at the start.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { M, canvasTex, ROAD_W, foliage, foliageMesh } from './world.js?v=20261222-1403';
-import * as MD from './models.js?v=20261222-1403';
+import { M, canvasTex, ROAD_W, foliage, foliageMesh } from './world.js?v=20261222-1518';
+import * as MD from './models.js?v=20261222-1518';
 
 const box = (w, h, d, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.castShadow = m.receiveShadow = true; return m; };
 const plane = (w, h, mat) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
@@ -673,8 +673,8 @@ function roundCorral(R = 8) { const g = new THREE.Group(); g.name = 'roundCorral
   const n = Math.round(2 * Math.PI * R / 2.5), gw = 2 * Math.PI / n, gateA = Math.PI / 2;
   // posts: leaning every which way, uneven heights, two rotted off near the ground
   const posts = []; for (let k = 0; k < n; k++) { const a = gateA + gw / 2 + k * gw, x = Math.cos(a) * R, z = Math.sin(a) * R; const rotted = k === 4 || k === n - 6; const h = rotted ? .5 + rnd() * .3 : 1.65 + rnd() * .5;
-    const lx = (rnd() - .5) * .34, lz = (rnd() - .5) * .34; const top = [x + lx * h / 2, h, z + lz * h / 2]; pole(x, -.25, z, top[0], top[1], top[2], .13 + rnd() * .04, .1 + rnd() * .03); posts.push({ x, z, top, h, lx, lz, rotted });
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(.15, .17, .22, 6), rotM); base.position.set(x, .04, z); g.add(base); }   /* rotted dark at the ground */
+    const lx = (rnd() - .5) * .34, lz = (rnd() - .5) * .34; const top = [x + lx * h / 2, h, z + lz * h / 2]; pole(x, -.25, z, top[0], top[1], top[2], .13 + rnd() * .04, .1 + rnd() * .03).userData.onGround = 1; posts.push({ x, z, top, h, lx, lz, rotted });
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(.15, .17, .22, 6), rotM); base.position.set(x, .04, z); base.userData.onGround = 1; g.add(base); }   /* rotted dark at the ground */
   const at = (p, y) => [p.x + p.lx * y / 2, y, p.z + p.lz * y / 2];   /* a point up a leaning post */
   const plankK = Math.floor(n * .55);
   for (let k = 0; k < n - 1; k++) { const A = posts[k], B = posts[k + 1];
@@ -695,7 +695,7 @@ function roundCorral(R = 8) { const g = new THREE.Group(); g.name = 'roundCorral
       if (rnd() < .45) { const wr = new THREE.Mesh(wireG, rustM); wr.position.set(pa[0], pa[1], pa[2]); wr.rotation.set(Math.PI / 2 + (rnd() - .5) * .4, 0, rnd()); g.add(wr); } } }   /* rusty baling wire where rails were tied */
   // a few rails that fell off, lying in the grass along the fence
   for (let k = 0; k < 4; k++) { const a = rnd() * 6.28, r1 = R + (rnd() < .5 ? -.6 : .7), x = Math.cos(a) * r1, z = Math.sin(a) * r1, t = a + Math.PI / 2 + (rnd() - .5) * .5, l = 1.6 + rnd() * 1.4;
-    pole(x - Math.cos(t) * l / 2, .07, z - Math.sin(t) * l / 2, x + Math.cos(t) * l / 2, .1, z + Math.sin(t) * l / 2, .065, .055); }
+    pole(x - Math.cos(t) * l / 2, .07, z - Math.sin(t) * l / 2, x + Math.cos(t) * l / 2, .1, z + Math.sin(t) * l / 2, .065, .055).userData.onGround = 1; }
   // the gate: planks and a diagonal brace, sagging off its top hinge and swung partly open, one plank gone
   { const A = posts[n - 1], B = posts[0], len = Math.hypot(B.x - A.x, B.z - A.z) - .3, ang = Math.atan2(B.z - A.z, B.x - A.x); const gate = new THREE.Group(), gm = W();
     for (const y of [.4, .8, 1.55]) { const b = box(len, .14, .055, gm); b.position.set(len / 2, y, 0); gate.add(b); }
@@ -714,8 +714,10 @@ export function buildStockade(scene, ground, place, clr = null) {
   const at = (u, v) => [clr.x + clr.rx * u + clr.fx * v, clr.z + clr.rz * u + clr.fz * v];
   const putAt = (o, u, v, turn = 0) => { const [x, z] = at(u, v); o.position.set(x, ground(x, z) - .05, z); o.rotation.y = Math.atan2(clr.x - x, clr.z - z) + turn; t.add(o); return { x, z }; };
   const spots = [];
-  if (clr) { const cab = putAt(stockadeCabin(), -23, 3, -.08), sh = putAt(stockadeShed(), -21.5, -9.5, .12), cor = putAt(roundCorral(8), 28, 5, .2);
+  if (clr) { const cab = putAt(stockadeCabin(), -23, 3, -.08), sh = putAt(stockadeShed(), -21.5, -9.5, .12), cR = roundCorral(8), cor = putAt(cR, 28, 5, .2);
     spots.push({ ...cab, r: 7.5 }, { ...sh, r: 5.5 }, { ...cor, r: 10.5 });
+    // Michael, Dec 22: the corral must sit on the ground, not float. Each post, rail and fallen pole follows the slope under it.
+    { cR.updateMatrixWorld(true); const v = new THREE.Vector3(); for (const c of cR.children) { v.copy(c.position); cR.localToWorld(v); c.position.y += ground(v.x, v.z) - cR.position.y - .05; } }
     put(smallCabin(), 8, 1, 20, -.3); put(cairn(), 2, 1, 11);
     // junipers close around the meadow, off the stream, the road and the buildings, some gone rusty-brown like the photos
     const rustM = M({ color: '#8a5a32', roughness: 1, flatShading: true });

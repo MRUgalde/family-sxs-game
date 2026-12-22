@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261222-1403';
+export const VERSION = '20261222-1518';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -106,6 +106,10 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'Stockade now ends in a grassy clearing. Drive through the finish line and the General stops in the grass, with a small stream on your right and junipers all around.',
+    'At the Stockade clearing, an old weathered board cabin and a gray metal shed stand side by side on the left, and a falling-apart round wooden corral sits across the stream.',
+    'Stockade is a rocky road: it has the most rocks in the road of any run, with room to steer around them.' ] },
+  { v: '20261222-1403', items: [
     'New run: High Rock Canyon. The canyon that used to be part of the Squaw run is now its own run, with taller, broken canyon walls. It opens with Squaw.',
     'In High Rock Canyon, watch the cliff on your right for the George N. Jaquith carving from July 16, 1852. Stop and look at it to earn the George N. Jaquith badge.',
     'High Rock Canyon ends in a dirt clearing at the Little High Rock Hilton, with a rock fire ring out front.',

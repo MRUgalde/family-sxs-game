@@ -2,10 +2,10 @@
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as MD from './models.js?v=20261222-1403';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261222-1403';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261222-1403';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261222-1403';
+import * as MD from './models.js?v=20261222-1518';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261222-1518';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261222-1518';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261222-1518';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -181,9 +181,11 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   // ---------- Granite finish (Michael, Dec 21, from his photos): the trail ends in a small green clearing inside an aspen grove,
   // a rock fire ring in the grass and a creek running past on the driver's right. The General stops in the clearing.
   // Its creek is kept apart from the road crossings, so nothing else on the trail moves.
-  const clr = trail.id === 'granite' ? (() => { const i = atS(L + 11), a = PH[i]; const fx = Math.sin(a), fz = -Math.cos(a), rx = Math.cos(a), rz = Math.sin(a);
+  // Stockade (Michael, Dec 22, Batch 4) ends the same way: a grassy clearing the General stops in, with a small stream along the right side.
+  const clr = (trail.id === 'granite' || trail.id === 'stockade') ? (() => { const i = atS(L + 11), a = PH[i]; const fx = Math.sin(a), fz = -Math.cos(a), rx = Math.cos(a), rz = Math.sin(a), stk = trail.id === 'stockade';
     return { i, sx: PX[i], sz: PZ[i], x: PX[i] + rx * 3, z: PZ[i] + rz * 3, fx, fz, rx, rz, r: 15, stopS: L + 11,
-      ck: { cx: PX[i] + rx * 14.5, cz: PZ[i] + rz * 14.5, ux: fx, uz: fz, nx: rx, nz: rz, len: 70, ph: 1.3, amp: 2.4 } }; })() : null;
+      ck: stk ? { cx: PX[i] + rx * 15, cz: PZ[i] + rz * 15, ux: fx, uz: fz, nx: rx, nz: rz, len: 70, ph: 2.1, amp: 1.6, hw: 1.6, dip: 1, in: 2.1, out: 5.8, wy: .52, wil: 9 }
+        : { cx: PX[i] + rx * 14.5, cz: PZ[i] + rz * 14.5, ux: fx, uz: fz, nx: rx, nz: rz, len: 70, ph: 1.3, amp: 2.4 } }; })() : null;
   function finCreek(x, z) { if (!clr) return null; const c = clr.ck, dx = x - c.cx, dz = z - c.cz, t = dx * c.ux + dz * c.uz; if (Math.abs(t) > c.len) return null;
     const m = Math.sin(t * .05 + c.ph) * c.amp, dd = Math.abs(dx * c.nx + dz * c.nz - m); return dd < 9 ? { t, dd, m } : null; }
   const inClear = (x, z) => !!clr && Math.hypot(x - clr.x, z - clr.z) < clr.r + 1.5;
@@ -251,7 +253,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     if (sc && sc.d < 14) { const ya = PY[short.a], yb = PY[short.b]; const yS = ya + (yb - ya) * sc.u + Math.sin(sc.u * Math.PI) * (raw(x, z) - (ya + yb) / 2) * .6; const w = ss(2, 12, sc.d); h = yS * (1 - w) + h * w; }
     const sp = nearSpur(x, z); if (sp && sp.d < 16) { const w = ss(ROAD_W * .5 + 1, ROAD_W * .5 + 14, sp.d); h = spur.y * (1 - w) + h * w; }
     if (clr) { const dc = Math.hypot(x - clr.x, z - clr.z); if (dc < clr.r + 14) { const w = ss(clr.r - 3, clr.r + 14, dc); h = PY[clr.i] * (1 - w) + h * w; }   // the meadow lies nearly flat
-      const f = finCreek(x, z); if (f) h -= 1.3 * (1 - ss(2, 6.5, f.dd)) * (1 - ss(clr.ck.len - 25, clr.ck.len, Math.abs(f.t))); }
+      const f = finCreek(x, z), ck = clr.ck; if (f) h -= (ck.dip ?? 1.3) * (1 - ss(ck.in ?? 2, ck.out ?? 6.5, f.dd)) * (1 - ss(ck.len - 25, ck.len, Math.abs(f.t))); }
     if (camp) { const dc = Math.hypot(x - camp.x, z - camp.z); if (dc < camp.r + 12) { const w = ss(camp.r - 2, camp.r + 12, dc); h = PY[camp.i] * (1 - w) + h * w; } }   // the clearing lies flat
     if (rdr) { const q = drawAt(x, z, n); if (q && q.w > 0) h += q.w * (-1.3 * (1 - ss(6, 10, Math.abs(q.d))) + 15 * ss(8, 26, q.d) + 8 * ss(10, 45, -q.d)); }   // the draw: a creek bed between a steep right bank and a sage hillside
     h -= creekDip(x, z);
@@ -391,11 +393,8 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   prof('before 3');
   // creek water, willows and cottonwoods
   const waters = []; let creekMat0 = null;
-  for (const c of creeks) { const pos = [], uv = [], idx = []; let n = 0;
-    for (let t = -c.len + 10; t <= c.len - 10; t += 4) { const m = Math.sin(t * .025 + c.ph) * 7 * ss(10, 40, Math.abs(t)); const bx = c.cx + c.ux * t + c.nx * m, bz = c.cz + c.uz * t + c.nz * m;
-      const y = ground(bx, bz) + .62; for (const sd of [-1, 1]) { pos.push(bx + c.nx * 4.6 * sd, y, bz + c.nz * 4.6 * sd); uv.push(sd < 0 ? 0 : 1, t / 12); }
-      if (n) { const a = (n - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } n++; }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+  // the moving creek water material (also used by the small stream at the Stockade finish)
+  function newWaterMat() {
     const wt = canvasTex(128, 256, (g, w, h) => { g.fillStyle = '#4f7d86'; g.fillRect(0, 0, w, h); for (let i = 0; i < 160; i++) { g.strokeStyle = `rgba(220,240,245,${.08 + Math.random() * .18})`; g.lineWidth = 1 + Math.random() * 2; g.beginPath(); const x = Math.random() * w, y = Math.random() * h; g.moveTo(x, y); g.quadraticCurveTo(x + 6, y + 8, x, y + 18); g.stroke(); } });
     wt.wrapS = wt.wrapT = THREE.RepeatWrapping;
     // moving creek water (Michael, Dec 21: "improve the effects"): ripples that catch the sun, the sky mirrored at a low angle, foam along the banks
@@ -407,6 +406,13 @@ export function buildWorld(scene, trail, rnd, env = {}) {
           { float e = min(vMapUv.x, 1. - vMapUv.x); float f = smoothstep(.14, .0, e) * (.55 + .45 * sin(vMapUv.y * 9. + wTime * 2.6 + vMapUv.x * 7.)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .95, .95), f * .7); diffuseColor.a = max(diffuseColor.a, f); }`)
         .replace('#include <opaque_fragment>', `{ vec3 vd = normalize(vViewPosition); float fr = pow(1. - clamp(dot(normal, vd), 0., 1.), 3.); outgoingLight = mix(outgoingLight, skyCol, fr * .6); }
           #include <opaque_fragment>`); };
+    return { wt, rn, mat }; }
+  for (const c of creeks) { const pos = [], uv = [], idx = []; let n = 0;
+    for (let t = -c.len + 10; t <= c.len - 10; t += 4) { const m = Math.sin(t * .025 + c.ph) * 7 * ss(10, 40, Math.abs(t)); const bx = c.cx + c.ux * t + c.nx * m, bz = c.cz + c.uz * t + c.nz * m;
+      const y = ground(bx, bz) + .62; for (const sd of [-1, 1]) { pos.push(bx + c.nx * 4.6 * sd, y, bz + c.nz * 4.6 * sd); uv.push(sd < 0 ? 0 : 1, t / 12); }
+      if (n) { const a = (n - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } n++; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+    const { wt, rn, mat } = newWaterMat();
     const wm = new THREE.Mesh(geo, mat); wm.renderOrder = 2; scene.add(wm); waters.push(wt); if (!creekMat0) creekMat0 = mat; if (!waters.includes(rn)) waters.push(rn);
     // trees along the banks, kept away from the road
     const trunkM = M({ color: '#5b4636', roughness: 1 }), leafA = M({ color: '#6f8a4a', roughness: .9 }), leafB = M({ color: '#8b9a52', roughness: .9 });
@@ -513,6 +519,9 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       const grove = buildAspens(scene, ground, ring, cr, okTree), a1 = aspens;
       aspens = { ...a1, list: a1.list, update: t => { a1.update(t); grove.update(t); }, setSeason: a1.setSeason || grove.setSeason ? se => { a1.setSeason?.(se); grove.setSeason?.(se); clearing?.setSeason(se); } : undefined };
       clearing = buildGraniteClearing(scene, { ground, surf, clr, finCreek, rnd: cr, waterMat: creekMat0, snow: !!env.snow }); } }
+  if (clr && trail.id === 'stockade') {   // the Stockade meadow: no fire ring, a small stream with its own water (the trail has no creek crossings)
+    let wmat = creekMat0; if (!wmat) { const nw = newWaterMat(); wmat = nw.mat; waters.push(nw.wt, nw.rn); }
+    clearing = buildGraniteClearing(scene, { ground, surf, clr, finCreek, rnd: (() => { let q = 2207; return () => (q = q * 16807 % 2147483647) / 2147483647; })(), waterMat: wmat, snow: !!env.snow, fire: false }); }
   if (trail.id === 'fox') {   // Fox Mountain: quaking aspen groves around the camp spots at the finish (own random stream so the trail layout stays the same)
     const fr = (() => { let q = 777; return () => (q = q * 16807 % 2147483647) / 2147483647; })(); const offRoad = (x, z) => info(x, z).d > ROAD_W / 2 + 3;
     const pl = (sb, sd, off) => { const i = atS(L - sb); const lx = Math.cos(PH[i]), lz = Math.sin(PH[i]); return { x: PX[i] + lx * sd * off, z: PZ[i] + lz * sd * off }; };
@@ -555,7 +564,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     for (const [px, pz] of [[.3, .3], [-.32, -.5]]) { const sp = new THREE.Mesh(new THREE.SphereGeometry(.28, 10, 8), M({ color: '#6b3e22', roughness: .9 })); sp.scale.set(.6, .8, 1); sp.position.set(px, top - .7, pz); a.g.add(sp); } return a; });
   if (trail.id === 'alturas') finScene = buildAlturas(scene, ground, place);
   if (trail.id === 'empire') finScene = buildEmpire(scene, ground, place);
-  if (trail.id === 'stockade') finScene = buildStockade(scene, ground, place);
+  if (trail.id === 'stockade') finScene = buildStockade(scene, ground, place, clr);
   if (trail.id === 'fox') finScene = buildFoxMountain(scene, ground, place, (() => { let q = 515; return () => (q = q * 16807 % 2147483647) / 2147483647; })());
   let crawdad = null; if (trail.id === 'red') { const rr = (() => { let q = 4242; return () => (q = q * 16807 % 2147483647) / 2147483647; })(); finScene = buildRedFinish(scene, { ground, topY, L, rnd: rr, waterMat: creekMat0, at: (t, d) => { const i = atS(t), a = PH[i]; return { x: PX[i] + Math.cos(a) * d, z: PZ[i] + Math.sin(a) * d, face: a }; } }); if (creeks[0]) crawdad = buildRedCreek(scene, ground, creeks[0], rr, place, L - creeks[0].s).crawdad; }
   if (trail.id === 'highrock') { const cy = buildRockCanyon(scene, ground, place, L - 1290, L - 1580, (x, z) => { if (!short || x < short.minX || x > short.maxX || z < short.minZ || z > short.maxZ) return false; for (let k = 0; k < short.SX.length; k += 2) if (Math.hypot(x - short.SX[k], z - short.SZ[k]) < 16) return true; return false; }, (() => { let q = 991; return () => (q = q * 16807 % 2147483647) / 2147483647; })()); const jq = secrets.find(q => q.id === 'jaquith')?.wall; if (jq) for (const ch of [...cy.children]) if ((ch.geometry?.type === 'IcosahedronGeometry' || ch.userData.ledge) && Math.hypot(ch.position.x - jq.x, ch.position.z - jq.z) < 10) cy.remove(ch); }   /* keep the carving in view */
@@ -590,6 +599,22 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       if (creekAt(x, z)) { k--; continue; } const r = .35 + rnd() * .45; s.set(r, r * .75, r * 1.05); p.set(x, topY(x, z) + r * .2, z); q.setFromEuler(new THREE.Euler(rnd(), rnd() * 6, rnd())); m.compose(p, q, s); inst.setMatrixAt(k, m);
       c.set(rnd() < .5 ? '#6b4a38' : '#57504a'); inst.setColorAt(k, c); obstacles.push({ x, z, r: r * .95, kind: 'rock' }); }
     inst.castShadow = true; scene.add(inst); }
+  // Stockade is a rocky road in real life (Michael, Dec 22, Batch 4): the most rocks in the road on average of any run, but never a wall
+  // of them. Extra rocks sit on the road itself, spread out with room to steer past, plus loose cobbles in the dirt that do nothing.
+  // Own random stream, so everything else on the trail stays where it was.
+  if (trail.id === 'stockade') { const sr = (() => { let q = 8311; return () => (q = q * 16807 % 2147483647) / 2147483647; })();
+    const rg = boulderGeo(), n = 12, inst = new THREE.InstancedMesh(rg, M({ color: '#ffffff', roughness: .92 }), n), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
+    const mine = []; let k = 0;
+    for (let t = 0; t < 400 && k < n; t++) { const sAt = 230 + (k + sr()) * (L - 330) / n, i = atS(sAt); const lat = (sr() < .5 ? -1 : 1) * (.6 + sr() * (ROAD_W / 2 - 1.3)); const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat;
+      if (creekAt(x, z) || [...obstacles, ...mine].some(o => Math.hypot(o.x - x, o.z - z) < 14)) continue; const r = .3 + sr() * .3;
+      s.set(r, r * .7, r * 1.05); p.set(x, topY(x, z) + r * .18, z); q.setFromEuler(new THREE.Euler(sr(), sr() * 6, sr())); m.compose(p, q, s); inst.setMatrixAt(k, m); c.set(sr() < .5 ? '#6b4a38' : '#57504a'); inst.setColorAt(k, c);
+      mine.push({ x, z, r: r * .95, kind: 'rock' }); k++; }
+    inst.count = k; inst.castShadow = true; scene.add(inst); obstacles.push(...mine);
+    // loose cobbles bedded in the road: just looks, nothing to hit
+    const cg = new THREE.IcosahedronGeometry(1, 0), cn = 1300, ci = new THREE.InstancedMesh(cg, M({ color: '#ffffff', roughness: 1, flatShading: true }), cn); let j = 0;
+    for (let t = 0; t < cn * 2 && j < cn; t++) { const sAt = 60 + sr() * (L - 80), i = atS(sAt), lat = (sr() - .5) * (ROAD_W + 1.5); const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat; if (creekAt(x, z)) continue;
+      const r = .1 + sr() * .16; s.set(r * 1.3, r * .55, r); p.set(x, topY(x, z) + r * .12, z); q.setFromEuler(new THREE.Euler(0, sr() * 6, 0)); m.compose(p, q, s); ci.setMatrixAt(j, m); c.set(['#8a7a68', '#9c8e7c', '#6e6258', '#a89880'][j % 4]); ci.setColorAt(j++, c); }
+    ci.count = j; ci.receiveShadow = true; scene.add(ci); }
 
   // ---------- pickups: red fuel and white water cans ----------
   const pickups = [];

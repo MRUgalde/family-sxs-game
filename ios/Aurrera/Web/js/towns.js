@@ -2,8 +2,8 @@
 // Cedarville's Main Street with The Country Hearth, and the Gerlach welcome sign at the start.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { M, canvasTex, ROAD_W, foliage, foliageMesh } from './world.js?v=20261222-1403';
-import * as MD from './models.js?v=20261222-1403';
+import { M, canvasTex, ROAD_W, foliage, foliageMesh } from './world.js?v=20261222-1518';
+import * as MD from './models.js?v=20261222-1518';
 
 const box = (w, h, d, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.castShadow = m.receiveShadow = true; return m; };
 const plane = (w, h, mat) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
@@ -634,6 +634,9 @@ function smallCabin() { const c = oldCabin(4.2, 2.4, 3.4); c.hole(.8, .6, -.6, 1
 function tinShed() { const g = new THREE.Group(); const ct = corrTex('#9b9d9b', false); ct.repeat.set(2, 1); const m = M({ map: ct, roughness: .6, metalness: .45 });
   const b = box(5, 3.6, 6, m); b.position.y = 1.8; g.add(b); const r = box(5.6, .1, 6.6, M({ color: '#8a8c8a', roughness: .5, metalness: .5 })); r.position.y = 3.75; r.rotation.x = .05; g.add(r);
   const door = plane(1.3, 2.4, M({ color: '#141210' })); door.position.set(-1.4, 1.2, 3.02); g.add(door); return g; }
+// the board cabin and the metal shed at the Stockade finish: Michael's Meshy models when they are in models/scenery/, else the hand-built ones
+function stockadeCabin() { const m = MD.scene('scenery/stockade-cabin'); if (m) { const g = new THREE.Group(); g.name = 'stockadeCabin'; g.add(m); return g; } return bigCabin(); }
+function stockadeShed() { const m = MD.scene('scenery/stockade-shed'); if (m) { const g = new THREE.Group(); g.name = 'stockadeShed'; g.add(m); return g; } return tinShed(); }
 function cairn() { const g = new THREE.Group(); const cols = ['#a88c74', '#b89e86', '#9a7e68', '#c0a890', '#8e7662'];
   for (let y = 0, k = 0; y < 2.7; y += .26) { const r = .85 - y * .1, n = Math.round(r * 9); for (let i = 0; i < n; i++) { const a = i / n * 6.283 + y * 2; const s = rock(.22 + rnd0() * .08, cols[k++ % 5]); s.position.set(Math.cos(a) * r, y + .15, Math.sin(a) * r); s.rotation.y = rnd0() * 6; g.add(s); } }
   const core = new THREE.Mesh(new THREE.CylinderGeometry(.62, .78, 2.7, 10), M({ color: '#8e7662', roughness: 1 })); core.position.y = 1.35; g.add(core); return g; }
@@ -649,11 +652,80 @@ function oldCorral(w, d) { const g = new THREE.Group(); const m = M({ color: '#b
   gate.position.set(-w / 2 + 3.2, 0, d / 2); gate.rotation.y = .9; g.add(gate);
   const snub = new THREE.Mesh(new THREE.CylinderGeometry(.16, .2, 2.2, 7), m2); snub.position.y = 1.1; g.add(snub); return g; }
 
-export function buildStockade(scene, ground, place) {
+// the round wooden corral from Michael's reference (Dec 22, Batch 4): weathered gray pole rails on upright posts, one short plank
+// section and a plank gate with a diagonal brace facing the clearing. Michael, Dec 22: "more wood, old, dilapidated ... even falling
+// apart a bit": cracked sun-bleached wood, leaning posts, sagging and broken rails, a few gone or lying in the grass, the gate hanging
+// crooked. Its own random stream, so it comes out the same every run. Gate toward +z.
+function oldWoodTex(base, rnd) { const t = canvasTex(128, 512, (c, w, h) => { c.fillStyle = base; c.fillRect(0, 0, w, h);
+    for (let k = 0; k < 140; k++) { const x = rnd() * w, len = 40 + rnd() * 200, y = rnd() * h; c.fillStyle = rnd() < .5 ? `rgba(225,215,195,${.07 + rnd() * .1})` : `rgba(40,30,20,${.1 + rnd() * .14})`; c.fillRect(x, y, 1 + rnd() * 2.5, len); }
+    for (let k = 0; k < 16; k++) { const x = rnd() * w, y = rnd() * h, len = 30 + rnd() * 140; c.strokeStyle = 'rgba(25,18,12,.75)'; c.lineWidth = 1 + rnd() * 1.6; c.beginPath(); c.moveTo(x, y); for (let q = 1; q <= 6; q++) c.lineTo(x + (rnd() - .5) * 4, y + len * q / 6); c.stroke(); }
+    for (let k = 0; k < 5; k++) { const x = rnd() * w, y = rnd() * h, r = 3 + rnd() * 5; c.fillStyle = 'rgba(45,32,22,.7)'; c.beginPath(); c.ellipse(x, y, r * .7, r, 0, 0, 7); c.fill(); }
+    for (let k = 0; k < 40; k++) { c.fillStyle = `rgba(70,80,60,${.05 + rnd() * .08})`; c.fillRect(rnd() * w, h * (.85 + rnd() * .15), 3 + rnd() * 8, 2 + rnd() * 6); }
+    /* lichen: pale green and mustard crusts */ for (let k = 0; k < 26; k++) { const x = rnd() * w, y = rnd() * h, r = 2 + rnd() * 7; c.fillStyle = rnd() < .6 ? `rgba(168,178,120,${.35 + rnd() * .3})` : `rgba(196,170,92,${.3 + rnd() * .3})`;
+      for (let q = 0; q < 5; q++) { c.beginPath(); c.arc(x + (rnd() - .5) * r * 1.6, y + (rnd() - .5) * r * 1.6, r * (.3 + rnd() * .5), 0, 7); c.fill(); } } });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
+function roundCorral(R = 8) { const g = new THREE.Group(); g.name = 'roundCorral'; const rnd = (() => { let q = 6211; return () => (q = q * 16807 % 2147483647) / 2147483647; })();
+  const wood = ['#a8a296', '#938d82', '#b5afa3'].map(b => M({ map: oldWoodTex(b, rnd), roughness: 1, emissive: '#5a554c', emissiveIntensity: .45 })), W = () => wood[Math.floor(rnd() * 3)];   /* silver-gray, 100+ years in the sun */
+  const rotM = M({ color: '#6e6050', roughness: 1 }), rustM = M({ color: '#7a3c1c', roughness: .85, metalness: .3 }), wireG = new THREE.TorusGeometry(.13, .013, 4, 10);
+  const hewn = (r0, r1, len) => { const geo = new THREE.CylinderGeometry(r1, r0, len, 6, 4), p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const k = .82 + rnd() * .3; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } geo.computeVertexNormals(); return geo; };
+  const up = new THREE.Vector3(0, 1, 0), pole = (ax, ay, az, bx, by, bz, r0, r1) => { const d = new THREE.Vector3(bx - ax, by - ay, bz - az), len = d.length();
+    const m = new THREE.Mesh(hewn(r0, r1, len), W()); m.position.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2); m.quaternion.setFromUnitVectors(up, d.normalize()); m.rotateY(rnd() * 6); m.castShadow = true; g.add(m); return m; };
+  const n = Math.round(2 * Math.PI * R / 2.5), gw = 2 * Math.PI / n, gateA = Math.PI / 2;
+  // posts: leaning every which way, uneven heights, two rotted off near the ground
+  const posts = []; for (let k = 0; k < n; k++) { const a = gateA + gw / 2 + k * gw, x = Math.cos(a) * R, z = Math.sin(a) * R; const rotted = k === 4 || k === n - 6; const h = rotted ? .5 + rnd() * .3 : 1.65 + rnd() * .5;
+    const lx = (rnd() - .5) * .34, lz = (rnd() - .5) * .34; const top = [x + lx * h / 2, h, z + lz * h / 2]; pole(x, -.25, z, top[0], top[1], top[2], .13 + rnd() * .04, .1 + rnd() * .03).userData.onGround = 1; posts.push({ x, z, top, h, lx, lz, rotted });
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(.15, .17, .22, 6), rotM); base.position.set(x, .04, z); base.userData.onGround = 1; g.add(base); }   /* rotted dark at the ground */
+  const at = (p, y) => [p.x + p.lx * y / 2, y, p.z + p.lz * y / 2];   /* a point up a leaning post */
+  const plankK = Math.floor(n * .55);
+  for (let k = 0; k < n - 1; k++) { const A = posts[k], B = posts[k + 1];
+    if (k === plankK || k === plankK + 1) {   /* the plank section: gray boards with gaps, one missing, one hanging loose */
+      const dx = B.x - A.x, dz = B.z - A.z, len = Math.hypot(dx, dz), ang = Math.atan2(dz, dx); let y = .2;
+      for (let q = 0; q < 6; q++, y += .26) { if (q === 3 && k === plankK) continue; const hang = q === 1 && k === plankK + 1; const b = box(len - .15 - rnd() * .2, .2, .045, W()); b.position.set((A.x + B.x) / 2, y + .1, (A.z + B.z) / 2); b.rotation.y = -ang;
+        b.rotation.z = hang ? .5 : (rnd() - .5) * .05; if (hang) b.position.y -= .25; b.castShadow = true; g.add(b); } continue; }
+    const blocked = A.rotted || B.rotted;
+    for (const y of [.42, .74, 1.06, 1.38]) { const roll = rnd(); if (roll < .14) continue;   /* gone */
+      const ya = Math.min(A.h - .05, y + (rnd() - .5) * .12), yb = Math.min(B.h - .05, y + (rnd() - .5) * .12); const pa = at(A, ya), pb = at(B, yb);
+      if (blocked && ((A.rotted && ya > A.h) || (B.rotted && yb > B.h) || true) && (A.rotted ? ya > A.h - .1 : yb > B.h - .1)) {   /* the post rotted out from under it: one end down in the grass */
+        if (A.rotted) pole(A.x + (rnd() - .5) * .4, .08, A.z + (rnd() - .5) * .4, pb[0], pb[1], pb[2], .06, .05); else pole(pa[0], pa[1], pa[2], B.x + (rnd() - .5) * .4, .08, B.z + (rnd() - .5) * .4, .06, .05); continue; }
+      if (roll < .24) {   /* broken in the middle, one half hanging down */
+        const mx = (pa[0] + pb[0]) / 2, mz = (pa[2] + pb[2]) / 2; pole(pa[0], pa[1], pa[2], mx, (pa[1] + pb[1]) / 2 - .05, mz, .065, .055); pole(pb[0], pb[1], pb[2], mx + (rnd() - .5) * .3, Math.max(.06, pb[1] - .7), mz + (rnd() - .5) * .3, .065, .055); continue; }
+      /* a whole rail, sagging a little in the middle */
+      const sag = .04 + rnd() * .08, mx = (pa[0] + pb[0]) / 2, my = (pa[1] + pb[1]) / 2 - sag, mz = (pa[2] + pb[2]) / 2;
+      pole(pa[0], pa[1], pa[2], mx, my, mz, .07, .06); pole(mx, my, mz, pb[0], pb[1], pb[2], .06, .065);
+      if (rnd() < .45) { const wr = new THREE.Mesh(wireG, rustM); wr.position.set(pa[0], pa[1], pa[2]); wr.rotation.set(Math.PI / 2 + (rnd() - .5) * .4, 0, rnd()); g.add(wr); } } }   /* rusty baling wire where rails were tied */
+  // a few rails that fell off, lying in the grass along the fence
+  for (let k = 0; k < 4; k++) { const a = rnd() * 6.28, r1 = R + (rnd() < .5 ? -.6 : .7), x = Math.cos(a) * r1, z = Math.sin(a) * r1, t = a + Math.PI / 2 + (rnd() - .5) * .5, l = 1.6 + rnd() * 1.4;
+    pole(x - Math.cos(t) * l / 2, .07, z - Math.sin(t) * l / 2, x + Math.cos(t) * l / 2, .1, z + Math.sin(t) * l / 2, .065, .055).userData.onGround = 1; }
+  // the gate: planks and a diagonal brace, sagging off its top hinge and swung partly open, one plank gone
+  { const A = posts[n - 1], B = posts[0], len = Math.hypot(B.x - A.x, B.z - A.z) - .3, ang = Math.atan2(B.z - A.z, B.x - A.x); const gate = new THREE.Group(), gm = W();
+    for (const y of [.4, .8, 1.55]) { const b = box(len, .14, .055, gm); b.position.set(len / 2, y, 0); gate.add(b); }
+    for (const x of [.08, len - .08]) { const b = box(.12, 1.4, .065, gm); b.position.set(x, .97, 0); gate.add(b); }
+    const br = box(Math.hypot(len - .2, 1.15), .12, .06, gm); br.position.set(len / 2, .97, 0); br.rotation.z = Math.atan2(1.15, len - .2); gate.add(br);
+    gate.position.set(A.x + Math.cos(ang) * .15, -.08, A.z + Math.sin(ang) * .15); gate.rotation.order = 'YXZ'; gate.rotation.y = -ang + .55; gate.rotation.z = -.09; gate.rotation.x = .04; g.add(gate); }
+  pole(0, -.3, 0, .2, 2.1, .12, .19, .15);   /* the snubbing post, leaning */
+  g.userData.solid = 'box'; return g; }
+
+export function buildStockade(scene, ground, place, clr = null) {
   const t = new THREE.Group(); t.userData.town = 1; scene.add(t);
   const put = (o, sb, sd, off, rot = 0) => { const p = place(sb, sd, off); o.position.set(p.x, ground(p.x, p.z) - .05, p.z); o.rotation.y = p.face + rot; t.add(o); return p; };
-  put(bigCabin(), 30, -1, 14, .25); put(tinShed(), 44, -1, 23, -.1); put(smallCabin(), 8, 1, 20, -.3); put(cairn(), 2, 1, 11);
-  put(oldCorral(16, 12), 66, 1, 12); put(oldCorral(10, 9), 80, 1, 28, .4); put(oldCorral(9, 9), 54, -1, 34, -.2);
+  // Michael, Dec 22 (Batch 4): the run now ends in a grassy clearing with a small stream on the right. The weathered board cabin and the
+  // gray metal shed from his photos stand side by side off the left edge, fronts toward the clearing, and the round wooden corral sits
+  // across the stream on the right. Junipers ring the meadow.
+  const at = (u, v) => [clr.x + clr.rx * u + clr.fx * v, clr.z + clr.rz * u + clr.fz * v];
+  const putAt = (o, u, v, turn = 0) => { const [x, z] = at(u, v); o.position.set(x, ground(x, z) - .05, z); o.rotation.y = Math.atan2(clr.x - x, clr.z - z) + turn; t.add(o); return { x, z }; };
+  const spots = [];
+  if (clr) { const cab = putAt(stockadeCabin(), -23, 3, -.08), sh = putAt(stockadeShed(), -21.5, -9.5, .12), cR = roundCorral(8), cor = putAt(cR, 28, 5, .2);
+    spots.push({ ...cab, r: 7.5 }, { ...sh, r: 5.5 }, { ...cor, r: 10.5 });
+    // Michael, Dec 22: the corral must sit on the ground, not float. Each post, rail and fallen pole follows the slope under it.
+    { cR.updateMatrixWorld(true); const v = new THREE.Vector3(); for (const c of cR.children) { v.copy(c.position); cR.localToWorld(v); c.position.y += ground(v.x, v.z) - cR.position.y - .05; } }
+    put(smallCabin(), 8, 1, 20, -.3); put(cairn(), 2, 1, 11);
+    // junipers close around the meadow, off the stream, the road and the buildings, some gone rusty-brown like the photos
+    const rustM = M({ color: '#8a5a32', roughness: 1, flatShading: true });
+    for (let k = 0, tries = 0; k < 26 && tries < 400; tries++) { const a = rnd0() * Math.PI * 2, d = clr.r + 7 + rnd0() * 22, u = Math.sin(a) * d, v = Math.cos(a) * d;
+      if (u > 9 && u < 22) continue; if (v < -8 && Math.abs(u + 3) < 9) continue; const [x, z] = at(u, v); if (spots.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 2)) continue;
+      const j = juniper(4 + rnd0() * 3.5); if (rnd0() < .25) j.traverse(o => { if (o.isMesh && o.geometry.type === 'IcosahedronGeometry') o.material = rustM; }); j.position.set(x, ground(x, z) - .05, z); j.rotation.y = rnd0() * 6; t.add(j); k++; } }
+  else { put(bigCabin(), 30, -1, 14, .25); put(tinShed(), 44, -1, 23, -.1); put(smallCabin(), 8, 1, 20, -.3); put(cairn(), 2, 1, 11);
+    put(oldCorral(16, 12), 66, 1, 12); put(oldCorral(10, 9), 80, 1, 28, .4); put(oldCorral(9, 9), 54, -1, 34, -.2); }
   // junipers around the meadow, some gone rusty-brown like the photos
   const rust = M({ color: '#8a5a32', roughness: 1, flatShading: true });
   for (let k = 0; k < 46; k++) { const j = juniper(4 + rnd0() * 3.5); if (rnd0() < .3) j.traverse(o => { if (o.isMesh && o.geometry.type === 'IcosahedronGeometry') o.material = rust; });
@@ -672,7 +744,7 @@ export function buildStockade(scene, ground, place) {
     const j = juniper(5.5 + rnd0() * 5); j.position.copy(v); j.rotation.y = rnd0() * 6; j.scale.y = .8 + rnd0() * .5; t.add(j); }
   // green meadow grass and sage around the homestead
   const gg = new THREE.ConeGeometry(.3, .6, 5); gg.translate(0, .25, 0); const grass = new THREE.InstancedMesh(gg, M({ color: '#ffffff', roughness: 1 }), 900); const o = new THREE.Object3D(), c = new THREE.Color(); let gi = 0;
-  for (let k = 0; k < 900; k++) { const p = place(-20 + rnd0() * 110, rnd0() < .5 ? -1 : 1, 3.6 + rnd0() * 40); o.position.set(p.x, ground(p.x, p.z) - .05, p.z); o.scale.set(.6 + rnd0() * .6, .35 + rnd0() * .5, .6 + rnd0() * .6); o.rotation.y = rnd0() * 6; o.updateMatrix(); grass.setMatrixAt(gi, o.matrix); c.set(['#5e7a3a', '#6d8642', '#7c8a4c', '#8a8a5a'][Math.floor(rnd0() * 4)]); grass.setColorAt(gi++, c); }
+  for (let k = 0; k < 900; k++) { const p = place(-20 + rnd0() * 110, rnd0() < .5 ? -1 : 1, 3.6 + rnd0() * 40); if (spots.some(q => Math.hypot(q.x - p.x, q.z - p.z) < q.r)) continue; o.position.set(p.x, ground(p.x, p.z) - .05, p.z); o.scale.set(.6 + rnd0() * .6, .35 + rnd0() * .5, .6 + rnd0() * .6); o.rotation.y = rnd0() * 6; o.updateMatrix(); grass.setMatrixAt(gi, o.matrix); c.set(['#5e7a3a', '#6d8642', '#7c8a4c', '#8a8a5a'][Math.floor(rnd0() * 4)]); grass.setColorAt(gi++, c); }
   grass.count = gi; t.add(grass);
   return {};
 }
