@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261221-2331';
+export const VERSION = '20261222-0043';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -100,6 +100,13 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'The General stays close behind you at speed instead of shrinking into the distance.',
+    'Banners show one at a time just under the top bar, so they never cover the road ahead. The ghost tag stays below them.',
+    'A light resting thumb anywhere on or beside the gas pedal holds full gas.',
+    'Rocks, the cattle guard wings and fence lines are solid, and nothing stands in the middle of a shortcut any more.',
+    'The checkered start banner in Gerlach is gone; the Welcome to Gerlach sign says where you are.',
+    'At Empire, the Unleaded Gasoline sign stands on its own two legs beside the tall pole.' ] },
+  { v: '20261221-2331', items: [
     'A new dashboard along the bottom holds every control, so nothing covers the General. The light bar and horn are lit rocker switches, and MPH is a round gauge with an orange ring.',
     'Tap a finish line and it opens right there, with its details and the Start button inside.',
     'All the bars at the top start full and drain. The wrench bar is now the General\'s condition and drops with each hit.',
