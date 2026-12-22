@@ -1,8 +1,9 @@
 // Real places along the trails, built from Michael's photos:
 // Cedarville's Main Street with The Country Hearth, and the Gerlach welcome sign at the start.
 import * as THREE from 'three';
-import { M, canvasTex, ROAD_W, foliage, foliageMesh } from './world.js?v=20261222-0332';
-import * as MD from './models.js?v=20261222-0332';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { M, canvasTex, ROAD_W, foliage, foliageMesh } from './world.js?v=20261222-0540';
+import * as MD from './models.js?v=20261222-0540';
 
 const box = (w, h, d, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.castShadow = m.receiveShadow = true; return m; };
 const plane = (w, h, mat) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
@@ -729,6 +730,99 @@ export function buildRedSummit(scene, ground, place, rnd = rnd0) {
   for (let k = 0; k < 500; k++) { const p = place(-20 + rnd() * 130, rnd() < .5 ? -1 : 1, 3.8 + rnd() * 30); o.position.set(p.x, ground(p.x, p.z) - .05, p.z); o.scale.set(.6 + rnd() * .6, .4 + rnd() * .7, .6 + rnd() * .6); o.rotation.y = rnd() * 6; o.updateMatrix(); grass.setMatrixAt(gi, o.matrix); col.set(['#7e8a52', '#9a9a62', '#6e7e4a', '#a8a070'][Math.floor(rnd() * 4)]); grass.setColorAt(gi++, col); }
   grass.count = gi; g.add(grass);
   return {};
+}
+
+// Red Mountain finish (Michael's photos, Dec 21): the trail ends up a narrow creek bed crowded with willows, a shallow rocky creek of
+// gray and brown cobbles with grassy edges, and a tall broken dark-brown rock wall on the driver's right as they finish. Tan sage
+// hillside and a few junipers beyond. No camp gear and no cattails. o.at(t, d) gives the spot t meters along the trail, d meters to its right.
+export function buildRedFinish(scene, o) {
+  const { ground, topY, L, rnd, at } = o; const g = new THREE.Group(); g.name = 'redFinish'; scene.add(g);
+  const C0 = at(L - 30, 0), cx = C0.x, cz = C0.z, cy = ground(cx, cz);   // every merged mesh here is built around this spot, so far-scenery trimming sees where it is
+  const loc = (geo, x, y, z) => { geo.translate(x - cx, y - cy, z - cz); return geo; };
+  const place = mm => { mm.position.set(cx, cy, cz); g.add(mm); return mm; };
+  const wd = t => -3.4 + Math.sin(t * .08 + 1) * .6;   // the creek runs just left of the tracks, between the road and the left bank
+  // the rock wall: broken columns of dark-brown rock standing in a long jagged face, with a taller row behind
+  { const geos = [], pal = ['#7a5440', '#8c6248', '#6a4836', '#9a7258', '#5e4232', '#a07a5e'], c = new THREE.Color(), dk = new THREE.Color('#3a2a20'), li = new THREE.Color('#a89a88');
+    const column = (x, z, y0, h, r, tilt, base) => { let y = y0; const segs = 2 + Math.floor(rnd() * 3); let ox = 0, oz = 0;
+      for (let k = 0; k < segs; k++) { const sh = h / segs * (.8 + rnd() * .4); const sides = 4 + Math.floor(rnd() * 2);
+        const cg = new THREE.CylinderGeometry(r * (.82 + rnd() * .1), r, sh, sides, 2); const p = cg.attributes.position, cl = [];
+        for (let i = 0; i < p.count; i++) { const top = p.getY(i) > sh * .45; if (top && k === segs - 1) p.setY(i, p.getY(i) + (rnd() - .5) * r * .55);   // a broken, blocky top
+          p.setX(i, p.getX(i) * (1 + (rnd() - .5) * .18)); p.setZ(i, p.getZ(i) * (1 + (rnd() - .5) * .18)); }
+        cg.rotateZ(tilt * (rnd() - .5)); cg.rotateX(tilt * (rnd() - .5)); cg.rotateY(rnd() * 6);
+        for (let i = 0; i < p.count; i++) { c.set(base).lerp(rnd() < .4 ? new THREE.Color(pal[(Math.floor(rnd() * 6))]) : rnd() < .6 ? dk : li, rnd() * .4); const lo = 1 - (p.getY(i) + sh / 2) / sh; c.multiplyScalar(1 - lo * .18); cl.push(c.r, c.g, c.b); }
+        cg.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); geos.push(loc(cg.toNonIndexed(), x + ox, y + sh / 2, z + oz)); y += sh * .96; ox += (rnd() - .5) * r * .3; oz += (rnd() - .5) * r * .3; } };
+    for (let t = L - 92; t < L + 34; t += 2.2 + rnd() * 1.4) { const fade = Math.min(1, (t - (L - 92)) / 22);
+      for (const [d0, hh] of [[10.5, 11], [13.5, 17]]) { const d = d0 + Math.sin(t * .07) * 1.3 + rnd() * 1.6, p = at(t, d), gy = ground(p.x, p.z);
+        const h = (hh + rnd() * 7 - (rnd() < .2 ? 5 : 0)) * (.45 + .55 * fade); column(p.x, p.z, gy - 3, h + 3, 1.4 + rnd() * 1.1, .12, pal[Math.floor(rnd() * 6)]); } }
+    // fallen blocks at the foot of the wall
+    for (let k = 0; k < 26; k++) { const t = L - 80 + rnd() * 108, p = at(t, 8.8 + rnd() * 2.5); const b = new THREE.DodecahedronGeometry(.5 + rnd() * .9, 0); b.scale(1.2, .8, 1);
+      const cl = []; c.set(pal[k % 6]); for (let i = 0; i < b.attributes.position.count; i++) cl.push(c.r, c.g, c.b); b.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); b.rotateY(rnd() * 6); geos.push(loc(b.toNonIndexed(), p.x, ground(p.x, p.z) + .2, p.z)); }
+    for (const q of geos) { if (q.attributes.uv) q.deleteAttribute('uv'); }
+    const m = place(new THREE.Mesh(mergeGeometries(geos, false), M({ vertexColors: true, roughness: .95, flatShading: true }))); m.castShadow = m.receiveShadow = true; m.name = 'redWall'; geos.forEach(q => q.dispose()); }
+  // willows: thick on both banks, pressing in on the creek, and a thicket closing the draw ahead of where the General stops
+  const wills = [], stems = [];
+  const blobs = [], wcol = ['#6c7a52', '#7c8a62', '#5d6b47', '#8a9670', '#728058', '#949e7c'];   // silver-green, to sit with the Meshy willows
+  const YNG = MD.scene('willows/willow-young'); let ymesh = null; YNG?.traverse(q => { if (q.isMesh && !ymesh) ymesh = q; });
+  const young = [];   // Michael's Meshy willows (Dec 22): the young clump fills most of the creek, a few tall and wide thickets stand out
+  const willow = (t, d, s, thick = false) => { const p = at(t, d), gy = ground(p.x, p.z); wills.push([p.x, p.z, s]);
+    if (ymesh && Math.abs(d) < 9.5 && young.length < 120) { for (let j = 0, n = 1 + Math.floor(rnd() * 2); j < n; j++) young.push([p.x + (rnd() - .5) * s, gy - .05, p.z + (rnd() - .5) * s, .9 + s * .35 + rnd() * .3]); if (!thick) return; } else if (ymesh && Math.abs(d) < 6 && !thick) return;   // the front rows are Meshy willows (120 at most, for the frame rate); rounder clumps fill out the back rows and the thicket
+    for (let j = 0, n = 3 + Math.floor(rnd() * 3); j < n; j++) { const a = rnd() * 6.283, rr = rnd() * s * .7; blobs.push([p.x + Math.cos(a) * rr, gy + s * (.55 + rnd() * .7), p.z + Math.sin(a) * rr, s * (.55 + rnd() * .35), wcol[Math.floor(rnd() * wcol.length)]]); }
+    if (!ymesh && rnd() < .35) { const b = foliageMesh(rnd() < .4 ? 'leafy' : 'willow'); b.position.set(p.x, gy + s * .75, p.z); b.scale.set(s * 1.1, s * 1.15, s * 1.1); b.rotation.y = rnd() * 6; g.add(b); }
+    if (rnd() < .55) for (let j = 0; j < 5; j++) stems.push([p.x + (rnd() - .5) * s * 1.4, ground(p.x, p.z), p.z + (rnd() - .5) * s * 1.4, s]); };
+  for (let k = 0; k < 30; k++) willow(L + 19 + rnd() * 14, (rnd() - .5) * 15, 1.2 + rnd() * 1.2, true);   // the thicket at the head of the draw
+  for (let k = 0; k < 150; k++) { const t = L - 88 + rnd() * 106, right = rnd() < .5; if (Math.abs(t - L) < 4.5) continue;
+    const d = right ? 4.3 + rnd() * 5.5 : wd(t) - 1.7 - rnd() * 7; willow(t, d, 1 + rnd() * 1.3); }
+  if (ymesh && young.length) { const ym = ymesh.material.clone(); ym.color.setRGB(1.2, 1.38, 1.05);   // the leaves read too gray in the desert light
+    const inst = new THREE.InstancedMesh(ymesh.geometry, ym, young.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pp = new THREE.Vector3();
+    young.forEach(([x, y, z, k], i) => { q.setFromEuler(new THREE.Euler((rnd() - .5) * .12, rnd() * 6, (rnd() - .5) * .12)); const wq = 1.7 + rnd() * .6; m4.compose(pp.set(x, y, z), q, sc.set(k * wq, k, k * wq)); inst.setMatrixAt(i, m4); });   // spread wider than the file so each reads as a full clump
+    inst.castShadow = false; inst.receiveShadow = true; inst.computeBoundingSphere(); inst.userData.cull = 1; inst.name = 'redYoungWillows'; g.add(inst); }
+  for (const [nm, spots] of [['willows/willow-tall', [[L - 40, 6.4], [L + 23, 2.5], [L + 25, -4]]], ['willows/willow-wide', [[L - 22, -7], [L - 8, 6.4], [L + 21.5, -1]]]]) for (const [t, d] of spots) {
+    const m = MD.scene(nm); if (!m) continue; const p = at(t, d); m.position.set(p.x, ground(p.x, p.z) - .05, p.z); m.rotation.y = rnd() * 6; m.scale.setScalar(.95 + rnd() * .2); m.name = nm; g.add(m); }
+  { const bg = new THREE.IcosahedronGeometry(1, 2); { const p = bg.attributes.position; for (let i = 0; i < p.count; i++) { const x0 = p.getX(i), y0 = p.getY(i), z0 = p.getZ(i), k = 1 + Math.abs(Math.sin(x0 * 12.9898 + y0 * 78.233 + z0 * 37.719) * 43758.5453 % 1) * .2;   /* jitter by position, so faces that share a corner stay joined */ p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 1.15, p.getZ(i) * k); } bg.computeVertexNormals(); }
+    const inst = new THREE.InstancedMesh(bg, M({ color: '#ffffff', roughness: 1 }), blobs.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pp = new THREE.Vector3(), col = new THREE.Color();
+    blobs.forEach(([x, y, z, r, c], k) => { q.setFromEuler(new THREE.Euler(0, rnd() * 6, 0)); m4.compose(pp.set(x, y, z), q, sc.set(r * (1 + rnd() * .3), r * (.85 + rnd() * .4), r * (1 + rnd() * .3))); inst.setMatrixAt(k, m4); inst.setColorAt(k, col.set(c).multiplyScalar(.9 + rnd() * .2)); });
+    inst.castShadow = inst.receiveShadow = true; inst.name = 'redWillows'; g.add(inst); }
+  { const geos = stems.map(([x, y, z, s]) => { const sg = new THREE.CylinderGeometry(.015, .035, s * 1.9, 4); sg.rotateZ((rnd() - .5) * 1.3); sg.rotateX((rnd() - .5) * 1.3); return loc(sg, x, y + s * .7, z); });
+    if (geos.length) { const m = place(new THREE.Mesh(mergeGeometries(geos, false), M({ color: '#b3aba0', roughness: 1 }))); m.castShadow = true; geos.forEach(q => q.dispose()); } }
+  // the creek: a narrow ribbon of clear water over the cobbles, just left of the tracks
+  if (o.waterMat) { const pos = [], idx = []; let n = 0;
+    for (let t = L - 86; t <= L + 20; t += 1) { const fade = Math.min(1, (t - (L - 86)) / 8, (L + 20 - t) / 6), hw = .75 * fade + .05;
+      for (const sd of [-1, 1]) { const p = at(t, wd(t) + sd * hw); pos.push(p.x - cx, topY(p.x, p.z) + .05 - cy, p.z - cz); }
+      if (n) { const a = (n - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } n++; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    const wm = place(new THREE.Mesh(geo, o.waterMat)); wm.renderOrder = 2; wm.name = 'redCreekWater'; }
+  // grassy banks: a mottled green carpet on both sides of the tracks, fading out up the slopes
+  { const tex = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#6e8040'; c.fillRect(0, 0, w, h);
+      for (let k = 0; k < 2600; k++) { const x = rnd() * w, y = rnd() * h, r = 1 + rnd() * 5; c.fillStyle = ['#7d9446', '#5f7436', '#8a9a52', '#8a7a58', '#9a8a68', '#566a30'][k % 6]; c.globalAlpha = .35 + rnd() * .5; c.beginPath(); c.arc(x, y, r, 0, 6.3); c.fill(); }
+      c.globalAlpha = 1; });
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    const mat = M({ map: tex, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, vertexColors: true, side: THREE.DoubleSide });
+    for (const [d0, d1] of [[2.5, 10], [-2.5, -12]]) { const pos = [], uv = [], cl = [], idx = []; let n = 0; const S = 6;
+      for (let t = L - 90; t <= L + 30; t += 1.5) { const fade = Math.min(1, (t - (L - 90)) / 18);
+        for (let j = 0; j <= S; j++) { const d = d0 + (d1 - d0) * j / S, p = at(t, d); pos.push(p.x - cx, topY(p.x, p.z) + .06 - cy, p.z - cz); uv.push(d / 4, t / 4);
+          const a = fade * Math.min(1, j / 1.2) * (1 - Math.max(0, (j - S + 2) / 2)); cl.push(1, 1, 1, a); }
+        if (n) for (let j = 0; j < S; j++) { const a = (n - 1) * (S + 1) + j, b = a + S + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); } n++; }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(cl, 4)); geo.setIndex(idx); geo.computeVertexNormals();
+      const m = place(new THREE.Mesh(geo, mat)); m.receiveShadow = true; m.renderOrder = 1; m.name = 'redBanks'; } }
+  // cobbles: gray and brown stones all through the bed, thick along the water, small ones between the tire tracks
+  { const sg = new THREE.IcosahedronGeometry(1, 0); { const p = sg.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) * .5); sg.computeVertexNormals(); }
+    const N = 1300, inst = new THREE.InstancedMesh(sg, M({ color: '#ffffff', roughness: .9, flatShading: true }), N), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pp = new THREE.Vector3(), col = new THREE.Color(); let k = 0;
+    const cols = ['#8d8a85', '#6f6c68', '#9c958c', '#7a6658', '#a8a198', '#5c5754', '#8a7a6a'];
+    for (let j = 0; j < N * 2 && k < N; j++) { const t = L - 86 + rnd() * 104; let d, r;
+      const u = rnd(); if (u < .5) { d = wd(t) + (rnd() - .5) * 3.4; r = .12 + rnd() * .3; } else if (u < .8) { d = 1.5 + rnd() * 3.2; r = .1 + rnd() * .28; } else if (u < .9) { d = -1.5 + rnd() * 3; r = .05 + rnd() * .06; } else { d = wd(t) - 1.8 - rnd() * 2.5; r = .2 + rnd() * .45; }
+      const p = at(t, d); pp.set(p.x, topY(p.x, p.z) - r * .15, p.z); q.setFromEuler(new THREE.Euler(0, rnd() * 6, (rnd() - .5) * .3)); sc.set(r * (1 + rnd() * .5), r, r * (1 + rnd() * .3)); m4.compose(pp, q, sc); inst.setMatrixAt(k, m4);
+      col.set(cols[Math.floor(rnd() * cols.length)]).multiplyScalar(.85 + rnd() * .3); inst.setColorAt(k++, col); }
+    inst.count = k; inst.castShadow = true; inst.receiveShadow = true; inst.name = 'redCobbles'; g.add(inst); }
+  // green grass along the water and in the gaps between the willows: plain blade tufts, no seed heads (no cattails)
+  { const blade = mergeGeometries([0, 1, 2, 3, 4, 5].map(i => { const b = new THREE.ConeGeometry(.02, .3 + (i % 3) * .08, 3); b.translate(0, .14, 0); b.rotateZ(.28 + (i % 2) * .14); b.rotateY(i * 1.05); return b; }));
+    const N = 1400, grass = new THREE.InstancedMesh(blade, M({ color: '#ffffff', roughness: 1 }), N), ob = new THREE.Object3D(), col = new THREE.Color(); let k = 0;
+    for (let j = 0; j < N; j++) { const t = L - 86 + rnd() * 104, u = rnd(); const d = u < .5 ? wd(t) + (rnd() < .5 ? -1 : 1) * (.8 + rnd() * .9) : u < .8 ? 2.1 + rnd() * 2.8 : wd(t) - 2 - rnd() * 4;
+      const p = at(t, d); ob.position.set(p.x, topY(p.x, p.z) - .02, p.z); const sc = .8 + rnd() * 1.1; ob.scale.set(sc, sc * (.8 + rnd() * .5), sc); ob.rotation.y = rnd() * 6; ob.updateMatrix(); grass.setMatrixAt(k, ob.matrix);
+      grass.setColorAt(k++, col.set(['#6f8f3a', '#86a044', '#5d7a32', '#9aaa5a'][Math.floor(rnd() * 4)]).multiplyScalar(.85 + rnd() * .3)); }
+    grass.count = k; grass.receiveShadow = true; g.add(grass); }
+  // a few junipers out on the sage hillside to the left, and along the rim above the wall
+  for (let k = 0; k < 14; k++) { const left = k < 10, t = L - 90 + rnd() * 130, p = at(t, left ? -(18 + rnd() * 34) : 24 + rnd() * 20); const j = juniper(3 + rnd() * 2.5, rnd); j.position.set(p.x, ground(p.x, p.z), p.z); j.rotation.y = rnd() * 6; g.add(j); }
+  return { group: g, wall: true, willows: wills };
 }
 
 // Fox Mountain (Michael's photo and words, Dec 20): a normal high desert range. Red-brown two-track through tall sage toward a rimrock ridge,

@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261222-0332';
+export const VERSION = '20261222-0540';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -100,6 +100,9 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'Red Mountain now ends up a narrow creek bed. Drive through the finish line and the General stops among thick willows, with the shallow rocky creek on your left and a tall broken rock wall on your right.',
+    'Granite Mountain has the most aspens of any run: the road now runs through eight more aspen groves. Their trunks are solid, so stay on the road.' ] },
+  { v: '20261222-0332', items: [
     'Granite Mountain now ends in a small green clearing in the aspens. Drive through the finish line and the General stops in the grass, with a rock fire ring and the creek on your right.',
     'Jalisco\'s right window still glows from inside, without the ball of light.',
     'The ghost rides on its four tires and stays on the road instead of sinking into the ground.',
