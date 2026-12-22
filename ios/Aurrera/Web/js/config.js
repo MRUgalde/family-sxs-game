@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261222-0043';
+export const VERSION = '20261222-0332';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -100,6 +100,11 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'Granite Mountain now ends in a small green clearing in the aspens. Drive through the finish line and the General stops in the grass, with a rock fire ring and the creek on your right.',
+    'Jalisco\'s right window still glows from inside, without the ball of light.',
+    'The ghost rides on its four tires and stays on the road instead of sinking into the ground.',
+    'You can steer and press the gas at the same time, one thumb on each.' ] },
+  { v: '20261222-0043', items: [
     'The General stays close behind you at speed instead of shrinking into the distance.',
     'Banners show one at a time just under the top bar, so they never cover the road ahead. The ghost tag stays below them.',
     'A light resting thumb anywhere on or beside the gas pedal holds full gas.',
