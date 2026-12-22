@@ -872,10 +872,13 @@ export function buildCampFinish(scene, o) {
   let fire = null, shack = null;
   if (c.kind === 'squaw') {
     // a row of big angular boulders along the edge toward the water, a few more around the far side
-    for (const [t, d, s] of [[-9, -9, 1.6], [-4, -10, 1.9], [1, -9.6, 1.5], [5.5, -10.2, 2], [10, -9.2, 1.6], [14, -6.8, 1.7], [15.5, 1.5, 1.4], [13.5, 8, 1.8]]) {
-      const p = at(t, d), b = bigBoulder(s * (.9 + rnd() * .25), rnd); b.position.set(p.x, ground(p.x, p.z) + s * .3, p.z); g.add(b); }
+    // big boulders lining the whole edge of the clearing (Michael, Dec 22: "more big boulders ... lining the perimeter"), the way in left open
+    const ox = c.x - c.sx, oz = c.z - c.sz, R0 = c.r + .5;
+    for (let k = 0; k < 26; k++) { const a = k / 26 * 6.283 + (rnd() - .5) * .08; const fa = Math.cos(a), ra = Math.sin(a); if (fa < -.8) continue;   /* behind = where the road comes in */
+      const rr = R0 + (rnd() - .5) * 1.2, x = c.x + (c.fx * fa + c.rx * ra) * rr, z = c.z + (c.fz * fa + c.rz * ra) * rr; const sz = 1.35 + rnd() * .75;
+      const b = bigBoulder(sz, rnd); b.position.set(x, ground(x, z) + sz * .3, z); g.add(b); }
     // the metal fire pit: a rusty steel ring with a lip, ash and a few charred ends inside
-    const f = at(2, 4.2); fire = { x: f.x, z: f.z }; const fp = new THREE.Group(); fp.name = 'firePit'; fp.position.set(f.x, ground(f.x, f.z), f.z);
+    const f = at(2, -7.4); fire = { x: f.x, z: f.z }; const fp = new THREE.Group(); fp.name = 'firePit';   /* Michael, Dec 22: near the boulders by the reservoir */ fp.position.set(f.x, ground(f.x, f.z), f.z);
     const steel = M({ color: '#5a3a28', roughness: .7, metalness: .55, side: THREE.DoubleSide });
     const ring = new THREE.Mesh(new THREE.CylinderGeometry(.62, .62, .34, 28, 1, true), steel); ring.position.y = .17; ring.castShadow = true; fp.add(ring);
     const lip = new THREE.Mesh(new THREE.TorusGeometry(.64, .035, 6, 28), steel); lip.rotation.x = Math.PI / 2; lip.position.y = .34; fp.add(lip);
@@ -883,10 +886,12 @@ export function buildCampFinish(scene, o) {
     for (let k = 0; k < 3; k++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.04, .05, .5, 6), M({ color: '#1e1a16', roughness: 1 })); l.rotation.set(Math.PI / 2, 0, k * 1.2); l.position.set((rnd() - .5) * .2, .15, (rnd() - .5) * .2); fp.add(l); }
     g.add(fp); }
   else {
-    // the rock fire ring off to the left side of the clearing
-    const f = at(4, -5.5); fire = { x: f.x, z: f.z }; const fr = fireRing(false); fr.set(false, 0); fr.group.position.set(f.x, ground(f.x, f.z), f.z); fr.group.scale.setScalar(1.1); fr.group.userData.soft = true; g.add(fr.group);
+    // the rock fire ring, about 15 ft out from the Hilton's door
+    const p = at(13, 5.5), dl = Math.hypot(c.sx - p.x, c.sz - p.z) || 1, ux = (c.sx - p.x) / dl, uz = (c.sz - p.z) / dl;   /* the Hilton, and the way out its door */
+    const doorX = p.x + ux * 1.4 - uz * .5, doorZ = p.z + uz * 1.4 + ux * .5;   /* the door is left of center on the front wall */
+    const f = { x: doorX + ux * 4.6, z: doorZ + uz * 4.6 }; fire = { x: f.x, z: f.z }; const fr = fireRing(false);   /* Michael, Dec 22: about 15 ft out from the Hilton door */ fr.set(false, 0); fr.group.position.set(f.x, ground(f.x, f.z), f.z); fr.group.scale.setScalar(1.1); fr.group.userData.soft = true; g.add(fr.group);
     // the Little High Rock Hilton across the clearing on the right, door toward the clearing, talus behind it
-    const p = at(13, 5.5); const face = Math.atan2(c.sx - p.x, c.sz - p.z);
+    const face = Math.atan2(c.sx - p.x, c.sz - p.z);
     let sh = null; const MDS = MD.scene('scenery/hilton'); if (MDS) { sh = MDS; sh.name = 'hiltonShack'; } else sh = hiltonShack(rnd);
     sh.position.set(p.x, ground(p.x, p.z) - .05, p.z); sh.rotation.y = face; g.add(sh); shack = { x: p.x, z: p.z };
     for (let k = 0; k < 5; k++) { const q = at(11.2 + (rnd() - .5) * 1.4, 4.4 - rnd() * .6); const r = rock(.18 + rnd() * .15, '#6a625a'); r.position.set(q.x, ground(q.x, q.z) + .12, q.z); r.userData.soft = true; g.add(r); }
