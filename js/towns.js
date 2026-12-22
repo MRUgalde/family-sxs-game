@@ -899,16 +899,23 @@ export function buildCampFinish(scene, o) {
 export function buildJaquith(scene, ground, o) {
   const g = new THREE.Group(); g.name = 'jaquith'; g.userData.solidParts = true; scene.add(g); const { x, z, face, rnd } = o; const y = ground(x, z);
   // the cliff it's on: a tall face of red-brown rock with lighter cracked patches
-  const cg = new THREE.BoxGeometry(1, 1, 1, 4, 6, 2); { const p = cg.attributes.position, cl = [], a = new THREE.Color('#9a6450'), b = new THREE.Color('#c09a84'), d = new THREE.Color('#7a4c3e'), cc = new THREE.Color();
+  const cg = new THREE.BoxGeometry(1, 1, 1, 4, 6, 2); { const p = cg.attributes.position, cl = [], a = new THREE.Color('#97867a'), b = new THREE.Color('#ad9786'), d = new THREE.Color('#86685a'), cc = new THREE.Color();
     for (let i = 0; i < p.count; i++) { const front = p.getZ(i) > .45; if (!front) p.setX(i, p.getX(i) * (1 + (rnd() - .5) * .2)); p.setZ(i, p.getZ(i) * (front ? 1 : 1 + (rnd() - .5) * .4)); cc.copy(a).lerp(rnd() < .5 ? b : d, rnd() * .7); cl.push(cc.r, cc.g, cc.b); }
     cg.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); cg.computeVertexNormals(); }
-  const cliff = new THREE.Mesh(cg, M({ vertexColors: true, roughness: 1, flatShading: true, emissive: '#4a2a20', emissiveIntensity: .8 })); cliff.scale.set(12, 18, 5); cliff.position.set(x, y + 9 - 1.5, z); cliff.rotation.y = face; cliff.castShadow = cliff.receiveShadow = true; cliff.translateZ(-2.5); g.add(cliff);
+  const rockT = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#d8d2ca'; c.fillRect(0, 0, w, h);   /* mottled, cracked rock to match the photo's surface */
+    for (let k = 0; k < 1800; k++) { const v = 150 + rnd() * 105 | 0; c.fillStyle = `rgba(${v},${v * .95 | 0},${v * .9 | 0},.35)`; c.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 9, 1 + rnd() * 5); }
+    c.strokeStyle = 'rgba(70,58,50,.55)'; for (let k = 0; k < 26; k++) { c.lineWidth = .6 + rnd() * 1.6; c.beginPath(); let x = rnd() * w, y = rnd() * h; c.moveTo(x, y); for (let j = 0; j < 6; j++) { x += (rnd() - .5) * 40; y += (rnd() - .3) * 34; c.lineTo(x, y); } c.stroke(); } });
+  rockT.wrapS = rockT.wrapT = THREE.RepeatWrapping; rockT.repeat.set(3, 4);
+  const cliff = new THREE.Mesh(cg, M({ map: rockT, vertexColors: true, roughness: 1, flatShading: true, emissive: '#97867a', emissiveIntensity: .22 }));   /* same fill light as the photo panel, so the two match in shade */ cliff.scale.set(12, 18, 5); cliff.position.set(x, y + 9 - 1.5, z); cliff.rotation.y = face; cliff.castShadow = cliff.receiveShadow = true; cliff.translateZ(-2.5); g.add(cliff);
   // broken blocks standing out of the face around the panel, so the wall reads as fractured rock and not a slab
   for (const [lx, ly, w, h, dz] of [[-4.2, 2.4, 2.6, 4.8, .6], [4.3, 2, 2.4, 4, .5], [-1.2, 5.6, 4.2, 2.4, .45], [2.6, 5.2, 3, 2.8, .7], [-5.4, 7.5, 3.2, 5, .9], [5.2, 7, 2.8, 6, .8], [0, 9.5, 5, 4, .6], [-2.6, .4, 1.6, 1.2, .35], [2.8, .3, 1.8, 1, .3]]) {
     const b = new THREE.Mesh(cg, cliff.material); b.scale.set(w, h, 1.2 + dz); b.position.set(x, y + ly, z); b.rotation.y = face + (rnd() - .5) * .25; b.translateX(lx); b.translateZ(dz - (1.2 + dz) / 2); b.rotation.z = (rnd() - .5) * .12; b.castShadow = b.receiveShadow = true; g.add(b); }
   // the panel: his photo on the cliff face, its edges fading into the rock
   const tex = new THREE.TextureLoader().load(new URL('../models/props/jaquith.jpg', import.meta.url).href); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const am = canvasTex(128, 100, (c, w, h) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.filter = 'blur(6px)'; c.fillStyle = '#fff'; c.beginPath(); c.roundRect(10, 8, w - 20, h - 16, 16); c.fill(); }, false);
+  const am = canvasTex(256, 198, (c, w, h) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.filter = 'blur(13px)'; c.fillStyle = '#fff';   /* an uneven, wide feather: the photo's rock fades into the cliff with no straight edge */
+    const gr = c.createRadialGradient(w * .5, h * .5, 0, w * .5, h * .5, w * .5); gr.addColorStop(0, '#fff'); gr.addColorStop(.42, '#fff'); gr.addColorStop(.62, 'rgba(255,255,255,.55)'); gr.addColorStop(.86, 'rgba(255,255,255,0)');
+    c.save(); c.translate(w * .5, h * .5); c.scale(1, h / w * 1.05); c.translate(-w * .5, -h * .5); c.fillStyle = gr; c.fillRect(0, 0, w, h); c.restore();
+    c.globalCompositeOperation = 'destination-out'; for (let k = 0; k < 22; k++) { const a = k / 22 * 6.283 + rnd() * .3; c.fillStyle = `rgba(0,0,0,${.25 + rnd() * .35})`; c.beginPath(); c.ellipse(w * (.5 + Math.cos(a) * .4), h * (.5 + Math.sin(a) * .38), w * (.05 + rnd() * .06), h * (.05 + rnd() * .06), rnd() * 3, 0, 6.3); c.fill(); } }, false);
   const pm = M({ map: tex, alphaMap: am, transparent: true, roughness: .95, polygonOffset: true, polygonOffsetFactor: -2, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: .22 });   /* readable when the wall is in shade */
   const panel = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 3.24), pm); panel.position.set(x, y + 2.35, z); panel.rotation.y = face; panel.translateZ(.04); panel.userData.soft = true; g.add(panel);
   // the squared boulder beside it
