@@ -2,6 +2,7 @@
 // bright green leaves that flutter in the wind, groves along the creeks, by the campfire, and leaning over the road.
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { M, canvasTex } from './world.js?v=20261222-0043';
 import * as MD from './models.js?v=20261222-0043';
 
@@ -206,4 +207,71 @@ export function buildRockCanyon(scene, ground, place, s0, s1, avoid, rnd) {
     for (let k = 0; k < 3; k++) { const wo = 5.5 + rnd() * 7, w = place(sb + (rnd() - .5) * 8, sd, wo); if (avoid(w.x, w.z)) continue; const s = 1 + rnd() * 1.4;
       const b = new THREE.Mesh(bg, wil[Math.floor(rnd() * 3)]); b.position.set(w.x, ground(w.x, w.z) + s * .55, w.z); b.scale.set(s * 1.3, s * .9, s * 1.1); b.castShadow = true; g.add(b); } }
   return g;
+}
+
+// Granite Mountain's finish clearing (Michael's photos, Dec 21): a small soft-green meadow inside the aspen grove, a faint grassy
+// two-track running into it, a ring of fist-to-head-size tan and gray rocks around a charred fire pit in the grass, and a small creek
+// with willows past it on the driver's right. Nothing branded and no camp gear.
+export function buildGraniteClearing(scene, o) {
+  const { ground, surf, clr, finCreek, rnd, waterMat } = o; const g = new THREE.Group(); g.name = 'graniteClearing'; scene.add(g);
+  const R = clr.r + 1.5, toW = (u, v) => [clr.x + clr.rx * u + clr.fx * v, clr.z + clr.rz * u + clr.fz * v];
+  // the meadow: soft greens with sunlit and shaded patches, a faint two-track coming in from behind, edges that fade into the sage
+  const grassT = canvasTex(512, 512, (c, w, h) => {
+    c.fillStyle = '#7f9a4c'; c.fillRect(0, 0, w, h);
+    for (let k = 0; k < 2600; k++) { const x = Math.random() * w, y = Math.random() * h, r = 2 + Math.random() * 9; c.fillStyle = ['rgba(150,176,86,.35)', 'rgba(96,126,58,.35)', 'rgba(176,186,104,.28)', 'rgba(120,140,66,.3)'][k % 4]; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
+    for (let k = 0; k < 5000; k++) { const x = Math.random() * w, y = Math.random() * h; c.strokeStyle = Math.random() < .5 ? 'rgba(196,206,128,.35)' : 'rgba(70,96,44,.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (Math.random() - .5) * 3, y - 3 - Math.random() * 5); c.stroke(); }
+    // the two-track: two pale, flattened tire lines from the near edge to the middle (v = 0 at the bottom of the picture is the way in)
+    for (const ux of [-.9, .9]) for (let y = h; y > h * .42; y -= 2) { const t = (h - y) / h, x = w / 2 + (ux / (2 * R)) * w + Math.sin(y * .03) * 2; c.fillStyle = `rgba(190,178,118,${.5 * (1 - t * 1.4)})`; c.fillRect(x - 7, y, 14, 2); }
+    // fade the edges into the desert
+    const gr = c.createRadialGradient(w / 2, h / 2, w * .3, w / 2, h / 2, w * .5); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    c.globalCompositeOperation = 'destination-in'; c.fillStyle = gr; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'source-over'; });
+  { const pos = [], uv = [], idx = [], RN = 14, SN = 48;
+    pos.push(0, surf(clr.x, clr.z) + .07, 0); uv.push(.5, .5);   // vertices around the meadow's own centre, so the far-scenery culling sees where it is
+    for (let r = 1; r <= RN; r++) for (let sI = 0; sI < SN; sI++) { const a = sI / SN * 6.283, u = Math.sin(a) * R * r / RN, v = Math.cos(a) * R * r / RN, [x, z] = toW(u, v);
+      pos.push(x - clr.x, surf(x, z) + .07, z - clr.z); uv.push(.5 + u / (2 * R), .5 + v / (2 * R)); }
+    for (let sI = 0; sI < SN; sI++) idx.push(0, 1 + sI, 1 + (sI + 1) % SN);
+    for (let r = 1; r < RN; r++) for (let sI = 0; sI < SN; sI++) { const a = 1 + (r - 1) * SN + sI, b = 1 + (r - 1) * SN + (sI + 1) % SN, c2 = a + SN, d = b + SN; idx.push(a, c2, b, b, c2, d); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+    var grassM = M({ map: grassT, transparent: true, depthWrite: false, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    var meadow = new THREE.Mesh(geo, grassM); meadow.position.set(clr.x, 0, clr.z); meadow.renderOrder = 1; meadow.receiveShadow = true; g.add(meadow); }
+  // tufts of meadow grass and a scatter of small flowers, kept off the two-track and out of the fire pit
+  const fire = { x: clr.sx + clr.rx * 5.5 + clr.fx * 1, z: clr.sz + clr.rz * 5.5 + clr.fz * 1 };
+  { const blade = mergeGeometries([0, 1, 2, 3, 4].map(i => { const b = new THREE.ConeGeometry(.018, .26 + (i % 3) * .05, 3); b.translate(0, .12, 0); b.rotateZ(.32 + (i % 2) * .12); b.rotateY(i * 1.26); return b; })), bm = M({ color: '#ffffff', roughness: 1 });   // a tuft of thin blades leaning out, not one spike const bm = M({ color: '#ffffff', roughness: 1 });
+    const n = 1300, inst = new THREE.InstancedMesh(blade, bm, n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color(); let k = 0;
+    for (let t = 0; t < n * 3 && k < n; t++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * (R - 1), u = Math.sin(a) * d, v = Math.cos(a) * d, [x, z] = toW(u, v);
+      if (v < 0 && Math.abs(Math.abs(u + 3) - .9) < .45) continue; if (Math.hypot(x - fire.x, z - fire.z) < 1.2) continue; const fc = finCreek(x, z); if (fc && fc.dd < 2.4) continue;
+      const sc = .6 + rnd() * .9; p.set(x, surf(x, z) - .02, z); q.setFromEuler(new THREE.Euler((rnd() - .5) * .5, rnd() * 6, (rnd() - .5) * .5)); s.set(sc, sc * (d > R ? .7 : 1), sc); m4.compose(p, q, s); inst.setMatrixAt(k, m4);
+      col.set(rnd() < .55 ? '#7d9c44' : rnd() < .6 ? '#9fb257' : '#b9b46a').multiplyScalar(.85 + rnd() * .25); inst.setColorAt(k++, col); }
+    inst.count = k; inst.castShadow = false; inst.receiveShadow = true; g.add(inst); var tufts = inst;
+    const fl = new THREE.InstancedMesh(new THREE.SphereGeometry(.035, 5, 4), M({ color: '#ffffff', roughness: .8 }), 110); let f = 0;
+    for (let t = 0; t < 600 && f < 110; t++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * R, [x, z] = toW(Math.sin(a) * d, Math.cos(a) * d); if (Math.hypot(x - fire.x, z - fire.z) < 1.3) continue;
+      m4.compose(p.set(x, surf(x, z) + .22 + rnd() * .1, z), q.identity(), s.setScalar(1)); fl.setMatrixAt(f, m4); col.set(['#f2d24a', '#f0ece0', '#c9a8e0', '#f2e6a0'][f % 4]); fl.setColorAt(f++, col); }
+    fl.count = f; g.add(fl); var flowers = fl; }
+  // the fire ring: about 16 rocks around a charred pit, sitting in the grass
+  { const geo = new THREE.IcosahedronGeometry(1, 1); { const pp = geo.attributes.position; for (let i = 0; i < pp.count; i++) { const n = .78 + rnd() * .44; pp.setXYZ(i, pp.getX(i) * n, pp.getY(i) * n * .8, pp.getZ(i) * n); } geo.computeVertexNormals(); }
+    const ring = new THREE.Group(); ring.name = 'fireRing'; const y0 = surf(fire.x, fire.z); ring.position.set(fire.x, y0, fire.z); g.add(ring);
+    const cols = ['#b9a68a', '#9c968c', '#c4b296', '#8a857c', '#a89478', '#7d7770'];
+    for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283 + (rnd() - .5) * .2, rr = .78 + (rnd() - .5) * .1, sc = .14 + rnd() * .1;
+      const m = new THREE.Mesh(geo, M({ color: cols[k % 6], roughness: .95, flatShading: true })); m.position.set(Math.cos(a) * rr, sc * .55, Math.sin(a) * rr); m.scale.set(sc * 1.2, sc, sc); m.rotation.set(rnd(), rnd() * 6, rnd()); m.castShadow = m.receiveShadow = true; ring.add(m); }
+    for (let k = 0; k < 4; k++) { const a = rnd() * 6.283, rr = 1.05 + rnd() * .2, sc = .1 + rnd() * .06; const m = new THREE.Mesh(geo, M({ color: cols[(k + 2) % 6], roughness: .95, flatShading: true })); m.position.set(Math.cos(a) * rr, sc * .5, Math.sin(a) * rr); m.scale.setScalar(sc); ring.add(m); }
+    const ash = canvasTex(128, 128, (c, w, h) => { const gr = c.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, '#2a2420'); gr.addColorStop(.6, '#1a1613'); gr.addColorStop(.85, 'rgba(70,62,54,.9)'); gr.addColorStop(1, 'rgba(70,62,54,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+      for (let k = 0; k < 260; k++) { c.fillStyle = Math.random() < .5 ? 'rgba(160,150,140,.35)' : 'rgba(10,8,6,.5)'; c.fillRect(20 + Math.random() * 88, 20 + Math.random() * 88, 2, 2); } });
+    const pit = new THREE.Mesh(new THREE.CircleGeometry(.75, 24), M({ map: ash, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })); pit.rotation.x = -Math.PI / 2; pit.position.y = .09; pit.renderOrder = 2; ring.add(pit);
+    const charM = M({ color: '#1f1a16', roughness: 1 }); for (let k = 0; k < 3; k++) { const lg = new THREE.Mesh(new THREE.CylinderGeometry(.05, .06, .55 + rnd() * .2, 6), charM); lg.rotation.set(Math.PI / 2, 0, k * 1.1 + rnd() * .4); lg.position.set((rnd() - .5) * .3, .08, (rnd() - .5) * .3); ring.add(lg); } }
+  // the creek: clear water over a stony bed, willow clumps along both banks
+  if (waterMat) { const c = clr.ck, pos = [], uv = [], idx = []; let n = 0;
+    for (let t = -c.len + 26; t <= c.len - 26; t += 3) { const m = Math.sin(t * .05 + c.ph) * c.amp, bx = c.cx + c.ux * t + c.nx * m, bz = c.cz + c.uz * t + c.nz * m, y = ground(bx, bz) + .56;
+      for (const sd of [-1, 1]) { pos.push(bx + c.nx * 2.3 * sd, y, bz + c.nz * 2.3 * sd); uv.push(sd < 0 ? 0 : 1, t / 12); }
+      if (n) { const a = (n - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } n++; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+    const wm = new THREE.Mesh(geo, waterMat); wm.renderOrder = 2; g.add(wm);
+    const wil = [M({ color: '#5f7a3e', roughness: 1, flatShading: true }), M({ color: '#748a4c', roughness: 1, flatShading: true }), M({ color: '#4f6a36', roughness: 1, flatShading: true })], bg = new THREE.IcosahedronGeometry(1, 1);
+    for (let k = 0; k < 34; k++) { const t = -c.len + 30 + rnd() * (2 * c.len - 60), sd = rnd() < .5 ? -1 : 1, m = Math.sin(t * .05 + c.ph) * c.amp, off = sd * (3 + rnd() * 2.2);
+      const x = c.cx + c.ux * t + c.nx * (m + off), z = c.cz + c.uz * t + c.nz * (m + off); const s = .7 + rnd() * .9;
+      const b = new THREE.Mesh(bg, wil[k % 3]); b.position.set(x, ground(x, z) + s * .5, z); b.scale.set(s * (1 + rnd() * .5), s * (1.1 + rnd() * .6), s * (1 + rnd() * .5)); b.castShadow = true; g.add(b); }
+    const st = M({ color: '#8f887c', roughness: .95, flatShading: true }); const sg = new THREE.IcosahedronGeometry(1, 0);
+    for (let k = 0; k < 40; k++) { const t = -c.len + 28 + rnd() * (2 * c.len - 56), m = Math.sin(t * .05 + c.ph) * c.amp, off = (rnd() - .5) * 5; const x = c.cx + c.ux * t + c.nx * (m + off), z = c.cz + c.uz * t + c.nz * (m + off), s = .12 + rnd() * .22;
+      const r = new THREE.Mesh(sg, st); r.position.set(x, ground(x, z) + .45 + s * .2, z); r.scale.set(s * 1.3, s * .7, s); r.rotation.y = rnd() * 6; g.add(r); } }
+  const SEASON = { summer: '#ffffff', spring: '#f2ffe8', fall: '#e8d48a', winter: '#f4f6f8' };
+  return { group: g, fire, setSeason(se) { grassM.color.set(SEASON[se] || '#ffffff'); const snowy = se === 'winter'; meadow.visible = tufts.visible = flowers.visible = !snowy; } };   // in winter the meadow lies under the snow; willows stay as the other creeks have them
 }

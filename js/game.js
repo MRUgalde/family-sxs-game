@@ -548,6 +548,11 @@ const kb = { g: 0, b: 0 }, tp = new Map(); let steerId = null, steerX0 = 0;
   // the pointer listeners below are for a mouse or pen.
   const fromTouches = e => { for (const k of [...tp.keys()]) if (typeof k === 'string') tp.delete(k); for (const t of e.touches) tp.set('t' + t.identifier, { x: t.clientX, y: t.clientY }); sync(); };
   for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) addEventListener(ev, fromTouches, { capture: true, passive: true });
+  // a second thumb on the dash while one steers must never start a page gesture (pinch, zoom, scroll or the press menu):
+  // iPhone Safari would cancel every touch to run it, and the gas dropped out while steering (Michael, Dec 21)
+  const onDash = e => { if (!hudOn()) return false; for (const t of e.changedTouches) { const el = t.target; if (el && el.closest && el.closest('#dash')) return true; } return false; };
+  for (const ev of ['touchstart', 'touchmove']) document.addEventListener(ev, e => { if (onDash(e) && e.cancelable) e.preventDefault(); }, { passive: false });
+  for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => { if (hudOn()) e.preventDefault(); }, { passive: false });
   const isT = e => e.pointerType === 'touch' && 'ontouchstart' in window;
   const down = e => { if (isT(e)) return; tp.set(e.pointerId, { x: e.clientX, y: e.clientY }); sync(); };
   const move = e => { if (isT(e)) return; const p = tp.get(e.pointerId); if (!p) return; p.x = e.clientX; p.y = e.clientY; sync(); };
@@ -671,6 +676,8 @@ function step(dt) {
   if (empty) maxV = Math.min(maxV, 3.2);
   if (TEST && autoDrive && go) autopilot(R, inf);
   const thr = go ? input.g : 0, brk = go ? input.b : 0;
+  // Granite ends in the aspen clearing: past the finish line the General rolls in and stops right there, fire ring and creek on its right
+  if (R.state === 'done' && w.clearing && R.v > 0) { const left = Math.max(.6, w.clearing.stopS - inf.s); R.v = Math.max(0, R.v - Math.max(3, R.v * R.v / (2 * left)) * dt); input.ax = null; }
   const st = input.ax != null && !(TEST && autoDrive) ? input.ax : (input.r - input.l); R.steer += (st - R.steer) * Math.min(1, dt * 7);
   if (thr) R.v += (R.boost > 0 ? 13 : 10) * dt * Math.max(0, 1 - R.v / maxV); else R.v -= (.7 + Math.abs(R.v) * .03) * dt * Math.sign(R.v);
   if (R.v > maxV) R.v -= 12 * dt;
@@ -823,7 +830,11 @@ function step(dt) {
   // ghost playback
   if (R.ghostRun && go) { const gs = R.ghostRun.s; const f = R.t * 10; const i = Math.min(gs.length - 1, Math.floor(f)), j = Math.min(gs.length - 1, i + 1), u = f - Math.floor(f);
     const gx = gs[i][0] + (gs[j][0] - gs[i][0]) * u, gz = gs[i][1] + (gs[j][1] - gs[i][1]) * u; let dy = gs[j][2] - gs[i][2]; if (dy > Math.PI) dy -= 6.283; if (dy < -Math.PI) dy += 6.283;
-    ghost.position.set(gx, w.surf(gx, gz), gz); ghost.rotation.set(0, -(gs[i][2] + dy * u), 0);
+    // the ghost sits on its four tires like the General does, so it never sinks into a crest or a slope (Michael, Dec 21)
+    { const gy = gs[i][2] + dy * u, fx = Math.sin(gy), fz = -Math.cos(gy), rx = -fz, rz = fx; let yF = 0, yB = 0, yL = 0, yR = 0, top = -1e9; const tires = [];
+      for (const [lx, lz] of [[-.8, -1.48], [.8, -1.48], [-.8, 1.48], [.8, 1.48]]) { const x = gx + rx * lx - fx * lz, z = gz + rz * lx - fz * lz, h = w.surf(x, z); tires.push([lx, lz, h]); if (lz < 0) yF += h / 2; else yB += h / 2; if (lx > 0) yR += h / 2; else yL += h / 2; }
+      const yC = (yF + yB) / 2, plane = (lx, lz) => yC + (-lz / 1.48) * (yF - yB) * .5 + (lx / .8) * (yR - yL) * .5; let lift = Math.max(0, w.surf(gx, gz) - yC); for (const [lx, lz, h] of tires) lift = Math.max(lift, h - plane(lx, lz) - .13);
+      ghost.position.set(gx, yC + lift, gz); ghost.rotation.set(0, 0, 0); ghost.rotateY(-gy); ghost.rotateX(Math.atan2(yF - yB, 2.96)); ghost.rotateZ(-Math.atan2(yR - yL, 1.6)); }
     { const ahead = (gx - R.x) * Math.sin(R.yaw) - (gz - R.z) * Math.cos(R.yaw), dd = Math.hypot(gx - R.x, gz - R.z); ghostMat.opacity = ahead < 0 ? Math.min(.34, .06 + dd / 45) : .34; }
     const gsI = w.info(gx, gz).s; $('pGhost').style.left = Math.min(100, Math.max(0, gsI / L * 100)) + '%';
     // time gap: when did the ghost pass the spot you're at now?
@@ -1106,6 +1117,6 @@ function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, in
   const want = Math.atan2(tx - R.x, -(tz - R.z));
   let d = want - R.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); input.l = d < -.03 ? 1 : 0; input.r = d > .03 ? 1 : 0; input.g = 1; input.b = 0;
   { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of w.animals) { if (a.gone || a.r < .8 || a.kind === 'rattlesnake') continue; const ox = a.g.position.x - R.x, oz = a.g.position.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 30 && Math.abs(lat) < 4) { if (R.v > 9) { input.g = 0; input.b = 1; } if (!R._hk || R.t - R._hk > 2) { R._hk = R.t; honk(); } } } } }   // test autopilot only: brake for big animals
-if (TEST) { window.__game = { toast: (a, b) => toast(a, b), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun(TRAILS.find(t => t.id === id) || TRAILS[0], o || {}), input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
+if (TEST) { window.__game = { get ghost() { return ghost; }, toast: (a, b) => toast(a, b), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun(TRAILS.find(t => t.id === id) || TRAILS[0], o || {}), input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
 
 boot().catch(e => { console.error(e); $('bootMsg').textContent = 'Something went wrong loading the game. Pull down to reload.'; });
