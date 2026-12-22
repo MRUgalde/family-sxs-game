@@ -874,8 +874,8 @@ export function buildCampFinish(scene, o) {
     // a row of big angular boulders along the edge toward the water, a few more around the far side
     // big boulders lining the whole edge of the clearing (Michael, Dec 22: "more big boulders ... lining the perimeter"), the way in left open
     const ox = c.x - c.sx, oz = c.z - c.sz, R0 = c.r + .5;
-    for (let k = 0; k < 26; k++) { const a = k / 26 * 6.283 + (rnd() - .5) * .08; const fa = Math.cos(a), ra = Math.sin(a); if (fa < -.8) continue;   /* behind = where the road comes in */
-      const rr = R0 + (rnd() - .5) * 1.2, x = c.x + (c.fx * fa + c.rx * ra) * rr, z = c.z + (c.fz * fa + c.rz * ra) * rr; const sz = 1.35 + rnd() * .75;
+    for (let k = 0; k < 19; k++) { const a = k / 19 * 6.283 + (rnd() - .5) * .05;   /* spaced so small gaps show between them (Michael, Dec 22) */ const fa = Math.cos(a), ra = Math.sin(a); if (fa < -.8) continue;   /* behind = where the road comes in */
+      const rr = R0 + (rnd() - .5) * .8, x = c.x + (c.fx * fa + c.rx * ra) * rr, z = c.z + (c.fz * fa + c.rz * ra) * rr; const sz = 1.4 + rnd() * .3;
       const b = bigBoulder(sz, rnd); b.position.set(x, ground(x, z) + sz * .3, z); g.add(b); }
     // the metal fire pit: a rusty steel ring with a lip, ash and a few charred ends inside
     const f = at(2, -7.4); fire = { x: f.x, z: f.z }; const fp = new THREE.Group(); fp.name = 'firePit';   /* Michael, Dec 22: near the boulders by the reservoir */ fp.position.set(f.x, ground(f.x, f.z), f.z);
@@ -894,7 +894,8 @@ export function buildCampFinish(scene, o) {
     const face = Math.atan2(c.sx - p.x, c.sz - p.z);
     let sh = null; const MDS = MD.scene('scenery/hilton'); if (MDS) { sh = MDS; sh.name = 'hiltonShack'; } else sh = hiltonShack(rnd);
     sh.position.set(p.x, ground(p.x, p.z) - .05, p.z); sh.rotation.y = face; g.add(sh); shack = { x: p.x, z: p.z };
-    for (let k = 0; k < 5; k++) { const q = at(11.2 + (rnd() - .5) * 1.4, 4.4 - rnd() * .6); const r = rock(.18 + rnd() * .15, '#6a625a'); r.position.set(q.x, ground(q.x, q.z) + .12, q.z); r.userData.soft = true; g.add(r); }
+    for (let k = 0; k < 5; k++) { const sd = k % 2 ? 1 : -1, lat = 2.1 + rnd() * .6, fw = .4 + rnd() * 1;   /* loose rocks along the front corners, clear of the door (Michael, Dec 22) */
+      const qx = p.x + ux * fw + uz * lat * sd, qz = p.z + uz * fw - ux * lat * sd; const r = rock(.18 + rnd() * .15, '#6a625a'); r.position.set(qx, ground(qx, qz) + .12, qz); r.userData.soft = true; g.add(r); }
     for (let k = 0; k < 34; k++) { const q = at(16 + rnd() * 9, -2 + rnd() * 18); const b = bigBoulder(.7 + rnd() * 1.4, rnd, ['#5a4438', '#6a5244', '#4a3a32', '#7a5a48']); b.position.set(q.x, ground(q.x, q.z) + .3, q.z); g.add(b); } }
   return { group: g, fire, shack };
 }

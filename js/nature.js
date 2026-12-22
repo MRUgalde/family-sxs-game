@@ -201,10 +201,15 @@ export function buildRockCanyon(scene, ground, place, s0, s1, avoid, rnd) {
       const r = rnd(); cc.copy(a).lerp(r < .5 ? b : c2, rnd() * .7); cl.push(cc.r, cc.g, cc.b); } cg.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); cg.computeVertexNormals(); }
   const rockM = M({ vertexColors: true, roughness: 1, flatShading: true }), screeM = M({ color: '#9a948a', roughness: 1, flatShading: true });
   const wil = [M({ color: '#5a6e40', roughness: 1, flatShading: true }), M({ color: '#6c7c4e', roughness: 1, flatShading: true }), M({ color: '#8c9480', roughness: 1, flatShading: true })]; const bg = new THREE.IcosahedronGeometry(1, 1);
+  let q2 = 5151;
   for (let sb = s0; sb > s1; sb -= 8) for (const sd of [-1, 1]) {
     const off = 15 + rnd() * 7, p = place(sb, sd, off); if (avoid(p.x, p.z)) continue;
-    const h = 16 + rnd() * 22 + Math.sin(sb * .02) * 6; const m = new THREE.Mesh(cg, rockM); m.scale.set(11 + rnd() * 6, h, 9 + rnd() * 6);
+    const h = (16 + rnd() * 22 + Math.sin(sb * .02) * 6) * 1.55; const m = new THREE.Mesh(cg, rockM); m.scale.set(11 + rnd() * 6, h, 9 + rnd() * 6);   // taller walls (Michael, Dec 22)
     m.position.set(p.x, ground(p.x, p.z) + h / 2 - 2, p.z); m.rotation.y = p.face + (rnd() - .5) * .3; m.castShadow = m.receiveShadow = true; g.add(m);
+    { const r2 = () => (q2 = q2 * 16807 % 2147483647) / 2147483647;   // more life in the walls: a taller broken row behind, spires and leaning slabs on top, ledges at the foot
+      const b = place(sb + (r2() - .5) * 4, sd, off + 7 + r2() * 5), hb = h * (.9 + r2() * .7); const bk = new THREE.Mesh(cg, rockM); bk.scale.set(10 + r2() * 8, hb, 8 + r2() * 6); bk.position.set(b.x, ground(b.x, b.z) + hb / 2 - 2, b.z); bk.rotation.set((r2() - .5) * .1, p.face + (r2() - .5) * .5, (r2() - .5) * .12); bk.castShadow = true; g.add(bk);
+      if (r2() < .55) { const hs = 8 + r2() * 14, sp = new THREE.Mesh(cg, rockM); sp.scale.set(3 + r2() * 4, hs, 3 + r2() * 4); sp.position.set(m.position.x + (r2() - .5) * 5, m.position.y + h / 2 + hs / 2 - 1.5, m.position.z + (r2() - .5) * 5); sp.rotation.set((r2() - .5) * .25, r2() * 6, (r2() - .5) * .25); sp.castShadow = true; g.add(sp); }
+      if (r2() < .4) { const lg = new THREE.Mesh(cg, rockM); const hl = 5 + r2() * 6; lg.scale.set(5 + r2() * 4, hl, 3 + r2() * 3); const lp = place(sb + (r2() - .5) * 6, sd, off - 3.5 - r2() * 2); lg.position.set(lp.x, ground(lp.x, lp.z) + hl / 2 - 1.2, lp.z); lg.rotation.set((r2() - .5) * .3, p.face + (r2() - .5) * .8, (r2() - .5) * .35); lg.castShadow = lg.receiveShadow = true; lg.userData.ledge = 1; g.add(lg); } }
     if (rnd() < .25) { const q = place(sb, sd, off - 5); const sc = new THREE.Mesh(new THREE.ConeGeometry(5 + rnd() * 3, 6 + rnd() * 4, 7), screeM); sc.position.set(q.x, ground(q.x, q.z) + 1.5, q.z); sc.scale.z = .6; sc.rotation.y = p.face; g.add(sc); }
     for (let k = 0; k < 3; k++) { const wo = 5.5 + rnd() * 7, w = place(sb + (rnd() - .5) * 8, sd, wo); if (avoid(w.x, w.z)) continue; const s = 1 + rnd() * 1.4;
       const b = new THREE.Mesh(bg, wil[Math.floor(rnd() * 3)]); b.position.set(w.x, ground(w.x, w.z) + s * .55, w.z); b.scale.set(s * 1.3, s * .9, s * 1.1); b.castShadow = true; g.add(b); } }
