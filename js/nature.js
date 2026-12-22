@@ -37,7 +37,9 @@ export function buildAspens(scene, ground, spots, rnd, offRoad, nearRoad = null)
   // a few fallen trunks propped at a slant, like the grove photo
   let fi = trees.length; for (let k = 0; k < 12 && trees.length; k++) { const t = trees[Math.floor(rnd() * trees.length)]; if (t.leanUsed) continue; const a = rnd() * 6.283;
     const x = t.x + Math.cos(a) * 2.5, z = t.z + Math.sin(a) * 2.5; if (!offRoad(x, z, false)) continue; tmp.position.set(x, ground(x, z) - .1, z); axis.set(Math.cos(a), 0, -Math.sin(a));
-    tmp.quaternion.setFromAxisAngle(axis, 1.05 + rnd() * .35); tmp.scale.set(.13, 7 + rnd() * 4, .13); tmp.updateMatrix(); trunks.setMatrixAt(fi++, tmp.matrix); }
+    const tl = 1.05 + rnd() * .35, ln = 7 + rnd() * 4; tmp.quaternion.setFromAxisAngle(axis, tl); tmp.scale.set(.13, ln, .13);
+    let clear = true; for (const f of [.35, .7, 1]) { const r = ln * Math.sin(tl) * f; if (!offRoad(x + Math.sin(a) * r, z + Math.cos(a) * r, false)) clear = false; }   // a fallen trunk never lies across the road (Batch 2)
+    if (!clear) continue; tmp.updateMatrix(); trunks.setMatrixAt(fi++, tmp.matrix); }
   trunks.count = fi; group.add(trunks);
   // leaves: small round cards in a loose crown, each fluttering on its stem
   const LPT = 170, lg = new THREE.CircleGeometry(.24, 5); lg.translate(0, .22, 0);
