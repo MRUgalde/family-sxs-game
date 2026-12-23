@@ -531,7 +531,7 @@ async function startRun(trail, opts = {}) {
   const bd = BDAYS[app.driver]; const bday = !opts.replay && bd && ((bd[0] === now.getMonth() + 1 && bd[1] === now.getDate()) || ((S.sandbox || TEST) && (params.get('holiday') || localStorage.getItem('sxs-prev-holiday')) === 'bday')) ? buildBirthday(sc, w, nameOf(app.driver)) : null;
   if (bday) G.paint('bday' + app.driver);
   const H = buildHolidays(sc, w, hols); const deco = decorateGeneral(G, hols, H.flagTex || (() => null));
-  run = { ball, flags, jack, bday, school, wish, rabbit, wished: false, wishT: 0, season, hols, H, deco, trail, wx, w, t: 0, x: 0, z: 2, yaw: 0, v: 0, steer: 0, slip: 0, dmg: 0, bar: 100, fuel: 100, water: 100, state: 'count', countT: opts.quick ? 1.7 : 3.6, rec: [], recT: 0, ghostRun, record, devils,
+  run = { ball, flags, jack, bday, school, wish, rabbit, wished: false, wishT: 0, season, hols, H, deco, trail, wx, w, t: 0, x: 0, z: 2, yaw: 0, v: 0, steer: 0, slip: 0, dmg: 0, bar: 100, fuel: 100, water: 100, state: 'count', countT: opts.quick ? 1.7 : 3.6, count0: opts.quick ? 1.7 : 3.6, rec: [], recT: 0, ghostRun, record, devils,
     held, powers: powOn(app.driver), tokens, marks, boost: 0, boostUsed: false, turqUsed: false, featherUsed: false, dropped: false, cacheT: 0, cacheDone: false, cup: opts.cup || null, cps: CP, gcp, cpI: 0, hearthT, hearthDone: false, blackHorse, slow: 0, hitCool: 0, barkCool: 0, flat: 0, inCreek: false, creekClean: true, creekV: 0, shortMin: 1, shortMax: 0, shortDone: false, stopT: 0, secretsDone: {}, mustangT: -1, warned: {}, shake: 0, bob: 0, bobV: 0, s: 0, dist: 0, lost: false, jal: false, camPos: null };
   run.glow = glowFx;
   if (trail.roam && w.farScene) { const F = w.farScene.F, p = F.at(w.length - 130 - F.b0, 0); run.x = p.x; run.z = p.z; run.yaw = run.head = p.head; run.warp = { t: WARP, jumped: true }; run.s = w.length - 130; }
@@ -543,6 +543,7 @@ async function startRun(trail, opts = {}) {
       const skip = () => { if (run?.state === 'unload') run.unT = 99; }; document.addEventListener('pointerdown', skip, { once: true, capture: true }); run.unSkip = skip; } }
   document.body.classList.toggle('tut', !!opts.tutorial); if (opts.tutorial) { run.tut = { i: 0, at: 0, ok: 0 }; tutShow(run); } else $('coach').hidden = true;
   $('cPhoto').hidden = !WEATHER[wx].golden || !!opts.tutorial;
+  try { unstickAnimals(w); } catch (e) { console.warn('unstick', e); }
   G.setDirt(opts.replay ? .3 : 0, WEATHER[wx].wet ? .7 : 0, WEATHER[wx].precip === 'snow' ? '#8a8072' : DUST_COL[trail.id] || '#bba37e');
   $('hud').hidden = false; show(null); $('pBar').style.width = '0%'; $('pGhost').style.display = ghostRun ? 'block' : 'none';
   $('tGhost').textContent = ghostRun ? `vs ${nameOf(ghostRun.slot)} ${fmt(ghostRun.t)}` : (record ? `Record ${fmt(record.t)}` : 'No record yet'); $('tGap').hidden = true; $('gTag').hidden = true;
@@ -941,7 +942,10 @@ function step(dt) {
   if (R.school) R.school.update(dt);
   { const b = R.ball; b.update(R.t); if (!b.taken && R.state === 'go' && Math.hypot(R.x - b.x, R.z - b.z) < 2.3) { b.taken = true; b.g.visible = false; A.bark(); haptic('success'); R.bar = Math.min(100, R.bar + 20); toast('Fetch!', "Barrett's got his tennis ball"); } }
   if (w.farScene && R.state !== 'replay') farSky(w, Math.min(1, Math.max(0, (inf.s - 300) / (R.trail.len - 450))));
-  if (w.farScene) { if (go && !R.scoreOn) { R.scoreOn = true; A.score(true); } while (w.farScene.sfx?.length) { const q = w.farScene.sfx.shift(); A[q.kind]?.(q.v); } w.farScene.update(performance.now() / 1000, dt, R, camera, renderer.domElement.height); if (w.farScene.spotted && !R.spotDone && go) { R.spotDone = true; award(FAR.SPOT.id); } if (w.farScene.faithful && !R.faithDone && go) { R.faithDone = true; setTimeout(() => award(FAR.FAITH.id), 2500); } }
+  if (w.farScene) { if (go && !R.scoreOn) { R.scoreOn = true; A.score(true); } while (w.farScene.sfx?.length) { const q = w.farScene.sfx.shift(); A[q.kind]?.(q.v); } { if (!R.warp && (R.state === 'go' || R.state === 'replay') && Math.abs(R.v) > .8) R.pGo = true;   // the wormhole appears only once you start driving
+    if (R.pGo) { const dp = Math.hypot(R.x, R.z - FAR.PORTAL_Z); if (R.pd0 == null) R.pd0 = Math.max(60, dp); R.pT = (R.pT || 0) + dt; const pr = Math.max(0, Math.min(1, (R.pd0 - dp) / (R.pd0 - 35)));   // a faint shimmer first, then it opens up the closer you get
+      R.pA = Math.max(R.pA || 0, Math.min(R.pT * .2, .2 + .8 * pr)); } w.farScene.portalA = R.warp ? 1 : (R.pA || 0); }
+    w.farScene.update(performance.now() / 1000, dt, R, camera, renderer.domElement.height); if (w.farScene.spotted && !R.spotDone && go) { R.spotDone = true; award(FAR.SPOT.id); } if (w.farScene.faithful && !R.faithDone && go) { R.faithDone = true; setTimeout(() => award(FAR.FAITH.id), 2500); } }
   { const T = w.treats; if (T) { T.update(R.t); if (R.state === 'go' && !R.tut) for (const q of T) if (!q.taken && Math.hypot(R.x - q.x, R.z - q.z) < 2.3) { q.taken = true; q.g.visible = false; A.click(); haptic('light'); R.bar = Math.min(100, R.bar + 8); toast('Treat!', 'Barrett +8'); } } }   // Barrett's bone treats (Dec 22)
   { const F = R.flags; F.update(R.t); if (R.state === 'go' && !R.tut) for (const f of F.flags) if (!f.taken && Math.hypot(R.x - f.x, R.z - f.z) < 2.4) { f.taken = true; f.g.visible = false; F.got++; A.click(); haptic('light');
       if (F.got < 3) toast(`Nevada flag ${F.got} of 3`, 'Battle Born'); else if (bbOK(app.driver)) toast('All three Nevada flags', 'Battle Born'); else { app.badges.bb_flags = Date.now(); S.addBadge(app.driver, 'bb_flags').catch(() => {}); haptic('success'); toast('Battle Born paint unlocked', 'Blue and silver. Pick it under Paint on the home screen'); } } }
@@ -1022,6 +1026,16 @@ function hit(power, what) { haptic('hit', power / 25); if (TEST) (run.hits = run
   if (power > 15 && R.held.size && !R.dropped) dropHex(R); R.shake = Math.min(1, .2 + power * .03); A.thump(power / 8);
   if (power > 8) alertMsg(what === 'rock' ? 'Rock!' : what === 'building' ? 'Crash!' : 'Look out!');
 }
+// is there something solid here an animal can't walk through: rocks, tree trunks, buildings and corrals, and out on the far run its fences and pines
+function solidAt(x, z, r = .6) { const w = W; if (!w) return false;
+  for (const o of w.obstacles || []) { const dx = x - o.x, dz = z - o.z, rr = (o.r || .5) + r; if (dx * dx + dz * dz < rr * rr) return true; }
+  for (const t of w.trunks || []) if (Math.hypot(x - t.x, z - t.z) < t.r + r) return true;
+  for (const b of w.solids || []) { const dx = x - b.x, dz = z - b.z; if (dx * dx + dz * dz > ((b.r || 4) + r + 1) ** 2) continue; const u = dx * b.ax + dz * b.az, v = dx * b.bx + dz * b.bz; if (Math.abs(u) < b.hu + r && Math.abs(v) < b.hv + r) return true; }
+  return !!w.farScene?.blockedAt?.(x, z, r); }
+// at the start of a run, anyone standing inside something solid steps out of it to the nearest clear spot
+function unstickAnimals(w) { const free = (g, r) => { if (!solidAt(g.position.x, g.position.z, r)) return; for (let k = 1; k <= 24; k++) { const a = k * 2.4, d = .8 + k * .35, x = g.position.x + Math.cos(a) * d, z = g.position.z + Math.sin(a) * d; if (!solidAt(x, z, r)) { g.position.x = x; g.position.z = z; g.position.y = w.ground(x, z); return; } } };
+  for (const a of w.animals || []) if (a.g) free(a.g, Math.min(1.2, (a.r || .6) * .8)); const BR = { bison: 1.6, elk: 1.4, bear: 1.3, wolf: .7, pronghorn: .8 }; for (const a of w.farScene?.beasts || []) if (a.g) { free(a.g, (BR[a.kind] || 1) * (a.calf ? .6 : 1)); a.x = a.g.position.x; a.z = a.g.position.z; }
+  w.solidAt = solidAt; if (w.farScene) w.farScene.solidAt = solidAt; }
 function animal(a, dt, R) {
   if (a.gone) return; const g = a.g;
   if (a.role === 'mustang' && (a.state === 'graze' || a.state === 'gallop')) {
@@ -1038,7 +1052,10 @@ function animal(a, dt, R) {
   let sp = 0, dir = a.cross;
   if (a.state === 'cross') { sp = a.speed; a.t += dt; if (a.t * sp > 38) { a.gone = true; g.visible = false; } }
   if (a.state === 'flee') { sp = a.speed * 1.8; dir = a.fleeDir; a.t += dt; if (a.t > 4) { a.gone = true; g.visible = false; } }
-  if (sp) { g.position.x += Math.sin(dir) * sp * dt; g.position.z += -Math.cos(dir) * sp * dt; g.position.y = W.surf(g.position.x, g.position.z); g.rotation.y = -dir;
+  if (sp) { { const r0 = Math.min(1.2, (a.r || .6) * .8); let nx = g.position.x + Math.sin(dir) * sp * dt, nz = g.position.z - Math.cos(dir) * sp * dt;   // never through a rock, a fence, a tree or a building (Batch 12)
+      if (solidAt(nx, nz, r0)) { for (const tw of [.6, -.6, 1.2, -1.2, 1.9, -1.9]) { const d2 = dir + tw, qx = g.position.x + Math.sin(d2) * sp * dt, qz = g.position.z - Math.cos(d2) * sp * dt; if (!solidAt(qx, qz, r0)) { dir = d2; if (a.state === 'flee') a.fleeDir = d2; else a.cross = d2; nx = qx; nz = qz; break; } } }
+      if (!solidAt(nx, nz, r0)) { g.position.x = nx; g.position.z = nz; } }
+    g.position.y = W.surf(g.position.x, g.position.z); g.rotation.y = -dir;
     const sw = Math.sin(performance.now() / 1000 * sp * 2.2) * .7; a.legs.forEach((l, i) => l.rotation.x = (i % 2 ? sw : -sw)); }
   if (a.state !== 'flee' && Math.hypot(R.x - g.position.x, R.z - g.position.z) < a.r + 1.1 && Math.abs(R.v) > 1) {
     a.state = 'flee'; a.t = 0; a.fleeDir = Math.atan2(g.position.x - R.x, -(g.position.z - R.z));       // they always run off unharmed
@@ -1090,13 +1107,14 @@ function render(dt) {
   const k = 1 + Math.min(1, Math.abs(R.v) / 26) * .1; const portrait = innerWidth < innerHeight;
   const wide = R.trail.far ? 1.24 : 1, back = (portrait ? 8.6 : 7.4) * k * wide, up = (portrait ? 4.6 : 3.7) * k * (R.trail.far ? 1.14 : 1); R.glow?.update(performance.now() / 1000, camera);   // classic chase view, low behind the General (Michael, Dec 20)
   tmpV.copy(c.position).addScaledVector(fwd, -back); tmpV.y += up;
-  if (R.state === 'count' && WEATHER[R.wx].golden) {          // golden-hour runs open low, looking into the sun, then rise into the chase cam
-    const sd = sun.userData.dir, L = Math.hypot(sd.x, sd.z) || 1, hx = sd.x / L, hz = sd.z / L;
-    let u = Math.min(1, Math.max(0, (3.3 - R.countT) / 2.5)); u = u * u * (3 - 2 * u);
-    const p0 = new THREE.Vector3(c.position.x - hx * 9.5 + hz * 1.4, c.position.y + 2.6, c.position.z - hz * 9.5 - hx * 1.4);
-    const l0 = new THREE.Vector3(c.position.x + hx * 60, c.position.y + 9, c.position.z + hz * 60);
-    const l1 = c.position.clone().addScaledVector(fwd, (portrait ? 13 : 12) * k); l1.y += 1.5;
-    camera.position.copy(p0.lerp(tmpV, u)); camera.lookAt(l0.lerp(l1, u)); R.camPos = null;
+  if (R.state === 'count' && !R.tut) {   // every run opens on the driver's side, just ahead, so whoever drives sees themselves at the wheel,
+    // then swings around that side to the chase view behind before GO (Michael, Batch 12)
+    const c0 = R.count0 || 3.6, el = c0 - R.countT, hold = c0 * .22, sw = c0 * .58; let u = Math.min(1, Math.max(0, (el - hold) / sw)); u = u * u * (3 - 2 * u);
+    const lx = fwd.z, lz = -fwd.x, th = (38 + 142 * u) * Math.PI / 180, r = 5.4 + (back - 5.4) * u, h = 1.55 + (up - 1.55) * u;
+    camera.position.set(c.position.x + (fwd.x * Math.cos(th) + lx * Math.sin(th)) * r, c.position.y + h, c.position.z + (fwd.z * Math.cos(th) + lz * Math.sin(th)) * r);
+    const l0 = new THREE.Vector3(c.position.x + lx * .45, c.position.y + 1.25, c.position.z + lz * .45);
+    const l1 = c.position.clone().addScaledVector(fwd, (portrait ? 13 : 12) * k); l1.y += 1.5; camera.lookAt(l0.lerp(l1, u * u)); R.camPos = null;
+    { const f = baseFov + (R.trail.far ? 5 : 0); if (Math.abs(camera.fov - f) > .03) { camera.fov = f; camera.updateProjectionMatrix(); } }
     sun.position.copy(c.position).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(c.position); renderer.render(scene, camera); return; }
   { const f = baseFov + (R.trail.far ? 5 : 0) + Math.min(1, Math.max(0, R.v) / 26) * (baseFov > 60 ? 5 : 4); if (Math.abs(camera.fov - f) > .03) { camera.fov += (f - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } }   // a touch wider at speed, the road ahead stays in view
   // smooth the camera's offset from the General, not its spot on the map: before, at speed the camera trailed several metres
