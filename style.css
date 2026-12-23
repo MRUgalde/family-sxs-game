@@ -606,3 +606,36 @@ body.tut .alert{top:var(--bandB)}
 /* the last run is just a drive: no clock, no meters, the bar fades away and only pause stays */
 #hud.far .clock,#hud.far .vitals,#hud.far .progress{visibility:hidden}
 #hud.far .hudbar{background:none;border-color:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+
+/* Batch 10: the open trail card shows a picture of its finish, with this run's time of day and weather */
+.finpic{position:relative;border-radius:12px;overflow:hidden;aspect-ratio:20/9;background:#2a2622;border:1px solid var(--line)}
+.finpic img{display:block;width:100%;height:100%;object-fit:cover}
+.finpic.noimg{aspect-ratio:auto;min-height:0;border:0;background:none}.finpic.noimg img,.finpic.noimg .wxtint{display:none}
+.finpic.noimg .wxchips{position:static;padding:0}
+.wxtint{position:absolute;inset:0;pointer-events:none}
+.wxchips{position:absolute;left:0;right:0;bottom:0;display:flex;gap:6px;padding:8px;background:linear-gradient(0deg,rgba(0,0,0,.55),rgba(0,0,0,0))}
+.wxchip{display:flex;align-items:center;gap:5px;font:700 12px var(--bd);letter-spacing:.04em;color:#fff;background:rgba(12,14,18,.62);border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:4px 10px;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.wxchip svg{width:14px;height:14px;flex:none}
+.wx-dusk .wxtint{background:linear-gradient(180deg,rgba(40,30,90,.55),rgba(220,110,100,.28))}
+.wx-sunset .wxtint{background:linear-gradient(180deg,rgba(80,40,110,.25),rgba(255,140,60,.32))}
+.wx-night .wxtint{background:rgba(6,12,32,.72)}
+.wx-overcast .wxtint{background:rgba(120,126,136,.38)}
+.wx-rain .wxtint{background:linear-gradient(180deg,rgba(60,68,80,.6),rgba(80,88,96,.35))}
+.wx-snow .wxtint{background:linear-gradient(180deg,rgba(220,226,232,.55),rgba(240,244,248,.42))}
+.wx-dust .wxtint{background:rgba(196,158,110,.62)}
+.wx-wind .wxtint{background:rgba(210,214,206,.18)}
+.wx-midday .wxtint{background:rgba(255,246,220,.12)}
+.chipbtn:disabled{opacity:.45;cursor:default}
+#ghostPick{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#ghostPick .chipbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:44px;padding:4px 6px;line-height:1.1}
+#ghostPick .chipbtn small{display:block;margin:2px 0 0;font-size:11px}
+
+/* the finish replay: letterbox bars, a small tag, tap to skip */
+.finrep{position:fixed;inset:0;z-index:40;pointer-events:none}
+.finrep .fbar{position:absolute;left:0;right:0;height:0;background:#000;transition:height .3s ease-out}
+.finrep .fbar.top{top:0}.finrep .fbar.bot{bottom:0}
+.finrep.on .fbar{height:11vh}
+.finrep .tag,.finrep .skip{position:absolute;opacity:0;transition:opacity .4s .2s;color:#fff;font:700 12px var(--bd);letter-spacing:.24em;text-transform:uppercase}
+.finrep .tag{left:18px;top:calc(11vh - 26px)}.finrep .tag::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--org);margin-right:8px;vertical-align:1px}
+.finrep .skip{right:18px;bottom:calc(11vh - 26px);letter-spacing:.14em;opacity:0;color:rgba(255,255,255,.7)}
+.finrep.on .tag,.finrep.on .skip{opacity:1}

@@ -269,7 +269,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     if (rdr) { const q = drawAt(x, z, n); if (q && q.w > 0) h += q.w * (-1.3 * (1 - ss(6, 10, Math.abs(q.d))) + 15 * ss(8, 26, q.d) + 8 * ss(10, 45, -q.d)); }   // the draw: a creek bed between a steep right bank and a sage hillside
     h -= creekDip(x, z);
     if (lake) { const e = lakeE(x, z); if (e < 1.35) { const bottom = lake.y - 3 * (1 - Math.min(1, e)) - .3; const w = ss(.82, 1.3, e); h = Math.min(h, bottom * (1 - w) + h * w); } }
-    if (FX) h = FX.ground(x, z, h, n);
+    if (FX) h = FX.ground(x, z, h, n, ground);
     return h;
   }
   // Michael, Dec 21: "General is not following terrain properly." The drawn ground is a mesh with a vertex every 5.8 m,

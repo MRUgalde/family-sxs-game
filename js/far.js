@@ -73,12 +73,16 @@ export function init(P) {
   F.pondE = (x, z) => { const p = F.pond, dx = x - p.x, dz = z - p.z, u = (dx * p.fx + dz * p.fz) / p.A, v = (dx * p.rx + dz * p.rz) / p.B; return u * u + v * v; };
   F.region = (x, z, n) => { const s = n ? P.PS[n.i] - b0 : -1; return s; };
 
-  F.ground = (x, z, h) => {
+  // the springs sit at the height the ground already has where they are (Michael, Batch 11: some floated on raised shelves and the
+  // General sank beside them). Measured once, from the same ground with the springs left out, so every caller gets the same answer.
+  F.levels = base => { if (F._lv || F._np) return; F._np = true; for (const p of [F.prism, ...F.pools]) p.y = base(p.x, p.z); F._np = false; F._lv = true; };
+  F.ground = (x, z, h, n, base) => { if (base && !F._lv && !F._np) F.levels(base);
     if (x < XB * .5) return h;
     // geyser basin: nearly flat around the road
     for (const c of F.basin) { const d = Math.hypot(x - c.x, z - c.z); if (d < c.r) { const w = 1 - ss(c.r * .55, c.r, d); h = h * (1 - w) + (c.y + (h - c.y) * .1) * w; } }
-    { const p = F.prism, d = Math.hypot(x - p.x, z - p.z); if (d < p.r + 30) { const w = 1 - ss(p.r + 4, p.r + 30, d); h = h * (1 - w) + p.y * w; if (d < p.r) h = p.y - .35 * (1 - ss(p.r * .8, p.r, d)) + .06 * ss(p.r - 3, p.r, d); } }
-    for (const p of F.pools) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r + 6) { const w = 1 - ss(p.r + 1, p.r + 6, d); h = h * (1 - w) + (p.y - .1) * w; if (d < p.r) h -= .3 * (1 - d / p.r); } }
+    if (!F._np) { const p = F.prism, d = Math.hypot(x - p.x, z - p.z); if (d < p.r + 30) { const w = 1 - ss(p.r + 4, p.r + 30, d); h = h * (1 - w) + p.y * w; if (d < p.r) h = p.y; } }
+    // hot springs: the ground is laid flat under the whole spring and its colored mats (Batch 11), with no hollow the drawn ground can't follow
+    if (!F._np) for (const p of F.pools) { const d = Math.hypot(x - p.x, z - p.z), r0 = p.rs ? p.r * 2.5 : p.r * 1.4, r1 = r0 + 7; if (d < r1) { const w = 1 - ss(r0, r1, d); h = h * (1 - w) + p.y * w; } }
     { const c = F.cone, d = Math.hypot(x - c.x, z - c.z); if (d < 20) h = Math.max(h, c.y + 3.8 * Math.pow(1 - ss(0, 18, d), 1.3) + (fbm(x * .6, z * .6, 2) - .5) * .3 * (1 - d / 16)); }
     // rivers: a channel below the banks
     for (const R of [F.river, F.vly]) { const q = R.near(x, z, 30); if (q) { const bed = R.Y[q.k] - 2.4; h = Math.min(h, bed + (h - bed) * ss(4, 22, q.d)); } }
@@ -445,8 +449,16 @@ function buildHome(scene, api, F, out) { const H = F.home, P = H.P, ry = -H.a; c
   { const glowT = softTex(), lamps = []; const lamp = (x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); const bulb = new THREE.Mesh(new THREE.SphereGeometry(.09, 10, 8), new THREE.MeshStandardMaterial({ color: '#fff3dc', emissive: '#ffc98a', emissiveIntensity: 0 })); g.add(bulb);
       const shade = new THREE.Mesh(new THREE.ConeGeometry(.2, .16, 12, 1, true), M({ color: '#1c1c1c', roughness: .6, side: THREE.DoubleSide })); shade.position.y = .08; g.add(shade);
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: '#ffc27a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); sp.scale.setScalar(1.6); g.add(sp); scene.add(g); lamps.push({ g, bulb, sp, on: 0 }); };
-    const PO = out.porch; for (const r of [-5.5, -1.9, 1.9, 5.5]) { const q = P(PO.row + .55, r); lamp(q.x, PO.y + 2.3, q.z); }
-    const GF = out.garFront; if (GF) for (const u of [.17, .5, .83]) { const q = P(GF.f0 + (GF.f1 - GF.f0) * u, GF.r + .3); lamp(q.x, api.ground(q.x, q.z) + 3.95, q.z); }
+    // each lamp is mounted on the wall (Michael, Batch 11: they hung in the air in front of the porch): a ray finds the wall, and a back plate and arm hold the lamp
+    const rc = new THREE.Raycaster(), metal = M({ color: '#1c1c1c', roughness: .55, metalness: .4 });
+    const mount = (obj, from, dx, dz, y, minD) => { obj.updateMatrixWorld(true); rc.set(new THREE.Vector3(from.x, y, from.z), new THREE.Vector3(dx, 0, dz)); rc.far = 40;
+      const hit = rc.intersectObject(obj, true).find(h => h.distance > minD && (!h.face || Math.abs(h.face.normal.clone().transformDirection(h.object.matrixWorld).y) < .5)); if (!hit) return false;
+      const wx = hit.point.x, wz = hit.point.z, lx = wx - dx * .2, lz = wz - dz * .2; lamp(lx, y, lz);
+      const L = lamps.at(-1).g; L.rotation.y = Math.atan2(dx, dz);
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(.14, .26, .03), metal); plate.position.set(0, -.02, .185); L.add(plate);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(.03, .03, .18), metal); arm.position.set(0, .14, .1); L.add(arm); return true; };
+    const PO = out.porch; for (const r of [-5.5, -1.9, 1.9, 5.5]) { const q = P(PO.row - 4, r); if (!mount(house, q, H.fx, H.fz, PO.y + 2.0, 4.6)) { const q2 = P(PO.row + .55, r); lamp(q2.x, PO.y + 2.3, q2.z); } }
+    const GF = out.garFront; if (GF) for (const u of [.17, .5, .83]) { const q = P(GF.f0 + (GF.f1 - GF.f0) * u, GF.r + 5); if (!mount(gar, q, -H.rx, -H.rz, api.ground(q.x, q.z) + 3.7, 0)) { const q2 = P(GF.f0 + (GF.f1 - GF.f0) * u, GF.r + .3); lamp(q2.x, api.ground(q2.x, q2.z) + 3.95, q2.z); } }
     const pl = new THREE.PointLight('#ffc27a', 0, 22, 1.6), gl = new THREE.PointLight('#ffc27a', 0, 26, 1.6); { const q = P(PO.row - 1.5, 0); pl.position.set(q.x, PO.y + 2.2, q.z); } if (GF) { const q = P((GF.f0 + GF.f1) / 2, GF.r + 3); gl.position.set(q.x, api.ground(q.x, q.z) + 3.6, q.z); } scene.add(pl, gl);
     out.lamps = { list: lamps, pl, gl, set(k, v) { const L = lamps[k]; if (!L) return; L.on = v; L.bulb.material.emissiveIntensity = 2.4 * v; L.sp.material.opacity = .85 * v; } }; }
   out.homeSolids = solids; }
@@ -555,9 +567,9 @@ function build(scene, api, F, P) {
       const gr = c.createRadialGradient(cx, cy, 0, cx, cy, R2); for (const [o, k] of rings) gr.addColorStop(o, k); c.fillStyle = gr; c.beginPath(); c.arc(cx, cy, R2, 0, 7); c.fill();
       const Rr = lcg(5); for (let k = 0; k < 260; k++) { const a = Rr() * 6.283, r0 = R2 * (.8 + Rr() * .1), r1 = R2 * (.95 + Rr() * .05); c.strokeStyle = `rgba(${Rr() < .5 ? '200,96,40' : '214,150,60'},${.25 + Rr() * .3})`; c.lineWidth = 2 + Rr() * 5; c.beginPath(); c.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); c.lineTo(cx + Math.cos(a + (Rr() - .5) * .05) * r1, cy + Math.sin(a + (Rr() - .5) * .05) * r1); c.stroke(); }
       const sh = c.createRadialGradient(cx - R2 * .2, cy - R2 * .2, 0, cx, cy, R2 * .5); sh.addColorStop(0, 'rgba(255,255,255,.18)'); sh.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = sh; c.fillRect(0, 0, W, H); });
-    const m = new THREE.Mesh(new THREE.CircleGeometry(p.r * 1.25, 64), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .18, metalness: .05, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.rotation.x = -Math.PI / 2; m.position.set(p.x, p.y - .3 + .04, p.z); m.renderOrder = 2; m.receiveShadow = true; scene.add(m);
+    const m = new THREE.Mesh(drape(api, p.r * 2.5, p.x, p.z, .05, 64), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .18, metalness: .05, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); m.renderOrder = 2; m.receiveShadow = true; m.userData.noCull = true; scene.add(m);
     for (const q of F.pools) if (q.rs) roadSpring(scene, api, q); else { const tq = tex(128, 128, (c, W, H) => { const gr = c.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, '#1f78b0'); gr.addColorStop(.5, '#3fb0c4'); gr.addColorStop(.7, q.hue < .5 ? '#d9c24a' : '#9ac06c'); gr.addColorStop(.86, '#d1782e'); gr.addColorStop(1, 'rgba(160,90,40,0)'); c.fillStyle = gr; c.fillRect(0, 0, W, H); });
-      const pm = new THREE.Mesh(new THREE.CircleGeometry(q.r * 1.3, 32), new THREE.MeshStandardMaterial({ map: tq, transparent: true, roughness: .2, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); pm.rotation.x = -Math.PI / 2; pm.position.set(q.x, api.ground(q.x, q.z) + .06, q.z); pm.renderOrder = 2; scene.add(pm); } }
+      const pm = new THREE.Mesh(drape(api, q.r * 2.6, q.x, q.z, .06, 24), new THREE.MeshStandardMaterial({ map: tq, transparent: true, roughness: .2, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); pm.renderOrder = 2; pm.userData.noCull = true; scene.add(pm); } }
   // rivers: moving water down the channels
   out.rivers = []; for (const [Ln, w] of [[F.river, 6], [F.vly, 5]]) { const pos = [], uv = [], idx = []; let n = 0; for (let k = 0; k < Ln.X.length; k++) { const k0 = Math.max(0, k - 1), k1 = Math.min(Ln.X.length - 1, k + 1), hd = Math.atan2(Ln.X[k1] - Ln.X[k0], -(Ln.Z[k1] - Ln.Z[k0])); const y = Ln.Y[k] - 1.15;
       for (const sd of [-1, 1]) { pos.push(Ln.X[k] + Math.cos(hd) * w * sd, y, Ln.Z[k] + Math.sin(hd) * w * sd); uv.push(sd < 0 ? 0 : 1, k * 4 / 14); } if (n) { const a = (n - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } n++; }
@@ -678,9 +690,10 @@ function update(o, t, dt, R, cam, pxH, api) { o.t += dt; const F = o.F;
   S.update(dt);
   // the falls far ahead stay straight ahead
   if (cam) { const bd = o.bd; const by = R ? api.ground(R.x, R.z) : cam.position.y - 4; bd.g.position.set(cam.position.x, by - 40, cam.position.z);
-    if (R && R.yaw != null) { const want = -R.yaw; if (!bd.aim) { bd.aim = 1; bd.g.rotation.y = want; } let d = want - bd.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); bd.g.rotation.y += d * Math.min(1, dt * .6); } bd.ft.offset.y = (bd.ft.offset.y + dt * .5) % 1; bd.ft2.offset.y = (bd.ft2.offset.y + dt * .8) % 1;
+    // a still backdrop (Michael, Batch 11): it no longer swings with the General's heading; it holds one compass direction, the way the road runs overall
+    if (bd.bear == null) { const a = F.at(400, 0), b = F.at(3800, 0); bd.bear = Math.atan2(-(b.x - a.x), -(b.z - a.z)); } bd.g.rotation.y = bd.bear; bd.ft.offset.y = (bd.ft.offset.y + dt * .5) % 1; bd.ft2.offset.y = (bd.ft2.offset.y + dt * .8) % 1;
     for (const m of bd.mist) { const q = m.userData.base, w = Math.sin(o.t * .5 + q.ph); m.position.set(q.x + w * 6, q.y + w * 4, q.z); m.scale.setScalar(q.s * (1 + .08 * w)); m.material.opacity = .72 + .12 * w; }
-    const rb = R ? (R.s != null ? R.s - F.b0 : (F.mq(R.x, R.z)?.b ?? 9e9)) : 9e9, mw = F.meadW(rb); for (const r of o.ranges || []) r.visible = rb < 3800; bd.range.visible = mw > .01; bd.range.scale.y = Math.max(.01, mw); }
+    const rb = R ? (R.s != null ? R.s - F.b0 : (F.mq(R.x, R.z)?.b ?? 9e9)) : 9e9, mw = F.meadW(rb); bd.range.visible = true; bd.range.scale.y = 1; }   // the tall snowy peaks stay up the whole run (Batch 11)
   // animals idle: graze (a slow turn now and then), walk, the wolves trot their ridge
   for (const a of o.beasts) { if (!R || !near(a.x, a.z, 900)) continue; a.t += dt; const g = a.g;
     if (a.mode === 'walk') { g.position.x += Math.sin(a.dir) * a.sp * dt; g.position.z += -Math.cos(a.dir) * a.sp * dt; const dh = Math.hypot(g.position.x - a.home.x, g.position.z - a.home.z); if (dh > a.home.r * 6) a.dir += Math.PI;
@@ -734,7 +747,8 @@ function extras(scene, api, F, P, out) { const R = lcg(4242), H = F.home;
     const cu = { x: -.8 * H.fx + .6 * H.rx, z: -.8 * H.fz + .6 * H.rz }, seats = [];
     for (const a of [-1.05, -.36, .36, 1.05]) { const c = Math.cos(Math.PI + a), s2 = Math.sin(Math.PI + a), dx = cu.x * c - cu.z * s2, dz = cu.x * s2 + cu.z * c, x = p.x + dx * 2.35, z = p.z + dz * 2.35;
       const st = new THREE.Mesh(new THREE.CylinderGeometry(.24, .27, .44, 9), lg); st.position.set(x, api.ground(x, z) + .2, z); st.castShadow = st.receiveShadow = true; scene.add(st); seats.push({ x, y: api.ground(x, z) + .44, z, face: Math.atan2(p.x - x, p.z - z) }); }
-    const cam = { x: p.x + cu.x * 6.6, z: p.z + cu.z * 6.6 }; out.fireScene = { c: { x: p.x, y, z: p.z }, seats, cam: { x: cam.x, y: api.ground(cam.x, cam.z) + 1.9, z: cam.z }, away: { x: -cu.x, z: -cu.z }, lie: { x: seats[0].x + (p.x - seats[0].x) * .38 + cu.x * .5, z: seats[0].z + (p.z - seats[0].z) * .38 + cu.z * .5 } };   // at the feet of the end seat, clear of the flames
+    const polar = (a, r) => { const c = Math.cos(Math.PI + a), s2 = Math.sin(Math.PI + a); return { x: p.x + (cu.x * c - cu.z * s2) * r, z: p.z + (cu.x * s2 + cu.z * c) * r }; };   // a spot around the fire, same angles as the stumps
+    const cam = { x: p.x + cu.x * 6.6, z: p.z + cu.z * 6.6 }; out.fireScene = { c: { x: p.x, y, z: p.z }, seats, cam: { x: cam.x, y: api.ground(cam.x, cam.z) + 1.9, z: cam.z }, away: { x: -cu.x, z: -cu.z }, lie: polar(-1.45, 1.95), polar, ring: 1.25 };   // at the feet of the end seat, outside the stone ring (Batch 11: he walked through the fire)
     const flameT = tex(64, 128, (c, W, Hh) => { const gr = c.createRadialGradient(32, 100, 2, 32, 80, 60); gr.addColorStop(0, 'rgba(255,240,190,1)'); gr.addColorStop(.3, 'rgba(255,170,60,.9)'); gr.addColorStop(.7, 'rgba(220,70,20,.35)'); gr.addColorStop(1, 'rgba(120,20,0,0)'); c.fillStyle = gr; c.beginPath(); c.moveTo(32, 4); c.quadraticCurveTo(60, 70, 50, 110); c.quadraticCurveTo(32, 128, 14, 110); c.quadraticCurveTo(4, 70, 32, 4); c.fill(); });
     const fl = []; for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 2.1), new THREE.MeshBasicMaterial({ map: flameT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide })); m.position.y = 1.15; m.rotation.y = k * 1.05; m.visible = false; g.add(m); fl.push(m); }
     const glowM = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.MeshBasicMaterial({ map: softTex(), color: '#ff8a3a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); glowM.rotation.x = -Math.PI / 2; glowM.position.y = .06; g.add(glowM);
@@ -805,6 +819,10 @@ export function drawWall(room, d) { const x = room.cv.getContext('2d'), W = 2048
   done(); room.drawn = true; }
 
 // a roadside hot spring: an irregular pool with a crusty white rim and colored mats, drawn as a ground decal with a glossy water layer
+// a flat picture laid over the ground: a fine grid whose every point sits just above the ground as it is drawn, so it lies flush
+// and never sinks under the terrain or floats over it (Batch 11)
+function drape(api, size, x0, z0, off, seg = 40) { const g = new THREE.PlaneGeometry(size, size, seg, seg); g.rotateX(-Math.PI / 2); const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i) + x0, z = p.getZ(i) + z0; p.setXYZ(i, x, api.topY(x, z) + off, z); } g.computeVertexNormals(); g.computeBoundingSphere(); return g; }
 function roadSpring(scene, api, q) { const R = lcg(q.seed), S = 512, OUT = q.r * 2.3, k = S / 2 / OUT, cx = S / 2, cy = S / 2;
   const wob = []; for (let j = 0; j < 5; j++) wob.push([1 + Math.floor(R() * 5), R() * 6.28, .04 + R() * .09]);
   const rad = (a, base) => base * (1 + wob.reduce((t, [f, ph, amp]) => t + Math.sin(a * f + ph) * amp, 0));
@@ -824,16 +842,18 @@ function roadSpring(scene, api, q) { const R = lcg(q.seed), S = 512, OUT = q.r *
     c.fillStyle = g; c.fillRect(0, 0, S, S);
     for (let j = 0; j < 14; j++) { c.strokeStyle = `rgba(${blue ? '230,250,250' : '20,60,50'},${.08 + R() * .1})`; c.lineWidth = 2 + R() * 4; c.beginPath(); const a0 = R() * 6.28, d0 = q.r * (.3 + R() * .5) * k; c.arc(cx, cy, d0, a0, a0 + .5 + R()); c.stroke(); }
     c.restore(); blob(c, q.r); c.strokeStyle = 'rgba(120,110,95,.45)'; c.lineWidth = 3; c.stroke(); });
-  const y = api.ground(q.x, q.z), a = Math.atan2(q.fx ?? 0, 0);
-  const dec = new THREE.Mesh(new THREE.PlaneGeometry(OUT * 2, OUT * 2), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
-  dec.rotation.x = -Math.PI / 2; dec.position.set(q.x, y + .05, q.z); dec.renderOrder = 2; dec.receiveShadow = true; scene.add(dec);
+  const y = api.topY(q.x, q.z);
+  const dec = new THREE.Mesh(drape(api, OUT * 2, q.x, q.z, .05, 48), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -4 }));
+  dec.renderOrder = 2; dec.receiveShadow = true; dec.userData.noCull = true; scene.add(dec);
   // the glossy water layer catches the sky
   const shp = new THREE.Shape(); for (let j = 0; j <= 64; j++) { const aa = j / 64 * 6.283, rr = rad(aa, q.r) * .97; const x = Math.cos(aa) * rr, z = Math.sin(aa) * rr; j ? shp.lineTo(x, -z) : shp.moveTo(x, -z); }
   const wg = new THREE.ShapeGeometry(shp, 64); wg.rotateX(-Math.PI / 2); const wm = new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: .28, roughness: .04, metalness: .6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
-  const w = new THREE.Mesh(wg, wm); w.position.set(q.x, y + .07, q.z); w.renderOrder = 3; scene.add(w);
+  const w = new THREE.Mesh(wg, wm); w.position.set(q.x, y + .08, q.z); w.renderOrder = 3; w.userData.noCull = true; scene.add(w);
   // orange runoff draining away from the road
   if (q.run) { const L = 10 + R() * 16, Wd = 2.4 + R() * 2.4, rt = tex(128, 512, c => { const RR = lcg(q.seed + 7); c.clearRect(0, 0, 128, 512); for (let j = 0; j < 7; j++) { let x = 64 + (RR() - .5) * 30; c.lineCap = 'round';
         for (let yy = 0; yy < 512; yy += 16) { const nx = x + (RR() - .5) * 18; const fade = 1 - yy / 512; c.strokeStyle = `rgba(${RR() < .5 ? '222,150,60' : '230,196,90'},${(.35 + RR() * .3) * fade})`; c.lineWidth = (10 + RR() * 14) * (1 - yy / 700); c.beginPath(); c.moveTo(x, yy); c.lineTo(nx, yy + 16); c.stroke(); x = Math.max(12, Math.min(116, nx)); } } });
-    const rp = new THREE.Mesh(new THREE.PlaneGeometry(Wd, L), new THREE.MeshStandardMaterial({ map: rt, transparent: true, roughness: .6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    const rp = new THREE.Mesh(new THREE.PlaneGeometry(Wd, L, 4, 16), new THREE.MeshStandardMaterial({ map: rt, transparent: true, roughness: .6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -3 }));
     const hx = Math.cos(q.head) * q.side, hz = Math.sin(q.head) * q.side, tw = (R() - .5) * .9, dx = hx * Math.cos(tw) - hz * Math.sin(tw), dz = hx * Math.sin(tw) + hz * Math.cos(tw);
-    const mx = q.x + dx * (q.r * 1.1 + L / 2), mz = q.z + dz * (q.r * 1.1 + L / 2); rp.rotation.x = -Math.PI / 2; rp.rotation.z = Math.atan2(dx, -dz) + Math.PI; rp.position.set(mx, api.ground(mx, mz) + .045, mz); rp.renderOrder = 2; scene.add(rp); } }
+    const mx = q.x + dx * (q.r * 1.1 + L / 2), mz = q.z + dz * (q.r * 1.1 + L / 2); rp.rotation.x = -Math.PI / 2; rp.rotation.z = Math.atan2(dx, -dz) + Math.PI; rp.position.set(mx, 0, mz); rp.updateMatrix();
+    { const gg = rp.geometry; gg.applyMatrix4(rp.matrix); rp.position.set(0, 0, 0); rp.rotation.set(0, 0, 0); const pp = gg.attributes.position; for (let i = 0; i < pp.count; i++) pp.setY(i, api.topY(pp.getX(i), pp.getZ(i)) + .045); gg.computeBoundingSphere(); }
+    rp.renderOrder = 2; rp.userData.noCull = true; scene.add(rp); } }

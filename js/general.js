@@ -88,6 +88,12 @@ const glass=new THREE.MeshPhysicalMaterial({color:'#bcc6cc',transparent:true,opa
 {const y0=1.17,z0=-1.08,y1=1.85,z1=-.75,L=Math.hypot(y1-y0,z1-z0),ang=Math.atan2(z1-z0,y1-y0);
 const pane=new THREE.Group();paneRef=pane;pane.position.set(0,(y0+y1)/2,(z0+z1)/2);pane.rotation.x=ang;body.add(pane);
 const ws=new THREE.Mesh(new THREE.BoxGeometry(1.38,L,.012),glass);pane.add(ws);
+// dust on the windshield: heaviest along the bottom and the edges, a little haze over the rest (Batch 10)
+glass.onBeforeCompile=sh=>{Object.assign(sh.uniforms,dirtU);dirtVS(sh);sh.fragmentShader=DIRT_GLSL+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  { float bot=1.-smoothstep(-${(L/2).toFixed(3)},${(L*.2).toFixed(3)},vDP.y); float edge=smoothstep(.45,.69,abs(vDP.x)); float dn=dN(vec3(vDP.x*9.,vDP.y*9.,0.))*.65+dN(vec3(vDP.x*31.,vDP.y*31.,3.))*.35;
+    float gm=clamp((uDirt*(.3+.6*bot+.35*edge)*1.25-(1.-dn)*.62)*2.6,0.,1.)*smoothstep(0.,.06,uDirt); vec3 dc=mix(uDustC,uMudC,uWet);
+    diffuseColor.rgb=mix(diffuseColor.rgb,dc,gm); diffuseColor.a=mix(diffuseColor.a,.86,gm*.8)+uDirt*.08; }`)};
+glass.customProgramCacheKey=()=>'glassDirt';
 const fr=M({color:'#141414',roughness:.4});for(const [w,h,x,y] of [[1.42,.035,0,L/2],[1.42,.035,0,-L/2],[.035,L,-.7,0],[.035,L,.7,0]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,.03),fr);m.position.set(x,y,0);pane.add(m)}}
 box(1.36,.1,.35,black,0,1.15,-1.05);
 const post=(x,z,lean=0,top=1.86)=>tube([x,1.12,z],[x*.98,top,z+lean],.035,blackGloss);
@@ -194,6 +200,13 @@ glow(0,1.97,-.8,2.3,.55,'#f4f7ff');glow(0,.68,-2.2,1.2,.4,'#f4f7ff');
 // The Meshy body replaces the hand-built shell. Its own wheels, roof, windshield, antenna and steering wheel come off:
 // the game's wheels roll and steer, the roof stays see-through, the locked windshield (one flat pane, lower, raked back)
 // and the turning steering wheel stay, and so do the riders, Barrett, the lamps and the paint schemes.
+// dust and mud that build up as you drive, washed partly off in creeks (Batch 10)
+const dirtU={uDirt:{value:0},uWet:{value:0},uDustC:{value:new THREE.Color('#b9a17c')},uMudC:{value:new THREE.Color('#4b3a2a')}};
+const DIRT_GLSL=`uniform float uDirt;uniform float uWet;uniform vec3 uDustC;uniform vec3 uMudC;varying vec3 vDP;float gDirt;
+float dH(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float dN(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(dH(i),dH(i+vec3(1,0,0)),f.x),mix(dH(i+vec3(0,1,0)),dH(i+vec3(1,1,0)),f.x),f.y),mix(mix(dH(i+vec3(0,0,1)),dH(i+vec3(1,0,1)),f.x),mix(dH(i+vec3(0,1,1)),dH(i+vec3(1,1,1)),f.x),f.y),f.z);}
+`;
+function dirtVS(sh){sh.vertexShader='varying vec3 vDP;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vDP=position;')}
 let meshy=null;const paintU={uBody:{value:new THREE.Color('#5a5e64')},uAcc:{value:new THREE.Color('#e8621c')},uOn:{value:0}};
 function upgrade(p,dogMesh){if(meshy||!p)return false;
  const S=2.1,Y=1.178,src=p.geo,pos=src.attributes.position,idx=src.index.array,keep=[];const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),n=new THREE.Vector3();
@@ -214,8 +227,12 @@ function upgrade(p,dogMesh){if(meshy||!p)return false;
   { vec3 cc=diffuseColor.rgb; float mx=max(cc.r,max(cc.g,cc.b)),mn=min(cc.r,min(cc.g,cc.b)),sat=(mx-mn)/max(mx,1e-4); float lum=dot(cc,vec3(.2126,.7152,.0722));
     float org=smoothstep(.5,.75,sat)*step(cc.b*1.6,cc.g)*step(cc.g,cc.r*.8)*smoothstep(.04,.1,mx);
     float gry=(1.-smoothstep(.12,.28,sat))*smoothstep(.016,.04,mx)*(1.-smoothstep(.3,.55,mx));
-    diffuseColor.rgb=mix(diffuseColor.rgb,uAcc*(lum/.2),org*uOn); diffuseColor.rgb=mix(diffuseColor.rgb,uBody*min(lum/.055,1.6),gry*uOn); }`)};
- mat.customProgramCacheKey=()=>'generalPaint';
+    diffuseColor.rgb=mix(diffuseColor.rgb,uAcc*(lum/.2),org*uOn); diffuseColor.rgb=mix(diffuseColor.rgb,uBody*min(lum/.055,1.6),gry*uOn); }
+  { float dn=dN(vDP*6.5)*.6+dN(vDP*21.)*.4; float low=1.-smoothstep(.45,1.5,vDP.y); float cov=uDirt*(.28+.95*low);
+    gDirt=clamp((cov*1.3-(1.-dn)*.78)*3.2,0.,1.)*smoothstep(0.,.06,uDirt); vec3 dc=mix(uDustC,uMudC,uWet);
+    diffuseColor.rgb=mix(diffuseColor.rgb,dc*(1.-.25*dn),gDirt*.9); }`).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,1.-uWet*.45,gDirt);').replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n metalnessFactor*=1.-gDirt;');
+  Object.assign(sh.uniforms,dirtU);sh.fragmentShader=DIRT_GLSL+sh.fragmentShader;dirtVS(sh)};
+ mat.customProgramCacheKey=()=>'generalPaintDirt';
  meshy=new THREE.Mesh(geo,mat);meshy.castShadow=true;meshy.receiveShadow=true;
  // hide the hand-built shell, keep what the game drives
  const keepSet=new Set([lbHouse,lightbar,...lbFeet,ledFront,...frontPosts]);const keepMat=new Set([roofMat,barMat,ledMat,headMat]);
@@ -237,6 +254,7 @@ function upgrade(p,dogMesh){if(meshy||!p)return false;
  // Barrett, lying in the bed (the dog group keeps its place so the hop-out still works)
  if(dogMesh){for(const o of [...barrett.children])o.visible=false;dogMesh.scale.multiplyScalar(1.3/1.1/1.12);dogMesh.position.set((-.12-.05)/1.12,(1.27+.12)/1.12,(1.45-1.46)/1.12);dogMesh.rotation.y=Math.PI*.35;barrett.add(dogMesh)}
  return true}
-const G0={car,body,wheels,steerWheel,glows,spots,tailGlow,barMat,ledMat,headMat,roofMat,barrett,seat,paint,upgrade,setRiders,get meshy(){return meshy},wheelR:()=>meshy?.42:.385};
+const setDirt=(d,wet=0,col)=>{dirtU.uDirt.value=d;dirtU.uWet.value=wet;if(col)dirtU.uDustC.value.set(col)};
+const G0={car,body,wheels,steerWheel,glows,spots,tailGlow,barMat,ledMat,headMat,roofMat,barrett,seat,paint,upgrade,setRiders,setDirt,get dirt(){return dirtU.uDirt.value},get meshy(){return meshy},wheelR:()=>meshy?.42:.385};
 return G0;
 }
