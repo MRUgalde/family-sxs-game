@@ -1,16 +1,16 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261223-1728';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261223-1728';
-import * as M3 from './models.js?v=20261223-1728';
-import * as FAR from './far.js?v=20261223-1728';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261223-1728';
-import * as S from './store.js?v=20261223-1728';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261223-1728';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261223-1728';
-import * as A from './audio.js?v=20261223-1728';
-import { licenseFront, licenseBack } from './license.js?v=20261223-1728';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261223-1728';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261223-2150';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261223-2150';
+import * as M3 from './models.js?v=20261223-2150';
+import * as FAR from './far.js?v=20261223-2150';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261223-2150';
+import * as S from './store.js?v=20261223-2150';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261223-2150';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261223-2150';
+import * as A from './audio.js?v=20261223-2150';
+import { licenseFront, licenseBack } from './license.js?v=20261223-2150';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261223-2150';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -85,8 +85,11 @@ const skyMat = new THREE.ShaderMaterial({ uniforms: skyU, side: THREE.BackSide, 
   vec3 cc=mix(cloudCol,cloudLit,lit)+cloudLit*gold*pow(s,10.)*.7;c=mix(c,cc,min(1.,den*1.25));}
  gl_FragColor=vec4(pow(max(c,0.),vec3(1./2.2)),1.);}` });
 const sky = new THREE.Mesh(new THREE.SphereGeometry(12000, 32, 16), skyMat);
+// the sky and the stars travel with the camera. Far from the middle of the map (the Welcome Home meadows) part of the dome
+// ended up past the camera's far limit and went black behind the clouds, leaving a pink wedge of sky in one corner (Batch 11).
+sky.frustumCulled = false; sky.onBeforeRender = (r, s, cam) => { sky.position.copy(cam.position); sky.updateMatrixWorld(); };
 const stars = (() => { const g = new THREE.BufferGeometry(), p = []; for (let i = 0; i < 1500; i++) { const th = Math.random() * 6.283, ph = Math.acos(1 - Math.random() * .95); p.push(Math.sin(ph) * Math.cos(th) * 11000, Math.cos(ph) * 11000, Math.sin(ph) * Math.sin(th) * 11000); }
-  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); return new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, fog: false })); })();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); const st = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, fog: false })); st.frustumCulled = false; st.onBeforeRender = (r, s, cam) => { st.position.copy(cam.position); st.updateMatrixWorld(); }; return st; })();
 const dustTex = canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,240,220,1)'); r.addColorStop(1, 'rgba(255,240,220,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
 
 // ---------- state ----------
@@ -97,7 +100,7 @@ const farOpen = () => S.sandbox || allDone(app.progress);
 const LIST = () => farOpen() ? [...TRAILS, FAR.T, ...(app.badges?.[FAR.BADGE.id] ? [FAR.RANCH] : [])] : TRAILS;
 const BL = () => farOpen() ? [...BADGES, FAR.BADGE, FAR.SPOT, FAR.FAITH] : BADGES;
 const WARP = 3.4;
-const app = { cup: {}, challenges: [], caches: {}, hexes: {}, hexLocks: {}, ghostPick: localStorage.getItem('sxs-ghost') || 'record', beaten: [], badges: {}, allBadges: {}, players: {}, driver: +localStorage.getItem('sxs-driver') || 1, trail: localStorage.getItem('sxs-trail') || TRAILS[0].id, progress: {}, bests: {}, lastWx: '' };
+const app = { cup: {}, challenges: [], caches: {}, hexes: {}, hexLocks: {}, ghostPick: localStorage.getItem('sxs-ghost') || 'record', beaten: [], badges: {}, allBadges: {}, players: {}, driver: +localStorage.getItem('sxs-driver') || 1, trail: localStorage.getItem('sxs-trail') || TRAILS[0].id, progress: {}, bests: {}, lastWx: '', nextWx: {} };
 
 // ---------- screens ----------
 function show(id) { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('show', s.id === id); document.body.classList.toggle('on-home', id === 'home'); }
@@ -297,6 +300,10 @@ function drawHome() {
   $('heroName').textContent = t.name;
   const mine = app.bests[`${t.id}_s${app.driver}`]?.t; let rec = null; for (const sl of SLOTS) { const v = app.bests[`${t.id}_s${sl.slot}`]?.t; if (v && (!rec || v < rec.t)) rec = { t: v, s: sl.slot }; }
   $('heroStats').innerHTML = t.far ? `<div class="stat"><small>${t.roam ? 'PACE' : 'DISTANCE'}</small><b>${t.roam ? 'Easy' : (t.len / 1609).toFixed(1) + ' mi'}</b></div><div class="stat"><small>CLOCK</small><b>Off</b></div>` : `<div class="stat"><small>DISTANCE</small><b>${(t.len / 1609).toFixed(1)} mi</b></div><div class="stat"><small>YOUR BEST</small><b>${fmt(mine)}</b></div><div class="stat"><small>RECORD</small><b>${rec ? fmt(rec.t) : '–'}</b></div>`;
+  // the finish picture and this run's forecast (Batch 10)
+  { const fw = forecast(t), [tod, sky] = WX_CARD[fw] || [WEATHER[fw]?.label || '', '']; const pic = $('heroPic'), src = t.far ? '' : `img/finish/${t.id}.jpg`;
+    pic.className = 'finpic wx-' + fw + (src ? '' : ' noimg'); const im = $('heroImg'); if (src && !im.src.endsWith(src)) im.src = src; im.alt = src ? `The finish at ${t.name}` : '';
+    $('heroWx').innerHTML = `<span class="wxchip">${WX_ICON[fw === 'night' || fw === 'dusk' ? 'moon' : fw === 'sunset' || fw === 'morning' ? 'sunlow' : 'sun']}${tod}</span>${sky ? `<span class="wxchip">${WX_ICON[{ overcast: 'cloud', rain: 'rain', snow: 'snow', dust: 'dust', wind: 'wind' }[fw] || 'clear']}${sky}</span>` : ''}`; }
   const tags = []; if (t.fork === 'L' || t.fork === 'R') tags.push(t.fork === 'L' ? 'Left at the Y' : 'Right at the Y'); if (t.creeks) tags.push(t.creeks.length > 1 ? `${t.creeks.length} creek crossings` : 'Creek crossing'); if (t.shortcut) tags.push('Rumored shortcut'); if (t.secrets) tags.push(`${t.secrets.length} hidden ${t.secrets.length > 1 ? 'secrets' : 'secret'}`);
   $('heroSecrets').innerHTML = tags.map(x => `<span class="secret">${x}</span>`).join('');
   // finish lines: open ones, the next locked one, and a count of the rest
@@ -312,11 +319,11 @@ function drawHome() {
   const BB = BL(), got = BB.filter(b => app.badges[b.id]).length; $('badgeCount').textContent = `${got} of ${BB.length}`;
   const order = [...BB].sort((a, b) => (app.badges[b.id] ? 1 : 0) - (app.badges[a.id] ? 1 : 0));
   $('badgeRow').innerHTML = order.slice(0, 5).map(b => medal(b, !!app.badges[b.id])).join('') + '<span class="all">See all ›</span>';
-  // ghost picker: the family record, anyone's best on this trail, or no ghost
-  const opts = [{ k: 'record', l: 'Record', sub: rec ? fmt(rec.t) : '' }, ...SLOTS.filter(sl => app.bests[`${t.id}_s${sl.slot}`]).map(sl => ({ k: 's' + sl.slot, l: nameOf(sl.slot), sub: fmt(app.bests[`${t.id}_s${sl.slot}`].t) })), { k: 'none', l: 'No ghost', sub: '' }];
-  if (!opts.find(o => o.k === app.ghostPick)) app.ghostPick = 'record';
-  $('ghostPick').innerHTML = opts.map(o => `<button class="chipbtn" data-k="${o.k}" aria-pressed="${o.k === app.ghostPick}">${esc(o.l)}${o.sub ? `<small>${o.sub}</small>` : ''}</button>`).join('');
-  document.querySelectorAll('#ghostPick .chipbtn').forEach(b => b.onclick = () => { app.ghostPick = b.dataset.k; localStorage.setItem('sxs-ghost', app.ghostPick); drawHome(); });
+  // ghost picker (Batch 10): the family record, a button for each of the four of you, or no ghost. Anyone without a time here yet shows greyed out.
+  const opts = [{ k: 'record', l: 'Record', sub: rec ? fmt(rec.t) : '' }, ...SLOTS.map(sl => { const b = app.bests[`${t.id}_s${sl.slot}`]; return { k: 's' + sl.slot, l: nameOf(sl.slot), sub: b ? fmt(b.t) : 'No time', off: !b }; }), { k: 'none', l: 'No ghost', sub: '' }];
+  if (!opts.find(o => o.k === app.ghostPick && !o.off)) app.ghostPick = 'record';
+  $('ghostPick').innerHTML = opts.map(o => `<button class="chipbtn${o.k[0] === 's' ? ' who' : ''}" data-k="${o.k}" aria-pressed="${o.k === app.ghostPick}"${o.off ? ' disabled' : ''}>${esc(o.l)}${o.sub ? `<small>${o.sub}</small>` : ''}</button>`).join('');
+  document.querySelectorAll('#ghostPick .chipbtn:not([disabled])').forEach(b => b.onclick = () => { app.ghostPick = b.dataset.k; localStorage.setItem('sxs-ghost', app.ghostPick); drawHome(); });
   // someone beat your time
   const seen = +localStorage.getItem('sxs-seen-s' + app.driver) || 0; const nb = (app.beaten || []).filter(x => x.at > seen).at(-1); const bb = $('beaten');
   if (nb) { const tr = TRAILS.find(x => x.id === nb.trail); bb.hidden = false; bb.innerHTML = `<span><b>${esc(nameOf(nb.by))} beat your time</b>${tr ? tr.name : ''} by ${(nb.theirs - nb.t).toFixed(2)} s</span><span class="go">Race the ghost ›</span>`;
@@ -454,12 +461,27 @@ function disposeScene(sc) { if (!sc) return; resetBarrett(); sc.remove(G.car); s
 function placeCar(w, x, z, yaw) { const c = G.car; const y = w.surf(x, z); c.position.set(x, y, z); c.rotation.set(0, -yaw, 0); }
 
 // ---------- the run ----------
+// this run's weather and time of day, rolled ahead of time so the trail card can show it before you start
+function rollWx(trail, season) { const wxKeys = SEASON_WX[season].filter(k => k !== app.lastWx);
+  return trail.golden && Math.random() < trail.golden ? (Math.random() < .6 ? 'sunset' : 'dusk') : trail.overcast && app.lastWx !== 'overcast' && season !== 'summer' && Math.random() < trail.overcast ? 'overcast' : wxKeys[Math.floor(Math.random() * wxKeys.length)]; }
+function seasonNow(trail) { const prevS = S.sandbox || TEST ? (params.get('season') || localStorage.getItem('sxs-prev-season') || '') : ''; return trail.far ? 'summer' : SEASONS[prevS] ? prevS : seasonOf(new Date()); }
+function forecast(trail) { if (params.get('wx')) return params.get('wx'); if (trail.far) return 'sunset';
+  if (farOpen() && localStorage.getItem('sxs-yg' + app.driver) === '1') return 'dusk';
+  const season = seasonNow(trail); let f = app.nextWx[trail.id]; if (!f || f.season !== season) f = app.nextWx[trail.id] = { season, wx: rollWx(trail, season) }; return f.wx; }
+// how the card says it: time of day, then the sky
+const WX_ICON = (() => { const S2 = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  return { sun: S2('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'), sunlow: S2('<path d="M4 18h16M7 18a5 5 0 0 1 10 0M12 7v2M5.6 10.6l1.4 1.4M18.4 10.6 17 12M2 18h1M21 18h1"/>'), moon: S2('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
+    clear: S2('<circle cx="12" cy="12" r="3"/><path d="M12 4v1M12 19v1M4 12h1M19 12h1"/>'), cloud: S2('<path d="M7 18h10a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.6 1.5A3.3 3.3 0 0 0 7 18z"/>'), rain: S2('<path d="M7 14h10a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.6 1.5A3.3 3.3 0 0 0 7 14zM9 17l-1 3M13 17l-1 3M17 17l-1 3"/>'),
+    snow: S2('<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/>'), dust: S2('<path d="M3 8h10M3 12h14M3 16h8"/><circle cx="18" cy="7.5" r=".8"/><circle cx="20.5" cy="15" r=".8"/><circle cx="15" cy="17.5" r=".8"/>'), wind: S2('<path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h8"/>') }; })();
+const WX_CARD = { morning: ['Morning', 'Clear'], overcast: ['Daytime', 'Overcast'], midday: ['Midday', 'Hot and clear'], sunset: ['Sunset', 'Clear'], dusk: ['Dusk', 'Clear'], night: ['Night', 'Clear'], dust: ['Afternoon', 'Dust storm'], snow: ['Daytime', 'Snow'], rain: ['Daytime', 'Rain'], wind: ['Afternoon', 'High wind'] };
 async function startRun(trail, opts = {}) {
   cancelAnimationFrame(raf); $('hud').hidden = true; $('replayBar').hidden = true; if (opts.quick) { show(null); await new Promise(r => setTimeout(r, 0)); } else await loading(opts.replay ? 'Loading the replay…' : `Heading to ${trail.name}…`); disposeScene(scene);
   const now = new Date(); const prevS = S.sandbox || TEST ? (params.get('season') || localStorage.getItem('sxs-prev-season') || '') : '', prevH = S.sandbox || TEST ? (params.get('holiday') || localStorage.getItem('sxs-prev-holiday') || '') : '';
   const season = trail.far ? 'summer' : SEASONS[prevS] ? prevS : seasonOf(now); const hols = prevH === 'none' || prevH === 'bday' ? [] : HOLIDAYS.some(h => h.id === prevH) ? [prevH] : holidaysOn(now);
   const yk = 'sxs-yg' + app.driver, firstGlow = !trail.far && !opts.replay && !opts.tutorial && farOpen() && localStorage.getItem(yk) === '1'; if (firstGlow) localStorage.setItem(yk, '2');
-  const wxKeys = SEASON_WX[season].filter(k => k !== app.lastWx); const wx = opts.replay?.wx || opts.wx || params.get('wx') || (trail.far ? 'sunset' : null) || (firstGlow ? 'dusk' : null) || (trail.golden && Math.random() < trail.golden ? (Math.random() < .6 ? 'sunset' : 'dusk') : trail.overcast && app.lastWx !== 'overcast' && season !== 'summer' && Math.random() < trail.overcast ? 'overcast' : wxKeys[Math.floor(Math.random() * wxKeys.length)]); if (!opts.replay) app.lastWx = wx;
+  // the trail card already showed this run's weather and time of day (Batch 10): use that forecast, then roll a new one for next time
+  const fc = !opts.replay && !opts.wx && !params.get('wx') && !trail.far && !firstGlow && !opts.cup ? app.nextWx[trail.id] : null; delete app.nextWx[trail.id];
+  const wx = opts.replay?.wx || opts.wx || params.get('wx') || (trail.far ? 'sunset' : null) || (firstGlow ? 'dusk' : null) || (fc && fc.season === season ? fc.wx : rollWx(trail, season)); if (!opts.replay) app.lastWx = wx;
   await M3.waitReady(9000); if (trail.far) await M3.loadLazy(20000); useModels();
   const sc = new THREE.Scene(); const w = buildWorld(sc, trail, seeded(trail.seed * 7919), { snow: WEATHER[wx].precip === 'snow', wet: !!WEATHER[wx].wet });
   if (w.aspens?.setSeason) w.aspens.setSeason(season); else if (w.aspens?.leaves) { if (season === 'winter') w.aspens.leaves.visible = false; else if (season === 'fall') { const c = new THREE.Color(), gold = ['#f2c21b', '#e8a21a', '#f4d03a', '#d8741a', '#f2b632']; for (let i = 0; i < w.aspens.leaves.count; i++) { c.set(gold[i % 5]); w.aspens.leaves.setColorAt(i, c); } w.aspens.leaves.instanceColor.needsUpdate = true; } }
@@ -521,6 +543,7 @@ async function startRun(trail, opts = {}) {
       const skip = () => { if (run?.state === 'unload') run.unT = 99; }; document.addEventListener('pointerdown', skip, { once: true, capture: true }); run.unSkip = skip; } }
   document.body.classList.toggle('tut', !!opts.tutorial); if (opts.tutorial) { run.tut = { i: 0, at: 0, ok: 0 }; tutShow(run); } else $('coach').hidden = true;
   $('cPhoto').hidden = !WEATHER[wx].golden || !!opts.tutorial;
+  G.setDirt(opts.replay ? .3 : 0, WEATHER[wx].wet ? .7 : 0, WEATHER[wx].precip === 'snow' ? '#8a8072' : DUST_COL[trail.id] || '#bba37e');
   $('hud').hidden = false; show(null); $('pBar').style.width = '0%'; $('pGhost').style.display = ghostRun ? 'block' : 'none';
   $('tGhost').textContent = ghostRun ? `vs ${nameOf(ghostRun.slot)} ${fmt(ghostRun.t)}` : (record ? `Record ${fmt(record.t)}` : 'No record yet'); $('tGap').hidden = true; $('gTag').hidden = true;
   const tc = $('titleCard'); if (opts.quick) { tc.hidden = true; } else { $('tcName').textContent = opts.tutorial ? 'Driver training' : trail.name; $('tcSky').textContent = WEATHER[wx].label + (hols.length ? ' · ' + HOLIDAYS.find(h => h.id === hols[0]).name : ''); tc.hidden = false; tc.style.animation = 'none'; tc.offsetHeight; tc.style.animation = '';
@@ -655,7 +678,7 @@ function loop(now) {
   if (run && run.slow > 0) { run.slow -= dt; dt *= .35; }
   if (run) raf = requestAnimationFrame(loop);   // schedule first, so one bad frame can never freeze a run
   if (tp.size) try { window.syncTouch(); } catch {}   // a thumb resting still when the controls appear still counts
-  try { if (run && !run.paused) step(dt); } catch (e) { console.error('step', e); }
+  try { if (run && !run.paused) { if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } } } catch (e) { console.error('step', e); }
   try { if (run) render(dt); } catch (e) { console.error('render', e); }
 }
 
@@ -668,6 +691,14 @@ function unloadStep(R, dt) { const rig = R.rig; if (R.unGhost === undefined) { R
   const yf = h(z - 1.48), yb = h(z + 1.48); placeCar(W, 0, z, 0); G.car.position.y = W.ground(0, z) + (yf + yb) / 2; G.car.rotation.x = Math.atan2(yf - yb, 2.96);
   const v = u0 > 0 && u0 < 1 ? (zIn - 2) / UN.roll * 6 * u0 * (1 - u0) : 0; for (const wh of G.wheels) wh.spin.rotation.x -= v * dt / G.wheelR(); R.v = 0;
   if (t >= UN.door + .2 + UN.roll + .4) { rig.setOpen(1); G.car.rotation.x = 0; placeCar(W, 0, 2, 0); R.x = 0; R.z = 2; R.yaw = 0; R.state = 'count'; R.camPos = null; ghost.visible = R.unGhost; document.body.classList.remove('unloading'); document.removeEventListener('pointerdown', R.unSkip, { capture: true }); } }
+// ---------- dust and mud on the General (Batch 10): it builds as you drive, faster off the road, in dust and in the wet; creek crossings splash some off ----------
+const DUST_COL = { red: '#a5654a', hole: '#a49178', highrock: '#a8916f', granite: '#a8987c', fox: '#a8987c', stockade: '#a29276' };
+function dirtStep(R, inf, wx, offroad, dt, go) { const D = R.dirt || (R.dirt = { d: .02, wet: wx.wet ? .7 : 0, ck: null, col: wx.precip === 'snow' ? '#8a8072' : DUST_COL[R.trail.id] || '#bba37e' });
+  const v = Math.abs(R.v), base = wx.wet ? .7 : wx.precip === 'snow' ? .45 : 0;
+  if (go || R.state === 'done') { const rate = (offroad ? 2.3 : 1) * (wx.dust ? 1.8 : 1) * (wx.wet ? 1.5 : wx.precip === 'snow' ? 1.25 : 1) * (R.trail.far ? .35 : 1);
+    D.d = Math.min(1, D.d + v * dt * rate / 2600); }
+  if (inf.inCreek && v > 1.2) { if (D.ck == null) D.ck = D.d; D.d = Math.max(D.ck * .45, D.d - dt * .6 * Math.min(1, v / 7)); D.wet = 1; } else { D.ck = null; D.wet = Math.max(base, D.wet - dt / 30); }
+  G.setDirt(D.d, D.wet, D.col); }
 function step(dt) {
   if (run.state === 'replay') return replayStep(dt);
   if (run.state === 'unload') return unloadStep(run, dt);
@@ -694,6 +725,7 @@ function step(dt) {
   if (R.flat > 0) { maxV *= .68; R.flat -= go ? dt : 0; if (R.flat <= 0) toast('Tire plugged', 'Back up to speed'); }
   if (R.boost > 0) { R.boost -= go ? dt : 0; maxV *= 1.15; }
   if (inf.inCreek) maxV = Math.min(maxV, 11);
+  dirtStep(R, inf, wx, offroad, dt, go);
   if (empty) maxV = Math.min(maxV, 3.2);
   if (TEST && autoDrive && go) autopilot(R, inf);
   const thr = go ? input.g : 0, brk = go ? input.b : 0;
@@ -817,7 +849,7 @@ function step(dt) {
   if (R.pPitch === undefined || Math.abs(pitch - R.pPitch) + Math.abs(roll - R.pRoll) > .6) { R.pPitch = pitch; R.pRoll = roll; }   // light smoothing only where the ground folds between mesh squares
   R.pPitch += (pitch - R.pPitch) * Math.min(1, dt * 22); R.pRoll += (roll - R.pRoll) * Math.min(1, dt * 22);
   c.position.set(R.x, y + R.bob * .5, R.z);
-  c.rotation.set(0, 0, 0); c.rotateY(-R.yaw); c.rotateX(R.pPitch); c.rotateZ(-R.pRoll + R.steer * Math.min(1, R.v / 20) * .04);
+  c.rotation.set(0, 0, 0); c.rotateY(-R.yaw); c.rotateX(R.pPitch); c.rotateZ(R.pRoll + R.steer * Math.min(1, R.v / 20) * .04);   // tilt with the slope: the sign was flipped, so on a sidehill the General leaned into the hill and the downhill wheels hung in the air (Batch 11)
   // suspension (Michael, Dec 20: "suspension that bounces over bumps"): the body squats on the gas, dives on the brake and leans out in turns,
   // and each wheel follows the ground under it, so the General works over ruts and rocks
   { const tp = brk && R.v > 1 ? .055 : thr ? -.03 : 0; R.bPitch = (R.bPitch || 0) + (tp - (R.bPitch || 0)) * Math.min(1, dt * 6);
@@ -844,7 +876,7 @@ function step(dt) {
   // --- Basque Nevada ---
   basqueStep(R, w, dt, go); paceHorse(R, w, dt, go);
   if (w.cedar && go && !R.hearthDone && Math.hypot(R.x - w.cedar.lot.x, R.z - w.cedar.lot.z) < 6) { R.hearthDone = true;
-    if (R.hearthT === null || R.t < R.hearthT) { w.cedar.hearth.setOpen(true); award('hearth'); A.click(); R.hearth = true; R.state = 'done'; endRun(true); return; }
+    if (R.hearthT === null || R.t < R.hearthT) { w.cedar.hearth.setOpen(true); award('hearth'); A.click(); R.hearth = true; R.state = 'done'; R.finClk = R.clk; endRun(true); return; }
     toast("Sorry, we're closed", 'Beat the family record to the porch and they open up'); }
   R.s = Math.max(R.s, inf.s); const L = w.finish.s;
   $('pBar').style.width = Math.min(100, Math.max(0, R.s / L * 100)) + '%';
@@ -853,7 +885,7 @@ function step(dt) {
     else { el.className = 'split'; $('splitLbl').textContent = `Split ${k + 1}`; $('splitVal').textContent = fmt(R.t); }
     el.hidden = false; clearTimeout(step.sh); step.sh = setTimeout(() => el.hidden = true, 2600); }
   if (R.tut) tutStep(R, dt);
-  else if (go && !R.trail.roam && inf.s >= L && inf.d < ROAD_W * 2) { R.state = 'done'; endRun(true); }
+  else if (go && !R.trail.roam && inf.s >= L && inf.d < ROAD_W * 2) { R.state = 'done'; R.finClk = R.clk; endRun(true); }
   // ghost playback
   if (R.ghostRun && go) { const gs = R.ghostRun.s; const f = R.t * 10; const i = Math.min(gs.length - 1, Math.floor(f)), j = Math.min(gs.length - 1, i + 1), u = f - Math.floor(f);
     const gx = gs[i][0] + (gs[j][0] - gs[i][0]) * u, gz = gs[i][1] + (gs[j][1] - gs[i][1]) * u; let dy = gs[j][2] - gs[i][2]; if (dy > Math.PI) dy -= 6.283; if (dy < -Math.PI) dy += 6.283;
@@ -861,7 +893,7 @@ function step(dt) {
     { const gy = gs[i][2] + dy * u, fx = Math.sin(gy), fz = -Math.cos(gy), rx = -fz, rz = fx; let yF = 0, yB = 0, yL = 0, yR = 0, top = -1e9; const tires = [];
       for (const [lx, lz] of [[-.8, -1.48], [.8, -1.48], [-.8, 1.48], [.8, 1.48]]) { const x = gx + rx * lx - fx * lz, z = gz + rz * lx - fz * lz, h = w.surf(x, z); tires.push([lx, lz, h]); if (lz < 0) yF += h / 2; else yB += h / 2; if (lx > 0) yR += h / 2; else yL += h / 2; }
       const yC = (yF + yB) / 2, plane = (lx, lz) => yC + (-lz / 1.48) * (yF - yB) * .5 + (lx / .8) * (yR - yL) * .5; let lift = Math.max(0, w.surf(gx, gz) - yC); for (const [lx, lz, h] of tires) lift = Math.max(lift, h - plane(lx, lz) - .13);
-      ghost.position.set(gx, yC + lift, gz); ghost.rotation.set(0, 0, 0); ghost.rotateY(-gy); ghost.rotateX(Math.atan2(yF - yB, 2.96)); ghost.rotateZ(-Math.atan2(yR - yL, 1.6)); }
+      ghost.position.set(gx, yC + lift, gz); ghost.rotation.set(0, 0, 0); ghost.rotateY(-gy); ghost.rotateX(Math.atan2(yF - yB, 2.96)); ghost.rotateZ(Math.atan2(yR - yL, 1.6)); }
     { const ahead = (gx - R.x) * Math.sin(R.yaw) - (gz - R.z) * Math.cos(R.yaw), dd = Math.hypot(gx - R.x, gz - R.z); ghostMat.opacity = ahead < 0 ? Math.min(.34, .06 + dd / 45) : .34; }
     const gsI = w.info(gx, gz).s; $('pGhost').style.left = Math.min(100, Math.max(0, gsI / L * 100)) + '%';
     // time gap: when did the ghost pass the spot you're at now?
@@ -1043,6 +1075,7 @@ let bandBot = 200;
 function setLift(px) { px = Math.round(px); if (px === curLift) return; curLift = px; if (px) camera.setViewOffset(innerWidth, innerHeight, 0, px, innerWidth, innerHeight); else camera.clearViewOffset(); }
 function render(dt) {
   const R = run, c = G.car; if (R.cred && W?.farScene) { R.cred.t += dt; R.cred.dt = dt; return creditsCam(R); } fwd.set(Math.sin(R.yaw), 0, -Math.cos(R.yaw)); if (scene) try { cullStep(R); } catch (e) { console.warn('cull', e); }
+  if (R.frp?.phase === 'play') return finRepCam(R);
   if (R.camOverride || R.state === 'replay' || R.state === 'unload') setLift(0);
   if (TEST && R.camOverride) { { camera.fov = R.camOverride[3] || 60; camera.updateProjectionMatrix(); } camera.position.set(...R.camOverride[0]); camera.lookAt(...R.camOverride[1]); sky.position.copy(camera.position); renderer.render(scene, camera); return; }
   if (R.state === 'replay' && R.camMode !== 0) { const p = c.position; let pos;
@@ -1124,9 +1157,12 @@ function creditsCam(R) { const C = R.cred, t = C.t, c = G.car.position, FS = W.f
   const FI = FS.fireScene;
   if (t > 22.6 && !C.night) { C.night = true; C.nt = t;
     if (FI) { (C.riders || []).forEach((q, k) => { const st = FI.seats[k]; if (!q || !st) return; q.m.position.set(st.x, st.y + .02 - .6 * q.sc + .47 - .45, st.z); q.m.rotation.y = st.face + Math.PI; });
-      if (C.dog) { const d = C.dog.m, s0 = FI.seats[1]; d.position.set(s0.x, W.ground(s0.x, s0.z), s0.z); d.scale.y = 1; C.dog.ring = 0; } } }
+      if (C.dog) { const d = C.dog.m, s0 = FI.polar(-.36, 3.3); d.position.set(s0.x, W.ground(s0.x, s0.z), s0.z); d.scale.y = 1; C.dog.ring = 0; } } }
   if (C.night && FI && C.dog) { const d = C.dog.m, L = FI.lie, k = t - C.nt;
-    if (k > 1.6 && k < 4.4) { const a = (k - 1.6) / 2.8 * Math.PI * 4, r = .6, x = L.x + Math.cos(a) * r, z = L.z + Math.sin(a) * r; const tx = -Math.sin(a), tz = Math.cos(a); d.position.set(x, W.ground(x, z) + Math.abs(Math.sin(k * 9)) * .04, z); d.rotation.y = Math.atan2(-tx, -tz); }
+    // he trots around behind the stumps and comes in to the end seat from outside the ring, never across the fire (Batch 11)
+    if (k > .3 && k <= 1.6) { const u = sm3(.3, 1.6, k), a = -.36 + (-1.45 + .36) * u, r = 3.3 - sm3(.6, 1, u), q = FI.polar(a, r); const px = d.position.x, pz = d.position.z;
+      d.position.set(q.x, W.ground(q.x, q.z) + Math.abs(Math.sin(k * 9)) * .04, q.z); if (Math.hypot(q.x - px, q.z - pz) > 1e-4) d.rotation.y = Math.atan2(-(q.x - px), -(q.z - pz)); }
+    else if (k > 1.6 && k < 4.4) { const a = (k - 1.6) / 2.8 * Math.PI * 4, r = .35, ox = FI.polar(-1.45, 2.3), cx = L.x, cz = L.z, a0 = Math.atan2(ox.z - cz, ox.x - cx), x = cx + Math.cos(a0 + a) * r, z = cz + Math.sin(a0 + a) * r; const tx = -Math.sin(a0 + a), tz = Math.cos(a0 + a); d.position.set(x, W.ground(x, z) + Math.abs(Math.sin(k * 9)) * .04, z); d.rotation.y = Math.atan2(-tx, -tz); }
     else if (k >= 4.4) { const u = Math.min(1, (k - 4.4) / .7); d.position.set(L.x, W.ground(L.x, L.z) - .3 * u, L.z); d.rotation.y = Math.atan2(FI.c.x - L.x, FI.c.z - L.z) + Math.PI / 2; } }
   if (C.night && FI) { const u = sm3(C.nt + 5.6, C.nt + 9.6, t); if (!C.gem) C.gem = gemini(); C.gem.show(u); }
   if (C.night) { const u = sm3(C.nt, C.nt + 3.2, t); farSky(W, u, WEATHER.sunset, NIGHT); stars.visible = true; stars.material.opacity = u; FS.fire.on = sm3(C.nt + .6, C.nt + 2.6, t); FS.bd.mat.uniforms.color.value.setScalar(1 - .8 * u); FS.bd.fm.color.setScalar(1 - .75 * u); FS.bd.fm2.color.setScalar(1 - .75 * u); FS.winMats.forEach(m => m.emissiveIntensity = .5 + .7 * u); }
@@ -1195,6 +1231,54 @@ function replayStep(dt) { const R = run, w = W, S2 = R.replay; R.rt = Math.max(0
 $('rpSpeed').onclick = () => { if (!run || run.state !== 'replay') return; run.speedX = run.speedX === 1 ? 2 : run.speedX === 2 ? .5 : 1; $('rpSpeed').textContent = run.speedX + 'x'; };
 $('rpExit').onclick = () => { $('replayBar').hidden = true; home(); };
 
+// ---------- the finish replay (Batch 10): the last moments before the line, in slow motion from low beside the road, then the times card ----------
+// Every frame the General's pose goes into a short buffer. At the finish it plays back at about a quarter speed; a tap skips it.
+function finRec(R, dt) { R.clk = (R.clk || 0) + dt; if (R.state !== 'go' && R.state !== 'done') return; const c = G.car, B = R.fbuf || (R.fbuf = []);
+  B.push([R.clk, c.position.x, c.position.y, c.position.z, c.quaternion.x, c.quaternion.y, c.quaternion.z, c.quaternion.w, G.body.rotation.x, G.body.rotation.z, G.body.position.y, Math.abs(R.v), ...G.wheels.flatMap(wh => [wh.spin.rotation.x, wh.w.position.y, wh.w.rotation.y])]);
+  while (B.length > 2 && B[0][0] < R.clk - 7) B.shift();
+  const F = R.frp; if (F && F.phase === 'wait' && R.clk >= R.finClk + .8) finRepStart(R); }
+function finishReplay(R, cb) { if (R.tut || R.finClk == null || !R.fbuf || R.fbuf.length < 20 || params.get('norep')) { setTimeout(cb, 600); return; }
+  R.frp = { phase: 'wait', cb }; if (R.clk >= R.finClk + .8) finRepStart(R); }
+const _fq = new THREE.Quaternion(), _fq2 = new THREE.Quaternion();
+function finRepStart(R) { const F = R.frp, B = R.fbuf, w = W; F.t0 = Math.max(B[0][0], R.finClk - 1.5); F.t1 = Math.min(B.at(-1)[0], R.finClk + .3); F.pt = F.t0; F.live = B.at(-1);
+  // the camera: low beside the road at the line, a little past it, on whichever side has the clearer view
+  const p = finPose(R, R.finClk); _fq.set(p[4], p[5], p[6], p[7]); const f = new THREE.Vector3(0, 0, -1).applyQuaternion(_fq); f.y = 0; f.normalize(); const r = new THREE.Vector3(-f.z, 0, f.x);
+  const car = new THREE.Vector3(p[1], p[2], p[3]); let best = null;
+  // anything that could block the view, near the line: trees, bushes, rocks, posts, buildings (not the ground, which is checked on its own)
+  const near = []; scene.traverse(o => { if (!(o.isMesh || o.isInstancedMesh) || !o.visible || o === sky) return; for (let q = o; q; q = q.parent) if (q === G.car || q === ghost) return;
+    if (o.material?.transparent && !o.material.alphaTest) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    if (!o.isInstancedMesh) { const c = o.geometry.boundingSphere.center.clone().applyMatrix4(o.matrixWorld), r0 = o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis(); if (r0 > 60 || Math.hypot(c.x - car.x, c.z - car.z) > 40 + r0) return; }
+    near.push(o); });
+  const rc = new THREE.Raycaster(), _o = new THREE.Vector3(), _d = new THREE.Vector3();
+  const blocked = (a, b) => { _d.subVectors(b, a); const L = _d.length(); _d.divideScalar(L); rc.set(a, _d); rc.far = Math.max(.1, L - 1.6); rc.near = .05; return rc.intersectObjects(near, false).length > 0; };
+  const samp = []; for (let k = 0; k <= 4; k++) { const q = finPose(R, F.t0 + (F.t1 - F.t0) * k / 4); samp.push(new THREE.Vector3(q[1], q[2] + .9, q[3])); }
+  for (const sd of [1, -1]) for (const dist of [4.4, 6, 8, 10]) for (const ah of [-3, 1, 5, 9, 13]) { const cx = car.x + r.x * sd * dist + f.x * ah, cz = car.z + r.z * sd * dist + f.z * ah; let cy = w.ground(cx, cz) + 1, bad = 0;
+    for (const q of samp) for (let k = 1; k < 8; k++) { const u = k / 8, x = cx + (q.x - cx) * u, z = cz + (q.z - cz) * u, ly = cy + (q.y - cy) * u; const g = w.ground(x, z); if (g > ly - .25) cy += g - ly + .35; }
+    _o.set(cx, cy, cz); for (const q of samp) { if (blocked(_o, q)) bad += 2; if (blocked(q, _o)) bad += 2; }
+    { const fh = w.finish.head; for (const pq of [-5.4, 5.4]) { const px = w.finish.x + Math.cos(fh) * pq, pz = w.finish.z + Math.sin(fh) * pq; if (Math.hypot(cx - px, cz - pz) < 3.2) bad += 3;   // not beside a finish post,
+      for (const q of samp) { const ex = q.x - cx, ez = q.z - cz, L2 = ex * ex + ez * ez || 1, u = Math.max(0, Math.min(1, ((px - cx) * ex + (pz - cz) * ez) / L2)); if (Math.hypot(cx + ex * u - px, cz + ez * u - pz) < 1.3) bad += 1; } } }   // nor with one standing in the shot
+    const sc = bad + Math.max(0, cy - w.ground(cx, cz) - 1) * 1.5 + Math.abs(dist - 7) * .12 + Math.abs(ah - 5) * .06; if (!best || sc < best.sc) best = { sc, pos: new THREE.Vector3(cx, cy, cz), f, sd, dist, ah, bad }; }
+  F.cam = best; F.phase = 'play'; $('hud').hidden = true; $('finRep').hidden = false; requestAnimationFrame(() => $('finRep').classList.add('on'));
+  F.skip = () => { if (R.frp === F && F.phase === 'play') finRepEnd(R); }; setTimeout(() => { if (R.frp === F) document.addEventListener('pointerdown', F.skip, { capture: true, once: true }); }, 250); }
+function finPose(R, t) { const B = R.fbuf; let lo = 0, hi = B.length - 1; if (t <= B[0][0]) return B[0]; if (t >= B[hi][0]) return B[hi];
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (B[m][0] <= t) lo = m; else hi = m; } const a = B[lo], b = B[hi], u = (t - a[0]) / Math.max(1e-6, b[0] - a[0]);
+  const o = a.map((v, i) => v + (b[i] - v) * u); _fq.set(a[4], a[5], a[6], a[7]); _fq2.set(b[4], b[5], b[6], b[7]); _fq.slerp(_fq2, u); o[4] = _fq.x; o[5] = _fq.y; o[6] = _fq.z; o[7] = _fq.w; return o; }
+function finApply(p) { const c = G.car; c.position.set(p[1], p[2], p[3]); c.quaternion.set(p[4], p[5], p[6], p[7]); G.body.rotation.x = p[8]; G.body.rotation.z = p[9]; G.body.position.y = p[10];
+  G.wheels.forEach((wh, k) => { wh.spin.rotation.x = p[12 + k * 3]; wh.w.position.y = p[13 + k * 3]; if (wh.front) wh.w.rotation.y = p[14 + k * 3]; }); }
+function finRepStep(R, dt) { const F = R.frp; const near = Math.abs(F.pt - R.finClk); const sp = .2 + .38 * Math.min(1, near / .9); const fdt = dt * sp; F.pt += fdt;
+  const p = finPose(R, F.pt); finApply(p);
+  // the dust keeps drifting, slowed down with everything else, and the tires still throw a little
+  const v = p[11]; if (v > 3) { R.dustAcc = (R.dustAcc || 0) + fdt * v * 2.4; const pa = puffs.geometry.attributes.position, ag = puffs.geometry.attributes.age; _fq.set(p[4], p[5], p[6], p[7]); const fx = new THREE.Vector3(0, 0, -1).applyQuaternion(_fq);
+    while (R.dustAcc >= 1) { R.dustAcc -= 1; const s = (puffI % 2 ? 1 : -1) * .72; pa.setXYZ(puffI, p[1] - fx.x * 1.55 - fx.z * s, W.ground(p[1], p[3]) + .25, p[3] - fx.z * 1.55 + fx.x * s); if (puffs.userData.v) { puffs.userData.v[puffI * 2] = fx.x * v * .3; puffs.userData.v[puffI * 2 + 1] = fx.z * v * .3; } puffAge[puffI] = 0; ag.setX(puffI, 0); puffI = (puffI + 1) % puffAge.length; } }
+  { const pa = puffs.geometry.attributes.position, ag = puffs.geometry.attributes.age, pv = puffs.userData.v, dk = Math.pow(.25, fdt); for (let k = 0; k < puffAge.length; k++) { if (puffAge[k] > 3) continue; puffAge[k] += fdt; ag.setX(k, puffAge[k]);
+      let vx = 0, vz = 0; if (pv) { vx = pv[k * 2] *= dk; vz = pv[k * 2 + 1] *= dk; } pa.setXYZ(k, pa.getX(k) + vx * fdt, pa.getY(k) + fdt * (.7 - puffAge[k] * .16), pa.getZ(k) + vz * fdt); if (puffAge[k] > 3) pa.setXYZ(k, 0, -9999, 0); } pa.needsUpdate = true; ag.needsUpdate = true; }
+  if (F.pt >= F.t1) { F.hold = (F.hold || 0) + dt; if (F.hold > .5) finRepEnd(R); } }
+function finRepCam(R) { const F = R.frp, c = G.car.position, u = Math.min(1, (F.pt - F.t0) / Math.max(.1, F.t1 - F.t0)); setLift(0);
+  camera.position.copy(F.cam.pos).addScaledVector(F.cam.f, -1.2 + u * 2.4); { const fv = innerWidth < innerHeight ? 46 : 32; if (Math.abs(camera.fov - fv) > .01) { camera.fov = fv; camera.updateProjectionMatrix(); } }
+  camera.lookAt(c.x, c.y + .85, c.z); sun.position.copy(c).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(c); renderer.render(scene, camera); }
+function finRepEnd(R) { const F = R.frp; if (!F || F.phase !== 'play') return; F.phase = 'over'; document.removeEventListener('pointerdown', F.skip, { capture: true });
+  finApply(F.live); camera.fov = baseFov; camera.updateProjectionMatrix(); R.camPos = null; const el = $('finRep'); el.classList.remove('on'); setTimeout(() => { el.hidden = true; }, 300); F.cb(); }
+
 // ---------- end of a run ----------
 function fpsNote(R) { const F = R.fps; if (!S.sandbox || !F || F.length < 60) return ''; const a = [...F].sort((x, y) => x - y), avg = 1000 / (F.reduce((x, y) => x + y, 0) / F.length), low = 1000 / a[Math.floor(a.length * .99)];
   return ` Smoothness on this phone: ${Math.round(avg)} frames a second on average, ${Math.round(low)} at the slowest moments.`; }
@@ -1238,7 +1322,7 @@ async function endRun(finished) {
   if (won.length) { app.challenges = app.challenges.filter(c => !won.includes(c)); await S.setChallenges(slot, app.challenges).catch(() => {}); note += ` Challenge won against ${won.map(c => nameOf(c.from)).join(' and ')}!`; }
   $('fNote').textContent = (note + fpsNote(R)).trim();
   const fg = $('fGhost'); if (R.ghostRun && !R.hearth) { const d = time - R.ghostRun.t; fg.hidden = false; fg.className = 'fghost ' + (d < 0 ? 'ahead' : 'behind'); fg.textContent = d < 0 ? `You beat ${nameOf(R.ghostRun.slot)}'s ghost by ${(-d).toFixed(2)} s` : `${nameOf(R.ghostRun.slot)}'s ghost was ${d.toFixed(2)} s faster`; } else fg.hidden = true;
-  if (base.far && !R.hearth) rollCredits(R, () => { show('card'); award(FAR.BADGE.id); }); else setTimeout(() => show('card'), 600);
+  if (base.far && !R.hearth) rollCredits(R, () => { show('card'); award(FAR.BADGE.id); }); else finishReplay(R, () => show('card'));
 }
 
 // ---------- test hooks (only with ?test) ----------
@@ -1249,6 +1333,6 @@ function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, in
   const want = Math.atan2(tx - R.x, -(tz - R.z));
   let d = want - R.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); input.l = d < -.03 ? 1 : 0; input.r = d > .03 ? 1 : 0; input.g = 1; input.b = 0;
   { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of w.animals) { if (a.gone || a.r < .8 || a.kind === 'rattlesnake') continue; const ox = a.g.position.x - R.x, oz = a.g.position.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 30 && Math.abs(lat) < 4) { if (R.v > 9) { input.g = 0; input.b = 1; } if (!R._hk || R.t - R._hk > 2) { R._hk = R.t; honk(); } } } } }   // test autopilot only: brake for big animals
-if (TEST) { window.__game = { get ghost() { return ghost; }, get rinfo() { return { ...renderer.info.render }; }, toast: (a, b) => toast(a, b), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun([...TRAILS, FAR.T, FAR.RANCH].find(t => t.id === id) || TRAILS[0], o || {}), FAR, input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, medal, fillWall, BADGES, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
+if (TEST) { window.__game = { get ghost() { return ghost; }, get rinfo() { return { ...renderer.info.render }; }, toast: (a, b) => toast(a, b), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, frame(dt = .05) { if (!run) return; if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } render(dt); }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun([...TRAILS, FAR.T, FAR.RANCH].find(t => t.id === id) || TRAILS[0], o || {}), FAR, input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, medal, fillWall, BADGES, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
 
 boot().catch(e => { console.error(e); $('bootMsg').textContent = 'Something went wrong loading the game. Pull down to reload.'; });
