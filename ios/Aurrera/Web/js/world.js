@@ -2,11 +2,11 @@
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as MD from './models.js?v=20261223-0245';
-import * as FAR from './far.js?v=20261223-0245';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261223-0245';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261223-0245';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261223-0245';
+import * as MD from './models.js?v=20261223-1728';
+import * as FAR from './far.js?v=20261223-1728';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261223-1728';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261223-1728';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261223-1728';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -259,7 +259,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     // rolling high-desert swells away from the road (Michael, Dec 20: "rolling hills"); the road corridor keeps its shape
     h += (fbm(x * .0042 + off, z * .0042 - off, 3) - .5) * 46 * ss(70, 240, roadDist(x, z)) * (DS ? ss(20, 90, roadDist(x, z, DS)) : 1) * (1 - townFlat(x, z));
     if (n) { const w = ss(ROAD_W * .5 + 1, ROAD_W * .5 + 16, n.d); h = PY[n.i] * (1 - w) + h * w;
-      if (n.d < ROAD_W * .5 + .5) h += (fbm(x * .9, z * .9, 2) - .5) * .12; }      // ruts and washboard
+      if (n.d < ROAD_W * .5 + .5 && !far) h += (fbm(x * .9, z * .9, 2) - .5) * .12; }      // ruts and washboard (none on the last run)
     const sc = nearShort(x, z);
     if (sc && sc.d < 14) { const ya = PY[short.a], yb = PY[short.b]; const yS = ya + (yb - ya) * sc.u + Math.sin(sc.u * Math.PI) * (raw(x, z) - (ya + yb) / 2) * .6; const w = ss(2, 12, sc.d); h = yS * (1 - w) + h * w; }
     const sp = nearSpur(x, z); if (sp && sp.d < 16) { const w = ss(ROAD_W * .5 + 1, ROAD_W * .5 + 14, sp.d); h = spur.y * (1 - w) + h * w; }
@@ -367,7 +367,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       let dh = PH[i + stp] - PH[i]; dh = Math.abs(Math.atan2(Math.sin(dh), Math.cos(dh))); const climb = (PY[i + stp] - PY[i - stp]) / 60;
       if (((dh > .5 ? 1 : 0) + (climb > .07 ? 1 : 0)) && fbm(PS[i] * .01, 3.3, 1) > .5) WB[i] = 1; }
     let run = 0; for (let i = pts.length - 1; i >= 0; i--) { if (WB[i]) { run += sp; if (run > 30) WB[i] = 0; } else run = 0; }
-    const sm = Float32Array.from(WB); for (let i = 2; i < pts.length - 2; i++) sm[i] = Math.max(WB[i], (WB[i - 1] + WB[i + 1]) * .4, (WB[i - 2] + WB[i + 2]) * .15); WB.set(sm); }
+    const sm = Float32Array.from(WB); for (let i = 2; i < pts.length - 2; i++) sm[i] = Math.max(WB[i], (WB[i - 1] + WB[i + 1]) * .4, (WB[i - 2] + WB[i + 2]) * .15); WB.set(sm); if (far) WB.fill(0); }
   { const pos = [], uv = [], idx = [], wbv = []; const hw = ROAD_W / 2 + 1.2;   // a little wider than the road: its soft edges fade into the desert
     for (let i = 0; i < pts.length; i++) { const nx = Math.cos(PH[i]), nz = Math.sin(PH[i]);
       for (const s of [-1, 1]) { const X = PX[i] + nx * hw * s, Z = PZ[i] + nz * hw * s; pos.push(X, ground(X, Z) + .05, Z); uv.push(s < 0 ? 0 : 1, PS[i] / 9); wbv.push(WB[i]); }
@@ -614,7 +614,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     for (let k = 0; k < n; k++) { const sAt = (far ? 420 : 200) + rnd() * (L - (far ? 520 : 260)); const i = Math.min(pts.length - 1, i0 + Math.round(sAt / (total / N)));
       const lat = rnd() < .35 ? (rnd() - .5) * (ROAD_W - 2) : (rnd() < .5 ? -1 : 1) * (ROAD_W / 2 - .3 + rnd() * 3); const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat;
       if (creekAt(x, z) || (cgS !== null && Math.abs(sAt - cgS) < 22)) { k--; continue; } const r = .35 + rnd() * .45; s.set(r, r * .75, r * 1.05); p.set(x, topY(x, z) + r * .2, z); q.setFromEuler(new THREE.Euler(rnd(), rnd() * 6, rnd())); m.compose(p, q, s); inst.setMatrixAt(k, m);
-      c.set(rnd() < .5 ? '#6b4a38' : '#57504a'); inst.setColorAt(k, c); obstacles.push({ x, z, r: r * .95, kind: 'rock' }); }
+      c.set(rnd() < .5 ? '#6b4a38' : '#57504a'); inst.setColorAt(k, c); if (far) { m.makeScale(0, 0, 0); inst.setMatrixAt(k, m); continue; } obstacles.push({ x, z, r: r * .95, kind: 'rock' }); }   // the last run: no rocks in the road at all (Michael, Dec 22); the draws stay so nothing else moves
     inst.castShadow = true; scene.add(inst); }
   // Stockade is a rocky road in real life (Michael, Dec 22, Batch 4): the most rocks in the road on average of any run, but never a wall
   // of them. Extra rocks sit on the road itself, spread out with room to steer past, plus loose cobbles in the dirt that do nothing.
