@@ -73,8 +73,8 @@ const skyMat = new THREE.ShaderMaterial({ uniforms: skyU, side: THREE.BackSide, 
  float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
  float fbm(vec2 p){float a=.5,v=0.;for(int k=0;k<5;k++){v+=a*vn(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}
  void main(){vec3 d=normalize(vD);float h=d.y;vec3 sd=normalize(sunDir);vec3 c=h>0.?mix(hor,zen,pow(h,midAmt>0.?.36:.55)):mix(hor,gnd,min(1.,-h*6.));
- float s=max(dot(d,sd),0.);
- if(h>0.){c=mix(c,mid,midAmt*exp(-pow((h-.14)/.11,2.))*(.55+.45*pow(s,2.)));}
+ float s=max(dot(d,sd),1e-6);
+ if(h>0.){float hb=(h-.14)/.11;c=mix(c,mid,midAmt*exp(-hb*hb)*(.55+.45*s*s));}
  c+=sunCol*(pow(s,1400.)*30.*glow+pow(s,12.)*.35*glow+pow(s,3.)*.08*glow);
  if(gold>0.){vec3 hd=normalize(vec3(d.x,.0001,d.z)),hz=normalize(vec3(sd.x,.0001,sd.z));float az=max(dot(hd,hz),0.);
   float band=exp(-max(h,0.)*8.)*(.3+.7*pow(az,3.));c+=mix(vec3(1.,.5,.22),sunCol,.45)*band*.5*gold;
@@ -95,7 +95,7 @@ let scene = null, W = null, run = null, raf = 0, last = 0;
 const allDone = prog => TRAILS.every(t => prog?.[t.id]);
 const farOpen = () => S.sandbox || allDone(app.progress);
 const LIST = () => farOpen() ? [...TRAILS, FAR.T, ...(app.badges?.[FAR.BADGE.id] ? [FAR.RANCH] : [])] : TRAILS;
-const BL = () => farOpen() ? [...BADGES, FAR.BADGE, FAR.SPOT] : BADGES;
+const BL = () => farOpen() ? [...BADGES, FAR.BADGE, FAR.SPOT, FAR.FAITH] : BADGES;
 const WARP = 3.4;
 const app = { cup: {}, challenges: [], caches: {}, hexes: {}, hexLocks: {}, ghostPick: localStorage.getItem('sxs-ghost') || 'record', beaten: [], badges: {}, allBadges: {}, players: {}, driver: +localStorage.getItem('sxs-driver') || 1, trail: localStorage.getItem('sxs-trail') || TRAILS[0].id, progress: {}, bests: {}, lastWx: '' };
 
@@ -106,7 +106,7 @@ function tab(name) { document.querySelectorAll('#tabbar .tab').forEach(b => { b.
 document.querySelectorAll('#tabbar .tab').forEach(b => b.onclick = () => tab(b.dataset.tab));
 function toast(a, b) { if (run?.tut) return; const t = $('toast'); $('earnMini').hidden = $('flatMini').hidden = true; $('toT1').textContent = a; $('toT2').textContent = b || ''; t.hidden = false; t.style.animation = 'none'; t.offsetHeight; t.style.animation = ''; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 3000); }
 async function award(id) { const slot = app.driver; if (app.badges[id] || run?.tut) return; app.badges[id] = Date.now(); haptic('success');
-  const b = [...BADGES, FAR.BADGE, FAR.SPOT].find(x => x.id === id); try { await S.addBadge(slot, id); } catch (e) { console.warn(e); }
+  const b = [...BADGES, FAR.BADGE, FAR.SPOT, FAR.FAITH].find(x => x.id === id); try { await S.addBadge(slot, id); } catch (e) { console.warn(e); }
   if (b) { badgeToast(b); A.click(); } }
 // Michael, Dec 21: a badge mid-run must not cover the road. While driving it shows as a small strip at the top edge,
 // and the full celebration plays on the finish card.
@@ -266,7 +266,7 @@ function drawBadges() {
     return `<button class="bcell ${has ? '' : 'lock'}" data-id="${b.id}">${medal(b, has)}<b>${b.secret && !has ? 'Secret' : esc(b.name)}</b><small>${has ? 'Earned' : (g > 1 ? `${p} of ${g}` : 'Not yet')}</small></button>`; }).join('');
   document.querySelectorAll('#badgeGrid .bcell').forEach(c => c.onclick = () => badgeDetail(c.dataset.id));
 }
-function badgeDetail(id) { const b = [...BADGES, FAR.BADGE, FAR.SPOT].find(x => x.id === id); const mine = app.badges; const has = !!mine[id]; const [p, g] = badgeProgress(b, mine);
+function badgeDetail(id) { const b = [...BADGES, FAR.BADGE, FAR.SPOT, FAR.FAITH].find(x => x.id === id); const mine = app.badges; const has = !!mine[id]; const [p, g] = badgeProgress(b, mine);
   const who = SLOTS.map(s => `<span class="${app.allBadges['s' + s.slot]?.[id] ? 'has' : ''}">${esc(nameOf(s.slot))}</span>`).join('');
   const d = $('badgeDetail'); d.hidden = false;
   d.innerHTML = `${medal(b, has)}<h3>${b.secret && !has ? 'Secret badge' : esc(b.name)}</h3><p>${esc(b.hint)}</p>${g > 1 ? `<div class="prog"><i style="width:${p / g * 100}%"></i></div>` : ''}<div class="who">${who}</div><button class="btn secondary">Close</button>`;
@@ -597,6 +597,7 @@ function honk() { A.horn(); haptic('light'); if (run?.tut) run.tut.honked = true
   const cp = G.car.position; const jal = W.town.jal;
   if (!run.jal && Math.hypot(cp.x - jal.x, cp.z - jal.z) < 45) { run.jal = true; jal.set(1); if (app.badges.jalisco) toast("Jalisco's is open", 'You honked out front'); else setTimeout(() => award('jalisco'), 900); }
   const sch = run.school; if (sch && !sch.lit && (WEATHER[run.wx].night || WEATHER[run.wx].lamps) && Math.hypot(cp.x - sch.x, cp.z - sch.z) < 22) { sch.light(true); setTimeout(() => toast('M + I', 'Where it all started'), 900); }
+  if (W.farScene?.honk) W.farScene.honk(cp.x, cp.z, run.v);
   if (W.sheep) { const [x, z] = W.sheep.center(); if (Math.hypot(x - cp.x, z - cp.z) < 45) W.sheep.hurry = 6; }
   for (const a of W.animals) if (a.kind !== 'rattlesnake' && !a.gone && Math.hypot(a.g.position.x - cp.x, a.g.position.z - cp.z) < 35) { a.state = 'flee'; a.fleeDir = Math.atan2(a.g.position.x - cp.x, -(a.g.position.z - cp.z)); }
 }
@@ -878,7 +879,7 @@ function step(dt) {
   // back to the road (Michael, Dec 21): a little way off the trail, an arrow points back to it. It stays hidden on and near the
   // secret shortcut and around the Y, so it never gives either away
   { const el = $('backArrow'); let show = false, ang = 0;
-    if (go && !R.tut && !inf.onShort && !inf.onSpur && inf.d > ROAD_W / 2 + 10 && !(R.trail.fork && inf.s < 420)) {
+    if (go && !R.tut && !R.trail.far && !inf.onShort && !inf.onSpur && inf.d > ROAD_W / 2 + 10 && !(R.trail.fork && inf.s < 420)) {
       let nearSc = false; const sh = w.short; if (sh) for (let k = 0; k < sh.SX.length; k += 3) if (Math.abs(sh.SX[k] - R.x) < 35 && Math.abs(sh.SZ[k] - R.z) < 35 && Math.hypot(sh.SX[k] - R.x, sh.SZ[k] - R.z) < 35) { nearSc = true; break; }
       if (!nearSc && inf.i != null) { const j = Math.min(w.PX.length - 1, inf.i + 6), dx = w.PX[j] - R.x, dz = w.PZ[j] - R.z;
         const ahead = dx * Math.sin(R.yaw) - dz * Math.cos(R.yaw), right = dx * Math.cos(R.yaw) + dz * Math.sin(R.yaw); ang = Math.atan2(right, ahead); show = true; } }
@@ -908,7 +909,7 @@ function step(dt) {
   if (R.school) R.school.update(dt);
   { const b = R.ball; b.update(R.t); if (!b.taken && R.state === 'go' && Math.hypot(R.x - b.x, R.z - b.z) < 2.3) { b.taken = true; b.g.visible = false; A.bark(); haptic('success'); R.bar = Math.min(100, R.bar + 20); toast('Fetch!', "Barrett's got his tennis ball"); } }
   if (w.farScene && R.state !== 'replay') farSky(w, Math.min(1, Math.max(0, (inf.s - 300) / (R.trail.len - 450))));
-  if (w.farScene) { if (go && !R.scoreOn) { R.scoreOn = true; A.score(true); } while (w.farScene.sfx?.length) { const q = w.farScene.sfx.shift(); A[q.kind]?.(q.v); } w.farScene.update(performance.now() / 1000, dt, R, camera, renderer.domElement.height); if (w.farScene.spotted && !R.spotDone && go) { R.spotDone = true; award(FAR.SPOT.id); } }
+  if (w.farScene) { if (go && !R.scoreOn) { R.scoreOn = true; A.score(true); } while (w.farScene.sfx?.length) { const q = w.farScene.sfx.shift(); A[q.kind]?.(q.v); } w.farScene.update(performance.now() / 1000, dt, R, camera, renderer.domElement.height); if (w.farScene.spotted && !R.spotDone && go) { R.spotDone = true; award(FAR.SPOT.id); } if (w.farScene.faithful && !R.faithDone && go) { R.faithDone = true; setTimeout(() => award(FAR.FAITH.id), 2500); } }
   { const T = w.treats; if (T) { T.update(R.t); if (R.state === 'go' && !R.tut) for (const q of T) if (!q.taken && Math.hypot(R.x - q.x, R.z - q.z) < 2.3) { q.taken = true; q.g.visible = false; A.click(); haptic('light'); R.bar = Math.min(100, R.bar + 8); toast('Treat!', 'Barrett +8'); } } }   // Barrett's bone treats (Dec 22)
   { const F = R.flags; F.update(R.t); if (R.state === 'go' && !R.tut) for (const f of F.flags) if (!f.taken && Math.hypot(R.x - f.x, R.z - f.z) < 2.4) { f.taken = true; f.g.visible = false; F.got++; A.click(); haptic('light');
       if (F.got < 3) toast(`Nevada flag ${F.got} of 3`, 'Battle Born'); else if (bbOK(app.driver)) toast('All three Nevada flags', 'Battle Born'); else { app.badges.bb_flags = Date.now(); S.addBadge(app.driver, 'bb_flags').catch(() => {}); haptic('success'); toast('Battle Born paint unlocked', 'Blue and silver. Pick it under Paint on the home screen'); } } }
@@ -1027,7 +1028,7 @@ function ghostTag(R) { const el = $('gTag'); if (!R.ghostRun || R.state !== 'go'
 // Uses the camera's layer only, so game code that shows or hides things keeps working.
 const _cv = new THREE.Vector3();
 function buildCull(sc) { const list = [], skip = new Set([sky, stars, puffs, dust, precip, splashPts].filter(Boolean));
-  sc.traverse(o => { if (!(o.isMesh || o.isSprite || o.isLine || o.isPoints) || (o.isInstancedMesh && !o.userData.cull) || skip.has(o)) return; for (let p = o; p; p = p.parent) if (p === G.car || p === ghost) return;
+  sc.traverse(o => { if (!(o.isMesh || o.isSprite || o.isLine || o.isPoints) || (o.isInstancedMesh && !o.userData.cull) || skip.has(o) || o.userData.noCull) return; for (let p = o; p; p = p.parent) if (p === G.car || p === ghost) return;
     if (o.geometry && !o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); o.updateWorldMatrix(true, false); const r = ((o.isInstancedMesh ? o.boundingSphere?.radius : 0) || o.geometry?.boundingSphere?.radius || 1) * o.matrixWorld.getMaxScaleOnAxis(); if (r > 45) return; list.push({ o, d: 260 + r * 32, c: o.isInstancedMesh ? o.boundingSphere.center.clone().applyMatrix4(o.matrixWorld) : null }); });
   return { list, k: 0 }; }
 function cullStep(R) { if (!R.cull) R.cull = buildCull(scene); const C = R.cull, far = scene.fog?.far || 3000, cp = camera.position; const n = C.list.length, per = Math.ceil(n / 6);
@@ -1043,7 +1044,7 @@ function setLift(px) { px = Math.round(px); if (px === curLift) return; curLift 
 function render(dt) {
   const R = run, c = G.car; if (R.cred && W?.farScene) { R.cred.t += dt; R.cred.dt = dt; return creditsCam(R); } fwd.set(Math.sin(R.yaw), 0, -Math.cos(R.yaw)); if (scene) try { cullStep(R); } catch (e) { console.warn('cull', e); }
   if (R.camOverride || R.state === 'replay' || R.state === 'unload') setLift(0);
-  if (TEST && R.camOverride) { camera.position.set(...R.camOverride[0]); camera.lookAt(...R.camOverride[1]); renderer.render(scene, camera); return; }
+  if (TEST && R.camOverride) { { camera.fov = R.camOverride[3] || 60; camera.updateProjectionMatrix(); } camera.position.set(...R.camOverride[0]); camera.lookAt(...R.camOverride[1]); sky.position.copy(camera.position); renderer.render(scene, camera); return; }
   if (R.state === 'replay' && R.camMode !== 0) { const p = c.position; let pos;
     if (R.camMode === 1) pos = R.trackCam;                                                        // trackside, fixed
     else if (R.camMode === 2) { const a = R.rt * .25; pos = new THREE.Vector3(p.x + Math.sin(a) * 16, p.y + 14, p.z + Math.cos(a) * 16); } // helicopter orbit
@@ -1111,27 +1112,54 @@ function creditsCam(R) { const C = R.cred, t = C.t, c = G.car.position, FS = W.f
   // all five on the porch, whoever drove
   if (t > 5 && !C.porch) { C.porch = true; cut();
     G.car.traverse(o => { if (o.userData.model?.startsWith?.('riders/')) o.visible = false; });
-    FS.chairs.forEach((ch, k) => { const slot = k + 1, sc = RLOOKS[slot]?.scale || 1, m = M3.has(RIDER_FILE[slot]) ? M3.mesh(RIDER_FILE[slot], 1.4 * sc) : null; if (!m) return; m.position.set(ch.x, ch.y + .47 - .6 * sc, ch.z); m.rotation.y = ch.face + Math.PI; scene.add(m); });
+    C.riders = []; FS.chairs.forEach((ch, k) => { const slot = k + 1, sc = RLOOKS[slot]?.scale || 1, m = M3.has(RIDER_FILE[slot]) ? M3.mesh(RIDER_FILE[slot], 1.4 * sc) : null; if (!m) return; m.position.set(ch.x, ch.y + .47 - .6 * sc, ch.z); m.rotation.y = ch.face + Math.PI; scene.add(m); C.riders[k] = { m, sc }; });
     if (C.dog) { const d = C.dog.m, tp = PO.top; d.position.set(tp.x, PO.y, tp.z); d.rotation.y = H.a + Math.PI; C.dog.done = true; } }
   const room = FS.room;
   for (const [at, k, on] of [[15.4, '.cr1', 1], [17.6, '.cr2', 1], [19.4, '.cr3', 1], [22.4, '.cr1', 0], [22.4, '.cr2', 0], [22.4, '.cr3', 0]]) { const key = k + on; if (t > at && !C[key]) { C[key] = 1; C.text?.(k, on); } }
-  if (t > 30.5 && !C.ended) { C.ended = true; C.fin?.(); }
+  if (t > 34.5 && !C.ended) { C.ended = true; C.fin?.(); }
+  // the porch and garage lights come on one by one as the General pulls in (Michael, Dec 22, Batch 9)
+  if (FS.lamps) { const L = FS.lamps; L.list.forEach((_, k) => { const t0 = .7 + k * .55, d = t - t0; L.set(k, d < 0 ? 0 : d < .35 ? (Math.sin(d * 60) > 0 ? 1 : .15) : 1); }); const n = L.list.filter(x => x.on > .5).length; L.pl.intensity = n >= 1 ? 9 : 0; L.gl.intensity = n >= 5 ? 9 : 0; }
   if (t > 9.4 && !C.wall && room) { C.wall = true; cut(); room.g.visible = true; }
   if (t > 14.2 && !C.out) { C.out = true; cut(); if (room) room.g.visible = false; }
-  if (t > 22.6 && !C.night) { C.night = true; C.nt = t; }
-  if (C.night) { const u = sm3(C.nt, C.nt + 3.2, t); farSky(W, u, WEATHER.sunset, NIGHT); stars.visible = true; stars.material.opacity = u; FS.fire.on = sm3(C.nt + .6, C.nt + 2.6, t); FS.bd.mat.color.setScalar(1 - .8 * u); FS.bd.fm.color.setScalar(1 - .75 * u); FS.winMats.forEach(m => m.emissiveIntensity = .5 + .7 * u); }
+  const FI = FS.fireScene;
+  if (t > 22.6 && !C.night) { C.night = true; C.nt = t;
+    if (FI) { (C.riders || []).forEach((q, k) => { const st = FI.seats[k]; if (!q || !st) return; q.m.position.set(st.x, st.y + .02 - .6 * q.sc + .47 - .45, st.z); q.m.rotation.y = st.face + Math.PI; });
+      if (C.dog) { const d = C.dog.m, s0 = FI.seats[1]; d.position.set(s0.x, W.ground(s0.x, s0.z), s0.z); d.scale.y = 1; C.dog.ring = 0; } } }
+  if (C.night && FI && C.dog) { const d = C.dog.m, L = FI.lie, k = t - C.nt;
+    if (k > 1.6 && k < 4.4) { const a = (k - 1.6) / 2.8 * Math.PI * 4, r = .6, x = L.x + Math.cos(a) * r, z = L.z + Math.sin(a) * r; const tx = -Math.sin(a), tz = Math.cos(a); d.position.set(x, W.ground(x, z) + Math.abs(Math.sin(k * 9)) * .04, z); d.rotation.y = Math.atan2(-tx, -tz); }
+    else if (k >= 4.4) { const u = Math.min(1, (k - 4.4) / .7); d.position.set(L.x, W.ground(L.x, L.z) - .3 * u, L.z); d.rotation.y = Math.atan2(FI.c.x - L.x, FI.c.z - L.z) + Math.PI / 2; } }
+  if (C.night && FI) { const u = sm3(C.nt + 5.6, C.nt + 9.6, t); if (!C.gem) C.gem = gemini(); C.gem.show(u); }
+  if (C.night) { const u = sm3(C.nt, C.nt + 3.2, t); farSky(W, u, WEATHER.sunset, NIGHT); stars.visible = true; stars.material.opacity = u; FS.fire.on = sm3(C.nt + .6, C.nt + 2.6, t); FS.bd.mat.uniforms.color.value.setScalar(1 - .8 * u); FS.bd.fm.color.setScalar(1 - .75 * u); FS.bd.fm2.color.setScalar(1 - .75 * u); FS.winMats.forEach(m => m.emissiveIntensity = .5 + .7 * u); }
   let pos, look; const hp = PO.house, base = { x: hp.x, y: PO.y, z: hp.z }, row = PO.row - 34;
   if (t < 5) { const u = sm3(0, 5, t); pos = P(-10 + 4 * u, 6 + 4 * u, 3 + 1.5 * u); look = P(10 + 6 * u, -2 * u, 1.2); }
   else if (t < 9.4) { const u = sm3(5, 9.4, t); pos = P(row - 16.5 + 1.8 * u, -.6 + .3 * u, 2.1, base); look = P(row, 0, 1.15, base); }   // wide enough for all five, whoever drove
   else if (t < 14.2 && room) { const u = sm3(9.4, 14.2, t), g = room.g, wy = room.wall.position.y; const px = -room.ww * .37 + room.ww * .74 * u; pos = g.localToWorld(new THREE.Vector3(px, wy - .1, -room.Dp / 2 + Math.min(4.2, room.Dp * .7))); look = g.localToWorld(new THREE.Vector3(px, wy, -room.Dp / 2)); }
   else if (t < 22.6) { const u = sm3(14.2, 22.6, t); pos = P(row - 14.7 - 46 * u, -.3 - 26 * u, 2.1 + 23.4 * u, base); look = P(row + 400 * u, 6 * u, .9 + 80 * u, base); }
-  else { const u = sm3(22.6, 30, t), a = H.P(-3, 21), b = H.P(34, -1), gy0 = W.ground(a.x, a.z); pos = new THREE.Vector3(a.x, gy0 + 2.4, a.z); look = new THREE.Vector3(b.x, gy0 + 2.5 + 18 * u, b.z); }
+  else if (!FI) { const u = sm3(22.6, 30, t), a = H.P(-3, 21), b = H.P(34, -1), gy0 = W.ground(a.x, a.z); pos = new THREE.Vector3(a.x, gy0 + 2.4, a.z); look = new THREE.Vector3(b.x, gy0 + 2.5 + 18 * u, b.z); }
+  else { // from the front of the house to the family around the fire, then up into the stars with Gemini in the middle
+    const a = H.P(-3, 21), b = H.P(34, -1), gy0 = W.ground(a.x, a.z), u = sm3(22.6, 25.4, t), v = sm3(28.2, 32.2, t), fc = FI.cam, c0 = FI.c;
+    pos = new THREE.Vector3(a.x + (fc.x - a.x) * u, gy0 + 2.4 + (fc.y - gy0 - 2.4) * u, a.z + (fc.z - a.z) * u);
+    const lf = new THREE.Vector3(b.x + (c0.x - b.x) * u, gy0 + 2.5 + (c0.y + .8 - gy0 - 2.5) * u, b.z + (c0.z - b.z) * u), D = gemDir(FI);
+    look = lf.lerp(pos.clone().addScaledVector(D, 40), v); if (C.gem) C.gem.place(pos, D); }
   camera.position.copy(pos); if (!(t >= 9.4 && t < 14.2 && room)) { const gy = W.ground(pos.x, pos.z) + 1; if (camera.position.y < gy) camera.position.y = gy; } camera.lookAt(look);
   sun.position.copy(c).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(c); renderer.render(scene, camera);
   if (t > 5.9 && !C.card) { C.card = true; porchCard(R); } }
+// Gemini, an Easter egg in the night sky over the ranch (Michael, Dec 22, Batch 9): its brighter stars and faint stick lines,
+// placed straight up the camera's final view. RA in hours, Dec in degrees.
+function gemDir(FI) { return new THREE.Vector3(FI.away.x * Math.cos(1.0), Math.sin(1.0), FI.away.z * Math.cos(1.0)).normalize(); }
+function gemini() { const S = [[7.58, 31.9, 1.6], [7.76, 28.0, 1.2], [6.63, 16.4, 1.9], [6.73, 25.1, 3.0], [6.38, 22.5, 2.9], [6.25, 22.5, 3.3], [7.07, 20.6, 3.8], [7.34, 22.0, 3.5], [7.74, 24.4, 3.6], [7.60, 26.9, 4.1], [7.19, 30.2, 4.4], [6.88, 34.0, 3.6], [7.43, 27.8, 3.8], [6.75, 12.9, 3.4], [7.30, 16.5, 3.6]];
+  const E = [[0, 10], [10, 11], [10, 12], [12, 9], [9, 1], [9, 8], [10, 3], [3, 4], [4, 5], [9, 7], [7, 6], [6, 2], [7, 14], [14, 13]];
+  const xy = S.map(([ra, de]) => [-(ra - 7.0) * 15 * Math.cos(de * Math.PI / 180) * Math.PI / 180, (de - 23.5) * Math.PI / 180]);
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.18, 'rgba(235,242,255,.9)'); gr.addColorStop(.45, 'rgba(190,210,255,.25)'); gr.addColorStop(1, 'rgba(160,190,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  const tx = new THREE.CanvasTexture(c), grp = new THREE.Group(), sp = S.map(([, , m]) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, opacity: 0 })); s.userData.k = 150 * Math.pow(.72, m); grp.add(s); return s; });
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(E.length * 6), 3)); const lm = new THREE.LineBasicMaterial({ color: '#9fb6e8', transparent: true, opacity: 0, fog: false, depthWrite: false }); const lines = new THREE.LineSegments(lg, lm); lines.frustumCulled = false; grp.add(lines); scene.add(grp);
+  const R = 9000, up = new THREE.Vector3(0, 1, 0), rt = new THREE.Vector3(), uu = new THREE.Vector3(), w = [];
+  return { show(o) { sp.forEach(s => s.material.opacity = o); lm.opacity = .28 * o; grp.visible = o > .01; },
+    place(cam, D) { rt.crossVectors(D, up).normalize(); uu.crossVectors(rt, D).normalize(); w.length = 0; xy.forEach(([x, y], i) => { const p = cam.clone().addScaledVector(D, R).addScaledVector(rt, Math.tan(x) * R * 1.35).addScaledVector(uu, Math.tan(y) * R * 1.35); w.push(p); sp[i].position.copy(p); sp[i].scale.setScalar(sp[i].userData.k * .9); });
+      const a = lg.attributes.position; E.forEach(([i, j], k) => { const p = w[i].clone().lerp(w[j], .06), q = w[j].clone().lerp(w[i], .06); a.setXYZ(k * 2, p.x, p.y, p.z); a.setXYZ(k * 2 + 1, q.x, q.y, q.z); }); a.needsUpdate = true; } }; }
 // the garage wall: every badge the family has, a postcard from each trail, the records board and the gold frame
 async function fillWall(FS) { if (!FS?.room || FS.room.drawn) return; const load = src => new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = src; });
-  const all = [...BADGES, FAR.BADGE, FAR.SPOT], when = ts => new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const all = [...BADGES, FAR.BADGE, FAR.SPOT, FAR.FAITH], when = ts => new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   const got = []; for (const sl of SLOTS) for (const [id, ts] of Object.entries(app.allBadges['s' + sl.slot] || {})) { const b = all.find(x => x.id === id); if (b && typeof ts === 'number') got.push({ b, slot: sl.slot, ts }); }
   got.sort((a, b) => a.ts - b.ts); const svgs = {};
   const badges = await Promise.all(got.slice(0, 30).map(async q => { const svg = svgs[q.b.id] ||= medal(q.b, true).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="112" '); return { name: q.b.name, who: nameOf(q.slot), at: when(q.ts), img: await load('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)) }; }));
