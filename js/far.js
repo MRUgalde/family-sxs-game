@@ -381,7 +381,9 @@ function buildHome(scene, api, F, out) { const H = F.home, P = H.P, ry = -H.a; c
     for (const x of [gb.min.x, gb.max.x]) for (const z of [gb.min.z, gb.max.z]) { const dx = x - H.x, dz = z - H.z, f = dx * H.fx + dz * H.fz, r = dx * H.rx + dz * H.rz; f0 = Math.min(f0, f); f1 = Math.max(f1, f); r1 = Math.max(r1, r); }
     out.garFront = { f: (f0 + f1) / 2, r: r1, f0, f1 };
     const tr = MD.scene('vehicles/trailer'), tk = MD.mesh('vehicles/truck'); if (tr && tk) { const s = 6.4 / 1.905; const T = new THREE.Group(); T.add(tr); T.scale.setScalar(s); const p = P(f1 + 6, r1 - 5), gy = api.ground(p.x, p.z); T.position.set(p.x, gy + .4457 * s, p.z); T.rotation.y = ry; T.userData.solid = 'all'; solids.add(T);
-      const q = P((f0 + f1) / 2, r1 + 1.4 + 3.37); tk.position.set(q.x, api.ground(q.x, q.z), q.z); tk.rotation.y = ry - Math.PI / 2; tk.userData.solid = 'all'; solids.add(tk); out.truck = tk; } }
+      const q = P((f0 + f1) / 2, r1 + 1.4 + 3.37); tk.position.set(q.x, api.ground(q.x, q.z), q.z); tk.rotation.y = ry - Math.PI / 2; tk.userData.solid = 'all'; solids.add(tk); out.truck = tk; }
+    // Irene's Expedition, backed in beside the truck at the next door (Michael, Dec 22, Batch 9)
+    const ex = MD.has('vehicles/expedition') ? MD.mesh('vehicles/expedition') : null; if (ex) { const q = P((f0 + f1) / 2 - (f1 - f0) * .2, r1 + 1.4 + 2.5); ex.position.set(q.x, api.ground(q.x, q.z), q.z); ex.rotation.y = ry - Math.PI / 2; ex.userData.solid = 'all'; solids.add(ex); out.exp = ex; } }
   // the corral: big, stacked log rails, a braced gate on the drive side; four horses inside
   const cf = 34, cr = 42, hw = 22, hd = 16; const c = (f, r) => P(cf + f, cr + r);
   logFence(scene, solids, api, [c(-hd, -hw + 6), c(-hd, -hw), c(hd, -hw), c(hd, hw), c(-hd, hw), c(-hd, -hw + 10)], { seed: 31 });
