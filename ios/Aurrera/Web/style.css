@@ -603,3 +603,6 @@ body.tut .alert{top:var(--bandB)}
 @media (orientation:landscape) and (max-height:500px){.toast,.earnmini{top:var(--bandA)}.split,.alert,.backarrow,body.tut .alert{top:var(--bandB)}}
 /* no page gestures, text selection or press-and-hold menus anywhere on the dashboard, so a resting thumb is never cancelled */
 #hud .controls.dash,#hud .controls.dash *{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* the last run is just a drive: no clock, no meters, the bar fades away and only pause stays */
+#hud.far .clock,#hud.far .vitals,#hud.far .progress{visibility:hidden}
+#hud.far .hudbar{background:none;border-color:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}

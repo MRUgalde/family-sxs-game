@@ -1,4 +1,4 @@
-// Sound: engine and dirt only (no music), plus the horn, Barrett's bark and a pickup click.
+// Sound: engine and dirt (no racing music), plus the horn, Barrett's bark and a pickup click.
 // The audio session is set to "ambient" where Safari supports it, so the family's own
 // music app can keep playing underneath.
 let ctx = null, master, eng, engF, engG, dirtG, dirtF, windG, skidG, rumble, rumbleG;
@@ -67,3 +67,37 @@ export function split(ahead) {   // a short two-note chime at each checkpoint: r
   notes.forEach((f, k) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f, t + k * .11);
     g.gain.setValueAtTime(0, t + k * .11); g.gain.linearRampToValueAtTime(.11, t + k * .11 + .01); g.gain.exponentialRampToValueAtTime(.001, t + k * .11 + .2); o.connect(g); g.connect(master); o.start(t + k * .11); o.stop(t + k * .11 + .24); });
 }
+export function whoosh() {   // a long rush of air that rises and fades, for the ride through at the Y
+  if (!ctx) return; const t = ctx.currentTime; const buf = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const n = ctx.createBufferSource(); n.buffer = buf; const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(220, t); f.frequency.exponentialRampToValueAtTime(1800, t + 1.6); f.frequency.exponentialRampToValueAtTime(500, t + 3.4);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.2, t + .5); g.gain.setValueAtTime(.2, t + 2.2); g.gain.linearRampToValueAtTime(0, t + 3.5);
+  n.connect(f); f.connect(g); g.connect(master); n.start(t); n.stop(t + 3.6);
+  const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(140, t + 2.6); og.gain.setValueAtTime(0, t); og.gain.linearRampToValueAtTime(.08, t + .6); og.gain.linearRampToValueAtTime(0, t + 3.4); o.connect(og); og.connect(master); o.start(t); o.stop(t + 3.5);
+}
+
+// a quiet score for the long drive home: slow open chords that swell and fade, a few soft high notes over them
+let scoreG = null, scoreT = 0, scoreK = 0;
+const CHORDS = [[146.8, 220, 370, 329.6], [123.5, 185, 293.7, 440], [98, 196, 246.9, 370], [110, 164.8, 277.2, 329.6]];
+function scoreChord() { if (!ctx || !scoreG) return; const t = ctx.currentTime, ch = CHORDS[scoreK++ % CHORDS.length], f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1100; f.connect(scoreG);
+  ch.forEach((fr, i) => { for (const dt of [-4, 4]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = i ? 'sine' : 'triangle'; o.frequency.value = fr; o.detune.value = dt;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(i ? .16 : .2, t + 2.4); g.gain.setValueAtTime(i ? .16 : .2, t + 5.2); g.gain.linearRampToValueAtTime(0, t + 8.5); o.connect(g); g.connect(f); o.start(t); o.stop(t + 8.6); } });
+  if (scoreK % 2 === 0) { const o = ctx.createOscillator(), g = ctx.createGain(), n = ch[2] * 2 * (Math.random() < .5 ? 1 : 1.122); o.type = 'sine'; o.frequency.value = n; g.gain.setValueAtTime(0, t + 1.5); g.gain.linearRampToValueAtTime(.07, t + 1.9); g.gain.exponentialRampToValueAtTime(.001, t + 4.8); o.connect(g); g.connect(scoreG); o.start(t + 1.5); o.stop(t + 5); } }
+export function score(on, level = 1) { if (!ctx) return; const t = ctx.currentTime;
+  if (on) { if (!scoreG) { scoreG = ctx.createGain(); scoreG.gain.value = 0; scoreG.connect(master); scoreChord(); scoreT = setInterval(scoreChord, 6500); } scoreG.gain.setTargetAtTime(.22 * level, t, 1.5); }
+  else if (scoreG) { const g = scoreG; scoreG = null; clearInterval(scoreT); g.gain.setTargetAtTime(0, t, .6); setTimeout(() => g.disconnect(), 4000); } }
+
+// out in the valley: an elk bugles, a wolf howls. Both far off, so soft and a little hollow.
+function far(v) { const g = ctx.createGain(), d = ctx.createDelay(1), fb = ctx.createGain(), f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2400; g.gain.value = v; d.delayTime.value = .32; fb.gain.value = .32;
+  g.connect(f); f.connect(master); f.connect(d); d.connect(fb); fb.connect(d); d.connect(master); setTimeout(() => { g.disconnect(); d.disconnect(); }, 9000); return g; }
+export function bugle(v = .7) { if (!ctx) return; const t = ctx.currentTime, out = far(.16 * v);
+  const o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain(); o.type = 'sine'; o2.type = 'triangle';
+  for (const [x, m] of [[o, 1], [o2, 2]]) { x.frequency.setValueAtTime(380 * m, t); x.frequency.exponentialRampToValueAtTime(900 * m, t + .35); x.frequency.exponentialRampToValueAtTime(1450 * m, t + .9); x.frequency.setValueAtTime(1450 * m, t + 1.9); x.frequency.exponentialRampToValueAtTime(700 * m, t + 2.3); }
+  lfo.frequency.value = 6.5; lg.gain.value = 18; lfo.connect(lg); lg.connect(o.frequency); lfo.start(t); lfo.stop(t + 2.6);
+  const g2 = ctx.createGain(); g2.gain.value = .25; o2.connect(g2); g2.connect(g); o.connect(g); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.6, t + .3); g.gain.setValueAtTime(.6, t + 1.8); g.gain.linearRampToValueAtTime(0, t + 2.4); g.connect(out);
+  o.start(t); o2.start(t); o.stop(t + 2.5); o2.stop(t + 2.5);
+  for (const k of [0, 1, 2]) { const q = ctx.createOscillator(), qg = ctx.createGain(), t0 = t + 2.6 + k * .32; q.type = 'sawtooth'; q.frequency.setValueAtTime(140, t0); q.frequency.exponentialRampToValueAtTime(90, t0 + .18); qg.gain.setValueAtTime(0, t0); qg.gain.linearRampToValueAtTime(.18, t0 + .03); qg.gain.exponentialRampToValueAtTime(.001, t0 + .22); q.connect(qg); qg.connect(out); q.start(t0); q.stop(t0 + .25); } }
+export function howl(v = .7) { if (!ctx) return; const t = ctx.currentTime, out = far(.14 * v);
+  for (const [k, d0, p] of [[0, 0, 1], [1, .9, 1.19], [2, 1.6, .87]]) { if (k && Math.random() < .3) continue; const o = ctx.createOscillator(), g = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain(), t0 = t + d0; o.type = 'sine';
+    o.frequency.setValueAtTime(330 * p, t0); o.frequency.exponentialRampToValueAtTime(620 * p, t0 + 1.1); o.frequency.setValueAtTime(620 * p, t0 + 2.4); o.frequency.exponentialRampToValueAtTime(410 * p, t0 + 3.6);
+    lfo.frequency.value = 5; lg.gain.value = 7; lfo.connect(lg); lg.connect(o.frequency); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.55, t0 + .6); g.gain.setValueAtTime(.55, t0 + 2.6); g.gain.linearRampToValueAtTime(0, t0 + 3.7);
+    o.connect(g); g.connect(out); o.start(t0); lfo.start(t0); o.stop(t0 + 3.8); lfo.stop(t0 + 3.8); } }

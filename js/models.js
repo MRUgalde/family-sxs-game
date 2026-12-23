@@ -23,6 +23,11 @@ const CFG = {
   'scenery/high-rock-hilton': { scene: true },
   'scenery/stockade-cabin': { scene: true }, 'scenery/stockade-shed': { scene: true },   // Stockade finish buildings (Meshy, Dec 22), real size   // the Little High Rock Hilton (Meshy, Dec 22), real size, door toward +z
   'willows/willow-young': { scene: true }, 'willows/willow-tall': { scene: true }, 'willows/willow-wide': { scene: true },   // Red Mountain finish (Meshy, Dec 22), real size in meters
+  // ranch and valley pieces (Meshy, Dec 22): loaded only when the drive that uses them starts. Real-size buildings; animals front toward +z in the file
+  'scenery/ranch-house': { scene: true, lazy: true }, 'scenery/ranch-barn': { scene: true, lazy: true }, 'scenery/ranch-garage': { scene: true, lazy: true },
+  bison: { head: [0, 1], fit: 'len', size: 2.9, lazy: true }, elk: { head: [0, 1], fit: 'len', size: 2.4, lazy: true }, wolf: { head: [0, 1], fit: 'len', size: 1.55, lazy: true },
+  'highland-cow': { head: [0, 1], fit: 'len', size: 2.1, lazy: true }, 'highland-calf': { head: [0, 1], fit: 'len', size: 1.15, lazy: true },
+  brownbear: { head: [0, 1], fit: 'len', size: 2.1, lazy: true }, bearcub: { head: [0, 1], fit: 'len', size: 1, lazy: true },
   fence: { fit: 'len', size: 6 }, cattleguard: { fit: 'len', size: 5 }, sheepwagon: { fit: 'len', size: 4 }, stoneboys: { fit: 'h', size: 2 },
 };
 const store = {};
@@ -57,9 +62,11 @@ function loadOne(name) {
   return Promise.all([loader.loadAsync(new URL(name + '.glb', base).href), lo]).then(([g, l]) => { if (CFG[name].scene) { g.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material.side = THREE.DoubleSide; o.material.metalness = Math.min(o.material.metalness, .3); } }); store[name] = { scene: g.scene }; return; } const p = prep(name, g, l); if (p) store[name] = p; }).catch(e => console.warn('model', name, e?.message || e));
 }
 // the General and Barrett first (every run), then the rest
-export const ready = OFF ? Promise.resolve() : loadOne('general').then(() => loadOne('barrett')).then(() => Promise.all(['michael', 'irene', 'payton', 'landon'].map(n => loadOne('riders/' + n)))).then(() => Promise.all(Object.keys(CFG).filter(n => !store[n] && n !== 'general' && n !== 'barrett' && !n.startsWith('riders/')).map(loadOne)));
+export const ready = OFF ? Promise.resolve() : loadOne('general').then(() => loadOne('barrett')).then(() => Promise.all(['michael', 'irene', 'payton', 'landon'].map(n => loadOne('riders/' + n)))).then(() => Promise.all(Object.keys(CFG).filter(n => !store[n] && !CFG[n].lazy && n !== 'general' && n !== 'barrett' && !n.startsWith('riders/')).map(loadOne)));
 let done = false; ready.then(() => { done = true; });
 export const isReady = () => done;
+// the models only one drive needs, fetched when it starts (never longer than ms)
+export function loadLazy(ms = 20000) { const p = Promise.all(Object.keys(CFG).filter(n => CFG[n].lazy && !store[n]).map(loadOne)); return Promise.race([p, new Promise(r => setTimeout(r, ms))]); }
 // wait for the models, but never longer than ms
 export function waitReady(ms = 8000) { return Promise.race([ready, new Promise(r => setTimeout(r, ms))]); }
 export const has = n => !!store[n];

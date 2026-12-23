@@ -1,15 +1,16 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261222-1704';
-import { buildGeneral, upgradeGeneral } from './general.js?v=20261222-1704';
-import * as M3 from './models.js?v=20261222-1704';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261222-1704';
-import * as S from './store.js?v=20261222-1704';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261222-1704';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261222-1704';
-import * as A from './audio.js?v=20261222-1704';
-import { licenseFront, licenseBack } from './license.js?v=20261222-1704';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261222-1704';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261223-0245';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261223-0245';
+import * as M3 from './models.js?v=20261223-0245';
+import * as FAR from './far.js?v=20261223-0245';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261223-0245';
+import * as S from './store.js?v=20261223-0245';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261223-0245';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261223-0245';
+import * as A from './audio.js?v=20261223-0245';
+import { licenseFront, licenseBack } from './license.js?v=20261223-0245';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261223-0245';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -90,6 +91,12 @@ const dustTex = canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32
 
 // ---------- state ----------
 let scene = null, W = null, run = null, raf = 0, last = 0;
+// the last run opens once a driver has finished every other one; its badge shows only once someone has it
+const allDone = prog => TRAILS.every(t => prog?.[t.id]);
+const farOpen = () => S.sandbox || allDone(app.progress);
+const LIST = () => farOpen() ? [...TRAILS, FAR.T, ...(app.badges?.[FAR.BADGE.id] ? [FAR.RANCH] : [])] : TRAILS;
+const BL = () => farOpen() ? [...BADGES, FAR.BADGE, FAR.SPOT] : BADGES;
+const WARP = 3.4;
 const app = { cup: {}, challenges: [], caches: {}, hexes: {}, hexLocks: {}, ghostPick: localStorage.getItem('sxs-ghost') || 'record', beaten: [], badges: {}, allBadges: {}, players: {}, driver: +localStorage.getItem('sxs-driver') || 1, trail: localStorage.getItem('sxs-trail') || TRAILS[0].id, progress: {}, bests: {}, lastWx: '' };
 
 // ---------- screens ----------
@@ -99,7 +106,7 @@ function tab(name) { document.querySelectorAll('#tabbar .tab').forEach(b => { b.
 document.querySelectorAll('#tabbar .tab').forEach(b => b.onclick = () => tab(b.dataset.tab));
 function toast(a, b) { if (run?.tut) return; const t = $('toast'); $('earnMini').hidden = $('flatMini').hidden = true; $('toT1').textContent = a; $('toT2').textContent = b || ''; t.hidden = false; t.style.animation = 'none'; t.offsetHeight; t.style.animation = ''; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 3000); }
 async function award(id) { const slot = app.driver; if (app.badges[id] || run?.tut) return; app.badges[id] = Date.now(); haptic('success');
-  const b = BADGES.find(x => x.id === id); try { await S.addBadge(slot, id); } catch (e) { console.warn(e); }
+  const b = [...BADGES, FAR.BADGE, FAR.SPOT].find(x => x.id === id); try { await S.addBadge(slot, id); } catch (e) { console.warn(e); }
   if (b) { badgeToast(b); A.click(); } }
 // Michael, Dec 21: a badge mid-run must not cover the road. While driving it shows as a small strip at the top edge,
 // and the full celebration plays on the finish card.
@@ -235,6 +242,7 @@ const ICON = {
   bread: '<path d="M3 16c0-5 4-8 9-8s9 3 9 8z" fill="#fff"/><path d="M8 12l2 3M12 11l1 3M16 12l-1 3" stroke="#000" stroke-opacity=".35" stroke-width="1.4"/><path d="M2 18h20" stroke="#fff" stroke-width="2"/>',
   glass: '<path d="M7 4h10l-2 8a3 3 0 0 1-6 0zM12 15v5M9 21h6" fill="none" stroke="#fff" stroke-width="2"/><circle cx="16" cy="5" r="1.6" fill="#fff"/>',
   hearth: '<path d="M3.5 11.5L12 4l8.5 7.5h-2V20h-13v-8.5Z M15.3 5.5h2.2v3.35L15.3 6.9Z M10.3 20v-4.6h3.4V20Z M6.6 13h2.6v2.4H6.6Z M14.8 13h2.6v2.4h-2.6Z" fill="#fff" fill-rule="evenodd"/>',
+  paw: '<ellipse cx="12" cy="16" rx="4.6" ry="3.8" fill="#fff"/><circle cx="6.2" cy="10.4" r="2" fill="#fff"/><circle cx="9.6" cy="7" r="2" fill="#fff"/><circle cx="14.4" cy="7" r="2" fill="#fff"/><circle cx="17.8" cy="10.4" r="2" fill="#fff"/>',
   arrow: '<path d="M12 2 18 16l-6-3-6 3z" fill="#fff"/><path d="M12 13v9" stroke="#fff" stroke-width="2"/>' };
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k] || ''}</svg>`;
 // Metal medal: riveted rim, colored field, pressed-in art. Gold when earned, dark steel when not.
@@ -252,13 +260,13 @@ function medal(b, has) { const id = 'm' + (medalN++); const secret = b.secret &&
     <polygon points="${hexPts(36.5)}" fill="none" stroke="${has ? 'rgba(246,231,198,.45)' : 'rgba(255,255,255,.08)'}" stroke-width="1.2"/>${rivets}${icon}</svg>`; }
 function badgeProgress(b, mine) { if (b.id === 'stoneboys') { const n = Object.keys(mine).filter(k => k.startsWith('sb_')).length; return [Math.min(n, b.goal), b.goal]; } if (b.id === 'caches') { const n = Object.values(app.caches).filter(c => c['s' + app.driver]).length; return [Math.min(n, b.goal), b.goal]; } if (b.id === 'scout') { const n = Object.keys(mine).filter(k => k.startsWith('sc_')).length; return [Math.min(n, b.goal), b.goal]; } return [mine[b.id] ? 1 : 0, 1]; }
 function drawBadges() {
-  const mine = app.badges; const got = BADGES.filter(b => mine[b.id]).length;
-  $('badgeSum').textContent = `${nameOf(app.driver)} has ${got} of ${BADGES.length}. Every badge is open to the whole family. Tap one for its clue.`;
-  $('badgeGrid').innerHTML = BADGES.map(b => { const has = !!mine[b.id]; const [p, g] = badgeProgress(b, mine);
+  const mine = app.badges, BB = BL(); const got = BB.filter(b => mine[b.id]).length;
+  $('badgeSum').textContent = `${nameOf(app.driver)} has ${got} of ${BB.length}. Every badge is open to the whole family. Tap one for its clue.`;
+  $('badgeGrid').innerHTML = BB.map(b => { const has = !!mine[b.id]; const [p, g] = badgeProgress(b, mine);
     return `<button class="bcell ${has ? '' : 'lock'}" data-id="${b.id}">${medal(b, has)}<b>${b.secret && !has ? 'Secret' : esc(b.name)}</b><small>${has ? 'Earned' : (g > 1 ? `${p} of ${g}` : 'Not yet')}</small></button>`; }).join('');
   document.querySelectorAll('#badgeGrid .bcell').forEach(c => c.onclick = () => badgeDetail(c.dataset.id));
 }
-function badgeDetail(id) { const b = BADGES.find(x => x.id === id); const mine = app.badges; const has = !!mine[id]; const [p, g] = badgeProgress(b, mine);
+function badgeDetail(id) { const b = [...BADGES, FAR.BADGE, FAR.SPOT].find(x => x.id === id); const mine = app.badges; const has = !!mine[id]; const [p, g] = badgeProgress(b, mine);
   const who = SLOTS.map(s => `<span class="${app.allBadges['s' + s.slot]?.[id] ? 'has' : ''}">${esc(nameOf(s.slot))}</span>`).join('');
   const d = $('badgeDetail'); d.hidden = false;
   d.innerHTML = `${medal(b, has)}<h3>${b.secret && !has ? 'Secret badge' : esc(b.name)}</h3><p>${esc(b.hint)}</p>${g > 1 ? `<div class="prog"><i style="width:${p / g * 100}%"></i></div>` : ''}<div class="who">${who}</div><button class="btn secondary">Close</button>`;
@@ -282,27 +290,27 @@ function drawHome() {
     pr.innerHTML = h; $('extrasLbl').hidden = pr.hidden; pr.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { localStorage.setItem('sxs-paint-' + app.driver, b.dataset.p); drawHome(); });
     pr.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { localStorage.setItem('sxs-hexpow-' + app.driver, b.dataset.h); drawHome(); }); G.paint(cur); }
   document.querySelectorAll('#drivers .tile').forEach(b => b.onclick = async () => { app.driver = +b.dataset.slot; localStorage.setItem('sxs-driver', app.driver); app.progress = await S.getProgress(app.driver).catch(() => ({})); app.badges = app.allBadges['s' + app.driver] || {}; app.beaten = await S.getBeaten(app.driver).catch(() => []); app.challenges = await S.getChallenges(app.driver).catch(() => []); G.seat(app.driver); drawHome(); });
-  const open = unlockedCount(app.progress);
-  if (TRAILS.findIndex(t => t.id === app.trail) >= open) app.trail = TRAILS[open - 1].id;
-  const t = TRAILS.find(t => t.id === app.trail);
+  const LS = LIST(), open = LS.length > TRAILS.length ? LS.length : unlockedCount(app.progress);
+  { const k = LS.findIndex(t => t.id === app.trail); if (k < 0 || k >= open) app.trail = LS[open - 1].id; }
+  const t = LS.find(t => t.id === app.trail);
   // hero card for the chosen finish line
   $('heroName').textContent = t.name;
   const mine = app.bests[`${t.id}_s${app.driver}`]?.t; let rec = null; for (const sl of SLOTS) { const v = app.bests[`${t.id}_s${sl.slot}`]?.t; if (v && (!rec || v < rec.t)) rec = { t: v, s: sl.slot }; }
-  $('heroStats').innerHTML = `<div class="stat"><small>DISTANCE</small><b>${(t.len / 1609).toFixed(1)} mi</b></div><div class="stat"><small>YOUR BEST</small><b>${fmt(mine)}</b></div><div class="stat"><small>RECORD</small><b>${rec ? fmt(rec.t) : '–'}</b></div>`;
-  const tags = []; if (t.fork) tags.push(t.fork === 'L' ? 'Left at the Y' : 'Right at the Y'); if (t.creeks) tags.push(t.creeks.length > 1 ? `${t.creeks.length} creek crossings` : 'Creek crossing'); if (t.shortcut) tags.push('Rumored shortcut'); if (t.secrets) tags.push(`${t.secrets.length} hidden ${t.secrets.length > 1 ? 'secrets' : 'secret'}`);
+  $('heroStats').innerHTML = t.far ? `<div class="stat"><small>${t.roam ? 'PACE' : 'DISTANCE'}</small><b>${t.roam ? 'Easy' : (t.len / 1609).toFixed(1) + ' mi'}</b></div><div class="stat"><small>CLOCK</small><b>Off</b></div>` : `<div class="stat"><small>DISTANCE</small><b>${(t.len / 1609).toFixed(1)} mi</b></div><div class="stat"><small>YOUR BEST</small><b>${fmt(mine)}</b></div><div class="stat"><small>RECORD</small><b>${rec ? fmt(rec.t) : '–'}</b></div>`;
+  const tags = []; if (t.fork === 'L' || t.fork === 'R') tags.push(t.fork === 'L' ? 'Left at the Y' : 'Right at the Y'); if (t.creeks) tags.push(t.creeks.length > 1 ? `${t.creeks.length} creek crossings` : 'Creek crossing'); if (t.shortcut) tags.push('Rumored shortcut'); if (t.secrets) tags.push(`${t.secrets.length} hidden ${t.secrets.length > 1 ? 'secrets' : 'secret'}`);
   $('heroSecrets').innerHTML = tags.map(x => `<span class="secret">${x}</span>`).join('');
   // finish lines: open ones, the next locked one, and a count of the rest
-  const rows = TRAILS.slice(0, Math.min(TRAILS.length, open + 1)).map((tr, i) => { const locked = i >= open; const b = app.bests[`${tr.id}_s${app.driver}`]?.t;
-    return `<button class="trail ${locked ? 'locked' : ''}" data-id="${tr.id}" aria-pressed="${tr.id === app.trail}" ${locked ? 'disabled' : ''}><span><span class="num">${String(i + 1).padStart(2, '0')}</span><span><b>${tr.name}</b><small>${locked ? 'Finish the trail above to open it' : (b ? 'Your best ' + fmt(b) : 'Not run yet')}</small></span></span>${locked ? '<span class="lock">Locked</span>' : ''}</button>`; });
-  const rest = TRAILS.length - open - 1; if (rest > 0) rows.push(`<div class="more">${rest} more finish lines to unlock</div>`);
+  const rows = LS.slice(0, Math.min(LS.length, open + 1)).map((tr, i) => { const locked = i >= open; const b = app.bests[`${tr.id}_s${app.driver}`]?.t;
+    return `<button class="trail ${locked ? 'locked' : ''}" data-id="${tr.id}" aria-pressed="${tr.id === app.trail}" ${locked ? 'disabled' : ''}><span><span class="num">${String(i + 1).padStart(2, '0')}</span><span><b>${tr.name}</b><small>${locked ? 'Finish the trail above to open it' : tr.far ? (tr.roam ? 'Look around' : 'No clock, just a drive') : (b ? 'Your best ' + fmt(b) : 'Not run yet')}</small></span></span>${locked ? '<span class="lock">Locked</span>' : ''}</button>`; });
+  const rest = LS.length - open - 1; if (rest > 0) rows.push(`<div class="more">${rest} more finish lines to unlock</div>`);
   // the chosen finish line opens in place: its details and the Start button sit right under its name
   const hero = $('hero'), fresh = app.openFL !== t.id; app.openFL = t.id;
   $('trails').innerHTML = rows.map(r => r.includes(`data-id="${t.id}"`) ? `<div class="trailopen">${r}</div>` : r).join('');
   const box = document.querySelector('#trails .trailopen'); if (box) { box.appendChild(hero); hero.classList.toggle('anim', fresh); }
   document.querySelectorAll('#trails .trail:not(.locked)').forEach(b => b.onclick = () => { if (b.dataset.id === app.trail) return; app.trail = b.dataset.id; localStorage.setItem('sxs-trail', app.trail); drawHome(); showOpenFL(); });
   // badges: earned first, then the ones still to hunt
-  const got = BADGES.filter(b => app.badges[b.id]).length; $('badgeCount').textContent = `${got} of ${BADGES.length}`;
-  const order = [...BADGES].sort((a, b) => (app.badges[b.id] ? 1 : 0) - (app.badges[a.id] ? 1 : 0));
+  const BB = BL(), got = BB.filter(b => app.badges[b.id]).length; $('badgeCount').textContent = `${got} of ${BB.length}`;
+  const order = [...BB].sort((a, b) => (app.badges[b.id] ? 1 : 0) - (app.badges[a.id] ? 1 : 0));
   $('badgeRow').innerHTML = order.slice(0, 5).map(b => medal(b, !!app.badges[b.id])).join('') + '<span class="all">See all ›</span>';
   // ghost picker: the family record, anyone's best on this trail, or no ghost
   const opts = [{ k: 'record', l: 'Record', sub: rec ? fmt(rec.t) : '' }, ...SLOTS.filter(sl => app.bests[`${t.id}_s${sl.slot}`]).map(sl => ({ k: 's' + sl.slot, l: nameOf(sl.slot), sub: fmt(app.bests[`${t.id}_s${sl.slot}`].t) })), { k: 'none', l: 'No ghost', sub: '' }];
@@ -363,7 +371,7 @@ $('tbOff').onclick = () => { S.setSandbox(false); home(); };
 $('tbReset').onclick = () => { if (confirm('Erase all test runs, badges and unlocks on this phone?')) { S.resetSandbox(); home(); } };
 $('tbWipe').onclick = async () => { if (!confirm('Clear ALL times, ghosts, badges and unlocks from the family board? Family names stay. This cannot be undone.')) return;
   $('tbWipe').disabled = true; try { const n = await S.clearFamilyRuns(); toast('Family board cleared', n ? `${n} saved items removed` : 'It was already empty'); } catch (e) { toast('Could not clear the board', 'Check your connection and try again'); } $('tbWipe').disabled = false; };
-$('goBtn').onclick = () => { A.unlock(); startRun(TRAILS.find(t => t.id === app.trail)); };
+$('goBtn').onclick = () => { A.unlock(); startRun(LIST().find(t => t.id === app.trail) || TRAILS[0]); };
 function loading(msg) { $('loadMsg').textContent = msg; show('loading'); return new Promise(r => setTimeout(r, 60)); }
 
 // ---------- weather & lighting ----------
@@ -449,16 +457,18 @@ function placeCar(w, x, z, yaw) { const c = G.car; const y = w.surf(x, z); c.pos
 async function startRun(trail, opts = {}) {
   cancelAnimationFrame(raf); $('hud').hidden = true; $('replayBar').hidden = true; if (opts.quick) { show(null); await new Promise(r => setTimeout(r, 0)); } else await loading(opts.replay ? 'Loading the replay…' : `Heading to ${trail.name}…`); disposeScene(scene);
   const now = new Date(); const prevS = S.sandbox || TEST ? (params.get('season') || localStorage.getItem('sxs-prev-season') || '') : '', prevH = S.sandbox || TEST ? (params.get('holiday') || localStorage.getItem('sxs-prev-holiday') || '') : '';
-  const season = SEASONS[prevS] ? prevS : seasonOf(now); const hols = prevH === 'none' || prevH === 'bday' ? [] : HOLIDAYS.some(h => h.id === prevH) ? [prevH] : holidaysOn(now);
-  const wxKeys = SEASON_WX[season].filter(k => k !== app.lastWx); const wx = opts.replay?.wx || opts.wx || params.get('wx') || (trail.golden && Math.random() < trail.golden ? (Math.random() < .6 ? 'sunset' : 'dusk') : trail.overcast && app.lastWx !== 'overcast' && season !== 'summer' && Math.random() < trail.overcast ? 'overcast' : wxKeys[Math.floor(Math.random() * wxKeys.length)]); if (!opts.replay) app.lastWx = wx;
-  await M3.waitReady(9000); useModels();
+  const season = trail.far ? 'summer' : SEASONS[prevS] ? prevS : seasonOf(now); const hols = prevH === 'none' || prevH === 'bday' ? [] : HOLIDAYS.some(h => h.id === prevH) ? [prevH] : holidaysOn(now);
+  const yk = 'sxs-yg' + app.driver, firstGlow = !trail.far && !opts.replay && !opts.tutorial && farOpen() && localStorage.getItem(yk) === '1'; if (firstGlow) localStorage.setItem(yk, '2');
+  const wxKeys = SEASON_WX[season].filter(k => k !== app.lastWx); const wx = opts.replay?.wx || opts.wx || params.get('wx') || (trail.far ? 'sunset' : null) || (firstGlow ? 'dusk' : null) || (trail.golden && Math.random() < trail.golden ? (Math.random() < .6 ? 'sunset' : 'dusk') : trail.overcast && app.lastWx !== 'overcast' && season !== 'summer' && Math.random() < trail.overcast ? 'overcast' : wxKeys[Math.floor(Math.random() * wxKeys.length)]); if (!opts.replay) app.lastWx = wx;
+  await M3.waitReady(9000); if (trail.far) await M3.loadLazy(20000); useModels();
   const sc = new THREE.Scene(); const w = buildWorld(sc, trail, seeded(trail.seed * 7919), { snow: WEATHER[wx].precip === 'snow', wet: !!WEATHER[wx].wet });
   if (w.aspens?.setSeason) w.aspens.setSeason(season); else if (w.aspens?.leaves) { if (season === 'winter') w.aspens.leaves.visible = false; else if (season === 'fall') { const c = new THREE.Color(), gold = ['#f2c21b', '#e8a21a', '#f4d03a', '#d8741a', '#f2b632']; for (let i = 0; i < w.aspens.leaves.count; i++) { c.set(gold[i % 5]); w.aspens.leaves.setColorAt(i, c); } w.aspens.leaves.instanceColor.needsUpdate = true; } }
-  lightScene(sc, wx); scene = sc; W = w;
+  lightScene(sc, wx); scene = sc; W = w; if (trail.far && !opts.replay) farSky(w, trail.roam ? .55 : 0); A.score(false); $('hud').classList.toggle('far', !!trail.far);
+  const glowFx = !trail.far && !opts.tutorial && farOpen() ? FAR.glow(sc, firstGlow ? 1 : .45) : null;
   if (w.lakeDecor?.setCalm) w.lakeDecor.setCalm(!!WEATHER[wx].calm || (WEATHER[wx].wind ?? .3) < .15);
   if (w.waterU) w.waterU.skyCol.value.set(WEATHER[wx].night ? '#0e1420' : WEATHER[wx].golden ? WEATHER[wx].mid : WEATHER[wx].hor); if (w.roadU) w.roadU.snowAmt.value = WEATHER[wx].precip === 'snow' ? .22 : 0;
   if (w.lakeDecor) w.lakeDecor.setSky(WEATHER[wx].golden ? WEATHER[wx].mid : WEATHER[wx].hor, WEATHER[wx].night ? .05 : WEATHER[wx].golden ? .16 : .07);
-  { const lit = WEATHER[wx].night ? 1 : WEATHER[wx].golden ? .55 : 0; [...(w.town?.winMats || []), ...(w.cedar?.winMats || []), ...(w.finScene?.winMats || [])].forEach(m => m.emissiveIntensity = .9 * lit); }
+  { const lit = WEATHER[wx].night ? 1 : WEATHER[wx].golden ? .55 : 0; [...(w.town?.winMats || []), ...(w.cedar?.winMats || []), ...(w.finScene?.winMats || []), ...(w.farScene?.winMats || [])].forEach(m => m.emissiveIntensity = .9 * lit); }
   G.paint(paintFor(opts.replay ? opts.replay.slot : app.driver));
   G.seat(opts.replay ? opts.replay.slot : app.driver); resetBarrett(); sc.add(G.car); placeCar(w, 0, 2, 0);
   if (opts.replay) { run = { replay: opts.replay.s, info: opts.replay, rt: 0, speedX: 1, trail, wx, w, state: 'replay', x: 0, z: 2, yaw: 0, v: 0, camMode: 0, camT: 0, slow: 0, shake: 0, camPos: null, end: 0, steer: 0 };
@@ -466,7 +476,7 @@ async function startRun(trail, opts = {}) {
   // wildlife and pickup state are fresh for each run
   // dust devils for windy weather
   const devils = [];
-  if (season === 'summer' && (WEATHER[wx].wind > .5 || wx === 'midday' || wx === 'dust')) { const n = wx === 'midday' ? 2 : 3; for (let k = 0; k < n; k++) devils.push(makeDevil(sc, w, 400 + Math.random() * (trail.len - 600))); }
+  if (!trail.far && season === 'summer' && (WEATHER[wx].wind > .5 || wx === 'midday' || wx === 'dust')) { const n = wx === 'midday' ? 2 : 3; for (let k = 0; k < n; k++) devils.push(makeDevil(sc, w, 400 + Math.random() * (trail.len - 600))); }
   // ghost: the family record on this trail
   let ghostRun = null, record = null;
   try { record = await S.getRecord(trail.id); } catch {}
@@ -494,17 +504,19 @@ async function startRun(trail, opts = {}) {
   $('cBoost').hidden = !(powOn(app.driver) && held.has('spark'));
   if (powOn(app.driver) && held.has('lantern') && WEATHER[wx].night) G.spots.forEach((s, i) => s.intensity *= 1.6);
   const marks = []; if (powOn(app.driver) && held.has('lantern') && WEATHER[wx].night) for (const p of [...w.secrets, w.cache]) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: dustTex, color: '#ffe08a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.position.set(p.x, w.ground(p.x, p.z) + 2, p.z); m.scale.setScalar(3); sc.add(m); marks.push(m); }
-  const ball = buildTennisBall(sc, w, trail.seed), flags = buildNevadaFlags(sc, w), jack = !opts.replay && WEATHER[wx].night && (Math.random() < .4 || params.has('jack')) ? buildJackalope(sc, w) : null;
+  const ball = buildTennisBall(sc, w, trail.seed), flags = trail.far ? { flags: [], got: 0, update() {} } : buildNevadaFlags(sc, w), jack = !opts.replay && WEATHER[wx].night && (Math.random() < .4 || params.has('jack')) ? buildJackalope(sc, w) : null;
   const school = buildSchool(sc, w.ground, !!w.town.south), wish = buildWish(sc, [1, 2, 3, 4].map(nameOf).concat('Barrett')); const rabbit = { at: trail.len * (.2 + Math.random() * .45), done: Math.random() < .45 };
   const bd = BDAYS[app.driver]; const bday = !opts.replay && bd && ((bd[0] === now.getMonth() + 1 && bd[1] === now.getDate()) || ((S.sandbox || TEST) && (params.get('holiday') || localStorage.getItem('sxs-prev-holiday')) === 'bday')) ? buildBirthday(sc, w, nameOf(app.driver)) : null;
   if (bday) G.paint('bday' + app.driver);
   const H = buildHolidays(sc, w, hols); const deco = decorateGeneral(G, hols, H.flagTex || (() => null));
   run = { ball, flags, jack, bday, school, wish, rabbit, wished: false, wishT: 0, season, hols, H, deco, trail, wx, w, t: 0, x: 0, z: 2, yaw: 0, v: 0, steer: 0, slip: 0, dmg: 0, bar: 100, fuel: 100, water: 100, state: 'count', countT: opts.quick ? 1.7 : 3.6, rec: [], recT: 0, ghostRun, record, devils,
     held, powers: powOn(app.driver), tokens, marks, boost: 0, boostUsed: false, turqUsed: false, featherUsed: false, dropped: false, cacheT: 0, cacheDone: false, cup: opts.cup || null, cps: CP, gcp, cpI: 0, hearthT, hearthDone: false, blackHorse, slow: 0, hitCool: 0, barkCool: 0, flat: 0, inCreek: false, creekClean: true, creekV: 0, shortMin: 1, shortMax: 0, shortDone: false, stopT: 0, secretsDone: {}, mustangT: -1, warned: {}, shake: 0, bob: 0, bobV: 0, s: 0, dist: 0, lost: false, jal: false, camPos: null };
+  run.glow = glowFx;
+  if (trail.roam && w.farScene) { const F = w.farScene.F, p = F.at(w.length - 130 - F.b0, 0); run.x = p.x; run.z = p.z; run.yaw = run.head = p.head; run.warp = { t: WARP, jumped: true }; run.s = w.length - 130; }
   // first run of the day: the General rolls down the trailer ramp behind the start (about 5 s, tap to skip). The run timer
   // and the ghosts start at the countdown, as always. Tests see it only when they ask for it.
   { const rig = w.town?.rig, day = new Date().toDateString();
-    if (rig && !opts.quick && !opts.tutorial && !opts.replay && (TEST ? opts.unload : localStorage.getItem('sxs-unload-day') !== day)) {
+    if (rig && !opts.quick && !opts.tutorial && !opts.replay && !trail.far && (TEST ? opts.unload : localStorage.getItem('sxs-unload-day') !== day)) {
       if (!TEST) localStorage.setItem('sxs-unload-day', day); run.state = 'unload'; run.unT = 0; run.rig = rig; rig.setOpen(0); document.body.classList.add('unloading');
       const skip = () => { if (run?.state === 'unload') run.unT = 99; }; document.addEventListener('pointerdown', skip, { once: true, capture: true }); run.unSkip = skip; } }
   document.body.classList.toggle('tut', !!opts.tutorial); if (opts.tutorial) { run.tut = { i: 0, at: 0, ok: 0 }; tutShow(run); } else $('coach').hidden = true;
@@ -515,7 +527,7 @@ async function startRun(trail, opts = {}) {
   setTimeout(() => tc.hidden = true, 2800); }
   last = performance.now(); raf = requestAnimationFrame(loop);
 }
-function stopRun() { cancelAnimationFrame(raf); A.mute(); if (run) run = null; }
+function stopRun() { cancelAnimationFrame(raf); A.mute(); A.score(false); if (run) run = null; }
 
 // ---------- input ----------
 const input = { l: 0, r: 0, g: 0, b: 0, ax: null };
@@ -665,12 +677,19 @@ function step(dt) {
   if (go) R.t += dt;
   // --- driving ---
   const inf = w.info(R.x, R.z); const offroad = !inf.onShort && !inf.onSpur && inf.d > ROAD_W / 2 + .6;
+  // the far run: at the Y the road runs into the swirl; the tunnel covers the screen, then the General comes out on the far stretch
+  if (w.farScene && go) { const F = w.farScene;
+    if (!R.warp && R.x < FAR.XB * .5 && R.z < FAR.PORTAL_Z + 6) { R.warp = { t: 0, jumped: false }; A.whoosh?.(); haptic('medium'); scene.traverse(o => { if (o.isLight) o.layers.enable(1); }); G.car.traverse(o => o.layers.enable(1)); }
+    if (R.warp && R.warp.t < WARP) { R.warp.t += dt; R.v = Math.max(R.v, 16);
+      if (!R.warp.jumped && (R.warp.t > .3 || R.z < FAR.PORTAL_Z - 6)) { R.warp.jumped = true; R.x += F.jump.dx; R.z += F.jump.dz; R.yaw = 0; R.head = 0; }
+      if (R.warp.jumped) { let d = inf.head - R.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); R.yaw += d * Math.min(1, dt * 3); } } }
   // the Y north of Gerlach: a heads-up on the way out, and a closed gate at the end of the wrong arm
   if (R.trail.fork && go) { /* no hint at the Y: the driver knows the way (Michael, Dec 21); the gate on the wrong arm stays */
     if (inf.onSpur) { if (inf.spurU > .3) alertMsg('Wrong fork! Turn back');
       if (inf.spurU > .9 && R.v > 1) { if (R.v > 6) { A.thump(.5); R.shake = .4; } R.v = Math.min(R.v, 1); } } }
   const overheat = R.water <= 0, empty = R.fuel <= 0;
   let maxV = 29.5 * (offroad ? .55 : 1) * (1 - R.dmg / 100 * .4) * (overheat ? .6 : 1) * (R.water < 25 && !overheat ? .85 : 1) * (R.fuel < 15 && !empty ? .85 : 1) * (wx.slow || 1);
+  if (w.farScene && w.farScene.cap < maxV) maxV = Math.max(0, w.farScene.cap);
   if (R.flat > 0) { maxV *= .68; R.flat -= go ? dt : 0; if (R.flat <= 0) toast('Tire plugged', 'Back up to speed'); }
   if (R.boost > 0) { R.boost -= go ? dt : 0; maxV *= 1.15; }
   if (inf.inCreek) maxV = Math.min(maxV, 11);
@@ -679,7 +698,7 @@ function step(dt) {
   const thr = go ? input.g : 0, brk = go ? input.b : 0;
   // Granite ends in the aspen clearing and Red Mountain in its willow creek bed: past the finish line the General rolls in and stops right there
   if (R.state === 'done' && (w.clearing || w.redDraw || w.campStop) && R.v > 0) { const left = Math.max(.6, (w.clearing || w.redDraw || w.campStop).stopS - inf.s); R.v = Math.max(0, R.v - Math.max(3, R.v * R.v / (2 * left)) * dt); input.ax = null; }
-  const st = input.ax != null && !(TEST && autoDrive) ? input.ax : (input.r - input.l); R.steer += (st - R.steer) * Math.min(1, dt * 7);
+  const st = R.warp && R.warp.t < WARP ? 0 : input.ax != null && !(TEST && autoDrive) ? input.ax : (input.r - input.l); R.steer += (st - R.steer) * Math.min(1, dt * 7);
   if (thr) R.v += (R.boost > 0 ? 13 : 10) * dt * Math.max(0, 1 - R.v / maxV); else R.v -= (.7 + Math.abs(R.v) * .03) * dt * Math.sign(R.v);
   if (R.v > maxV) R.v -= 12 * dt;
   if (brk) { if (R.v > .5) R.v -= 22 * dt; else R.v = Math.max(-5, R.v - 6 * dt); }
@@ -772,6 +791,7 @@ function step(dt) {
   // --- dust devils ---
   for (const d of R.devils) { d.t += dt; const i = d.roadI; d.x += Math.cos(w.PH[i]) * d.dir * 2.2 * dt + Math.sin(d.t * .7) * .5 * dt; d.z += Math.sin(w.PH[i]) * d.dir * 2.2 * dt;
     const dd = Math.hypot(R.x - d.x, R.z - d.z); if (dd < 9 && go) { const k = (9 - dd) / 9; R.x += (R.x - d.x) / dd * 5 * k * dt + Math.cos(R.t * 9) * 2 * k * dt; R.slip += (Math.random() - .5) * 2 * k * dt; R.bar -= 4 * k * dt; R.shake = Math.max(R.shake, .25 * k); alertMsg('Dust devil!'); } }
+  if (R.trail.far) { R.dmg = 0; R.bar = 100; R.fuel = 100; R.water = 100; R.thrown = false; }
   // Barrett warnings and the hop-out
   if (go && R.bar < 45 && R.barkCool <= 0) { A.bark(); R.barkCool = 2.4; alertMsg("Ease off, Barrett's slipping"); }
   $('mBarrett').classList.toggle('warn', R.bar < 45); $('mFuel').classList.toggle('warn', R.fuel < 25); $('mWater').classList.toggle('warn', R.water < 25); $('mDamage').classList.toggle('warn', R.dmg > 70);
@@ -827,12 +847,12 @@ function step(dt) {
     toast("Sorry, we're closed", 'Beat the family record to the porch and they open up'); }
   R.s = Math.max(R.s, inf.s); const L = w.finish.s;
   $('pBar').style.width = Math.min(100, Math.max(0, R.s / L * 100)) + '%';
-  while (go && !R.tut && R.cpI < R.cps.length && R.s >= R.cps[R.cpI]) { const k = R.cpI++; const el = $('split'); const g = R.gcp[k];
+  while (go && !R.tut && !R.trail.far && R.cpI < R.cps.length && R.s >= R.cps[R.cpI]) { const k = R.cpI++; const el = $('split'); const g = R.gcp[k];
     if (g != null) { const d = R.t - g; A.split(d <= 0); haptic('light'); el.className = 'split ' + (d <= 0 ? 'ahead' : 'behind'); $('splitLbl').textContent = `Split ${k + 1} vs ${nameOf(R.ghostRun.slot)}`; $('splitVal').textContent = (d <= 0 ? '−' : '+') + Math.abs(d).toFixed(2); }
     else { el.className = 'split'; $('splitLbl').textContent = `Split ${k + 1}`; $('splitVal').textContent = fmt(R.t); }
     el.hidden = false; clearTimeout(step.sh); step.sh = setTimeout(() => el.hidden = true, 2600); }
   if (R.tut) tutStep(R, dt);
-  else if (go && inf.s >= L && inf.d < ROAD_W * 2) { R.state = 'done'; endRun(true); }
+  else if (go && !R.trail.roam && inf.s >= L && inf.d < ROAD_W * 2) { R.state = 'done'; endRun(true); }
   // ghost playback
   if (R.ghostRun && go) { const gs = R.ghostRun.s; const f = R.t * 10; const i = Math.min(gs.length - 1, Math.floor(f)), j = Math.min(gs.length - 1, i + 1), u = f - Math.floor(f);
     const gx = gs[i][0] + (gs[j][0] - gs[i][0]) * u, gz = gs[i][1] + (gs[j][1] - gs[i][1]) * u; let dy = gs[j][2] - gs[i][2]; if (dy > Math.PI) dy -= 6.283; if (dy < -Math.PI) dy += 6.283;
@@ -887,6 +907,8 @@ function step(dt) {
   if (R.bday) { R.bday.update(R.t, dt); const ck = R.bday.cake; if (!ck.taken && Math.hypot(R.x - ck.x, R.z - ck.z) < 2.4) { ck.taken = true; ck.o.visible = false; A.click(); R.boost = Math.max(R.boost, 6); toast(`Happy birthday, ${nameOf(app.driver)}!`, 'Zorionak! Cake makes you faster'); } }
   if (R.school) R.school.update(dt);
   { const b = R.ball; b.update(R.t); if (!b.taken && R.state === 'go' && Math.hypot(R.x - b.x, R.z - b.z) < 2.3) { b.taken = true; b.g.visible = false; A.bark(); haptic('success'); R.bar = Math.min(100, R.bar + 20); toast('Fetch!', "Barrett's got his tennis ball"); } }
+  if (w.farScene && R.state !== 'replay') farSky(w, Math.min(1, Math.max(0, (inf.s - 300) / (R.trail.len - 450))));
+  if (w.farScene) { if (go && !R.scoreOn) { R.scoreOn = true; A.score(true); } while (w.farScene.sfx?.length) { const q = w.farScene.sfx.shift(); A[q.kind]?.(q.v); } w.farScene.update(performance.now() / 1000, dt, R, camera, renderer.domElement.height); if (w.farScene.spotted && !R.spotDone && go) { R.spotDone = true; award(FAR.SPOT.id); } }
   { const T = w.treats; if (T) { T.update(R.t); if (R.state === 'go' && !R.tut) for (const q of T) if (!q.taken && Math.hypot(R.x - q.x, R.z - q.z) < 2.3) { q.taken = true; q.g.visible = false; A.click(); haptic('light'); R.bar = Math.min(100, R.bar + 8); toast('Treat!', 'Barrett +8'); } } }   // Barrett's bone treats (Dec 22)
   { const F = R.flags; F.update(R.t); if (R.state === 'go' && !R.tut) for (const f of F.flags) if (!f.taken && Math.hypot(R.x - f.x, R.z - f.z) < 2.4) { f.taken = true; f.g.visible = false; F.got++; A.click(); haptic('light');
       if (F.got < 3) toast(`Nevada flag ${F.got} of 3`, 'Battle Born'); else if (bbOK(app.driver)) toast('All three Nevada flags', 'Battle Born'); else { app.badges.bb_flags = Date.now(); S.addBadge(app.driver, 'bb_flags').catch(() => {}); haptic('success'); toast('Battle Born paint unlocked', 'Blue and silver. Pick it under Paint on the home screen'); } } }
@@ -1019,7 +1041,7 @@ function setBand() { const hb = document.querySelector('#hud .hudbar'); if (!hb)
 let bandBot = 200;
 function setLift(px) { px = Math.round(px); if (px === curLift) return; curLift = px; if (px) camera.setViewOffset(innerWidth, innerHeight, 0, px, innerWidth, innerHeight); else camera.clearViewOffset(); }
 function render(dt) {
-  const R = run, c = G.car; fwd.set(Math.sin(R.yaw), 0, -Math.cos(R.yaw)); if (scene) try { cullStep(R); } catch (e) { console.warn('cull', e); }
+  const R = run, c = G.car; if (R.cred && W?.farScene) { R.cred.t += dt; R.cred.dt = dt; return creditsCam(R); } fwd.set(Math.sin(R.yaw), 0, -Math.cos(R.yaw)); if (scene) try { cullStep(R); } catch (e) { console.warn('cull', e); }
   if (R.camOverride || R.state === 'replay' || R.state === 'unload') setLift(0);
   if (TEST && R.camOverride) { camera.position.set(...R.camOverride[0]); camera.lookAt(...R.camOverride[1]); renderer.render(scene, camera); return; }
   if (R.state === 'replay' && R.camMode !== 0) { const p = c.position; let pos;
@@ -1032,7 +1054,7 @@ function render(dt) {
     sun.position.copy(cp).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(cp); renderer.render(scene, camera); return; }
   if (!dashPx) { dashPx = $('dash').offsetHeight; setBand(); } setLift(dashPx * (innerWidth > innerHeight ? 1.2 : .55));
   const k = 1 + Math.min(1, Math.abs(R.v) / 26) * .1; const portrait = innerWidth < innerHeight;
-  const back = (portrait ? 8.6 : 7.4) * k, up = (portrait ? 4.6 : 3.7) * k;   // classic chase view, low behind the General (Michael, Dec 20)
+  const wide = R.trail.far ? 1.24 : 1, back = (portrait ? 8.6 : 7.4) * k * wide, up = (portrait ? 4.6 : 3.7) * k * (R.trail.far ? 1.14 : 1); R.glow?.update(performance.now() / 1000, camera);   // classic chase view, low behind the General (Michael, Dec 20)
   tmpV.copy(c.position).addScaledVector(fwd, -back); tmpV.y += up;
   if (R.state === 'count' && WEATHER[R.wx].golden) {          // golden-hour runs open low, looking into the sun, then rise into the chase cam
     const sd = sun.userData.dir, L = Math.hypot(sd.x, sd.z) || 1, hx = sd.x / L, hz = sd.z / L;
@@ -1042,7 +1064,7 @@ function render(dt) {
     const l1 = c.position.clone().addScaledVector(fwd, (portrait ? 13 : 12) * k); l1.y += 1.5;
     camera.position.copy(p0.lerp(tmpV, u)); camera.lookAt(l0.lerp(l1, u)); R.camPos = null;
     sun.position.copy(c.position).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(c.position); renderer.render(scene, camera); return; }
-  { const f = baseFov + Math.min(1, Math.max(0, R.v) / 26) * (baseFov > 60 ? 5 : 4); if (Math.abs(camera.fov - f) > .03) { camera.fov += (f - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } }   // a touch wider at speed, the road ahead stays in view
+  { const f = baseFov + (R.trail.far ? 5 : 0) + Math.min(1, Math.max(0, R.v) / 26) * (baseFov > 60 ? 5 : 4); if (Math.abs(camera.fov - f) > .03) { camera.fov += (f - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } }   // a touch wider at speed, the road ahead stays in view
   // smooth the camera's offset from the General, not its spot on the map: before, at speed the camera trailed several metres
   // further back and the General shrank into the distance (Michael, Dec 21). Turns still swing smoothly.
   tmpV.sub(c.position); if (!R.camPos) R.camPos = tmpV.clone(); R.camPos.lerp(tmpV, 1 - Math.pow(.02, dt));
@@ -1057,9 +1079,81 @@ function render(dt) {
   if (R.shake > 0) { camera.position.x += (Math.random() - .5) * R.shake; camera.position.y += (Math.random() - .5) * R.shake * .5; R.shake = Math.max(0, R.shake - dt * 2); }
   const look = c.position.clone().addScaledVector(fwd, (portrait ? 13 : 12) * k); look.y += 1.5; camera.lookAt(look); ghostTag(R);
   sun.position.copy(c.position).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(c.position);
-  renderer.render(scene, camera);
+  renderer.render(scene, camera); if (R.warp && R.warp.t < WARP) drawTunnel(R);
 }
-
+// the ride through the wormhole: the tunnel over the world, the General drawn on top of it
+let tun = null;
+function drawTunnel(R) { if (!tun) tun = FAR.makeTunnel(); const t = R.warp.t, U = tun.U; const sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+  U.t.value = t; U.a.value = sm(0, .3, t) * (1 - sm(2.6, WARP, t)); U.w.value = sm(1.8, 2.55, t); U.asp.value = innerWidth / innerHeight; if (U.a.value <= .001) return;
+  renderer.autoClear = false; renderer.render(tun.scene, tun.cam); if (U.a.value > .02 && U.w.value < .98) { renderer.clearDepth(); camera.layers.set(1); renderer.render(scene, camera); camera.layers.set(0); } renderer.autoClear = true; }
+// the last run's light: warm afternoon at the start, golden sunset by the time you pull in
+const AFTERNOON = { ...WEATHER.morning, zen: '#3a72c0', hor: '#d6dde0', gnd: '#7a7258', sun: [-.42, .5, -.6], sunCol: '#fff0d4', sunI: 2.8, hemi: 1, fog: '#ced6d8', fogN: 500, fogF: 3200, glow: 1, mid: '#e8dcc8', midAmt: .1, cloud: .3, cloudCol: '#8a8c96', cloudLit: '#f2eadc', hemiSky: '#cfe2ff', hemiGnd: '#7a6a50' };
+const _c1 = new THREE.Color(), _c2 = new THREE.Color();
+const NIGHT = { ...WEATHER.night, zen: '#070c1c', hor: '#1a2238', gnd: '#0c0b0d', sun: [.25, .5, -.6], sunCol: '#9db2de', sunI: .55, hemi: .5, hemiSky: '#46598a', hemiGnd: '#16130f', fog: '#0f1522', fogN: 160, fogF: 1500, glow: 0, mid: '#1a2238', midAmt: 0, cloud: 0, cloudCol: '#101420', cloudLit: '#202838' };
+const fogOf = X => X === AFTERNOON ? [X.fogN, X.fogF] : [X.fogN * 2.2, X.fogF * 1.8];
+function farSky(w, u, A = AFTERNOON, B = WEATHER.sunset) { const k = u * u * (3 - 2 * u); const mix = (a, b) => _c1.set(a).lerp(_c2.set(b), k); const num = (a, b) => a + (b - a) * k; const fa = fogOf(A), fb = fogOf(B);
+  skyU.zen.value.copy(mix(A.zen, B.zen)); skyU.hor.value.copy(mix(A.hor, B.hor)); skyU.gnd.value.copy(mix(A.gnd, B.gnd)); skyU.sunCol.value.copy(mix(A.sunCol, B.sunCol)); skyU.glow.value = num(A.glow, B.glow);
+  skyU.sunDir.value.set(num(A.sun[0], B.sun[0]), num(A.sun[1], B.sun[1]), num(A.sun[2], B.sun[2])).normalize(); skyU.gold.value = num(A.golden ? 1 : 0, B.golden ? 1 : 0); skyU.mid.value.copy(mix(A.mid || A.hor, B.mid || B.hor)); skyU.midAmt.value = num(A.midAmt || 0, B.midAmt || 0);
+  skyU.cloud.value = num(A.cloud || 0, B.cloud || 0); skyU.cover.value = 0; skyU.cloudCol.value.copy(mix(A.cloudCol || '#fff', B.cloudCol || '#fff')); skyU.cloudLit.value.copy(mix(A.cloudLit || '#fff', B.cloudLit || '#fff'));
+  if (scene?.fog) { scene.fog.color.copy(mix(A.fog, B.fog)); scene.fog.near = num(fa[0], fb[0]); scene.fog.far = num(fa[1], fb[1]); }
+  if (hemi) { hemi.color.copy(mix(A.hemiSky || '#cfe2ff', B.hemiSky || '#cfe2ff')); hemi.groundColor.copy(mix(A.hemiGnd || '#8a7458', B.hemiGnd || '#8a7458')); hemi.intensity = num(A.hemi, B.hemi); }
+  if (sun) { sun.color.copy(mix(A.sunCol, B.sunCol)); sun.intensity = num(A.sunI, B.sunI); sun.userData.dir.set(num(A.sun[0], B.sun[0]), Math.max(num(A.sun[1], B.sun[1]), .07), num(A.sun[2], B.sun[2])).normalize(); }
+  if (w?.waterU) w.waterU.skyCol.value.copy(mix(A.hor, B.mid || B.hor)); }
+// the end of the last run: the General rolls up, Barrett trots to the porch, then the whole family on the porch and a slow pull back into the sunset
+const sm3 = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+// the closing scene: the General pulls in, Barrett trots up first; the family on the porch; the trophy wall in the garage;
+// the pull back into the sunset with "Welcome Home"; then the stars come out over the ranch and the yard fire glows
+function creditsCam(R) { const C = R.cred, t = C.t, c = G.car.position, FS = W.farScene, H = FS.F.home, PO = FS.porch; const P = (f, r, y, base = c) => new THREE.Vector3(base.x + H.fx * f + H.rx * r, (base.y || 0) + y, base.z + H.fz * f + H.rz * r);
+  const cut = () => { const fade = $('credFade'); if (fade) { fade.style.opacity = 1; setTimeout(() => fade.style.opacity = 0, 380); } };
+  // Barrett hops out and trots up to the porch steps
+  if (t > 2.4 && !C.dog && M3.has('barrett-standing')) { const d = M3.mesh('barrett-standing'); const st = P(-1.6, .6, 0); d.position.set(st.x, W.ground(st.x, st.z), st.z); scene.add(d); G.barrett.visible = false; C.dog = { m: d, done: false }; }
+  if (C.dog && !C.dog.done) { const d = C.dog.m, tg = PO.steps, dx = tg.x - d.position.x, dz = tg.z - d.position.z, L = Math.hypot(dx, dz); if (L < .4) C.dog.done = true; else { const sp = Math.min(L, 3.4 * R.cred.dt); d.position.x += dx / L * sp; d.position.z += dz / L * sp; d.rotation.y = Math.atan2(-dx, -dz); d.position.y = W.ground(d.position.x, d.position.z) + Math.abs(Math.sin(t * 9)) * .05; } }
+  // all five on the porch, whoever drove
+  if (t > 5 && !C.porch) { C.porch = true; cut();
+    G.car.traverse(o => { if (o.userData.model?.startsWith?.('riders/')) o.visible = false; });
+    FS.chairs.forEach((ch, k) => { const slot = k + 1, sc = RLOOKS[slot]?.scale || 1, m = M3.has(RIDER_FILE[slot]) ? M3.mesh(RIDER_FILE[slot], 1.4 * sc) : null; if (!m) return; m.position.set(ch.x, ch.y + .47 - .6 * sc, ch.z); m.rotation.y = ch.face + Math.PI; scene.add(m); });
+    if (C.dog) { const d = C.dog.m, tp = PO.top; d.position.set(tp.x, PO.y, tp.z); d.rotation.y = H.a + Math.PI; C.dog.done = true; } }
+  const room = FS.room;
+  for (const [at, k, on] of [[15.4, '.cr1', 1], [17.6, '.cr2', 1], [19.4, '.cr3', 1], [22.4, '.cr1', 0], [22.4, '.cr2', 0], [22.4, '.cr3', 0]]) { const key = k + on; if (t > at && !C[key]) { C[key] = 1; C.text?.(k, on); } }
+  if (t > 30.5 && !C.ended) { C.ended = true; C.fin?.(); }
+  if (t > 9.4 && !C.wall && room) { C.wall = true; cut(); room.g.visible = true; }
+  if (t > 14.2 && !C.out) { C.out = true; cut(); if (room) room.g.visible = false; }
+  if (t > 22.6 && !C.night) { C.night = true; C.nt = t; }
+  if (C.night) { const u = sm3(C.nt, C.nt + 3.2, t); farSky(W, u, WEATHER.sunset, NIGHT); stars.visible = true; stars.material.opacity = u; FS.fire.on = sm3(C.nt + .6, C.nt + 2.6, t); FS.bd.mat.color.setScalar(1 - .8 * u); FS.bd.fm.color.setScalar(1 - .75 * u); FS.winMats.forEach(m => m.emissiveIntensity = .5 + .7 * u); }
+  let pos, look; const hp = PO.house, base = { x: hp.x, y: PO.y, z: hp.z }, row = PO.row - 34;
+  if (t < 5) { const u = sm3(0, 5, t); pos = P(-10 + 4 * u, 6 + 4 * u, 3 + 1.5 * u); look = P(10 + 6 * u, -2 * u, 1.2); }
+  else if (t < 9.4) { const u = sm3(5, 9.4, t); pos = P(row - 16.5 + 1.8 * u, -.6 + .3 * u, 2.1, base); look = P(row, 0, 1.15, base); }   // wide enough for all five, whoever drove
+  else if (t < 14.2 && room) { const u = sm3(9.4, 14.2, t), g = room.g, wy = room.wall.position.y; const px = -room.ww * .37 + room.ww * .74 * u; pos = g.localToWorld(new THREE.Vector3(px, wy - .1, -room.Dp / 2 + Math.min(4.2, room.Dp * .7))); look = g.localToWorld(new THREE.Vector3(px, wy, -room.Dp / 2)); }
+  else if (t < 22.6) { const u = sm3(14.2, 22.6, t); pos = P(row - 14.7 - 46 * u, -.3 - 26 * u, 2.1 + 23.4 * u, base); look = P(row + 400 * u, 6 * u, .9 + 80 * u, base); }
+  else { const u = sm3(22.6, 30, t), a = H.P(-3, 21), b = H.P(34, -1), gy0 = W.ground(a.x, a.z); pos = new THREE.Vector3(a.x, gy0 + 2.4, a.z); look = new THREE.Vector3(b.x, gy0 + 2.5 + 18 * u, b.z); }
+  camera.position.copy(pos); if (!(t >= 9.4 && t < 14.2 && room)) { const gy = W.ground(pos.x, pos.z) + 1; if (camera.position.y < gy) camera.position.y = gy; } camera.lookAt(look);
+  sun.position.copy(c).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(c); renderer.render(scene, camera);
+  if (t > 5.9 && !C.card) { C.card = true; porchCard(R); } }
+// the garage wall: every badge the family has, a postcard from each trail, the records board and the gold frame
+async function fillWall(FS) { if (!FS?.room || FS.room.drawn) return; const load = src => new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = src; });
+  const all = [...BADGES, FAR.BADGE, FAR.SPOT], when = ts => new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const got = []; for (const sl of SLOTS) for (const [id, ts] of Object.entries(app.allBadges['s' + sl.slot] || {})) { const b = all.find(x => x.id === id); if (b && typeof ts === 'number') got.push({ b, slot: sl.slot, ts }); }
+  got.sort((a, b) => a.ts - b.ts); const svgs = {};
+  const badges = await Promise.all(got.slice(0, 30).map(async q => { const svg = svgs[q.b.id] ||= medal(q.b, true).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="112" '); return { name: q.b.name, who: nameOf(q.slot), at: when(q.ts), img: await load('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)) }; }));
+  const pcs = await S.getPostcards().catch(() => ({})), latest = {}; for (const v of Object.values(pcs)) if (v?.img && v.trail && (!latest[v.trail] || v.at > latest[v.trail].at)) latest[v.trail] = v;
+  const order = [...TRAILS, FAR.T]; const cards = await Promise.all(order.filter(tr => latest[tr.id]).map(async tr => ({ trail: tr.name, img: await load(latest[tr.id].img) })));
+  const records = TRAILS.map(tr => { let r = null; for (const sl of SLOTS) { const v = app.bests[`${tr.id}_s${sl.slot}`]?.t; if (v && (!r || v < r.t)) r = { t: v, s: sl.slot }; } return { trail: tr.name, t: r ? fmt(r.t) : '', who: r ? nameOf(r.s) : '' }; });
+  FAR.drawWall(FS.room, { badges, cards, records, champ: null }); }
+async function porchCard(R) { const src = renderer.domElement, Wc = 600, Hc = 440, pw = 560, ph = 360; const sw = src.width, sh = src.height, want = pw / ph, cw = Math.min(sw, sh * want), ch = cw / want;
+  const c = document.createElement('canvas'); c.width = Wc; c.height = Hc; const x = c.getContext('2d'); x.fillStyle = '#f4ecdc'; x.fillRect(0, 0, Wc, Hc); x.drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 20, 20, pw, ph);
+  x.fillStyle = '#2a231c'; x.font = 'italic 700 30px Georgia, serif'; x.fillText(FAR.NAMES.e, 22, Hc - 30, Wc - 44);
+  x.font = '600 12px Barlow, Arial'; x.fillStyle = '#7a6a58'; x.fillText(`AURRERA! · ${nameOf(app.driver).toUpperCase()} · ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase()}`, 23, Hc - 10);
+  const img = c.toDataURL('image/jpeg', .76); if (TEST) { window.__porchCard = img; return; } try { await S.addPostcard(app.driver, R.trail.id, img); } catch {} }
+function rollCredits(R, then) { R.cred = { t: 0, dt: 0 }; if (R.cull) for (const e of R.cull.list) e.o.layers.enable(0);   // the closing scene shows everything at the ranch
+  $('hud').hidden = true; fillWall(W?.farScene).catch(e => console.warn('wall', e)); A.score(true, 1.6); let el = $('credits');
+  if (!el) { el = document.createElement('div'); el.id = 'credits'; document.body.appendChild(el); el.style.cssText = 'position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;pointer-events:auto;text-align:center;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.6);'; }
+  const names = [1, 2, 3, 4].map(nameOf).map(esc).join(' · ') + ' · Barrett';
+  el.innerHTML = `<div id="credFade" style="position:absolute;inset:0;background:#000;opacity:0;transition:opacity .35s;pointer-events:none"></div><div style="position:absolute;inset:auto 0 0 0;height:45%;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.35));pointer-events:none"></div>
+    <div class="cr1" style="position:relative;font:800 clamp(40px,11vw,84px)/1 Georgia,serif;opacity:0;transition:opacity 1.8s">${FAR.NAMES.e}</div><div class="cr2" style="position:relative;font:600 clamp(16px,4.4vw,24px)/1.3 system-ui,sans-serif;opacity:0;transition:opacity 1.6s;letter-spacing:.04em">${names}</div><div class="cr3" style="position:relative;font:700 clamp(14px,3.6vw,18px)/1 system-ui,sans-serif;opacity:0;transition:opacity 1.6s;letter-spacing:.2em">${TITLE.toUpperCase()}</div>`;
+  el.hidden = false; el.style.opacity = 1; const q = k => el.querySelector(k); const later = (f, ms) => setTimeout(() => { if (run === R) f(); }, ms);
+  R.cred.text = (k, on) => { const e = q(k); if (e) e.style.opacity = on ? 1 : 0; };
+  let done = false; const fin = () => { if (done) return; done = true; el.style.transition = 'opacity .8s'; el.style.opacity = 0; setTimeout(() => { el.hidden = true; el.style.transition = ''; if (run === R) R.cred = null; then(); }, 800); };
+  setTimeout(() => el.addEventListener('pointerdown', fin, { once: true }), 3000); R.cred.fin = fin; if (TEST && !params.has('cred')) setTimeout(fin, 900); }
 // ---------- replays: the ghost data played back with cinematic cameras ----------
 function replayStep(dt) { const R = run, w = W, S2 = R.replay; R.rt = Math.max(0, R.rt + dt * R.speedX); const f = R.rt * 10; const i = Math.min(S2.length - 1, Math.floor(f)), j = Math.min(S2.length - 1, i + 1), u = f - Math.floor(f);
   const x = S2[i][0] + (S2[j][0] - S2[i][0]) * u, z = S2[i][1] + (S2[j][1] - S2[i][1]) * u; let dy = S2[j][2] - S2[i][2]; if (dy > Math.PI) dy -= 6.283; if (dy < -Math.PI) dy += 6.283;
@@ -1080,7 +1174,7 @@ async function endRun(finished) {
   const R = run; if (R.tut) return;
   { const q = R.newBadges || []; R.newBadges = null; $('earnMini').hidden = true; $('flatMini').hidden = true; q.forEach((b, k) => setTimeout(() => { if (run === R) badgeFull(b); }, 1200 + k * 3500)); }
   S.addRun(app.driver, R.trail.id, !!finished, (finished ? R.trail.len : Math.max(0, R.s || 0)) / 1609).then(st => { app.stats['s' + app.driver] = st; }).catch(() => {}); A.mute(); $('count').hidden = true;
-  const base = R.trail, t = R.hearth ? { id: 'hearth', name: 'The Country Hearth' } : base; const slot = app.driver; const idx = TRAILS.findIndex(x => x.id === t.id);
+  const base = R.trail, t = R.hearth ? { id: 'hearth', name: 'The Country Hearth' } : base; const wasAll = allDone(app.progress); const slot = app.driver; const idx = TRAILS.findIndex(x => x.id === t.id);
   $('fAgain').onclick = () => { A.unlock(); startRun(base, { quick: true }); };
   $('fHome').onclick = () => home();
   const recCopy = R.rec.slice(), rt = R.t, rslot = app.driver, rwx = R.wx; $('fWatch').hidden = !finished || !recCopy.length;
@@ -1091,6 +1185,8 @@ async function endRun(finished) {
     $('fNote').textContent = "He's fine and sitting by the trail. Ease off over the rough stuff and he'll ride all the way." + fpsNote(R);
     setTimeout(() => show('card'), 200); return;
   }
+  if (base.far) { $('fKind').textContent = FAR.NAMES.e.toUpperCase(); $('fName').textContent = FAR.T.name; $('fTime').textContent = ''; $('fNote').textContent = FAR.NOTE; $('fWatch').hidden = true;
+    rollCredits(R, () => { show('card'); award(FAR.BADGE.id); }); return; }
   const time = R.t; if (R.flat > 0) award('arrow');
   for (const h of HEXES) { const k = `${h.id}_s${slot}`; if ((app.hexLocks[k] || 0) > 0 && (app.hexes[h.id]?.trail || h.trail) === t.id) { app.hexLocks[k]--; S.setHexLock(k, app.hexLocks[k]).catch(() => {}); } }
   $('fKind').textContent = R.hearth ? 'SECRET FINISH · OPEN FOR YOU' : 'TRAIL COMPLETE'; $('fName').textContent = t.name; $('fTime').textContent = fmt(time);
@@ -1106,14 +1202,15 @@ async function endRun(finished) {
     else note += ` Family record: ${nameOf(rec.slot)} ${fmt(rec.t)}.`;
     const bi = TRAILS.findIndex(x => x.id === base.id);   // the Country Hearth finish counts as finishing the Cedarville run
     if (bi >= 0 && !app.progress[base.id]) { await S.markDone(slot, base.id); app.progress[base.id] = true; const next = TRAILS[bi + 1];
-      if (next && (!base.added || base.gate)) { $('fUnlock').hidden = false; $('fUnlock').textContent = `Unlocked: ${next.name}`; app.trail = next.id; localStorage.setItem('sxs-trail', next.id); } }
+      if (next && (!base.added || base.gate)) { $('fUnlock').hidden = false; $('fUnlock').textContent = `Unlocked: ${next.name}`; app.trail = next.id; localStorage.setItem('sxs-trail', next.id); }
+      if (!wasAll && allDone(app.progress)) { $('fUnlock').hidden = true; localStorage.setItem('sxs-yg' + slot, '1'); } }
   } catch (e) { console.warn(e); note += ' (Saved on this phone; the family board will catch up.)'; }
   if (R.cup && !R.hearth) { const k = `${R.cup}_s${slot}`; const prev = app.cup[k]?.t; if (!prev || time < prev) { app.cup[k] = { t: time }; await S.setCup(R.cup, slot, time).catch(() => {}); } const l = cupLeader(R.cup); note += l && l.slot === slot ? ' You lead the Family Cup this week.' : ` Cup leader: ${nameOf(l.slot)} ${fmt(l.t)}.`; }
   const won = (app.challenges || []).filter(c => c.trail === t.id && time < c.t);
   if (won.length) { app.challenges = app.challenges.filter(c => !won.includes(c)); await S.setChallenges(slot, app.challenges).catch(() => {}); note += ` Challenge won against ${won.map(c => nameOf(c.from)).join(' and ')}!`; }
   $('fNote').textContent = (note + fpsNote(R)).trim();
   const fg = $('fGhost'); if (R.ghostRun && !R.hearth) { const d = time - R.ghostRun.t; fg.hidden = false; fg.className = 'fghost ' + (d < 0 ? 'ahead' : 'behind'); fg.textContent = d < 0 ? `You beat ${nameOf(R.ghostRun.slot)}'s ghost by ${(-d).toFixed(2)} s` : `${nameOf(R.ghostRun.slot)}'s ghost was ${d.toFixed(2)} s faster`; } else fg.hidden = true;
-  setTimeout(() => show('card'), 600);
+  if (base.far && !R.hearth) rollCredits(R, () => { show('card'); award(FAR.BADGE.id); }); else setTimeout(() => show('card'), 600);
 }
 
 // ---------- test hooks (only with ?test) ----------
@@ -1124,6 +1221,6 @@ function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, in
   const want = Math.atan2(tx - R.x, -(tz - R.z));
   let d = want - R.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); input.l = d < -.03 ? 1 : 0; input.r = d > .03 ? 1 : 0; input.g = 1; input.b = 0;
   { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of w.animals) { if (a.gone || a.r < .8 || a.kind === 'rattlesnake') continue; const ox = a.g.position.x - R.x, oz = a.g.position.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 30 && Math.abs(lat) < 4) { if (R.v > 9) { input.g = 0; input.b = 1; } if (!R._hk || R.t - R._hk > 2) { R._hk = R.t; honk(); } } } } }   // test autopilot only: brake for big animals
-if (TEST) { window.__game = { get ghost() { return ghost; }, get rinfo() { return { ...renderer.info.render }; }, toast: (a, b) => toast(a, b), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun(TRAILS.find(t => t.id === id) || TRAILS[0], o || {}), input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
+if (TEST) { window.__game = { get ghost() { return ghost; }, get rinfo() { return { ...renderer.info.render }; }, toast: (a, b) => toast(a, b), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun([...TRAILS, FAR.T, FAR.RANCH].find(t => t.id === id) || TRAILS[0], o || {}), FAR, input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, medal, fillWall, BADGES, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
 
 boot().catch(e => { console.error(e); $('bootMsg').textContent = 'Something went wrong loading the game. Pull down to reload.'; });
