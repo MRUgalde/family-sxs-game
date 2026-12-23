@@ -230,7 +230,7 @@ function upgrade(p,dogMesh){if(meshy||!p)return false;
     diffuseColor.rgb=mix(diffuseColor.rgb,uAcc*(lum/.2),org*uOn); diffuseColor.rgb=mix(diffuseColor.rgb,uBody*min(lum/.055,1.6),gry*uOn); }
   { float dn=dN(vDP*6.5)*.6+dN(vDP*21.)*.4; float low=1.-smoothstep(.45,1.5,vDP.y); float cov=uDirt*(.28+.95*low);
     gDirt=clamp((cov*1.3-(1.-dn)*.78)*3.2,0.,1.)*smoothstep(0.,.06,uDirt); vec3 dc=mix(uDustC,uMudC,uWet);
-    diffuseColor.rgb=mix(diffuseColor.rgb,dc*(1.-.25*dn),gDirt*.9); }`).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,1.-uWet*.45,gDirt);').replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n metalnessFactor*=1.-gDirt;');
+    diffuseColor.rgb=mix(diffuseColor.rgb,dc*(1.-.25*dn),gDirt*.8); }`).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,1.-uWet*.45,gDirt);').replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n metalnessFactor*=1.-gDirt;');
   Object.assign(sh.uniforms,dirtU);sh.fragmentShader=DIRT_GLSL+sh.fragmentShader;dirtVS(sh)};
  mat.customProgramCacheKey=()=>'generalPaintDirt';
  meshy=new THREE.Mesh(geo,mat);meshy.castShadow=true;meshy.receiveShadow=true;

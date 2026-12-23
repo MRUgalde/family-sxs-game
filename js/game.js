@@ -696,7 +696,7 @@ const DUST_COL = { red: '#a5654a', hole: '#a49178', highrock: '#a8916f', granite
 function dirtStep(R, inf, wx, offroad, dt, go) { const D = R.dirt || (R.dirt = { d: .02, wet: wx.wet ? .7 : 0, ck: null, col: wx.precip === 'snow' ? '#8a8072' : DUST_COL[R.trail.id] || '#bba37e' });
   const v = Math.abs(R.v), base = wx.wet ? .7 : wx.precip === 'snow' ? .45 : 0;
   if (go || R.state === 'done') { const rate = (offroad ? 2.3 : 1) * (wx.dust ? 1.8 : 1) * (wx.wet ? 1.5 : wx.precip === 'snow' ? 1.25 : 1) * (R.trail.far ? .35 : 1);
-    D.d = Math.min(1, D.d + v * dt * rate / 3400); }
+    D.d = Math.min(1, D.d + v * dt * rate / 2600); }
   if (inf.inCreek && v > 1.2) { if (D.ck == null) D.ck = D.d; D.d = Math.max(D.ck * .45, D.d - dt * .6 * Math.min(1, v / 7)); D.wet = 1; } else { D.ck = null; D.wet = Math.max(base, D.wet - dt / 30); }
   G.setDirt(D.d, D.wet, D.col); }
 function step(dt) {
