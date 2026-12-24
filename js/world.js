@@ -61,6 +61,18 @@ export function foliage(kind) { if (_fol[kind]) return _fol[kind]; const tex = f
   return (_fol[kind] = { geo, mat }); }
 export function foliageMesh(kind) { const f = foliage(kind); const m = new THREE.Mesh(f.geo, f.mat); m.customDepthMaterial = f.mat.userData.depth; m.castShadow = true; return m; }
 
+// ---------- sage cover painted into the ground (Batch 19): Michael's road photos show sagebrush to the horizon, so past the
+// bushes that are actually built the ground itself carries a carpet of small grey-green clumps with dark gaps between them
+let _sct = null;
+function sageCoverTex() { if (_sct) return _sct; const R = lcg(4242);
+  _sct = canvasTex(512, 512, (g, W, H) => { g.clearRect(0, 0, W, H);
+    for (let k = 0; k < 1500; k++) { const x = R() * W, y = R() * H, r = 4 + Math.pow(R(), 1.6) * 13, t = R();
+      for (const [ox, oy] of [[0, 0], [W, 0], [-W, 0], [0, H], [0, -H]]) {   // drawn wrapped so the tile repeats without a seam
+        g.fillStyle = 'rgba(38,32,22,.42)'; g.beginPath(); g.ellipse(x + ox + r * .35, y + oy + r * .45, r * 1.05, r * .8, 0, 0, 7); g.fill();
+        g.fillStyle = t < .4 ? '#8f977a' : t < .7 ? '#a3a88a' : t < .88 ? '#7d8566' : '#b7b597'; g.beginPath(); g.ellipse(x + ox, y + oy, r, r * .78, R() * 3, 0, 7); g.fill();
+        g.fillStyle = 'rgba(225,228,205,.35)'; g.beginPath(); g.ellipse(x + ox - r * .25, y + oy - r * .3, r * .45, r * .3, 0, 0, 7); g.fill(); } } });
+  _sct.wrapS = _sct.wrapT = THREE.RepeatWrapping; _sct.anisotropy = 8; return _sct; }
+
 // ---------- the dirt road: two packed tire tracks with washboard, a loose gravel crown, pebbles and soft edges ----------
 let _rt = null;
 function roadTexture() { if (_rt) return _rt;
@@ -70,13 +82,17 @@ function roadTexture() { if (_rt) return _rt;
     const d = g.getImageData(0, 0, W, H), D = d.data; for (let y = 0; y < H; y++) { const slow = Math.sin(y / H * 6.283 * 3) * 6 + Math.sin(y / H * 6.283 * 7 + 1.3) * 4;
       for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, n = (Math.random() - .5) * 26 + slow; D[i] = Math.max(0, Math.min(255, D[i] + n)); D[i + 1] = Math.max(0, Math.min(255, D[i + 1] + n * .92)); D[i + 2] = Math.max(0, Math.min(255, D[i + 2] + n * .8)); } } g.putImageData(d, 0, 0);
     // packed tire tracks: darker, smoother, with washboard ripples across them
-    for (const c of [T1, T2]) { const gr = g.createLinearGradient(c - TW, 0, c + TW, 0); gr.addColorStop(0, 'rgba(80,60,40,0)'); gr.addColorStop(.25, 'rgba(84,63,42,.38)'); gr.addColorStop(.5, 'rgba(78,58,38,.5)'); gr.addColorStop(.75, 'rgba(84,63,42,.38)'); gr.addColorStop(1, 'rgba(80,60,40,0)'); g.fillStyle = gr; g.fillRect(c - TW, 0, TW * 2, H);
+    for (const c of [T1, T2]) { const gr = g.createLinearGradient(c - TW, 0, c + TW, 0); gr.addColorStop(0, 'rgba(80,60,40,0)'); gr.addColorStop(.25, 'rgba(84,63,42,.2)'); gr.addColorStop(.5, 'rgba(78,58,38,.28)'); gr.addColorStop(.75, 'rgba(84,63,42,.2)');   /* lighter packed ruts, like the photos (Batch 19) */ gr.addColorStop(1, 'rgba(80,60,40,0)'); g.fillStyle = gr; g.fillRect(c - TW, 0, TW * 2, H);
       // (washboard is no longer painted along the whole road; see the washboard zones on the road ribbon)
       for (let k = 0; k < 140; k++) { const x = c + (Math.random() - .5) * TW * 1.3, y = Math.random() * H; g.strokeStyle = 'rgba(60,44,30,.18)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - .5) * 2, y + 30 + Math.random() * 90); g.stroke(); } }
     // loose gravel: on the crown between the tracks and along the shoulders, with little shadows
     for (let k = 0; k < 9000; k++) { const zone = Math.random(); const x = zone < .45 ? W * (.43 + Math.random() * .14) : zone < .72 ? W * (.15 + Math.random() * .1) : zone < .99 ? W * (.75 + Math.random() * .1) : Math.random() * W; const y = Math.random() * H, r = .8 + Math.pow(Math.random(), 3) * 3.6, t = Math.random();
       g.fillStyle = 'rgba(40,28,18,.35)'; g.beginPath(); g.ellipse(x + r * .35, y + r * .4, r, r * .75, 0, 0, 7); g.fill();
       g.fillStyle = t < .45 ? '#b8a07e' : t < .75 ? '#8a7257' : t < .92 ? '#d6c4a6' : '#6e5e52'; g.beginPath(); g.ellipse(x, y, r, r * .75, Math.random() * 3, 0, 7); g.fill(); }
+    // dry grass and weeds down the crown between the ruts, and darker gravel out at the edges (Michael's road photos, Batch 19)
+    for (let k = 0; k < 2600; k++) { const x = W * (.45 + (Math.random() - .5) * .1 * (1 + Math.random())), y = Math.random() * H, h = 6 + Math.random() * 16, lean = (Math.random() - .5) * 8; const t = Math.random();
+      g.strokeStyle = t < .35 ? 'rgba(184,164,106,.75)' : t < .6 ? 'rgba(143,140,82,.7)' : t < .82 ? 'rgba(210,192,138,.7)' : 'rgba(127,138,98,.7)'; g.lineWidth = 1 + Math.random(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + lean, y - h); g.stroke(); }
+    for (let k = 0; k < 2500; k++) { const x = Math.random() < .5 ? W * (.08 + Math.random() * .1) : W * (.82 + Math.random() * .1), y = Math.random() * H, r = .8 + Math.random() * 2.2; g.fillStyle = Math.random() < .5 ? 'rgba(90,82,74,.55)' : 'rgba(120,112,100,.5)'; g.beginPath(); g.ellipse(x, y, r, r * .8, 0, 0, 7); g.fill(); }
     // soft, ragged edges that fade into the desert (alpha)
     g.globalCompositeOperation = 'destination-out';
     for (let y = 0; y < H; y += 4) { const j1 = Math.sin(y * .013) * 6 + Math.sin(y * .051 + 2) * 4 + (Math.random() - .5) * 6, j2 = Math.sin(y * .011 + 1) * 6 + Math.sin(y * .047) * 4 + (Math.random() - .5) * 6;
@@ -339,9 +355,14 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   const CH = 128, SEG = 22, groundGroup = new THREE.Group(); scene.add(groundGroup);
   const sage = C('#9b8b6c'), dirt = C('#a8916f'), rock = C('#6f5f52'), rock2 = C('#8a6d58'), gravel = C('#a48b6a'), playa = C('#e4ddcd'), meadow = C('#62803c'), snowC = C('#f2f4f6');
   const tmat = M({ vertexColors: true, map: grit, bumpMap: grit, bumpScale: .18, roughness: 1, metalness: 0 }); grit.repeat.set(24, 24);
-  tmat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP
+  const sct = sageCoverTex();
+  tmat.onBeforeCompile = sh => { sh.uniforms.sageCov = { value: sct };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float sg; varying float vSg;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSg = sg;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D sageCov; varying float vSg;').replace('#include <map_fragment>', `#ifdef USE_MAP
       vec4 dA = texture2D( map, vMapUv ); vec4 dB = texture2D( map, vMapUv * .173 + .31 );   // two scales of the same detail hide the tiling
       diffuseColor *= mix( dA, dA * dB * 1.18, .5 ) * 1.04;
+      if (vSg > .01) { vec4 sA = texture2D(sageCov, vMapUv * .42); vec4 sB = texture2D(sageCov, vMapUv * .13 + .5);   // the sage carpet (Batch 19), at two scales so it never reads as a pattern
+        vec4 sc = mix(sA, sB, .35); diffuseColor.rgb = mix(diffuseColor.rgb, sc.rgb * 1.05, sc.a * vSg * .85); }
     #endif`)
     if (env.snow) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{ float snowy = smoothstep(.78, .92, dot(vColor.rgb, vec3(.333)));   // snow sparkles in the light
         vec2 q = floor(vMapUv * 210.); float h = fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453); vec3 vd = normalize(vViewPosition);
@@ -353,7 +374,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   for (let i = 0; i < GX.length; i++) for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
     const cx = Math.floor(GX[i] / CH) + dx, cz = Math.floor(GZ[i] / CH) + dz, k = cx + ',' + cz; if (made.has(k)) continue; made.add(k);
     const geo = new THREE.PlaneGeometry(CH, CH, SEG, SEG); geo.rotateX(-Math.PI / 2); geo.translate(cx * CH + CH / 2, 0, cz * CH + CH / 2);
-    const p = geo.attributes.position, cols = [];
+    const p = geo.attributes.position, cols = [], sgs = [];
     for (let v = 0; v < p.count; v++) { const X = p.getX(v), Z = p.getZ(v), Y = vY(X, Z); p.setY(v, Y);
       const nn = fbm(X * .02 + off, Z * .02, 3); col.copy(sage).lerp(dirt, nn); col.lerp(nn > .5 ? rock2 : rock, ss(6, 16, Y - (PY[nearest(X, Z, 3)?.i ?? 0] || 0)) * .6);
       const nr = nearest(X, Z, 1); if (nr) col.lerp(gravel, 1 - ss(ROAD_W * .5, ROAD_W * .5 + 4, nr.d));
@@ -362,8 +383,13 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       if (trail.id === 'stockade') { const df = Math.hypot(X - PX[finishI], Z - PZ[finishI]); col.lerp(meadow, (1 - ss(90, 230, df)) * (.7 + fbm(X * .03, Z * .03, 2) * .3) * (nr ? ss(ROAD_W * .5, ROAD_W * .5 + 3, nr.d) : 1)); }
       if (env.snow) { const nr2 = nearest(X, Z, 1); const onRoad = nr2 ? 1 - ss(ROAD_W * .3, ROAD_W * .5 + 1, nr2.d) : 0; const cover = Math.min(1, ss(.28, .62, fbm(X * .022 + off, Z * .022, 3)) * .55 + .5 + fbm(X * .09, Z * .09, 2) * .25); col.lerp(snowC, cover * (1 - onRoad * .55)); }
       if (env.wet) col.multiplyScalar(.74);
-      const vv = .85 + fbm(X * .2, Z * .2, 2) * .3; cols.push(col.r * vv, col.g * vv, col.b * vv); }
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
+      const vv = .85 + fbm(X * .2, Z * .2, 2) * .3; cols.push(col.r * vv, col.g * vv, col.b * vv);
+      // how much sage carpet this ground carries: none on the road or in towns, thin on playa, rock and meadow, patchy everywhere else
+      let sgv = (nr ? ss(ROAD_W * .5 + 1.5, ROAD_W * .5 + 9, nr.d) : 1) * (.55 + .45 * ss(.3, .6, fbm(X * .011 + 7, Z * .011 - 3, 3)));
+      sgv *= 1 - townFlat(X, Z) * .9; if (trail.id === 'hole' || trail.id === 'empire') sgv *= 1 - ss(.55, .8, fbm(X * .004, Z * .004, 2)) * .85;
+      if (trail.id === 'stockade') sgv *= ss(90, 230, Math.hypot(X - PX[finishI], Z - PZ[finishI]));
+      if (env.snow) sgv *= .35; if (inClear(X, Z) || inCamp(X, Z)) sgv = 0; sgs.push(far || (FX && X > FAR.XB * .5) ? 0 : sgv); }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.setAttribute('sg', new THREE.Float32BufferAttribute(sgs, 1)); geo.computeVertexNormals();
     const m = new THREE.Mesh(geo, tmat); m.receiveShadow = true; groundGroup.add(m);
   }
 
@@ -374,15 +400,20 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   for (const r of [short, spur]) if (r) for (let k = 0; k < r.SX.length; k += 4) { CX.push(r.SX[k]); CZ.push(r.SZ[k]); }
   { const geo = new THREE.PlaneGeometry(16000, 16000, 140, 140); geo.rotateX(-Math.PI / 2);
     const cx = (PX[0] + PX[finishI]) / 2, cz = (PZ[0] + PZ[finishI]) / 2; geo.translate(cx, 0, cz);
-    const p = geo.attributes.position, cols = []; const snow = C('#d9d6d0'), far = C('#7d6c5c'), farB = C('#9a8a70');
+    const p = geo.attributes.position, cols = []; const snow = C('#d9d6d0'), far = C('#5f5248'), farB = C('#8e7d64'), rockD = C('#4a4038'), sageF = C('#857f66');   // darker, rockier ranges like Michael's photos (Batch 19)
     for (let v = 0; v < p.count; v++) { const X = p.getX(v), Z = p.getZ(v);
       let dmin = 1e9; for (let i = 0; i < CX.length; i++) { const d = (CX[i] - X) ** 2 + (CZ[i] - Z) ** 2; if (d < dmin) dmin = d; } dmin = Math.sqrt(dmin);
       const ridge = 1 - Math.abs(fbm(X * .0012 + off, Z * .0012, 5) * 2 - 1);
       let Y = ss(450, 3200, dmin) * (60 + 520 * ridge * fbm(X * .0007, Z * .0007 + off, 3)) - 30 * (1 - ss(300, 450, dmin)) - 4;
       if (FX) Y = FX.farY(X, Z, Y);
-      p.setY(v, Y); col.copy(farB).lerp(far, ss(60, 300, Y)); col.lerp(snow, ss(420, 560, Y) * .8); if (FX && X > FAR.XB * .5) FX.farColor(X, Z, Y, col); cols.push(col.r, col.g, col.b); }
+      p.setY(v, Y); col.copy(farB).lerp(sageF, (1 - ss(20, 140, Y)) * .55).lerp(far, ss(60, 300, Y)); col.lerp(rockD, ss(.55, .85, ridge) * ss(80, 260, Y) * .6); col.multiplyScalar(.9 + fbm(X * .004 + 3, Z * .004, 2) * .2); col.lerp(snow, ss(420, 560, Y) * .8); if (FX && X > FAR.XB * .5) FX.farColor(X, Z, Y, col); cols.push(col.r, col.g, col.b); }
     geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
-    scene.add(new THREE.Mesh(geo, M({ vertexColors: true, roughness: 1 }))); }
+    // the ranges keep their shape and color far out: a light blue haze that builds slowly with distance instead of the
+    // near fog, which turned every range into a pale white band (Batch 19, from Michael's road photos)
+    const mm = M({ vertexColors: true, roughness: 1 }); mm.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', `#ifdef USE_FOG
+        float hz = smoothstep(fogNear, fogFar * 4.5, vFogDepth); gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(fogColor, vec3(.55, .66, .82) * dot(fogColor, vec3(.3, .5, .2)) * 1.25, .45), hz * .82);
+      #endif`); };
+    scene.add(new THREE.Mesh(geo, mm)); }
 
   prof('before 2');
   // ---------- road ribbon ----------
@@ -394,16 +425,21 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   // washboards in strategic spots only. A run should never have more than 10%". The spots are kept to the worst corners and
   // climbs, cut back until they cover no more than about 6% of the run, never over 10%; none on the last run.
   const WB = wbAll();
-  { const pos = [], uv = [], idx = [], wbv = []; const hw = ROAD_W / 2 + 1.2;   // a little wider than the road: its soft edges fade into the desert
+  // the wide graded county road out of Gerlach, pale and smooth with gravel windrows, turns into the two-track a ways out (Michael's photos, Batch 19)
+  const sG = Math.max(START_STRAIGHT + 260, L * .22), gradedA = sv => far ? 0 : 1 - ss(sG - 40, sG + 40, sv);
+  { const pos = [], uv = [], idx = [], wbv = [], grv = []; const hw = ROAD_W / 2 + 1.2;   // a little wider than the road: its soft edges fade into the desert
     for (let i = 0; i < pts.length; i++) { const nx = Math.cos(PH[i]), nz = Math.sin(PH[i]);
-      for (const s of [-1, 1]) { const X = PX[i] + nx * hw * s, Z = PZ[i] + nz * hw * s; pos.push(X, ground(X, Z) + .05, Z); uv.push(s < 0 ? 0 : 1, PS[i] / 9); wbv.push(WB[i]); }
+      for (const s of [-1, 1]) { const X = PX[i] + nx * hw * s, Z = PZ[i] + nz * hw * s; pos.push(X, ground(X, Z) + .05, Z); uv.push(s < 0 ? 0 : 1, PS[i] / 9); wbv.push(WB[i]); grv.push(gradedA(PS[i])); }
       if (i && i !== JB && !(clr && PS[i] > clr.stopS + 7) && !(rdr && PS[i] > rdr.stopS + 7) && !(camp && PS[i] > camp.stopS + 6)) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }   // Granite's road ends in the clearing
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('wb', new THREE.Float32BufferAttribute(wbv, 1)); geo.setIndex(idx); geo.computeVertexNormals();
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('wb', new THREE.Float32BufferAttribute(wbv, 1)); geo.setAttribute('gr', new THREE.Float32BufferAttribute(grv, 1)); geo.setIndex(idx); geo.computeVertexNormals();
     const roadMat = M({ map: roadTex, bumpMap: roadTex, bumpScale: .35, transparent: true, depthWrite: false, roughness: env.wet ? .52 : 1, color: env.wet ? '#c4bcb2' : '#ffffff', polygonOffset: true, polygonOffsetFactor: -2 }); roadMat.userData.u = roadU;
     // snow piles up between and beside the tire tracks as the run goes on; rain darkens the dirt and gives it a sheen
-    roadMat.onBeforeCompile = sh => { Object.assign(sh.uniforms, roadU); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float wb; varying float vWb;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWb = wb;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float snowAmt; varying float vWb;')
+    roadMat.onBeforeCompile = sh => { Object.assign(sh.uniforms, roadU); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float wb; attribute float gr; varying float vWb; varying float vGr;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWb = wb; vGr = gr;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float snowAmt; varying float vWb; varying float vGr;')
       .replace('#include <map_fragment>', `#include <map_fragment>
+        if (vGr > .01) { float u = vMapUv.x, n = fract(sin(dot(floor(vMapUv * vec2(90., 60.)), vec2(12.9898, 78.233))) * 43758.5453);   // the graded road: pale, smooth, faint tire lines, gravel windrows
+          vec3 gcol = vec3(.80, .72, .59) * (.93 + .1 * n) * (1. - .06 * sin(u * 70.)); float wind = smoothstep(.12, .05, abs(u - .1)) + smoothstep(.12, .05, abs(u - .9)); gcol = mix(gcol, vec3(.62, .55, .46), wind * .6);
+          diffuseColor.rgb = mix(diffuseColor.rgb, gcol, vGr * .8); }
         if (vWb > .01) { float r = sin(vMapUv.y * 9. * 6.283 / .62); diffuseColor.rgb *= 1. + vWb * (r * .11 - .02); }   // washboard ripples, only where they form
         { vec4 lo = texture2D(map, vec2(.5, vMapUv.y * .071 + .37)); diffuseColor.rgb *= mix(vec3(1.), lo.rgb * 1.18, .35); }   // slow color changes along the road, so the pattern never repeats
         { float u = vMapUv.x; float tracks = exp(-pow((u - .35) / .055, 2.)) + exp(-pow((u - .65) / .055, 2.)); float n = fract(sin(dot(floor(vMapUv * vec2(40., 12.)), vec2(12.9898, 78.233))) * 43758.5453);
@@ -651,6 +687,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   const farScene = FX ? FX.build(scene, { ground, surf, topY, info, nearest, meshY, foliageMesh, sageGeo, sageMat, newWaterMat, boulderGeo, canvasTex, camp, fin, town, rnd, waterU, waters, env, PX, PZ, PH, PS, PY, atS, L, JB, ROAD_W }) : null;
   prof('before 4');
   // ---------- sagebrush & decorative rocks ----------
+  const sageAll = [];
   if (!far) { const geo = sageGeo(), sm = sageMat();
     // first pass draws from the trail's own random sequence exactly as before, so every rock, animal and pickup stays where it was;
     // a second pass with its own seed fills in more sage
@@ -665,7 +702,29 @@ export function buildWorld(scene, trail, rnd, env = {}) {
         c.set(cp < .5 ? '#c9cdb8' : cp < .8 ? '#b8bd9c' : '#d8d2b4').multiplyScalar(.82 + br * .22); inst.setColorAt(k, c); k++; made++; } };
     place(rnd, count);
     { let sd = (trail.seed * 7919 + 13) % 2147483647 || 1; place(() => (sd = (sd * 16807) % 2147483647) / 2147483647, extra); }
-    inst.count = k; inst.castShadow = true; inst.receiveShadow = true; scene.add(inst); }
+    inst.count = k; inst.castShadow = true; inst.receiveShadow = true; scene.add(inst); sageAll.push(inst); }
+
+  // ---------- the near sage (Batch 19): Michael's road photos show sagebrush crowding right up to the ruts. A dense band of
+  // smaller bushes runs along both sides of the road, built in short pieces so only the ones near the camera are drawn.
+  // Its own random stream, so nothing else on the trail moves. The General flattens any bush it drives over (looks only).
+  if (!far) { const geo = sageGeo(), sm = sageMat(), sr = lcg(trail.seed * 31337 + 7), SEGL = 70, m = new THREE.Matrix4(), q = new THREE.Quaternion(), s3 = new THREE.Vector3(), p3 = new THREE.Vector3(), c = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
+    for (let s0 = 0; s0 < L + 30; s0 += SEGL) { const n = Math.round(SEGL * 2 * 34 / 6.5), inst = new THREE.InstancedMesh(geo, sm, n); inst.customDepthMaterial = sm.userData.depth; let k = 0;
+      for (let t = 0; t < n * 1.6 && k < n; t++) { const sv = s0 + sr() * SEGL, i = atS(Math.min(L + 25, sv)), side = sr() < .5 ? -1 : 1, d = ROAD_W * .5 + 1.6 + Math.pow(sr(), 1.35) * 34;
+        const x = PX[i] + Math.cos(PH[i]) * d * side + (sr() - .5) * 3, z = PZ[i] + Math.sin(PH[i]) * d * side + (sr() - .5) * 3;
+        const nn = nearest(x, z); if (!nn || nn.d < ROAD_W * .5 + 1.4 || townFlat(x, z) > .3 || creekAt(x, z) || inClear(x, z) || (finCreek(x, z)?.dd ?? 9) < 4 || inDraw(x, z) || inCamp(x, z)) continue;
+        { const ns = nearSpur(x, z), nc = nearShort(x, z); if ((ns && ns.d < 5) || (nc && nc.d < 3.5)) continue; }   // keep the Y and any shortcut open
+        const a = sr(), sc = (.42 + a * .6) * (1 - .25 * ss(30, 0, d)); s3.set(sc * (1 + sr() * .35), sc * (.75 + sr() * .4), sc * (1 + sr() * .35)); p3.set(x, ground(x, z) - .04, z); q.setFromAxisAngle(up, sr() * 6.28);
+        m.compose(p3, q, s3); inst.setMatrixAt(k, m); const cp = sr(); c.set(cp < .45 ? '#c3c8b0' : cp < .75 ? '#b2b896' : cp < .9 ? '#a7ad8a' : '#d4cfae').multiplyScalar(.8 + sr() * .25); inst.setColorAt(k, c); k++; }
+      if (!k) continue; inst.count = k; inst.castShadow = true; inst.receiveShadow = true; inst.computeBoundingSphere(); inst.userData.cull = true; inst.userData.cullD = 330; scene.add(inst); sageAll.push(inst); } }
+  // flatten: an index of every bush by where it stands, so the General can press down the ones under its wheels
+  const sageIdx = new Map(), sk = (x, z) => Math.floor(x / 6) * 73856093 ^ Math.floor(z / 6) * 19349663;
+  for (const inst of sageAll) { const m = new THREE.Matrix4(); for (let k = 0; k < inst.count; k++) { inst.getMatrixAt(k, m); const x = m.elements[12], z = m.elements[14]; const key = sk(x, z); let a = sageIdx.get(key); if (!a) sageIdx.set(key, a = []); a.push([inst, k, x, z]); } }
+  const flatM = new THREE.Matrix4(), flatP = new THREE.Vector3(), flatQ = new THREE.Quaternion(), flatS = new THREE.Vector3(), flatE = new THREE.Euler();
+  function flattenAt(x, z, r = 1.3) { let n = 0; for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const a = sageIdx.get(sk(x + dx * 6, z + dz * 6)); if (!a) continue;
+      for (const e of a) { if (e[4] || Math.hypot(e[2] - x, e[3] - z) > r) continue; e[4] = 1; const [inst, k] = e; inst.getMatrixAt(k, flatM); flatM.decompose(flatP, flatQ, flatS);
+        flatE.setFromQuaternion(flatQ); flatE.x = (Math.random() - .5) * .9; flatE.z = (Math.random() - .5) * .9; flatQ.setFromEuler(flatE); flatS.y *= .28; flatS.x *= 1.25; flatS.z *= 1.25;
+        flatM.compose(flatP, flatQ, flatS); inst.setMatrixAt(k, flatM); inst.instanceMatrix.needsUpdate = true; n++; } }
+    return n; }
 
   // ---------- obstacles: rocks on and beside the road ----------
   const obstacles = [];
@@ -758,7 +817,20 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   const solids = buildSolids(scene);
   mergeTown(town.g, new Set(town.winMats));   // after the solids, which read the separate walls
   const trunks = trail.id === 'granite' && aspens ? aspens.list.filter(t => !t.fallen).map(t => ({ x: t.x, z: t.z, r: .3 })) : [];   // aspen trunks are solid (Batch 2)
-  return { boosts, creeks: creeks.map(c => ({ cx: c.cx, cz: c.cz, ux: c.ux, uz: c.uz, nx: c.nx, nz: c.nz })), clrCreek: clr ? { cx: clr.ck.cx, cz: clr.ck.cz, ux: clr.ck.ux, uz: clr.ck.uz, nx: clr.ck.nx, nz: clr.ck.nz } : null, wbFrac: wbAll().frac || 0, farScene, campStop: camp ? { kind: camp.kind, stopS: camp.stopS, sx: camp.sx, sz: camp.sz, fx: camp.fx, fz: camp.fz, rx: camp.rx, rz: camp.rz, fire: campScene?.fire, shack: campScene?.shack } : null, trunks, redDraw: rdr ? { stopS: rdr.stopS, sx: rdr.sx, sz: rdr.sz, fx: rdr.fx, fz: rdr.fz, rx: rdr.rx, rz: rdr.rz, wall: finScene?.wall } : null, clearing: clr ? { stopS: clr.stopS, x: clr.x, z: clr.z, sx: clr.sx, sz: clr.sz, fx: clr.fx, fz: clr.fz, rx: clr.rx, rz: clr.rz, fire: clearing?.fire, creek: clr.ck } : null, clearedOnShort: clearedOnShort.n, clearedList: clearedOnShort.list, solids, crawdad, stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, washAt: i => WB[Math.max(0, Math.min(WB.length - 1, i))] || 0, ground, meshY, surf, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, treats, animals, town, creeks, short, arrows, secrets, fire, trout, waters, roadU, waterU };
+  // ---------- the ground under the tires (Batch 19, Michael: "different drive for different ground") ----------
+  // packed ruts grip a little better, the loose gravel crown and edges a little less; soft sand patches and wet mud are
+  // looser and a touch slower. Small changes only: steering, camera and top speed on the ruts stay as they were.
+  const sandy = ['hole', 'empire', 'boulder', 'vya', 'fox', 'highrock'].includes(trail.id);
+  function surfaceAt(x, z, inf) { if (far) return { k: 'dirt', grip: 1, drag: 1 };
+    if (inf.onShort || inf.onSpur) return { k: 'two', grip: .97, drag: 1 };
+    if (inf.d <= ROAD_W / 2 + .6) { const i = inf.i, lat = Math.abs((x - PX[i]) * Math.cos(PH[i]) + (z - PZ[i]) * Math.sin(PH[i])), rut = Math.abs(lat - ROAD_W * .15) < .7;
+      if (env.wet && creekAt(x, z)?.dd < 9) return { k: 'mud', grip: .84, drag: .93 };
+      if (gradedA(PS[i]) > .5) return { k: 'graded', grip: 1.04, drag: 1 };
+      return rut ? { k: 'ruts', grip: 1.07, drag: 1 } : { k: 'gravel', grip: .94, drag: 1 }; }
+    if (env.wet && (creekAt(x, z)?.dd ?? 99) < 12) return { k: 'mud', grip: .82, drag: .93 };
+    if (sandy && fbm(x * .018 + 31, z * .018 - 7, 2) > .6) return { k: 'sand', grip: .86, drag: .94 };
+    return { k: 'dirt', grip: .95, drag: 1 }; }
+  return { surfaceAt, flattenAt, boosts, creeks: creeks.map(c => ({ cx: c.cx, cz: c.cz, ux: c.ux, uz: c.uz, nx: c.nx, nz: c.nz })), clrCreek: clr ? { cx: clr.ck.cx, cz: clr.ck.cz, ux: clr.ck.ux, uz: clr.ck.uz, nx: clr.ck.nx, nz: clr.ck.nz } : null, wbFrac: wbAll().frac || 0, farScene, campStop: camp ? { kind: camp.kind, stopS: camp.stopS, sx: camp.sx, sz: camp.sz, fx: camp.fx, fz: camp.fz, rx: camp.rx, rz: camp.rz, fire: campScene?.fire, shack: campScene?.shack } : null, trunks, redDraw: rdr ? { stopS: rdr.stopS, sx: rdr.sx, sz: rdr.sz, fx: rdr.fx, fz: rdr.fz, rx: rdr.rx, rz: rdr.rz, wall: finScene?.wall } : null, clearing: clr ? { stopS: clr.stopS, x: clr.x, z: clr.z, sx: clr.sx, sz: clr.sz, fx: clr.fx, fz: clr.fz, rx: clr.rx, rz: clr.rz, fire: clearing?.fire, creek: clr.ck } : null, clearedOnShort: clearedOnShort.n, clearedList: clearedOnShort.list, solids, crawdad, stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, washAt: i => WB[Math.max(0, Math.min(WB.length - 1, i))] || 0, ground, meshY, surf, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, treats, animals, town, creeks, short, arrows, secrets, fire, trout, waters, roadU, waterU };
 }
 
 // ---------- Gerlach ----------
