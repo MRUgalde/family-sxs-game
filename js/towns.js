@@ -603,7 +603,17 @@ export function buildEmpire(scene, ground, place) {
   const t = new THREE.Group(); t.userData.town = 1; scene.add(t); const winMats = [], signMats = [], facade = [];
   const put = (o, sb, sd, off, rot = 0) => { const p = place(sb, sd, off); const grp = o.group || o; grp.position.set(p.x, ground(p.x, p.z) - .1, p.z); grp.rotation.y = p.face + rot; t.add(grp); if (o.wins) winMats.push(...o.wins); if (o.signM) signMats.push(o.signM); if (o.facade) facade.push(...o.facade); return p; };
   // gravel lot in front of the store
-  { const p = place(28, -1, 1.5), q = place(28, -1, 9.5); const lot = new THREE.Mesh(new THREE.PlaneGeometry(34, 9), M({ color: '#8f8b83', roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 })); lot.rotation.x = -Math.PI / 2; lot.rotation.z = p.face; lot.position.set((p.x + q.x) / 2, ground((p.x + q.x) / 2, (p.z + q.z) / 2) + .08, (p.z + q.z) / 2); t.add(lot); }
+  // (Michael, Batch 15: the old lot was a flat grey slab floating over the dirt.) Now packed gravel laid right on the ground,
+  // following its shape, its edges fading off into the dirt, worn darker where cars pull in.
+  { const p = place(28, -1, 1.5), q = place(28, -1, 9.5), cx = (p.x + q.x) / 2, cz = (p.z + q.z) / 2;
+    const gt = canvasTex(512, 160, (c, W, H) => { const R = (() => { let k = 991; return () => (k = k * 16807 % 2147483647) / 2147483647; })(); c.clearRect(0, 0, W, H);
+      const base = c.createLinearGradient(0, 0, 0, H); base.addColorStop(0, 'rgba(146,132,112,0)'); base.addColorStop(.18, 'rgba(146,132,112,.9)'); base.addColorStop(.82, 'rgba(140,126,106,.9)'); base.addColorStop(1, 'rgba(140,126,106,0)'); c.fillStyle = base; c.fillRect(0, 0, W, H);
+      for (let k = 0; k < 4200; k++) { const x = R() * W, y = H * (.1 + R() * .8), r = .6 + R() * 1.6; c.fillStyle = `rgba(${R() < .5 ? '95,86,74' : '186,174,154'},${.25 + R() * .4})`; c.fillRect(x, y, r, r); }
+      for (let k = 0; k < 7; k++) { const x = 40 + k * 70 + R() * 20; const g2 = c.createLinearGradient(x - 18, 0, x + 18, 0); g2.addColorStop(0, 'rgba(70,60,50,0)'); g2.addColorStop(.5, 'rgba(70,60,50,.22)'); g2.addColorStop(1, 'rgba(70,60,50,0)'); c.fillStyle = g2; c.fillRect(x - 18, H * .2, 36, H * .7); }
+      c.globalCompositeOperation = 'destination-in'; const ex = c.createLinearGradient(0, 0, W, 0); ex.addColorStop(0, 'rgba(0,0,0,0)'); ex.addColorStop(.06, 'rgba(0,0,0,1)'); ex.addColorStop(.94, 'rgba(0,0,0,1)'); ex.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = ex; c.fillRect(0, 0, W, H); });
+    const geo = new THREE.PlaneGeometry(36, 11, 36, 11); geo.rotateX(-Math.PI / 2); geo.rotateY(p.face); const pa = geo.attributes.position;
+    for (let i = 0; i < pa.count; i++) { const x = pa.getX(i) + cx, z = pa.getZ(i) + cz; pa.setXYZ(i, x, ground(x, z) + .07, z); } geo.computeVertexNormals();
+    const lot = new THREE.Mesh(geo, M({ map: gt, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); lot.renderOrder = 2; lot.receiveShadow = true; lot.name = 'empireLot'; t.add(lot); }
   put(empireStore(), 28, -1, 11);
   put(nowhereStation(), 62, 1, 10); put(nowhereSign(), 50, 1, 2.2, Math.PI / 2);
   { const pl = gypsumPlant(); pl.scale.setScalar(1.25); put({ group: pl }, -120, 1, 48); }
@@ -859,7 +869,7 @@ export function buildRedFinish(scene, o) {
   // the creek: a narrow ribbon of clear water over the cobbles, just left of the tracks
   if (o.waterMat) { const pos = [], idx = []; let n = 0;
     for (let t = L - 86; t <= L + 20; t += 1) { const fade = Math.min(1, (t - (L - 86)) / 8, (L + 20 - t) / 6), hw = .75 * fade + .05;
-      for (const sd of [-1, 1]) { const p = at(t, wd(t) + sd * hw); pos.push(p.x - cx, topY(p.x, p.z) + .05 - cy, p.z - cz); }
+      for (const sd of [-1, 1]) { const p = at(t, wd(t) + sd * (hw + fade * (.32 * Math.sin(t * .29 + sd * 2.3) + .14 * Math.sin(t * 1.07 + sd * 5.1)))); pos.push(p.x - cx, topY(p.x, p.z) + .05 - cy, p.z - cz); }
       if (n) { const a = (n - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } n++; }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
     const wm = place(new THREE.Mesh(geo, o.waterMat)); wm.renderOrder = 2; wm.name = 'redCreekWater'; }

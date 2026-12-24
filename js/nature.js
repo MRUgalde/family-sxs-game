@@ -267,8 +267,8 @@ export function buildGraniteClearing(scene, o) {
     const charM = M({ color: '#1f1a16', roughness: 1 }); for (let k = 0; k < 3; k++) { const lg = new THREE.Mesh(new THREE.CylinderGeometry(.05, .06, .55 + rnd() * .2, 6), charM); lg.rotation.set(Math.PI / 2, 0, k * 1.1 + rnd() * .4); lg.position.set((rnd() - .5) * .3, .08, (rnd() - .5) * .3); ring.add(lg); } }
   // the creek: clear water over a stony bed, willow clumps along both banks
   if (waterMat) { const c = clr.ck, pos = [], uv = [], idx = []; let n = 0;
-    for (let t = -c.len + 26; t <= c.len - 26; t += 3) { const m = Math.sin(t * .05 + c.ph) * c.amp, bx = c.cx + c.ux * t + c.nx * m, bz = c.cz + c.uz * t + c.nz * m, y = ground(bx, bz) + (c.wy ?? .56);
-      for (const sd of [-1, 1]) { pos.push(bx + c.nx * (c.hw ?? 2.3) * sd - c.cx, y, bz + c.nz * (c.hw ?? 2.3) * sd - c.cz); uv.push(sd < 0 ? 0 : 1, t / 12); }
+    for (let t = -c.len + 10; t <= c.len - 10; t += 3) { const m = Math.sin(t * .05 + c.ph) * c.amp, bx = c.cx + c.ux * t + c.nx * m, bz = c.cz + c.uz * t + c.nz * m, e = c.endW ? c.endW(t) : 1, y = ground(bx, bz) + (c.wy ?? .56);
+      for (const sd of [-1, 1]) { const hw = (c.hw ?? 2.3) * (c.bw ? .55 + .6 * c.bw(t, sd) : 1) * (.45 + .55 * e) * Math.sqrt(Math.max(0, Math.min(1, (c.len - 10 - Math.abs(t)) / 9))); pos.push(bx + c.nx * hw * sd - c.cx, y, bz + c.nz * hw * sd - c.cz); uv.push(sd < 0 ? 0 : 1, t / 12); }
       if (n) { const a = (n - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } n++; }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
     const wm = new THREE.Mesh(geo, waterMat); wm.position.set(c.cx, 0, c.cz); wm.renderOrder = 2; g.add(wm);   /* built around the creek's own middle, so the far-scenery culling sees where it is */
@@ -276,6 +276,10 @@ export function buildGraniteClearing(scene, o) {
     for (let k = 0; k < (c.wil ?? 34); k++) { const t = -c.len + 30 + rnd() * (2 * c.len - 60), sd = rnd() < .5 ? -1 : 1, m = Math.sin(t * .05 + c.ph) * c.amp, off = sd * ((c.hw ?? 2.3) + .7 + rnd() * 2.2);
       const x = c.cx + c.ux * t + c.nx * (m + off), z = c.cz + c.uz * t + c.nz * (m + off); const s = .7 + rnd() * .9;
       const b = new THREE.Mesh(bg, wil[k % 3]); b.position.set(x, ground(x, z) + s * .5, z); b.scale.set(s * (1 + rnd() * .5), s * (1.1 + rnd() * .6), s * (1 + rnd() * .5)); b.castShadow = true; g.add(b); }
+    // each end of the creek rises out of a thicket of willows (Michael, Batch 16: creeks shouldn't start from nowhere)
+    for (const end of [-1, 1]) { const t0 = end * (c.len - 12), m0 = Math.sin(t0 * .05 + c.ph) * c.amp;
+      for (let k = 0; k < 14; k++) { const a = rnd() * Math.PI * 2, r = 1.5 + rnd() * 5, along = t0 + end * (Math.cos(a) * r * .7 + 2), x = c.cx + c.ux * along + c.nx * (m0 + Math.sin(a) * r), z = c.cz + c.uz * along + c.nz * (m0 + Math.sin(a) * r), s = .8 + rnd() * 1;
+        const b = new THREE.Mesh(bg, wil[k % 3]); b.position.set(x, ground(x, z) + s * .5, z); b.scale.set(s * (1 + rnd() * .5), s * (1.1 + rnd() * .6), s * (1 + rnd() * .5)); b.castShadow = true; g.add(b); } }
     const st = M({ color: '#8f887c', roughness: .95, flatShading: true }); const sg = new THREE.IcosahedronGeometry(1, 0);
     for (let k = 0; k < 40; k++) { const t = -c.len + 28 + rnd() * (2 * c.len - 56), m = Math.sin(t * .05 + c.ph) * c.amp, off = (rnd() - .5) * 5; const x = c.cx + c.ux * t + c.nx * (m + off), z = c.cz + c.uz * t + c.nz * (m + off), s = .12 + rnd() * .22;
       const r = new THREE.Mesh(sg, st); r.position.set(x, ground(x, z) + (c.wy ?? .56) - .11 + s * .2, z); r.scale.set(s * 1.3, s * .7, s); r.rotation.y = rnd() * 6; g.add(r); } }

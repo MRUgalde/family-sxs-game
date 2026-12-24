@@ -251,16 +251,29 @@ const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k] || ''}</
 // Metal medal: riveted rim, colored field, pressed-in art. Gold when earned, dark steel when not.
 const hexPts = r => [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 3 * i - Math.PI / 2; return `${(50 + r * Math.cos(a)).toFixed(1)},${(56 + r * Math.sin(a)).toFixed(1)}`; }).join(' ');
 let medalN = 0;
+// Batch 15 (Michael: "an improved refined high end look"): a struck metal medal. A polished bevelled rim with a light catching
+// its top edge, a dark groove, an enamel field with fine engine-turned rings and a soft gloss, the art raised in metal with
+// a shadow under it, and small domed rivets. Earned ones are gold with a slow sheen passing over them; the rest dark steel.
 function medal(b, has) { const id = 'm' + (medalN++); const secret = b.secret && !has;
-  const rim = has ? ['#fff1b8', '#e2b043', '#9a6a1c'] : ['#6d6862', '#3d3935', '#1e1c1a'];
-  const field = has ? b.field : '#1d1a17'; const art = has ? '#f6e7c6' : '#5d5650';
+  const rim = has ? ['#fff6d2', '#f0c95e', '#b07a22', '#f7dc8a', '#6e4710'] : ['#8a857e', '#4b4742', '#2a2724', '#5e5953', '#161412'];
+  const field = has ? b.field : '#1d1a17'; const art0 = has ? '#fff8e6' : '#6a635c', art1 = has ? '#e6c27a' : '#4a443e';
+  const rings = [10, 15, 20, 25, 30, 35].map(r => `<polygon points="${hexPts(r)}" fill="none" stroke="rgba(255,255,255,${has ? .07 : .03})" stroke-width=".7"/>`).join('');
   const icon = secret ? `<text x="50" y="69" text-anchor="middle" font-family="Barlow Condensed,Arial" font-weight="800" font-size="40" fill="#7d7166">?</text>`
-    : `<g transform="translate(28 34) scale(1.85)" style="color:${art}">${(ICON[b.icon] || '').replaceAll('#fff', art)}</g>`;
-  const rivets = [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 3 * i - Math.PI / 2; return `<circle cx="${(50 + 45 * Math.cos(a)).toFixed(1)}" cy="${(56 + 45 * Math.sin(a)).toFixed(1)}" r="2.3" fill="${has ? '#fff3c4' : '#8a847c'}"/>`; }).join('');
-  return `<svg class="medal" viewBox="0 0 100 112" aria-hidden="true"><defs><linearGradient id="${id}r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${rim[0]}"/><stop offset=".45" stop-color="${rim[1]}"/><stop offset="1" stop-color="${rim[2]}"/></linearGradient>
-    <radialGradient id="${id}f" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="${field}" stop-opacity="1"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient></defs>
-    <polygon points="${hexPts(50)}" fill="url(#${id}r)"/><polygon points="${hexPts(41)}" fill="${field}"/><polygon points="${hexPts(41)}" fill="url(#${id}f)"/>
-    <polygon points="${hexPts(36.5)}" fill="none" stroke="${has ? 'rgba(246,231,198,.45)' : 'rgba(255,255,255,.08)'}" stroke-width="1.2"/>${rivets}${icon}</svg>`; }
+    : `<g filter="url(#${id}s)"><g transform="translate(28 34) scale(1.85)">${(ICON[b.icon] || '').replaceAll('#fff', `url(#${id}a)`)}</g></g>`;
+  const rivets = [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 3 * i - Math.PI / 2; return `<circle cx="${(50 + 45.5 * Math.cos(a)).toFixed(1)}" cy="${(56 + 45.5 * Math.sin(a)).toFixed(1)}" r="2.4" fill="url(#${id}v)"/>`; }).join('');
+  return `<svg class="medal${has ? ' earned' : ''}" viewBox="0 0 100 112" aria-hidden="true"><defs>
+    <linearGradient id="${id}r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${rim[0]}"/><stop offset=".28" stop-color="${rim[1]}"/><stop offset=".55" stop-color="${rim[2]}"/><stop offset=".78" stop-color="${rim[3]}"/><stop offset="1" stop-color="${rim[4]}"/></linearGradient>
+    <linearGradient id="${id}b" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${rim[0]}" stop-opacity=".9"/><stop offset=".5" stop-color="${rim[2]}" stop-opacity=".2"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></linearGradient>
+    <radialGradient id="${id}f" cx=".42" cy=".3" r=".85"><stop offset="0" stop-color="#fff" stop-opacity="${has ? .22 : .05}"/><stop offset=".35" stop-color="${field}" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".6"/></radialGradient>
+    <linearGradient id="${id}a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${art0}"/><stop offset="1" stop-color="${art1}"/></linearGradient>
+    <radialGradient id="${id}v" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="${has ? '#fffbe8' : '#b8b2aa'}"/><stop offset="1" stop-color="${has ? '#8a5c16' : '#2e2b28'}"/></radialGradient>
+    <linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${has ? .3 : .08}"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <filter id="${id}s" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="1.6" stdDeviation="1.1" flood-color="#000" flood-opacity=".55"/></filter>
+    <clipPath id="${id}c"><polygon points="${hexPts(50)}"/></clipPath></defs>
+    <polygon points="${hexPts(50)}" fill="url(#${id}r)"/><polygon points="${hexPts(47.5)}" fill="none" stroke="url(#${id}b)" stroke-width="2.2"/>
+    <polygon points="${hexPts(42.5)}" fill="${has ? '#3a2408' : '#0e0d0c'}"/><polygon points="${hexPts(40.5)}" fill="${field}"/>${rings}<polygon points="${hexPts(40.5)}" fill="url(#${id}f)"/>
+    <polygon points="${hexPts(40.5)}" fill="none" stroke="${has ? 'rgba(255,240,200,.55)' : 'rgba(255,255,255,.08)'}" stroke-width=".9"/>${rivets}${icon}
+    <g clip-path="url(#${id}c)"><ellipse cx="50" cy="30" rx="44" ry="26" fill="url(#${id}g)"/>${has ? `<rect class="sheen" x="-60" y="-10" width="26" height="140" fill="rgba(255,255,255,.28)" transform="rotate(20 50 56)"/>` : ''}</g></svg>`; }
 function badgeProgress(b, mine) { if (b.id === 'stoneboys') { const n = Object.keys(mine).filter(k => k.startsWith('sb_')).length; return [Math.min(n, b.goal), b.goal]; } if (b.id === 'caches') { const n = Object.values(app.caches).filter(c => c['s' + app.driver]).length; return [Math.min(n, b.goal), b.goal]; } if (b.id === 'scout') { const n = Object.keys(mine).filter(k => k.startsWith('sc_')).length; return [Math.min(n, b.goal), b.goal]; } return [mine[b.id] ? 1 : 0, 1]; }
 function drawBadges() {
   const mine = app.badges, BB = BL(); const got = BB.filter(b => mine[b.id]).length;
@@ -1180,10 +1193,10 @@ function creditsCam(R) { const C = R.cred, t = C.t, c = G.car.position, FS = W.f
     if (FI) { (C.riders || []).forEach((q, k) => { const st = FI.seats[k]; if (!q || !st) return; q.m.position.set(st.x, st.y + .02 - .6 * q.sc + .47 - .45, st.z); q.m.rotation.y = st.face + Math.PI; });
       if (C.dog) { const d = C.dog.m, s0 = FI.polar(-.36, 3.3); d.position.set(s0.x, W.ground(s0.x, s0.z), s0.z); d.scale.y = 1; C.dog.ring = 0; } } }
   if (C.night && FI && C.dog) { const d = C.dog.m, L = FI.lie, k = t - C.nt;
-    // he trots around behind the stumps and comes in to the end seat from outside the ring, never across the fire (Batch 11)
-    if (k > .3 && k <= 1.6) { const u = sm3(.3, 1.6, k), a = -.36 + (-1.45 + .36) * u, r = 3.3 - sm3(.6, 1, u), q = FI.polar(a, r); const px = d.position.x, pz = d.position.z;
+    // he trots around behind the stumps and comes in to the end seat from outside the ring, never across the fire (Batch 11); since Batch 15 he goes round behind Payton and Landon and lies beside Landon
+    if (k > .3 && k <= 1.6) { const u = sm3(.3, 1.6, k), a = -.36 + (1.45 + .36) * u, r = 3.3 - sm3(.6, 1, u), q = FI.polar(a, r); const px = d.position.x, pz = d.position.z;
       d.position.set(q.x, W.ground(q.x, q.z) + Math.abs(Math.sin(k * 9)) * .04, q.z); if (Math.hypot(q.x - px, q.z - pz) > 1e-4) d.rotation.y = Math.atan2(-(q.x - px), -(q.z - pz)); }
-    else if (k > 1.6 && k < 4.4) { const a = (k - 1.6) / 2.8 * Math.PI * 4, r = .35, ox = FI.polar(-1.45, 2.3), cx = L.x, cz = L.z, a0 = Math.atan2(ox.z - cz, ox.x - cx), x = cx + Math.cos(a0 + a) * r, z = cz + Math.sin(a0 + a) * r; const tx = -Math.sin(a0 + a), tz = Math.cos(a0 + a); d.position.set(x, W.ground(x, z) + Math.abs(Math.sin(k * 9)) * .04, z); d.rotation.y = Math.atan2(-tx, -tz); }
+    else if (k > 1.6 && k < 4.4) { const a = (k - 1.6) / 2.8 * Math.PI * 4, r = .35, ox = FI.polar(1.45, 2.3), cx = L.x, cz = L.z, a0 = Math.atan2(ox.z - cz, ox.x - cx), x = cx + Math.cos(a0 + a) * r, z = cz + Math.sin(a0 + a) * r; const tx = -Math.sin(a0 + a), tz = Math.cos(a0 + a); d.position.set(x, W.ground(x, z) + Math.abs(Math.sin(k * 9)) * .04, z); d.rotation.y = Math.atan2(-tx, -tz); }
     else if (k >= 4.4) { const u = Math.min(1, (k - 4.4) / .7); d.position.set(L.x, W.ground(L.x, L.z) - .3 * u, L.z); d.rotation.y = Math.atan2(FI.c.x - L.x, FI.c.z - L.z) + Math.PI / 2; } }
   if (C.night && FI) { const u = sm3(C.nt + 5.6, C.nt + 9.6, t); if (!C.gem) C.gem = gemini(); C.gem.show(u); }
   if (C.night) { const u = sm3(C.nt, C.nt + 3.2, t); farSky(W, u, WEATHER.sunset, NIGHT); stars.visible = true; stars.material.opacity = u; FS.fire.on = sm3(C.nt + .6, C.nt + 2.6, t); FS.bd.mat.uniforms.color.value.setScalar(1 - .8 * u); FS.bd.fm.color.setScalar(1 - .75 * u); FS.bd.fm2.color.setScalar(1 - .75 * u); FS.winMats.forEach(m => m.emissiveIntensity = .5 + .7 * u); }
@@ -1199,8 +1212,30 @@ function creditsCam(R) { const C = R.cred, t = C.t, c = G.car.position, FS = W.f
     const lf = new THREE.Vector3(b.x + (c0.x - b.x) * u, gy0 + 2.5 + (c0.y + .8 - gy0 - 2.5) * u, b.z + (c0.z - b.z) * u), D = gemDir(FI);
     look = lf.lerp(pos.clone().addScaledVector(D, 40), v); if (C.gem) C.gem.place(pos, D); }
   camera.position.copy(pos); if (!(t >= 9.4 && t < 14.2 && room)) { const gy = W.ground(pos.x, pos.z) + 1; if (camera.position.y < gy) camera.position.y = gy; } camera.lookAt(look);
+  if (C.night) { if (!C.aur) C.aur = aurora(); C.aur.show(sm3(C.nt + 1.5, C.nt + 7, t), t, camera.position, FI?.away); }
   sun.position.copy(c).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(c); renderer.render(scene, camera);
   if (t > 5.9 && !C.card) { C.card = true; porchCard(R); } }
+// the northern lights over the ranch at night (Michael, Batch 15: "a beautiful natural looking fading aurora borealis"): soft green
+// curtains with rays, a touch of violet at their tops, drifting slowly and fading in and out, low over the far side of the sky
+function aurora() { const U = { t: { value: 0 }, o: { value: 0 } }, R = 7000;
+  const geo = new THREE.CylinderGeometry(R, R, 1, 96, 1, true, 0, Math.PI * 1.25); geo.rotateY(-Math.PI * .625);
+  const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i) + .5; p.setY(i, R * (Math.tan(.06) + y * (Math.tan(.78) - Math.tan(.06)))); }
+  const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide, fog: false, blending: THREE.AdditiveBlending,
+    vertexShader: `varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+    fragmentShader: `uniform float t, o; varying vec2 vU;
+      float hs(float x){ return fract(sin(x * 127.1) * 43758.5453); } float n1(float x){ float i = floor(x), f = fract(x); f = f*f*(3.-2.*f); return mix(hs(i), hs(i + 1.), f); }
+      float hs2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); } float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hs2(i),hs2(i+vec2(1,0)),f.x), mix(hs2(i+vec2(0,1)),hs2(i+vec2(1,1)),f.x), f.y); }
+      float band(float u, float v, float sh, float sp, float w){ float c = .35 + sh + .12 * sin(u * 9. + t * sp) + .06 * sin(u * 23. - t * sp * 1.7) + .05 * (n1(u * 14. + t * .05) - .5);   // the curtain's lower edge wanders
+        float d = v - c; float lower = smoothstep(-.015, .02, d), upper = exp(-max(d, 0.) / w); return lower * upper; }
+      void main(){ float u = vU.x, v = vU.y; float side = smoothstep(0., .12, u) * smoothstep(1., .88, u);
+        float rays = .55 + .45 * n2(vec2(u * 340., t * .6)) * (.6 + .4 * n2(vec2(u * 60., t * .15)));
+        float a1 = band(u, v, 0., .05, .22), a2 = band(u + .31, v, .12, .035, .16) * .7;
+        float breathe = .55 + .45 * sin(t * .21 + u * 5.) * sin(t * .13 + 1.3 - u * 3.); float k = (a1 + a2) * rays * side * breathe;
+        float top = smoothstep(.0, .35, v - (.35 + .12 * sin(u * 9. + t * .05)));
+        vec3 col = mix(vec3(.18, 1., .55), vec3(.55, .25, .85), top * .8) + vec3(.6, 1., .8) * smoothstep(.0, .03, v - .33) * (1. - smoothstep(.03, .09, v - .33)) * .0;
+        gl_FragColor = vec4(col * k * o * .85, 1.); }` });
+  const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = -1; m.visible = false; scene.add(m);
+  return { m, show(o, time, cam, away) { U.o.value = o; U.t.value = time; m.visible = o > .01; if (!m.visible) return; m.position.copy(cam); m.position.y = cam.y - 40; if (away) m.rotation.y = Math.atan2(away.x, away.z); } }; }
 // Gemini, an Easter egg in the night sky over the ranch (Michael, Dec 22, Batch 9): its brighter stars and faint stick lines,
 // placed straight up the camera's final view. RA in hours, Dec in degrees.
 function gemDir(FI) { return new THREE.Vector3(FI.away.x * Math.cos(1.0), Math.sin(1.0), FI.away.z * Math.cos(1.0)).normalize(); }
@@ -1354,6 +1389,6 @@ function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, in
   const want = Math.atan2(tx - R.x, -(tz - R.z));
   let d = want - R.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); input.l = d < -.03 ? 1 : 0; input.r = d > .03 ? 1 : 0; input.g = 1; input.b = 0;
   { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of w.animals) { if (a.gone || a.r < .8 || a.kind === 'rattlesnake') continue; const ox = a.g.position.x - R.x, oz = a.g.position.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 30 && Math.abs(lat) < 4) { if (R.v > 9) { input.g = 0; input.b = 1; } if (!R._hk || R.t - R._hk > 2) { R._hk = R.t; honk(); } } } } }   // test autopilot only: brake for big animals
-if (TEST) { window.__game = { get ghost() { return ghost; }, get rinfo() { return { ...renderer.info.render }; }, toast: (a, b) => toast(a, b), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, frame(dt = .05) { if (!run) return; if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } render(dt); }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun([...TRAILS, FAR.T, FAR.RANCH].find(t => t.id === id) || TRAILS[0], o || {}), FAR, input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, medal, fillWall, BADGES, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
+if (TEST) { window.__game = { badgeDemo(n) { app.badges = app.badges || {}; BL().slice(0, n).forEach(b => app.badges[b.id] = 1); drawBadges(); show('badgeScreen'); }, get ghost() { return ghost; }, get rinfo() { return { ...renderer.info.render }; }, toast: (a, b) => toast(a, b), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, frame(dt = .05) { if (!run) return; if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } render(dt); }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun([...TRAILS, FAR.T, FAR.RANCH].find(t => t.id === id) || TRAILS[0], o || {}), FAR, input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, medal, fillWall, BADGES, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
 
 boot().catch(e => { console.error(e); $('bootMsg').textContent = 'Something went wrong loading the game. Pull down to reload.'; });

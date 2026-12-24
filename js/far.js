@@ -85,7 +85,9 @@ export function init(P) {
     if (!F._np) for (const p of F.pools) { const d = Math.hypot(x - p.x, z - p.z), r0 = p.rs ? p.r * 2.5 : p.r * 1.4, r1 = r0 + 7; if (d < r1) { const w = 1 - ss(r0, r1, d); h = h * (1 - w) + p.y * w; } }
     { const c = F.cone, d = Math.hypot(x - c.x, z - c.z); if (d < 20) h = Math.max(h, c.y + 3.8 * Math.pow(1 - ss(0, 18, d), 1.3) + (fbm(x * .6, z * .6, 2) - .5) * .3 * (1 - d / 16)); }
     // rivers: a channel below the banks
-    for (const R of [F.river, F.vly]) { const q = R.near(x, z, 30); if (q) { const bed = R.Y[q.k] - 2.4; h = Math.min(h, bed + (h - bed) * ss(4, 22, q.d)); } }
+    // the banks wander in and out, with coves and points and lumpy ground at the water's edge, not two straight lines (Batch 15)
+    for (const R of [F.river, F.vly]) { const q = R.near(x, z, 36); if (q) { const bed = R.Y[q.k] - 2.4, wf = .6 + fbm(x * .03 + 5, z * .03 - 3, 3) * .9; h = Math.min(h, bed + (h - bed) * ss(3.6 * wf, 21 * wf, q.d));
+      h += (fbm(x * .055, z * .055 + 9, 2) - .5) * 1.6 * ss(1.5, 5, q.d) * (1 - ss(14, 30, q.d)); } }
     // the meadows: long rolling swells of grass, the road kept on easy ground
     { const q = F.mq(x, z); if (q && q.d < 1400) { const w = F.meadW(q.b); if (w > 0) { const sw = (fbm(x * .0042 + 11, z * .0042, 3) - .42) * 34 + (fbm(x * .013, z * .013 + 5, 2) - .5) * 7; h += sw * w * ss(18, 90, q.d) + w * ss(160, 1100, q.d) * 40; } } }
     // the terraces hill
@@ -137,6 +139,30 @@ function barkTex() { const R = lcg(77); return tex(128, 256, (g, W, H) => { g.fi
   for (let k = 0; k < 40; k++) { g.fillStyle = 'rgba(214,196,160,.5)'; g.fillRect(R() * W, R() * H, 3 + R() * 10, 2 + R() * 4); } }); }
 const add = (par, mesh, x = 0, y = 0, z = 0, cast = true) => { mesh.position.set(x, y, z); mesh.castShadow = cast; mesh.receiveShadow = true; par.add(mesh); return mesh; };
 
+// Old Faithful's water (Michael, Batch 15: "isn't erupting water. Only steam. The eruption needs to look more natural"): a column of
+// white water that surges up in pulses, ragged at the edges, with spray falling back around it and the steam rolling off the top.
+function buildJet(scene, x, y, z) { const g = new THREE.Group(); g.position.set(x, y + 3.4, z); g.visible = false; scene.add(g); const U = { t: { value: 0 }, h: { value: 0 }, a: { value: 0 } };
+  const mk = (r0, r1, op, sp) => { const geo = new THREE.CylinderGeometry(r1, r0, 1, 28, 16, true); geo.translate(0, .5, 0);
+    const m = new THREE.ShaderMaterial({ uniforms: { ...U, op: { value: op }, sp: { value: sp } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: `uniform float t, h; varying vec2 vU; varying float vY;
+        void main(){ vU = uv; vec3 p = position; float y = p.y; float wob = sin(y * 6. + t * 3.1 + atan(p.z, p.x) * 3.) * .12 + sin(y * 13. - t * 5.) * .06;
+          p.xz *= (1. + wob * y) * (.75 + y * .9); p.y = y * h; p.x += sin(t * .7 + y * 2.) * y * .9; vY = y; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`,
+      fragmentShader: `uniform float t, a, op, sp; varying vec2 vU; varying float vY;
+        float hs(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+        float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hs(i),hs(i+vec2(1,0)),f.x), mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x), f.y); }
+        void main(){ vec2 q = vec2(vU.x * 14., vY * 6. - t * sp); float s = n(q) * .6 + n(q * 2.3 + 7.) * .4; float streak = smoothstep(.35, .8, s);
+          vec3 col = mix(vec3(.80,.86,.9), vec3(1.), streak); float al = op * a * (.45 + .55 * s) * smoothstep(0., .06, vY) * (1. - smoothstep(.62, 1., vY + (s - .5) * .25));
+          gl_FragColor = vec4(col, al); }` }); const o = new THREE.Mesh(geo, m); o.renderOrder = 6; o.frustumCulled = false; g.add(o); return o; };
+  mk(.55, 1.5, .95, 9); mk(.9, 2.6, .5, 6.5); mk(1.4, 3.8, .22, 4.5);
+  // spray: drops thrown off the column that arc out and fall back
+  const N = 900, pos = new Float32Array(N * 3).fill(-9999), vel = new Float32Array(N * 3), age = new Float32Array(N).fill(99); const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const dot = tex(32, 32, c => { const r = c.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.5, 'rgba(240,248,255,.55)'); r.addColorStop(1, 'rgba(240,248,255,0)'); c.fillStyle = r; c.fillRect(0, 0, 32, 32); });
+  const pm = new THREE.PointsMaterial({ map: dot, size: .42, transparent: true, depthWrite: false, opacity: .62, color: '#f4f8fb' }); const pts = new THREE.Points(geo, pm); pts.frustumCulled = false; pts.renderOrder = 6; g.add(pts); let i0 = 0, acc = 0;
+  return { g, update(t, k, dt) { g.visible = k > .01; if (!g.visible) return; const H = k * (27 + 7 * Math.sin(t * 1.6) + 3.5 * Math.sin(t * 4.1 + 1) + 2 * Math.sin(t * 9.3)); U.t.value = t; U.h.value = Math.max(.5, H); U.a.value = Math.min(1, k * 1.4);
+      acc += dt * 260 * k; while (acc > 1) { acc -= 1; const j = i0++ % N, yy = H * (.35 + Math.random() * .6), a = Math.random() * 6.28, r = .6 + Math.random() * 1.2; pos[j * 3] = Math.cos(a) * r; pos[j * 3 + 1] = yy; pos[j * 3 + 2] = Math.sin(a) * r;
+        const out = 2 + Math.random() * 4; vel[j * 3] = Math.cos(a) * out; vel[j * 3 + 1] = 2 + Math.random() * 6; vel[j * 3 + 2] = Math.sin(a) * out; age[j] = 0; }
+      for (let j = 0; j < N; j++) { if (age[j] > 6) continue; age[j] += dt; vel[j * 3 + 1] -= 9.8 * dt; pos[j * 3] += vel[j * 3] * dt; pos[j * 3 + 1] += vel[j * 3 + 1] * dt; pos[j * 3 + 2] += vel[j * 3 + 2] * dt; if (pos[j * 3 + 1] < -3) { age[j] = 99; pos[j * 3 + 1] = -9999; } }
+      geo.attributes.position.needsUpdate = true; } }; }
 // steam: one cloud of soft puffs for the whole stretch (one draw call), fed by vents, pools and the geyser
 function steamSystem(scene) { const NP = 2400, pos = new Float32Array(NP * 3).fill(-9999), size = new Float32Array(NP), alpha = new Float32Array(NP), vel = new Float32Array(NP * 3), age = new Float32Array(NP).fill(99), life = new Float32Array(NP).fill(1), grow = new Float32Array(NP);
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('sz', new THREE.BufferAttribute(size, 1)); geo.setAttribute('al', new THREE.BufferAttribute(alpha, 1));
@@ -321,10 +347,13 @@ function meadowLife(scene, api, F, P) { const R = lcg(4242), CB = 140, chunks = 
       const c = cols[Math.floor(RR() * cols.length)]; g.fillStyle = c; if (c === '#7b5cc4' || c === '#8e6ad8') for (let j = 0; j < 6; j++) { g.beginPath(); g.arc(x0 + (RR() - .5) * 4, top + j * 4, 3.2 - j * .3, 0, 7); g.fill(); }
       else { for (let j = 0; j < 6; j++) { const a = j * 1.047; g.beginPath(); g.ellipse(x0 + Math.cos(a) * 4.5, top + Math.sin(a) * 4.5, 3.6, 2.2, a, 0, 7); g.fill(); } g.fillStyle = '#8a5a1a'; g.beginPath(); g.arc(x0, top, 2.4, 0, 7); g.fill(); } } });
   const grassG = quads(1.35, .62, 3), flowerG = quads(.7, .55, 2);
-  const sageG = (() => { const g = new THREE.IcosahedronGeometry(.62, 1); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = .78 + hash(Math.round(x * 9), Math.round(z * 9 + y * 5)) * .4; p.setXYZ(i, x * n, Math.max(-.05, y * .62 * n) + .28, z * n); } g.computeVertexNormals(); return g; })();
+  // sage: a low, lumpy, many-stemmed bush sitting on the ground (Batch 15: the first ones floated a hand's width up and read as rocks)
+  const sageG = (() => { const parts = []; const RR = lcg(33); for (let k = 0; k < 5; k++) { const q = new THREE.IcosahedronGeometry(.34 + RR() * .14, 1); const a = k * 1.26 + RR(), d = k ? .22 + RR() * .12 : 0; q.translate(Math.cos(a) * d, .18 + RR() * .12, Math.sin(a) * d); parts.push(q.toNonIndexed()); }
+    const pos = []; for (const q of parts) pos.push(...q.attributes.position.array); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = .8 + hash(Math.round(x * 14), Math.round(z * 14 + y * 9)) * .45; p.setXYZ(i, x * n, Math.max(-.04, y * .8 * n), z * n); } g.computeVertexNormals(); return g; })();
   const grassM = sway(new THREE.MeshStandardMaterial({ map: grassT, alphaTest: .42, side: THREE.DoubleSide, roughness: .95 }));
   const flowerM = sway(new THREE.MeshStandardMaterial({ map: flowerT, alphaTest: .4, side: THREE.DoubleSide, roughness: .9 }));
-  const sageM = new THREE.MeshStandardMaterial({ color: '#7d8c69', roughness: 1, flatShading: true });
+  const sageM = new THREE.MeshStandardMaterial({ color: '#86957a', roughness: 1, flatShading: true });
   const put = (kind, b, x, y, z, sc, rot, col) => { const k = Math.floor(b / CB); let c = chunks.get(k); if (!c) chunks.set(k, c = { k, b: (k + .5) * CB, grass: [], flower: [], sage: [] }); c[kind].push([x, y, z, sc, rot, col]); };
   for (let b = 1400; b < B1; b += .16) { const d0 = dens(b); if (!d0) continue;
     const sd = R() < .5 ? -1 : 1, lat = sd * (4.6 + Math.pow(R(), 2.1) * 95), p = F.at(b, lat); if (R() > d0 * (1 - ss(70, 100, Math.abs(lat)) * .5)) continue; if (!clear(p.x, p.z, 1)) continue;
@@ -624,7 +653,7 @@ function build(scene, api, F, P) {
   // the park sign, right where you come out
   { const s = buildParkSign(api), p = F.at(F.signB, 11.5); s.position.set(p.x, api.ground(p.x, p.z) - .1, p.z); s.rotation.y = -p.head - .42; s.userData.solid = 'box'; scene.add(s); out.sign = s; }
   // the big geyser: a low white sinter mound with a vent, a boardwalk curving around the road side
-  { const c = F.cone; out.geyser = { x: c.x, z: c.z, y: api.ground(c.x, c.z), on: 0, t: 0, done: false };
+  { const c = F.cone; out.geyser = { x: c.x, z: c.z, y: api.ground(c.x, c.z), on: 0, t: 0, done: false }; out.geyser.jet = buildJet(scene, c.x, out.geyser.y, c.z);
     const bw = woodTex('#8a7660', '60,44,30', 256, 64, 2); bw.wrapS = bw.wrapT = THREE.RepeatWrapping; const bm = M({ map: bw, roughness: .95 }); const g = new THREE.Group(); scene.add(g);
     const toRoad = Math.atan2(F.at(760, 0).x - c.x, F.at(760, 0).z - c.z);
     for (let k = 0; k <= 26; k++) { const a = toRoad - 1.2 + k / 26 * 2.4, r = 24, x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r; const pl = new THREE.Mesh(new THREE.BoxGeometry(2.4, .12, 2.1), bm); pl.position.set(x, api.ground(x, z) + .45, z); pl.rotation.y = a; pl.castShadow = true; pl.receiveShadow = true; g.add(pl);
@@ -650,10 +679,25 @@ function build(scene, api, F, P) {
     for (const q of F.pools) if (q.rs) roadSpring(scene, api, q); else { const tq = tex(128, 128, (c, W, H) => { const gr = c.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, '#1f78b0'); gr.addColorStop(.5, '#3fb0c4'); gr.addColorStop(.7, q.hue < .5 ? '#d9c24a' : '#9ac06c'); gr.addColorStop(.86, '#d1782e'); gr.addColorStop(1, 'rgba(160,90,40,0)'); c.fillStyle = gr; c.fillRect(0, 0, W, H); });
       const pm = new THREE.Mesh(drape(api, q.r * 2.6, q.x, q.z, .06, 24), new THREE.MeshStandardMaterial({ map: tq, transparent: true, roughness: .2, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); pm.renderOrder = 2; pm.userData.noCull = true; scene.add(pm); } }
   // rivers: moving water down the channels
-  out.rivers = []; for (const [Ln, w] of [[F.river, 6], [F.vly, 5]]) { const pos = [], uv = [], idx = []; let n = 0; for (let k = 0; k < Ln.X.length; k++) { const k0 = Math.max(0, k - 1), k1 = Math.min(Ln.X.length - 1, k + 1), hd = Math.atan2(Ln.X[k1] - Ln.X[k0], -(Ln.Z[k1] - Ln.Z[k0])); const y = Ln.Y[k] - 1.15;
-      for (const sd of [-1, 1]) { pos.push(Ln.X[k] + Math.cos(hd) * w * sd, y, Ln.Z[k] + Math.sin(hd) * w * sd); uv.push(sd < 0 ? 0 : 1, k * 4 / 14); } if (n) { const a = (n - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } n++; }
+  out.rivers = []; for (const [Ln, w] of [[F.river, 9], [F.vly, 8]]) { const pos = [], uv = [], idx = []; let n = 0; for (let k = 0; k < Ln.X.length; k++) { const k0 = Math.max(0, k - 1), k1 = Math.min(Ln.X.length - 1, k + 1), hd = Math.atan2(Ln.X[k1] - Ln.X[k0], -(Ln.Z[k1] - Ln.Z[k0])); const y = Ln.Y[k] - 1.15;
+      // each edge of the water stops where its own bank rises out of it, so the shore wanders with the bank (Michael, Batch 16: no straight lines)
+      for (const sd of [-1, 1]) { let d = 2.5; const cx = Math.cos(hd) * sd, cz = Math.sin(hd) * sd; while (d < 20 && api.meshY(Ln.X[k] + cx * d, Ln.Z[k] + cz * d) < y + .05) d += .5;
+        pos.push(Ln.X[k] + cx * d, y, Ln.Z[k] + cz * d); uv.push(sd < 0 ? 0 : 1, k * 4 / 14); } if (n) { const a = (n - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } n++; }
+    { const P = pos.slice(); for (let k = 1; k < n - 1; k++) for (let j = 0; j < 2; j++) for (const c of [0, 2]) { const i = (k * 2 + j) * 3 + c; pos[i] = (P[i - 6] + P[i] * 2 + P[i + 6]) / 4; } }   // a soft curve along each shore
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals(); geo.computeBoundingSphere();
     const wm = new THREE.Mesh(geo, riverMat(api)); wm.renderOrder = 2; scene.add(wm); out.rivers.push(wm); }
+  // rocks breaking the surface and old logs lying in the water and along the banks (Batch 15)
+  { const R = lcg(1515), rg = api.boulderGeo(), N = 520, ri = new THREE.InstancedMesh(rg, M({ color: '#ffffff', roughness: .85 }), N), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), cl = new THREE.Color(); let nr = 0;
+    const logs = []; const logM = M({ map: barkTex(), color: '#8a7a68', roughness: .95 }), endM = M({ color: '#b9a183', roughness: .9 }), lg = new THREE.CylinderGeometry(1, 1, 1, 10, 1);
+    for (const Ln of [F.river, F.vly]) for (let k = 2; k < Ln.X.length - 2; k++) { const hd = Math.atan2(Ln.X[k + 1] - Ln.X[k - 1], -(Ln.Z[k + 1] - Ln.Z[k - 1])), cx = Math.cos(hd), cz = Math.sin(hd), wy = Ln.Y[k] - 1.15;
+      for (let t = 0; t < 2; t++) { if (R() > .55 || nr >= N) continue; const lat = (R() - .5) * 2 * (R() < .5 ? 4 : 8.5), x = Ln.X[k] + cx * lat + (R() - .5) * 3, z = Ln.Z[k] + cz * lat + (R() - .5) * 3, gy = api.ground(x, z);
+        const r = .25 + Math.pow(R(), 2) * 1.1, y = Math.max(gy, wy - r * .35) - r * .15; ps.set(x, y, z); sc.set(r * (1 + R() * .4), r * (.55 + R() * .3), r); q.setFromEuler(new THREE.Euler(R() * .4, R() * 6, R() * .4)); m4.compose(ps, q, sc); ri.setMatrixAt(nr, m4);
+        cl.set(['#7d7468', '#6a645b', '#8e8476', '#5e5850'][nr % 4]); ri.setColorAt(nr++, cl); }
+      if (R() < .07) { const L = 4 + R() * 6, rad = .18 + R() * .18, lat = (R() - .5) * 2 * 8, x = Ln.X[k] + cx * lat, z = Ln.Z[k] + cz * lat, a = hd + (R() - .5) * 2.2, gy = api.ground(x, z);
+        const g = new THREE.Group(); const lm = new THREE.Mesh(lg, [logM, endM, endM]); lm.scale.set(rad, L, rad); lm.rotation.z = Math.PI / 2; lm.castShadow = true; g.add(lm);
+        if (R() < .5) { const rb = new THREE.Mesh(new THREE.IcosahedronGeometry(rad * 2.6, 1), M({ color: '#5a4a3a', roughness: 1, flatShading: true })); rb.position.x = L / 2; rb.scale.set(.5, 1, 1); g.add(rb); }   // the root end
+        g.position.set(x, Math.max(gy, wy - rad * .5) + rad * .2, z); g.rotation.set(0, -a + Math.PI / 2, (R() - .5) * .12); scene.add(g); logs.push(g); } }
+    ri.count = nr; ri.castShadow = true; ri.receiveShadow = true; ri.computeBoundingSphere(); scene.add(ri); out.riverRocks = nr; out.riverLogs = logs.length; }
   // The terraces: tiers stepping down the hillside toward the road, each a white ledge with a streaked cream-and-orange curtain below its lip
   { const t = F.terr; const curtain = tex(256, 128, (c, W, H) => { const gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#f3ede0'); gr.addColorStop(.6, '#e8d6b6'); gr.addColorStop(1, '#c98f56'); c.fillStyle = gr; c.fillRect(0, 0, W, H); const Rr = lcg(31);
       for (let k = 0; k < 140; k++) { const x = Rr() * W; c.strokeStyle = `rgba(${Rr() < .6 ? '196,140,84' : '255,255,250'},${.2 + Rr() * .4})`; c.lineWidth = 1 + Rr() * 3; c.beginPath(); c.moveTo(x, Rr() * 20); c.lineTo(x + (Rr() - .5) * 4, H * (.5 + Rr() * .5)); c.stroke(); } });
@@ -766,8 +810,9 @@ function update(o, t, dt, R, cam, pxH, api) { o.t += dt; const F = o.F;
   for (const v of o.vents) { if (!near(v.x, v.z, 700)) continue; v.acc = (v.acc || 0) + dt * v.rate; while (v.acc > 1) { v.acc -= 1; const a = Math.random() * 6.28, r = Math.random() * v.r; S.emit(v.x + Math.cos(a) * r, v.y, v.z + Math.sin(a) * r, 0, 1.2 + Math.random(), 0, v.sz, 4 + Math.random() * 3, v.sz * .5, v.a ?? .42); } }
   // the big geyser plays for half a minute once you pull over beside her and honk (Michael, Dec 22)
   const G = o.geyser;
-  if (G.on) { G.t += dt; const k = G.t < 4 ? G.t / 4 : G.t < 26 ? 1 : Math.max(0, 1 - (G.t - 26) / 6); if (G.t > 32) G.on = 0;
+  if (G.on) { G.t += dt; const k = G.t < 4 ? G.t / 4 : G.t < 26 ? 1 : Math.max(0, 1 - (G.t - 26) / 6); if (G.t > 32) G.on = 0; G.jet?.update(G.t, k, dt);
     G.acc = (G.acc || 0) + dt * 70 * k; while (G.acc > 1) { G.acc -= 1; const v = 22 + Math.random() * 14 * k; S.emit(G.x + (Math.random() - .5) * .8, G.y + 3.6, G.z + (Math.random() - .5) * .8, (Math.random() - .5) * 1.6, v, (Math.random() - .5) * 1.6, 2.2 + Math.random() * 2, 3.2 + Math.random() * 2, 2.4, .62); } }
+  else if (G.jet?.g.visible) G.jet.update(0, 0, dt);
   S.update(dt);
   // the falls far ahead stay straight ahead
   // in Gerlach, before the swirl, nothing of the far country shows: no falls, no snowy peaks, no summer clouds (Batch 12)
@@ -833,7 +878,7 @@ function extras(scene, api, F, P, out) { const R = lcg(4242), H = F.home;
     for (const a of [-1.05, -.36, .36, 1.05]) { const c = Math.cos(Math.PI + a), s2 = Math.sin(Math.PI + a), dx = cu.x * c - cu.z * s2, dz = cu.x * s2 + cu.z * c, x = p.x + dx * 2.35, z = p.z + dz * 2.35;
       const st = new THREE.Mesh(new THREE.CylinderGeometry(.24, .27, .44, 9), lg); st.position.set(x, api.ground(x, z) + .2, z); st.castShadow = st.receiveShadow = true; scene.add(st); seats.push({ x, y: api.ground(x, z) + .44, z, face: Math.atan2(p.x - x, p.z - z) }); }
     const polar = (a, r) => { const c = Math.cos(Math.PI + a), s2 = Math.sin(Math.PI + a); return { x: p.x + (cu.x * c - cu.z * s2) * r, z: p.z + (cu.x * s2 + cu.z * c) * r }; };   // a spot around the fire, same angles as the stumps
-    const cam = { x: p.x + cu.x * 6.6, z: p.z + cu.z * 6.6 }; out.fireScene = { c: { x: p.x, y, z: p.z }, seats, cam: { x: cam.x, y: api.ground(cam.x, cam.z) + 1.9, z: cam.z }, away: { x: -cu.x, z: -cu.z }, lie: polar(-1.45, 1.95), polar, ring: 1.25 };   // at the feet of the end seat, outside the stone ring (Batch 11: he walked through the fire)
+    const cam = { x: p.x + cu.x * 6.6, z: p.z + cu.z * 6.6 }; out.fireScene = { c: { x: p.x, y, z: p.z }, seats, cam: { x: cam.x, y: api.ground(cam.x, cam.z) + 1.9, z: cam.z }, away: { x: -cu.x, z: -cu.z }, lie: polar(1.45, 2.0), polar, ring: 1.25 };   // Barrett lies beside Landon, at the end of his stump on the outside (Batch 15)   // at the feet of the end seat, outside the stone ring (Batch 11: he walked through the fire)
     const flameT = tex(64, 128, (c, W, Hh) => { const gr = c.createRadialGradient(32, 100, 2, 32, 80, 60); gr.addColorStop(0, 'rgba(255,240,190,1)'); gr.addColorStop(.3, 'rgba(255,170,60,.9)'); gr.addColorStop(.7, 'rgba(220,70,20,.35)'); gr.addColorStop(1, 'rgba(120,20,0,0)'); c.fillStyle = gr; c.beginPath(); c.moveTo(32, 4); c.quadraticCurveTo(60, 70, 50, 110); c.quadraticCurveTo(32, 128, 14, 110); c.quadraticCurveTo(4, 70, 32, 4); c.fill(); });
     const fl = []; for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 2.1), new THREE.MeshBasicMaterial({ map: flameT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide })); m.position.y = 1.15; m.rotation.y = k * 1.05; m.visible = false; g.add(m); fl.push(m); }
     const glowM = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.MeshBasicMaterial({ map: softTex(), color: '#ff8a3a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); glowM.rotation.x = -Math.PI / 2; glowM.position.y = .06; g.add(glowM);
