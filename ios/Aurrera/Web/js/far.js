@@ -1,6 +1,6 @@
 // The last run: built only when it is opened. Everything here is placed along the road the world builder lays out.
 import * as THREE from 'three';
-import * as MD from './models.js?v=20261223-2150';
+import * as MD from './models.js?v=20261224-0557';
 
 const C = h => new THREE.Color(h), M = o => new THREE.MeshStandardMaterial(o);
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -180,7 +180,14 @@ function buildPortal(scene, api) { const g = new THREE.Group(); const y0 = api.g
   const NS = 260, sp = new Float32Array(NS * 3), sd = []; const R = lcg(55); for (let k = 0; k < NS; k++) sd.push({ a: R() * 6.28, r: 3 + R() * 24, v: .3 + R() * .8, y: (R() - .5) * 2 });
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
   const sm = new THREE.PointsMaterial({ map: softTex(), color: '#ffd9a0', size: .7, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }); const spark = new THREE.Points(sg, sm); spark.position.y = 10.2; spark.frustumCulled = false; g.add(spark);
-  return { g, update(t) { inner.uniforms.t.value = outer.uniforms.t.value = t; for (let k = 0; k < NS; k++) { const q = sd[k]; q.a += q.v * .02 * (30 / (q.r + 2)); q.r -= q.v * .05; if (q.r < 1.5) q.r = 22 + R() * 8; sp[k * 3] = Math.cos(q.a) * q.r; sp[k * 3 + 1] = Math.sin(q.a) * q.r * .95; sp[k * 3 + 2] = q.y + (q.r - 10) * -.15; } sg.attributes.position.needsUpdate = true; gl.material.opacity = .45 + .1 * Math.sin(t * 2); } }; }
+  // Gerlach looks just as it always does at first; once the General starts rolling the swirl shimmers in out of nothing,
+  // grows and spins up as you close on it (Michael, Batch 12). a = 0 hidden, 1 fully open.
+  let lt = 0, lastT = null;
+  return { g, update(t, a = 1) { const dt = lastT == null ? 0 : Math.min(.1, Math.max(0, t - lastT)); lastT = t; g.visible = a > .002; if (!g.visible) return;
+    const e = a * a * (3 - 2 * a); lt += dt * (.15 + .85 * e); inner.uniforms.t.value = outer.uniforms.t.value = lt;
+    inner.uniforms.open.value = e; outer.uniforms.open.value = e * e; disk.scale.setScalar(.12 + .88 * e); sky.scale.setScalar(.35 + .65 * e);
+    const sv = .15 + .85 * e; for (let k = 0; k < NS; k++) { const q = sd[k]; q.a += q.v * .02 * sv * (30 / (q.r + 2)); q.r -= q.v * .05 * sv; if (q.r < 1.5) q.r = 22 + R() * 8; sp[k * 3] = Math.cos(q.a) * q.r * (.3 + .7 * e); sp[k * 3 + 1] = Math.sin(q.a) * q.r * .95 * (.3 + .7 * e); sp[k * 3 + 2] = q.y + (q.r - 10) * -.15; }
+    sg.attributes.position.needsUpdate = true; sm.opacity = ss(.35, .8, a); gl.material.opacity = (.45 + .1 * Math.sin(t * 2)) * ss(.2, 1, a); } }; }
 
 // the ride through: drawn over the screen for a few seconds, a tunnel of stars and colored light with a bright way out
 export function makeTunnel() { const U = { t: { value: 0 }, a: { value: 0 }, w: { value: 0 }, asp: { value: 1 } };
@@ -258,7 +265,8 @@ function buildLineSign() { const g = new THREE.Group(); const shp = new THREE.Sh
 
 // ---------- trees: lodgepole pines, standing dead snags ----------
 function forest(scene, api, F, P) { const R = lcg(2027); const spots = [];
-  const ok = (x, z) => { const n = api.nearest(x, z, 3); if (n && n.d < 10) return false; for (const Lr of [F.river, F.vly]) { const q = Lr.near(x, z, 14); if (q) return false; }
+  const ok = (x, z) => { if (x < XB * .5) return false;   // never back by Gerlach: the lead-in to the swirl looks like any other run (Batch 12)
+    const n = api.nearest(x, z, 3); if (n && n.d < 10) return false; for (const Lr of [F.river, F.vly]) { const q = Lr.near(x, z, 14); if (q) return false; }
     for (const p of [F.prism, ...F.pools]) if (Math.hypot(x - p.x, z - p.z) < p.r + 10) return false; if (Math.hypot(x - F.cone.x, z - F.cone.z) < 34) return false;
     const H = F.home, dx = x - H.x, dz = z - H.z, f = dx * H.fx + dz * H.fz, r = dx * H.rx + dz * H.rz; if (f > -40 && f < 130 && Math.abs(r) < 120 && Math.hypot(f - 30, r * .85) < 105) return false; if (F.pondE(x, z) < 2) return false; return true; };
   const dens = (b, lat) => { const a = Math.abs(lat); if (b < 360) return .9 * ss(12, 30, a); if (b < 1380) return a < 150 ? .03 : .75; if (b < 2400) return .45 * ss(16, 40, a); if (b < 3440) { const w = F.meadW(b); const grove = ss(.5, .6, fbm(b * .007 + 2, lat * .01 + 7, 3)) * ss(45, 80, a) * 1.1 + ss(190, 260, a) * .85 + .012; return .75 * ss(14, 30, a) * (1 - w) + grove * w; } if (b < 4560) return a > 210 ? .35 : .025; if (b < 5300) return .35 * ss(20, 50, a); return .18 * ss(40, 80, a); };
@@ -275,7 +283,7 @@ function forest(scene, api, F, P) { const R = lcg(2027); const spots = [];
       if (R() < .05) { s.set(h * .9, h * (.6 + R() * .5), h * .9); m.compose(p, q, s); sn.setMatrixAt(ns++, m); continue; }
       s.set(h * (.85 + R() * .3), h, h * (.85 + R() * .3)); m.compose(p, q, s); cr.setMatrixAt(nc, m); tr.setMatrixAt(nc, m); col.set(R() < .5 ? '#2d4628' : R() < .5 ? '#34502c' : '#3c5532').multiplyScalar(.85 + R() * .25); cr.setColorAt(nc, col); nc++; }
     for (const im of [cr, tr, sn]) { im.count = im === sn ? ns : nc; im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); } }
-  return spots.length; }
+  F.treeSpots = spots; return spots.length; }
 
 // ---------- animals that live here: grazing, walking, the wolves out on the far hill ----------
 const LOOKS = { bear: ['brownbear', null, 2.3, null], bison: ['bison', 'cattle', 2.9, '#4a3526'], elk: ['elk', 'muledeer', 2.4, '#d0b48c'], wolf: ['wolf', 'coyote', 1.55, '#c4c4c4'], pronghorn: ['pronghorn', 'pronghorn', 1.4, null] };
@@ -487,12 +495,15 @@ function buildBackdrop() { const g = new THREE.Group();
     else y = f + (t - f) * Math.pow(k, 1.25);
     // the head wall: the canyon ends in a cliff of rock with a notch for the falls
     if (z < ZF + 4 && z > ZF - 30 && Math.abs(dx) < 240) { const nw = Math.abs(dx) < 21 ? lipY : t + 26 * (1 - ss(40, 130, Math.abs(dx))) * (.7 + .3 * fbm(x * .05, 3, 2)); y = Math.max(y, f + (nw - f) * ss(ZF + 4, ZF - 10, z)); }
+    // toward its outer ends the canyon country slopes away and darkens into forest, so no hard edge shows against the snowy peaks (Batch 12)
+    // its near end and back edge too, so the walls never end in a cut-off face you can see from the road
+    const ef = Math.max(ss(600, 1750, Math.abs(dx)), ss(Z0 - 650, Z0 - 40, z), ss(Z1 + 450, Z1 + 30, z)); y -= ef * (y + 60);
     p.setY(i, y);
     const wall = ss(.04, .12, k) * (1 - ss(.8, .9, k)) * (z > ZF - 30 ? 1 : 0) + (z < ZF + 4 && z > ZF - 30 && Math.abs(dx) < 240 && y < t - 12 ? 1 : 0);
     col.setRGB(1, 1, 1).multiplyScalar(.82 + .3 * fbm(x * .02, z * .02 + y * .01, 2)); tq.setRGB(.95, .85, .7); col.lerp(tq, (1 - ss(.02, .09, k)) * .5);
     const treeDots = ss(.62, .72, fbm(x * .045, z * .045 + y * .03, 3)) * (1 - ss(.55, .8, Math.abs(fin) / 60 + k * .4));
     const fw2 = Math.max(1 - wall, treeDots * .85) * (y > t - 6 || wall < .5 ? 1 : treeDots); tq.copy(forC).lerp(forC2, fbm(x * .03, z * .03, 2)); col.lerp(tq, fw2); fwA.push(1 - fw2);
-    cols.push(col.r, col.g, col.b); }
+    col.lerp(forC, ef * .9); fwA[fwA.length - 1] *= 1 - ef; cols.push(col.r, col.g, col.b); }
   { const uv = geo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) * .8 + p.getZ(i) * .6) / 300, p.getY(i) / 220); }
   shade(geo, cols, (x, y, z) => .05 + .14 * ss(-1400, -3600, z));
   const rockT = tex(512, 1024, (c, W, H) => { const R = lcg(71); let y = 0; while (y < H) { const h = 4 + R() * 26, k = Math.floor(R() * strata.length); c.fillStyle = '#' + strata[k].getHexString(); c.fillRect(0, y, W, h + 2); y += h; }
@@ -541,6 +552,14 @@ function riverMat(api, col = '#2c5f6a') { if (!_rm) { const nw = api.newWaterMat
 function build(scene, api, F, P) {
   const out = { winMats: [], t: 0 }; const R = lcg(7331);
   out.portal = buildPortal(scene, api);
+  // what an animal can't walk through out here (Michael, Batch 12: elk walked through the rail fence): fence lines and tree trunks,
+  // in a grid so a check is cheap. The world's own solids (buildings, corrals, rocks) are checked by the game as well.
+  out.blockedAt = (x, z, r = .6) => { const G = F.bgrid || (F.bgrid = (() => { const m = new Map(), C = 12, put = (cx, cz, it) => { const k = cx + ',' + cz; let a = m.get(k); if (!a) m.set(k, a = []); a.push(it); };
+      for (const sg of F.fenceSegs || []) { const x0 = Math.min(sg[0], sg[2]), x1 = Math.max(sg[0], sg[2]), z0 = Math.min(sg[1], sg[3]), z1 = Math.max(sg[1], sg[3]); for (let cx = Math.floor(x0 / C) - 1; cx <= Math.floor(x1 / C) + 1; cx++) for (let cz = Math.floor(z0 / C) - 1; cz <= Math.floor(z1 / C) + 1; cz++) put(cx, cz, { s: sg }); }
+      for (const t of F.treeSpots || []) put(Math.floor(t.x / C), Math.floor(t.z / C), { x: t.x, z: t.z, r: .45 }); return { m, C }; })());
+    const a = G.m.get(Math.floor(x / G.C) + ',' + Math.floor(z / G.C)); if (!a) return false;
+    for (const it of a) { if (it.s) { const [ax, az, bx, bz] = it.s, ex = bx - ax, ez = bz - az, L2 = ex * ex + ez * ez || 1, u = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / L2)); if (Math.hypot(ax + ex * u - x, az + ez * u - z) < r + .35) return true; }
+      else if (Math.hypot(it.x - x, it.z - z) < it.r + r) return true; } return false; };
   out.steam = steamSystem(scene);
   // the park sign, right where you come out
   { const s = buildParkSign(api), p = F.at(F.signB, 11.5); s.position.set(p.x, api.ground(p.x, p.z) - .1, p.z); s.rotation.y = -p.head - .42; s.userData.solid = 'box'; scene.add(s); out.sign = s; }
@@ -597,9 +616,9 @@ function build(scene, api, F, P) {
     const runs = (b0, b1, step, gapP) => { const out = []; let cur = []; for (let b = b0; b <= b1; b += step) { if (pr() < gapP && cur.length > 6) { out.push(cur); cur = []; b += step * (3 + pr() * 5); continue; } cur.push(b); } if (cur.length > 1) out.push(cur); return out; };
     for (const run of runs(2470, 3400, 3.6, .012)) { let prev = null; for (const b of run) { const lat = 11.5 + Math.sin(b * .011) * 1.2, p = F.at(b, lat), y = api.ground(p.x, p.z), hd = p.head; const fx = Math.sin(hd), fz = -Math.cos(hd);
         legs.push({ x: p.x, y, z: p.z, hd, t: .62 }, { x: p.x, y, z: p.z, hd, t: -.62 }); const cur = { x: p.x, y, z: p.z, hd };
-        if (prev) for (const h of [.42, .78, 1.12]) rails.push({ a: prev, b: cur, h }); prev = cur; } }
+        if (prev) { for (const h of [.42, .78, 1.12]) rails.push({ a: prev, b: cur, h }); (F.fenceSegs ||= []).push([prev.x, prev.z, cur.x, cur.z]); } prev = cur; } }
     for (const run of runs(2480, 3390, 5, .008)) { let prev = null; for (const b of run) { const lat = -(13.5 + Math.sin(b * .009 + 2) * 1.5), p = F.at(b, lat), y = api.ground(p.x, p.z); posts.push({ x: p.x, y, z: p.z, r: pr() }); const cur = { x: p.x, y, z: p.z };
-        if (prev) for (const h of [.55, .85, 1.12]) wires.push(prev.x, prev.y + h, prev.z, cur.x, cur.y + h, cur.z); prev = cur; } }
+        if (prev) { for (const h of [.55, .85, 1.12]) wires.push(prev.x, prev.y + h, prev.z, cur.x, cur.y + h, cur.z); (F.fenceSegs ||= []).push([prev.x, prev.z, cur.x, cur.z]); } prev = cur; } }
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(1, 1, 1), ps = new THREE.Vector3();
     const legG = new THREE.CylinderGeometry(.065, .075, 2.1, 6); const LI = new THREE.InstancedMesh(legG, wood, legs.length);
     legs.forEach((l, k) => { e.set(0, -l.hd, 0, 'YXZ'); q.setFromEuler(e); const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), l.t); q.multiply(tilt); ps.set(l.x, l.y + .78, l.z); m4.compose(ps, q, sc); LI.setMatrixAt(k, m4); });
@@ -629,7 +648,7 @@ function build(scene, api, F, P) {
   { const ct = tex(512, 320, (g, W, H) => { const R = lcg(808); g.clearRect(0, 0, W, H); const puff = (x, y, r, top) => { const gr = g.createRadialGradient(x, y - r * .25, r * .1, x, y, r); gr.addColorStop(0, top ? 'rgba(255,255,255,.95)' : 'rgba(214,222,232,.9)'); gr.addColorStop(.78, top ? 'rgba(246,248,251,.9)' : 'rgba(186,197,212,.8)'); gr.addColorStop(1, 'rgba(200,210,224,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
       for (let k = 0; k < 26; k++) puff(80 + R() * 350, 215 + R() * 40, 40 + R() * 40, false); for (let k = 0; k < 40; k++) { const x = 70 + R() * 370, y = 120 + R() * 110 + Math.abs(x - 256) * .25; puff(x, y, 36 + R() * 58 * (1 - Math.abs(x - 256) / 300), true); } });
     const pr = lcg(5150); for (let k = 0; k < 26; k++) { const ahead = k >= 14, b = ahead ? 2900 + pr() * 2200 : 2150 + pr() * 1500, sd = pr() < .5 ? -1 : 1, p = F.at(b, sd * (ahead ? 200 + pr() * 1400 : 1300 + pr() * 1500)); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: ct, fog: false, depthWrite: false, transparent: true, opacity: .95 }));
-      const w = 380 + pr() * 420; sp.scale.set(w, w * .62, 1); sp.position.set(p.x, 560 + pr() * 380, p.z); sp.userData.noCull = true; scene.add(sp); } }
+      const w = 380 + pr() * 420; sp.scale.set(w, w * .62, 1); sp.position.set(p.x, 560 + pr() * 380, p.z); sp.userData.noCull = true; scene.add(sp); (out.clouds ||= []).push(sp); } }
   // wildlife: friendly, out in the meadows and never on the road
   out.beasts = []; { const B = out.beasts, rr = lcg(99);
     const hp = (b, lat) => F.at(b, lat);
@@ -678,7 +697,7 @@ function build(scene, api, F, P) {
 
 const _v = new THREE.Vector3();
 function update(o, t, dt, R, cam, pxH, api) { o.t += dt; const F = o.F;
-  o.portal.update(t);
+  o.portal.update(t, o.portalA ?? 1);
   // steam
   const S = o.steam; S.U.scale.value = pxH / (2 * Math.tan(cam.fov * Math.PI / 360)); if (cam.parent === null && R) { }
   const near = (x, z, r) => R && Math.hypot(R.x - x, R.z - z) < r;
@@ -689,6 +708,8 @@ function update(o, t, dt, R, cam, pxH, api) { o.t += dt; const F = o.F;
     G.acc = (G.acc || 0) + dt * 70 * k; while (G.acc > 1) { G.acc -= 1; const v = 22 + Math.random() * 14 * k; S.emit(G.x + (Math.random() - .5) * .8, G.y + 3.6, G.z + (Math.random() - .5) * .8, (Math.random() - .5) * 1.6, v, (Math.random() - .5) * 1.6, 2.2 + Math.random() * 2, 3.2 + Math.random() * 2, 2.4, .62); } }
   S.update(dt);
   // the falls far ahead stay straight ahead
+  // in Gerlach, before the swirl, nothing of the far country shows: no falls, no snowy peaks, no summer clouds (Batch 12)
+  { const pre = !!R && !R.cred && R.x < XB * .5; for (const m of [o.bd.g, ...(o.ranges || []), ...(o.clouds || [])]) m.visible = !pre; }
   if (cam) { const bd = o.bd; const by = R ? api.ground(R.x, R.z) : cam.position.y - 4; bd.g.position.set(cam.position.x, by - 40, cam.position.z);
     // a still backdrop (Michael, Batch 11): it no longer swings with the General's heading; it holds one compass direction, the way the road runs overall
     if (bd.bear == null) { const a = F.at(400, 0), b = F.at(3800, 0); bd.bear = Math.atan2(-(b.x - a.x), -(b.z - a.z)); } bd.g.rotation.y = bd.bear; bd.ft.offset.y = (bd.ft.offset.y + dt * .5) % 1; bd.ft2.offset.y = (bd.ft2.offset.y + dt * .8) % 1;
@@ -696,7 +717,9 @@ function update(o, t, dt, R, cam, pxH, api) { o.t += dt; const F = o.F;
     const rb = R ? (R.s != null ? R.s - F.b0 : (F.mq(R.x, R.z)?.b ?? 9e9)) : 9e9, mw = F.meadW(rb); bd.range.visible = true; bd.range.scale.y = 1; }   // the tall snowy peaks stay up the whole run (Batch 11)
   // animals idle: graze (a slow turn now and then), walk, the wolves trot their ridge
   for (const a of o.beasts) { if (!R || !near(a.x, a.z, 900)) continue; a.t += dt; const g = a.g;
-    if (a.mode === 'walk') { g.position.x += Math.sin(a.dir) * a.sp * dt; g.position.z += -Math.cos(a.dir) * a.sp * dt; const dh = Math.hypot(g.position.x - a.home.x, g.position.z - a.home.z); if (dh > a.home.r * 6) a.dir += Math.PI;
+    if (a.mode === 'walk') { let nx = g.position.x + Math.sin(a.dir) * a.sp * dt, nz = g.position.z - Math.cos(a.dir) * a.sp * dt;
+      if (o.solidAt?.(nx, nz, a.br ?? .7)) { for (const tw of [.6, -.6, 1.2, -1.2, 2, -2, Math.PI]) { const d2 = a.dir + tw, qx = g.position.x + Math.sin(d2) * a.sp * dt, qz = g.position.z - Math.cos(d2) * a.sp * dt; if (!o.solidAt(qx, qz, a.br ?? .7)) { a.dir = d2; nx = qx; nz = qz; break; } } }   // around a fence or a tree, never through it
+      if (!o.solidAt?.(nx, nz, a.br ?? .7)) { g.position.x = nx; g.position.z = nz; } const dh = Math.hypot(g.position.x - a.home.x, g.position.z - a.home.z); if (dh > a.home.r * 6) a.dir += Math.PI;
       g.rotation.y = -a.dir + Math.PI; g.position.y = api.ground(g.position.x, g.position.z) + Math.abs(Math.sin(a.t * 6 + a.ph)) * .06; }
     else if (a.t > 6 + (a.ph % 1) * 6) { a.t = 0; a.turn = (Math.random() - .5) * 1.2; } if (a.turn) { const st = Math.sign(a.turn) * Math.min(Math.abs(a.turn), dt * .4); g.rotation.y += st; a.turn -= st; if (Math.abs(a.turn) < .01) a.turn = 0; } }
   // spotting a bear cub and a wolf on the same run
@@ -768,7 +791,7 @@ function extrasUpdate(o, dt, R, api) { const F = o.F; o.cap = Infinity; if (!R) 
   // the jam
   const J = o.jam; if (J) { if (!J.on && b > J.b - 190 && b < J.b + 40) J.on = true;
     if (J.on) { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw);
-      for (const q of J.list) { const g = q.g; q.t = (q.t || 0) + dt; if (q.lat < q.stop) { q.lat += q.sp * dt; const x = J.a.x + J.fx * q.u + J.nx * q.lat, z = J.a.z + J.fz * q.u + J.nz * q.lat; g.position.set(x, api.ground(x, z) + Math.abs(Math.sin(q.t * 3.2 + q.ph)) * .05, z); }
+      for (const q of J.list) { const g = q.g; q.t = (q.t || 0) + dt; if (q.lat < q.stop) { { const l2 = q.lat + q.sp * dt, x2 = J.a.x + J.fx * q.u + J.nx * l2, z2 = J.a.z + J.fz * q.u + J.nz * l2; if (!o.solidAt?.(x2, z2, .9) || q.lat < 8) q.lat = l2; else q.stop = q.lat; } const x = J.a.x + J.fx * q.u + J.nx * q.lat, z = J.a.z + J.fz * q.u + J.nz * q.lat; g.position.set(x, api.ground(x, z) + Math.abs(Math.sin(q.t * 3.2 + q.ph)) * .05, z); }
       }
       // until the last of them is across, the General waits at a line well short of the herd
       if (J.list.some(q => q.lat < 6)) { const dc = (J.a.x - R.x) * fx + (J.a.z - R.z) * fz; if (dc > -4 && dc < 90) o.cap = Math.max(0, (dc - 21) * .55); } } }
@@ -844,6 +867,10 @@ function roadSpring(scene, api, q) { const R = lcg(q.seed), S = 512, OUT = q.r *
     c.restore(); blob(c, q.r); c.strokeStyle = 'rgba(120,110,95,.45)'; c.lineWidth = 3; c.stroke(); });
   const y = api.topY(q.x, q.z);
   const dec = new THREE.Mesh(drape(api, OUT * 2, q.x, q.z, .05, 48), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -4 }));
+  // the road comes first (Michael, Batch 12): where the colored mats reach the two-track they feather away to nothing,
+  // and the pool itself stays exactly where it is
+  { const gg = dec.geometry, pp = gg.attributes.position, cl = new Float32Array(pp.count * 4); for (let i = 0; i < pp.count; i++) { const x = pp.getX(i), z = pp.getZ(i), n = api.nearest(x, z, 3), rd = n ? n.d : 99, dc = Math.hypot(x - q.x, z - q.z);
+      const keep = ss(q.r * 1.3, q.r * 1.45, dc); cl.set([1, 1, 1, 1 - keep * (1 - ss(4.4, 7.6, rd))], i * 4); } gg.setAttribute('color', new THREE.BufferAttribute(cl, 4)); dec.material.vertexColors = true; }
   dec.renderOrder = 2; dec.receiveShadow = true; dec.userData.noCull = true; scene.add(dec);
   // the glossy water layer catches the sky
   const shp = new THREE.Shape(); for (let j = 0; j <= 64; j++) { const aa = j / 64 * 6.283, rr = rad(aa, q.r) * .97; const x = Math.cos(aa) * rr, z = Math.sin(aa) * rr; j ? shp.lineTo(x, -z) : shp.moveTo(x, -z); }

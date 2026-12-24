@@ -1,16 +1,16 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261223-2150';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261223-2150';
-import * as M3 from './models.js?v=20261223-2150';
-import * as FAR from './far.js?v=20261223-2150';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261223-2150';
-import * as S from './store.js?v=20261223-2150';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261223-2150';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261223-2150';
-import * as A from './audio.js?v=20261223-2150';
-import { licenseFront, licenseBack } from './license.js?v=20261223-2150';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261223-2150';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261224-0557';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261224-0557';
+import * as M3 from './models.js?v=20261224-0557';
+import * as FAR from './far.js?v=20261224-0557';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261224-0557';
+import * as S from './store.js?v=20261224-0557';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261224-0557';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261224-0557';
+import * as A from './audio.js?v=20261224-0557';
+import { licenseFront, licenseBack } from './license.js?v=20261224-0557';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261224-0557';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
