@@ -597,6 +597,22 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   const stoneBoys = far ? [] : buildStoneBoys(scene, ground, { atS, L, PX, PZ, PH, PS }, rnd);
   const sheep = ['granite', 'red', 'stockade', 'fox', 'vya', 'boulder'].includes(trail.id) ? buildSheepBand(scene, ground, { atS, L, PX, PZ, PH, PS }, trail.id === 'granite' ? .2 : .44, rnd) : null;
 
+  // ---------- the boosts: gold lauburu medallions on the road (Michael, Batch 17) ----------
+  // Grab one and the General runs about a quarter over its top speed for four seconds. The same spots every run, so the
+  // family can learn them: each sits a little off the easy line on a straight stretch, with clear road after it, because one
+  // big hit at that speed throws Barrett out. None on the last run.
+  const boosts = [];
+  { const N = { empire: 1, granite: 1, red: 1, squaw: 1, stockade: 2, fox: 2, hole: 2, boulder: 2, highrock: 3, vya: 3, cedarville: 3, alturas: 3 }[trail.id] || 0;
+    const bend = sv => { let d = PH[atS(sv + 35)] - PH[atS(sv - 35)]; d = Math.atan2(Math.sin(d), Math.cos(d)); return Math.abs(d); };
+    const lr = (() => { let q = 7001 + (trail.seed || 1) * 31; return () => (q = q * 16807 % 2147483647) / 2147483647; })();   // its own fixed stream: the same spots every run
+    for (let k = 0; k < N && !far; k++) { const a = L * (.16 + .74 * k / N), b = L * (.16 + .74 * (k + 1) / N) - 60; let best = null;
+      for (let t = 0; t < 60; t++) { const sv = a + lr() * Math.max(10, b - a), i = atS(sv), side = lr() < .5 ? -1 : 1, lat = side * (1.7 + lr() * .4);
+        const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat; if (creekAt(x, z) || (cgS !== null && Math.abs(sv - cgS) < 60) || !roomAt(x, z)) continue;
+        let clear = true; for (let d = 10; d <= 90 && clear; d += 10) { const j = atS(sv + d); if (!roomAt(PX[j], PZ[j], 9) || creekAt(PX[j], PZ[j])) clear = false; }
+        if (!clear) continue; const sc = bend(sv) + bend(sv + 60); if (!best || sc < best.sc) best = { sc, sv, x, z }; }
+      if (!best) continue; const g = buildLauburu(1.25), y0 = topY(best.x, best.z) + 1.15; g.position.set(best.x, y0, best.z); glint(g, .2, .8); scene.add(g);
+      boosts.push({ x: best.x, z: best.z, s: best.sv, g, y0, ph: k * 1.7, taken: false }); taken.push({ x: best.x, z: best.z });
+      for (let d = 15; d <= 90; d += 15) { const j = atS(best.sv + d); taken.push({ x: PX[j], z: PZ[j] }); } } }   // keep the road after it clear of rocks and everything else
 
   // ---------- Gerlach: water tower, a few buildings, start banner ----------
   const town = buildGerlach(scene, ground, !trail.fork);   // Empire heads south: same Gerlach, driven out the other end
@@ -689,11 +705,12 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   const treats = []; { const tr = (() => { let q = trail.seed * 7919 + 17; return () => (q = q * 16807 % 2147483647) / 2147483647; })();
     const n = far ? 0 : trail.id === 'stockade' ? 5 : 3 + (D >= .5 ? 1 : 0) + (D >= .8 ? 1 : 0);
     const boneM = M({ color: '#efe3c8', roughness: .7, emissive: '#5a4a30', emissiveIntensity: .35 }), shaft = new THREE.CylinderGeometry(.075, .075, .44, 8), knob = new THREE.SphereGeometry(.1, 10, 8);
-    for (let k = 0, t = 0; k < n && t < 200; t++) { const sAt = L * (.1 + (k + .2 + tr() * .6) * .82 / n), i = atS(sAt), lat = (tr() - .5) * (ROAD_W - 2.6); const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat;
+    // (Batch 17) when a stretch is crowded, a treat looks anywhere on the run instead of being lost
+    for (let k = 0, t = 0, tk = 0; k < n && t < 1200; t++, tk++) { const sAt = tk > 80 ? L * (.08 + tr() * .84) : L * (.1 + (k + .2 + tr() * .6) * .82 / n), i = atS(sAt), lat = (tr() - .5) * (ROAD_W - 2.6); const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat;
       if (creekAt(x, z) || [...obstacles, ...pickups].some(o => Math.hypot(o.x - x, o.z - z) < 7) || !roomAt(x, z)) continue; taken.push({ x, z });
       const g = new THREE.Group(); const b = new THREE.Mesh(shaft, boneM); b.rotation.z = Math.PI / 2; b.castShadow = true; g.add(b);
       for (const sx of [-.22, .22]) for (const sz of [-.07, .07]) { const kb = new THREE.Mesh(knob, boneM); kb.position.set(sx, 0, sz); kb.castShadow = true; g.add(kb); }
-      const y0 = topY(x, z) + .38; g.position.set(x, y0, z); g.scale.setScalar(1.35); g.name = 'treat'; glint(g, .3, .45); scene.add(g); treats.push({ x, z, g, y0, ph: tr() * 6, taken: false }); k++; } }
+      const y0 = topY(x, z) + .38; g.position.set(x, y0, z); g.scale.setScalar(1.35); g.name = 'treat'; glint(g, .3, .45); scene.add(g); treats.push({ x, z, g, y0, ph: tr() * 6, taken: false }); k++; tk = 0; } }
   treats.update = time => { for (const q of treats) if (!q.taken) { q.g.rotation.y = time * 1.2 + q.ph; q.g.position.y = q.y0 + Math.sin(time * 2.4 + q.ph) * .08; twinkle(q.g, time); } };
   // a red can on the hidden shortcut too, so taking it never strands you without fuel (Michael ran dry on one, Dec 21)
   if (short) { const k = Math.floor(short.SX.length * .55), x = short.SX[k], z = short.SZ[k]; pickups.push(makeCan(scene, 'fuel', x, z, topY(x, z))); }
@@ -741,7 +758,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   const solids = buildSolids(scene);
   mergeTown(town.g, new Set(town.winMats));   // after the solids, which read the separate walls
   const trunks = trail.id === 'granite' && aspens ? aspens.list.filter(t => !t.fallen).map(t => ({ x: t.x, z: t.z, r: .3 })) : [];   // aspen trunks are solid (Batch 2)
-  return { creeks: creeks.map(c => ({ cx: c.cx, cz: c.cz, ux: c.ux, uz: c.uz, nx: c.nx, nz: c.nz })), clrCreek: clr ? { cx: clr.ck.cx, cz: clr.ck.cz, ux: clr.ck.ux, uz: clr.ck.uz, nx: clr.ck.nx, nz: clr.ck.nz } : null, wbFrac: wbAll().frac || 0, farScene, campStop: camp ? { kind: camp.kind, stopS: camp.stopS, sx: camp.sx, sz: camp.sz, fx: camp.fx, fz: camp.fz, rx: camp.rx, rz: camp.rz, fire: campScene?.fire, shack: campScene?.shack } : null, trunks, redDraw: rdr ? { stopS: rdr.stopS, sx: rdr.sx, sz: rdr.sz, fx: rdr.fx, fz: rdr.fz, rx: rdr.rx, rz: rdr.rz, wall: finScene?.wall } : null, clearing: clr ? { stopS: clr.stopS, x: clr.x, z: clr.z, sx: clr.sx, sz: clr.sz, fx: clr.fx, fz: clr.fz, rx: clr.rx, rz: clr.rz, fire: clearing?.fire, creek: clr.ck } : null, clearedOnShort: clearedOnShort.n, clearedList: clearedOnShort.list, solids, crawdad, stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, washAt: i => WB[Math.max(0, Math.min(WB.length - 1, i))] || 0, ground, meshY, surf, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, treats, animals, town, creeks, short, arrows, secrets, fire, trout, waters, roadU, waterU };
+  return { boosts, creeks: creeks.map(c => ({ cx: c.cx, cz: c.cz, ux: c.ux, uz: c.uz, nx: c.nx, nz: c.nz })), clrCreek: clr ? { cx: clr.ck.cx, cz: clr.ck.cz, ux: clr.ck.ux, uz: clr.ck.uz, nx: clr.ck.nx, nz: clr.ck.nz } : null, wbFrac: wbAll().frac || 0, farScene, campStop: camp ? { kind: camp.kind, stopS: camp.stopS, sx: camp.sx, sz: camp.sz, fx: camp.fx, fz: camp.fz, rx: camp.rx, rz: camp.rz, fire: campScene?.fire, shack: campScene?.shack } : null, trunks, redDraw: rdr ? { stopS: rdr.stopS, sx: rdr.sx, sz: rdr.sz, fx: rdr.fx, fz: rdr.fz, rx: rdr.rx, rz: rdr.rz, wall: finScene?.wall } : null, clearing: clr ? { stopS: clr.stopS, x: clr.x, z: clr.z, sx: clr.sx, sz: clr.sz, fx: clr.fx, fz: clr.fz, rx: clr.rx, rz: clr.rz, fire: clearing?.fire, creek: clr.ck } : null, clearedOnShort: clearedOnShort.n, clearedList: clearedOnShort.list, solids, crawdad, stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, washAt: i => WB[Math.max(0, Math.min(WB.length - 1, i))] || 0, ground, meshY, surf, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, treats, animals, town, creeks, short, arrows, secrets, fire, trout, waters, roadU, waterU };
 }
 
 // ---------- Gerlach ----------
@@ -1036,3 +1053,38 @@ function mergeTown(root, keepMats = new Set()) { if (!root) return; root.updateW
     const o0 = list[0], mm = new THREE.Mesh(m, o0.material); mm.castShadow = o0.castShadow; mm.receiveShadow = o0.receiveShadow; mm.renderOrder = o0.renderOrder; mm.userData.merged = list.length;
     root.add(mm); drop.push(...list); }
   for (const o of drop) o.parent?.remove(o); }
+
+
+// ---------- the boost: a gold lauburu medallion (Michael, Batch 17) ----------
+// The lauburu drawn the classic way, from compass arcs on a square: each of the four heads is a large half circle and two half
+// circles of half its radius, so every edge is a true arc. The heads turn like the Basque lauburu (opposite the turn of the
+// Nazi hooked cross), checked by eye against the traditional form. Gold, raised and beveled, over a red enamel field with a
+// thin white ring and a green band inside the gold rim: the colors of the Basque flag.
+export function lauburuShapes(r) { const out = [];
+  for (let k = 0; k < 4; k++) { const sh = new THREE.Shape(), c = Math.cos(k * Math.PI / 2), sn = Math.sin(k * Math.PI / 2), P = [];
+    // one head along +x from the center O to A = (2r, 0): the big upper half circle O->A, the small lower half circle A->M, the small upper half circle M->O
+    const arc = (cx, cy, rr, a0, a1, n, i0, i1) => { for (let i = i0; i <= i1; i++) { const a = a0 + (a1 - a0) * i / n; P.push([cx + rr * Math.cos(a), cy + rr * Math.sin(a)]); } };
+    arc(r, 0, r, Math.PI, 0, 48, 0, 48); arc(1.5 * r, 0, r / 2, 0, -Math.PI, 28, 1, 28); arc(.5 * r, 0, r / 2, 0, Math.PI, 28, 1, 27);   // each join point once, so the bevel runs smooth
+    const Q = P.map(([x, y]) => [x * c - y * sn, x * sn + y * c]); sh.moveTo(...Q[0]); for (let i = 1; i < Q.length; i++) sh.lineTo(...Q[i]); out.push(sh); }
+  return out; }
+let _lauG = null;
+export function buildLauburu(scale = 1) {
+  if (!_lauG) {   // no reflections to borrow out here, so the gold carries a warm glow of its own and reads as gold in any light
+    const gold = new THREE.MeshStandardMaterial({ color: '#f4c95a', metalness: .5, roughness: .28, emissive: '#a06e14', emissiveIntensity: .55 }),
+      goldDk = new THREE.MeshStandardMaterial({ color: '#d09a3a', metalness: .5, roughness: .34, emissive: '#6a4510', emissiveIntensity: .5 }),
+      red = new THREE.MeshStandardMaterial({ color: '#d52b1e', roughness: .35, metalness: 0, emissive: '#7a140c', emissiveIntensity: .55 }),
+      white = new THREE.MeshStandardMaterial({ color: '#f6f4ee', roughness: .3, emissive: '#8a8a84', emissiveIntensity: .45 }),
+      green = new THREE.MeshStandardMaterial({ color: '#009b48', roughness: .35, metalness: 0, emissive: '#005a28', emissiveIntensity: .55 });
+    const R = .5, face = [];
+    const body = new THREE.CylinderGeometry(R, R, .07, 96); body.rotateX(Math.PI / 2);
+    const rim = new THREE.TorusGeometry(R - .012, .03, 18, 120);
+    const ring = (r0, r1, z) => { const g = new THREE.RingGeometry(r0, r1, 120); g.translate(0, 0, z); return g; };
+    const field = new THREE.CircleGeometry(.392, 120); field.translate(0, 0, .0362);
+    const bev = { depth: .022, bevelEnabled: true, bevelThickness: .012, bevelSize: .007, bevelSegments: 4, curveSegments: 1 };
+    const heads = mergeGeometries(lauburuShapes(.17).map(sh => new THREE.ExtrudeGeometry(sh, bev))); heads.translate(0, 0, .036); heads.computeVertexNormals();
+    _lauG = { gold, goldDk, red, white, green, body, rim, field, heads, gRing: ring(.425, .462, .0364), wRing: ring(.392, .407, .0364), gIn: ring(.407, .425, .0363), gOut: ring(.462, R, .0363) }; }
+  const G = _lauG, g = new THREE.Group(); g.name = 'lauburu';
+  const add = (geo, m, back) => { const o = new THREE.Mesh(geo, m); if (back) o.rotation.y = Math.PI; o.castShadow = !back; g.add(o); return o; };
+  add(G.body, G.goldDk); add(G.rim, G.gold);
+  for (const b of [false, true]) { add(G.field, G.red, b); add(G.wRing, G.white, b); add(G.gIn, G.gold, b); add(G.gRing, G.green, b); add(G.gOut, G.gold, b); add(G.heads, G.gold, b); }   // the same face on both sides, reading true from either
+  g.scale.setScalar(scale); return g; }

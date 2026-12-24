@@ -107,6 +107,8 @@ function show(id) { for (const s of document.querySelectorAll('.screen')) s.clas
 function tab(name) { document.querySelectorAll('#tabbar .tab').forEach(b => { b.classList.toggle('on', b.dataset.tab === name); b.setAttribute('aria-selected', b.dataset.tab === name); });
   document.querySelectorAll('#home .tabpane').forEach(p => p.hidden = p.dataset.pane !== name); $('home').scrollTop = 0; if (name === 'family') drawPostcards(); }
 document.querySelectorAll('#tabbar .tab').forEach(b => b.onclick = () => tab(b.dataset.tab));
+function aurrera() { let el = $('aurrera'); if (!el) { el = document.createElement('div'); el.id = 'aurrera'; el.textContent = 'Aurrera!'; document.body.appendChild(el); }   // the boost's word flashes big and gold (Batch 17)
+  el.classList.remove('on'); el.offsetHeight; el.classList.add('on'); }
 function toast(a, b) { if (run?.tut) return; const t = $('toast'); $('earnMini').hidden = $('flatMini').hidden = true; $('toT1').textContent = a; $('toT2').textContent = b || ''; t.hidden = false; t.style.animation = 'none'; t.offsetHeight; t.style.animation = ''; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 3000); }
 async function award(id) { const slot = app.driver; if (app.badges[id] || run?.tut) return; app.badges[id] = Date.now(); haptic('success');
   const b = [...BADGES, FAR.BADGE, FAR.SPOT, FAR.FAITH].find(x => x.id === id); try { await S.addBadge(slot, id); } catch (e) { console.warn(e); }
@@ -737,7 +739,8 @@ function step(dt) {
   let maxV = 29.5 * (offroad ? .55 : 1) * (1 - R.dmg / 100 * .4) * (overheat ? .6 : 1) * (R.water < 25 && !overheat ? .85 : 1) * (R.fuel < 15 && !empty ? .85 : 1) * (wx.slow || 1);
   if (w.farScene && w.farScene.cap < maxV) maxV = Math.max(0, w.farScene.cap);
   if (R.flat > 0) { maxV *= .68; R.flat -= go ? dt : 0; if (R.flat <= 0) toast('Tire plugged', 'Back up to speed'); }
-  if (R.boost > 0) { R.boost -= go ? dt : 0; maxV *= 1.15; }
+  if (R.boost > 0) R.boost -= go ? dt : 0; if (R.lau > 0) R.lau -= go ? dt : 0;
+  maxV *= Math.max(R.lau > 0 ? 1.25 : 1, R.boost > 0 ? 1.15 : 1);   // the lauburu boost and the Spark Plug never stack: the stronger one counts (Michael, Batch 17)
   if (inf.inCreek) maxV = Math.min(maxV, 11);
   dirtStep(R, inf, wx, offroad, dt, go);
   if (empty) maxV = Math.min(maxV, 3.2);
@@ -746,7 +749,7 @@ function step(dt) {
   // Granite ends in the aspen clearing and Red Mountain in its willow creek bed: past the finish line the General rolls in and stops right there
   if (R.state === 'done' && (w.clearing || w.redDraw || w.campStop) && R.v > 0) { const left = Math.max(.6, (w.clearing || w.redDraw || w.campStop).stopS - inf.s); R.v = Math.max(0, R.v - Math.max(3, R.v * R.v / (2 * left)) * dt); input.ax = null; }
   const st = R.warp && R.warp.t < WARP ? 0 : input.ax != null && !(TEST && autoDrive) ? input.ax : (input.r - input.l); R.steer += (st - R.steer) * Math.min(1, dt * 7);
-  if (thr) R.v += (R.boost > 0 ? 13 : 10) * dt * Math.max(0, 1 - R.v / maxV); else R.v -= (.7 + Math.abs(R.v) * .03) * dt * Math.sign(R.v);
+  if (thr) R.v += (R.lau > 0 ? 15 : R.boost > 0 ? 13 : 10) * dt * Math.max(0, 1 - R.v / maxV); else R.v -= (.7 + Math.abs(R.v) * .03) * dt * Math.sign(R.v);
   if (R.v > maxV) R.v -= 12 * dt;
   if (brk) { if (R.v > .5) R.v -= 22 * dt; else R.v = Math.max(-5, R.v - 6 * dt); }
   if (!thr && !brk && Math.abs(R.v) < .3) R.v = 0;
@@ -800,6 +803,9 @@ function step(dt) {
   for (const p of w.pickups) { if (p.taken) continue; p.g.rotation.y += dt * 1.2; if (p.y0 != null) p.g.position.y = p.y0 + Math.sin(R.t * 2.4 + p.x) * .08; twinkle(p.g, R.t);   // good things: a gentle bob and a glint (Batch 14)
     if (Math.hypot(R.x - p.x, R.z - p.z) < 2) { p.taken = true; p.g.visible = false; p.ring.visible = false; A.click();
       const amt = hasPow(R, 'dollar') ? 90 : 45; if (p.type === 'fuel') { R.fuel = Math.min(100, R.fuel + amt); toast('Fuel', `+${amt}%`); } else { R.water = Math.min(100, R.water + amt); toast('Water', `Engine cooled +${amt}%`); } } }
+  // --- the gold lauburu boosts (Batch 17): spin, bob and glint like every good thing; grab one for four seconds of speed ---
+  for (const b of w.boosts || []) { if (b.taken) continue; b.g.rotation.y = R.t * 1.6 + b.ph; b.g.position.y = b.y0 + Math.sin(R.t * 2.2 + b.ph) * .1; twinkle(b.g, R.t);
+    if (go && Math.hypot(R.x - b.x, R.z - b.z) < 2.4) { b.taken = true; b.g.visible = false; R.lau = 4; A.boost?.(); aurrera(); } }
   // --- Loose Hexes on the trail ---
   for (const tk of R.tokens) { if (tk.taken) continue; tk.g.rotation.y += dt * 1.2; tk.y0 ??= tk.g.position.y; tk.g.position.y = tk.y0 + Math.sin(R.t * 2.4 + tk.x) * .08; twinkle(tk.g, R.t);
     if (!R.tut && Math.hypot(R.x - tk.x, R.z - tk.z) < 2.2) { tk.taken = true; tk.g.visible = false; R.held.add(tk.id); const h = HEXES.find(x => x.id === tk.id);
@@ -876,7 +882,7 @@ function step(dt) {
   for (const [k, wh] of G.wheels.entries()) { wh.spin.rotation.x -= R.v * dt / G.wheelR(); if (wh.front) wh.w.rotation.y = -R.steer * .5; wh.w.scale.y = (R.flat > 0 && k === 1) ? .82 : 1; }
   if (R.flat > 0) c.rotateZ(Math.sin(R.t * 18) * .012);
   // dust puffs
-  if (Math.abs(R.v) > 3) { R.dustAcc = (R.dustAcc || 0) + dt * (Math.abs(R.v) * 2.4 + (offroad ? 30 : 0) + (Math.abs(R.drift || 0) > .06 ? 40 : 0)); const pa = puffs.geometry.attributes.position, ag = puffs.geometry.attributes.age;
+  if (Math.abs(R.v) > 3) { R.dustAcc = (R.dustAcc || 0) + dt * (Math.abs(R.v) * 2.4 + (R.lau > 0 ? 45 : 0) + (offroad ? 30 : 0) + (Math.abs(R.drift || 0) > .06 ? 40 : 0)); const pa = puffs.geometry.attributes.position, ag = puffs.geometry.attributes.age;
     const pv = puffs.userData.v || (puffs.userData.v = new Float32Array(puffAge.length * 2));
     while (R.dustAcc >= 1) { R.dustAcc -= 1; const s = (puffI % 2 ? 1 : -1) * .72, sp = (Math.random() - .5) * 2.2, carry = R.v * (.3 + Math.random() * .18);   // the General's wake drags the dust along behind it for a moment
       pa.setXYZ(puffI, R.x - fwd.x * 1.55 - fwd.z * s + (Math.random() - .5) * .35, y + .25, R.z - fwd.z * 1.55 + fwd.x * s + (Math.random() - .5) * .35); pv[puffI * 2] = fwd.x * carry - fwd.z * (s + sp); pv[puffI * 2 + 1] = fwd.z * carry + fwd.x * (s + sp);
@@ -1121,7 +1127,8 @@ function render(dt) {
     sun.position.copy(cp).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(cp); renderer.render(scene, camera); return; }
   if (!dashPx) { dashPx = $('dash').offsetHeight; setBand(); } setLift(dashPx * (innerWidth > innerHeight ? 1.2 : .55));
   const k = 1 + Math.min(1, Math.abs(R.v) / 26) * .1; const portrait = innerWidth < innerHeight;
-  const wide = R.trail.far ? 1.24 : 1, back = (portrait ? 8.6 : 7.4) * k * wide, up = (portrait ? 4.6 : 3.7) * k * (R.trail.far ? 1.14 : 1); R.glow?.update(performance.now() / 1000, camera);   // classic chase view, low behind the General (Michael, Dec 20)
+  R.lauE = (R.lauE || 0) + ((R.lau > 0 ? 1 : 0) - (R.lauE || 0)) * Math.min(1, dt * (R.lau > 0 ? 3 : 1.2));   // the camera eases back a little while the boost runs
+  const wide = (R.trail.far ? 1.24 : 1) * (1 + .13 * R.lauE), back = (portrait ? 8.6 : 7.4) * k * wide, up = (portrait ? 4.6 : 3.7) * k * (R.trail.far ? 1.14 : 1); R.glow?.update(performance.now() / 1000, camera);   // classic chase view, low behind the General (Michael, Dec 20)
   tmpV.copy(c.position).addScaledVector(fwd, -back); tmpV.y += up;
   if (R.state === 'count' && !R.tut) {   // every run opens on the driver's side, just ahead, so whoever drives sees themselves at the wheel,
     // then swings around that side to the chase view behind before GO (Michael, Batch 12)

@@ -642,3 +642,8 @@ body.tut .alert{top:var(--bandB)}
 .finrep .tag{left:18px;top:calc(11vh - 26px)}.finrep .tag::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--org);margin-right:8px;vertical-align:1px}
 .finrep .skip{right:18px;bottom:calc(11vh - 26px);letter-spacing:.14em;opacity:0;color:rgba(255,255,255,.7)}
 .finrep.on .tag,.finrep.on .skip{opacity:1}
+/* the lauburu boost's word (Batch 17): gold, big, quick in and out, centered above the General so it never covers him */
+#aurrera{position:fixed;left:0;right:0;top:22%;text-align:center;font:800 italic 64px/1 'Barlow Condensed',Arial,sans-serif;letter-spacing:.02em;color:#ffd76a;text-shadow:0 2px 0 #8a5a10,0 0 18px rgba(255,190,60,.7),0 4px 14px rgba(0,0,0,.55);pointer-events:none;opacity:0;z-index:40}
+#aurrera.on{animation:aurrera 1.3s ease-out}
+@keyframes aurrera{0%{opacity:0;transform:scale(.6)}12%{opacity:1;transform:scale(1.12)}22%{transform:scale(1)}70%{opacity:1}100%{opacity:0;transform:scale(1.04) translateY(-14px)}}
+@media (prefers-reduced-motion:reduce){#aurrera.on{animation:aurrera-r 1.3s}@keyframes aurrera-r{0%,80%{opacity:1}100%{opacity:0}}}
