@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261224-2151';
+export const VERSION = '20261224-2354';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -107,6 +107,7 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'Empire: fixed an invisible wall by the store that could stop the General just before the finish line.',
     'Run times now step up from one finish line to the next: Empire is the shortest at about a minute, each run is a little longer than the one before, and Alturas is the longest.',
     'High Rock Canyon now opens after Boulder Reservoir, and finishing it opens Vya. If you already reached Vya, you keep it.',
     "Watch the road for Barrett's bone treats on every run. Each one tops up his bar a little; his tennis ball is still the big one." ] },
