@@ -127,7 +127,8 @@ function oldBadgeToast(b) { const t = $('toast'); t.classList.add('badge'); $('t
   t.hidden = false; t.style.animation = 'none'; t.offsetHeight; t.style.animation = ''; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; t.classList.remove('badge'); t.querySelector('.hex').style.background = ''; t.querySelector('.hex').innerHTML = ''; }, 3600); }
 function alertMsg(s) { const a = $('alert'); if (a.textContent !== s) a.textContent = s; clearTimeout(alertMsg.h); alertMsg.h = setTimeout(() => a.textContent = '', 1400); }
 const fmt = t => { if (t == null) return '–'; const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(2).padStart(5, '0')}`; };
-const nameOf = slot => app.players['s' + slot]?.name || SLOTS[slot - 1].hint;
+const nameOf = slot => app.players['s' + slot]?.nick || app.players['s' + slot]?.name || SLOTS[slot - 1].hint;   // a trail nickname, when there is one (Batch 17)
+const realOf = slot => app.players['s' + slot]?.name || SLOTS[slot - 1].hint;   // the license always carries the real first name
 
 async function boot() {
   $('bootMsg').textContent = 'Starting up…';
@@ -156,13 +157,14 @@ $('codeNew').onclick = async () => { const v = $('codeIn').value; $('codeErr').t
   else $('codeErr').textContent = 'Something went wrong. Check the connection and try again.'; };
 
 function buildFamilyForm() {
-  $('famList').innerHTML = SLOTS.map(s => `<label class="famrow"><small>${s.hint} · ${s.look}</small><input data-slot="${s.slot}" value="${(app.players['s' + s.slot]?.name || '').replace(/"/g, '&quot;')}" placeholder="${s.hint}'s first name" maxlength="20" autocomplete="off"></label>`).join('');
+  const q = v => (v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  $('famList').innerHTML = SLOTS.map(s => `<div class="famrow"><small>${s.hint} · ${s.look}</small><div class="fampair"><input data-slot="${s.slot}" value="${q(app.players['s' + s.slot]?.name)}" placeholder="${s.hint}'s first name" maxlength="20" autocomplete="off" aria-label="${s.hint}'s first name"><input data-nick="${s.slot}" value="${q(app.players['s' + s.slot]?.nick)}" placeholder="Nickname (optional)" maxlength="16" autocomplete="off" aria-label="${s.hint}'s trail nickname"></div></div>`).join('');
 }
 $('famSave').onclick = async () => {
-  const ins = [...document.querySelectorAll('#famList input')];
+  const ins = [...document.querySelectorAll('#famList input[data-slot]')];
   if (ins.some(i => !i.value.trim())) { ins.find(i => !i.value.trim()).focus(); return; }
   $('famSave').disabled = true;
-  for (const i of ins) { const slot = +i.dataset.slot; await S.setPlayer(slot, i.value.trim()); app.players['s' + slot] = { name: i.value.trim() }; }
+  for (const i of ins) { const slot = +i.dataset.slot, nick = (document.querySelector(`#famList input[data-nick="${slot}"]`)?.value || '').trim(); await S.setPlayer(slot, i.value.trim(), nick); app.players['s' + slot] = nick ? { name: i.value.trim(), nick } : { name: i.value.trim() }; }
   $('famSave').disabled = false; home();
 };
 
@@ -190,7 +192,7 @@ $('licNudge').onclick = () => tutIntro();
 function licData() { return { stats: null, trails: TRAILS, bests: app.bests, badgeTotal: BADGES.length, badges: 0 }; }
 function licFor(slot) { const d = licData(); d.stats = app.stats['s' + slot] || {}; d.badges = BADGES.filter(b => app.allBadges['s' + slot]?.[b.id]).length; return d; }
 function openLicense(slot, fresh = false) { const lic = app.licenses['s' + slot]; if (!lic) return;
-  $('lsFront').innerHTML = licenseFront(slot, nameOf(slot), lic.issued); $('lsBackFace').innerHTML = licenseBack(slot, nameOf(slot), licFor(slot));
+  $('lsFront').innerHTML = licenseFront(slot, realOf(slot), lic.issued, app.players['s' + slot]?.nick); $('lsBackFace').innerHTML = licenseBack(slot, realOf(slot), licFor(slot));
   $('lsKick').textContent = fresh ? 'DRIVER TRAINING COMPLETE' : 'TRAIL LICENSE'; $('lsTitle').textContent = fresh ? "You're licensed" : nameOf(slot);
   $('lsTour').hidden = !fresh; $('lsCard').classList.remove('flipped'); const inn = $('lsCard').firstElementChild; inn.classList.remove('issue'); if (fresh) { inn.offsetHeight; inn.classList.add('issue'); }
   show('licScreen'); $('licScreen').scrollTop = 0; }
@@ -198,7 +200,7 @@ $('lsCard').onclick = () => { $('lsCard').classList.toggle('flipped'); A.click()
 $('lsBack').onclick = () => { home().then(() => tab($('lsTour').hidden ? 'family' : 'drive')); };
 function drawLicenses() {
   $('licenses').innerHTML = SLOTS.map(s => { const lic = app.licenses?.['s' + s.slot];
-    return lic ? `<button data-lic="${s.slot}">${licenseFront(s.slot, nameOf(s.slot), lic.issued)}<small>${esc(nameOf(s.slot))} · tap to see the record</small></button>`
+    return lic ? `<button data-lic="${s.slot}">${licenseFront(s.slot, realOf(s.slot), lic.issued, app.players['s' + s.slot]?.nick)}<small>${esc(nameOf(s.slot))} · tap to see the record</small></button>`
       : `<div><div class="nolic"><b>${esc(nameOf(s.slot))}</b>Not licensed yet${s.slot === app.driver ? '<br><button class="linkbtn" data-tut="1">Take the one-minute drive</button>' : ''}</div></div>`; }).join('');
   document.querySelectorAll('#licenses [data-lic]').forEach(b => b.onclick = () => openLicense(+b.dataset.lic));
   document.querySelectorAll('#licenses [data-tut]').forEach(b => b.onclick = () => tutIntro());
@@ -301,18 +303,20 @@ $('badgeRow').onclick = () => { drawBadges(); drawCaches(); show('badgeScreen');
 // bring the open finish line, Start button included, into view
 function showOpenFL(at = 'nearest') { requestAnimationFrame(() => { const el = document.querySelector('#trails .trailopen'); if (el) el.scrollIntoView({ block: at, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }); }
 function drawHome() {
+  { const ch = $('drvChip'); $('drvFace').textContent = nameOf(app.driver).charAt(0); $('drvFace').style.background = FACE[app.driver]; $('drvName').textContent = nameOf(app.driver);
+    ch.onclick = () => { const sh = $('drvSheet'), open = sh.hidden; sh.hidden = !open; ch.setAttribute('aria-expanded', open); }; }
   $('drivers').innerHTML = SLOTS.map(s => `<button class="tile" data-slot="${s.slot}" aria-pressed="${s.slot === app.driver}"><span class="face" style="background:${FACE[s.slot]}">${esc(nameOf(s.slot)).charAt(0)}</span>${esc(nameOf(s.slot))}</button>`).join('');
   { const ik = ikOK(app.driver), bb = bbOK(app.driver), hx = heldBy(app.driver).length > 0, pr = $('paintRow'); pr.hidden = !(ik || bb || hx); const cur = paintFor(app.driver); let h = '';
     if (ik || bb) h += `<div class="xrow"><span>Paint</span><button class="btn sm secondary" data-p="stock" aria-pressed="${cur === 'stock'}">Stock</button>${ik ? `<button class="btn sm ik" data-p="ikurrina" aria-pressed="${cur === 'ikurrina'}">Ikurriña</button>` : ''}${bb ? `<button class="btn sm bb" data-p="battleborn" aria-pressed="${cur === 'battleborn'}">Battle Born</button>` : ''}</div>`;
     if (hx) { const on = powOn(app.driver); h += `<div class="xrow"><span>Loose Hex powers</span><button class="btn sm secondary" data-h="0" aria-pressed="${!on}">Off</button><button class="btn sm secondary" data-h="1" aria-pressed="${on}">On</button></div>`; }
     pr.innerHTML = h; $('extrasLbl').hidden = pr.hidden; pr.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { localStorage.setItem('sxs-paint-' + app.driver, b.dataset.p); drawHome(); });
     pr.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { localStorage.setItem('sxs-hexpow-' + app.driver, b.dataset.h); drawHome(); }); G.paint(cur); }
-  document.querySelectorAll('#drivers .tile').forEach(b => b.onclick = async () => { app.driver = +b.dataset.slot; localStorage.setItem('sxs-driver', app.driver); app.progress = await S.getProgress(app.driver).catch(() => ({})); app.badges = app.allBadges['s' + app.driver] || {}; app.beaten = await S.getBeaten(app.driver).catch(() => []); app.challenges = await S.getChallenges(app.driver).catch(() => []); G.seat(app.driver); drawHome(); });
+  document.querySelectorAll('#drivers .tile').forEach(b => b.onclick = async () => { app.driver = +b.dataset.slot; localStorage.setItem('sxs-driver', app.driver); app.progress = await S.getProgress(app.driver).catch(() => ({})); app.badges = app.allBadges['s' + app.driver] || {}; app.beaten = await S.getBeaten(app.driver).catch(() => []); app.challenges = await S.getChallenges(app.driver).catch(() => []); G.seat(app.driver); $('drvSheet').hidden = true; $('drvChip').setAttribute('aria-expanded', false); drawHome(); });
   const LS = LIST(), open = LS.length > TRAILS.length ? LS.length : unlockedCount(app.progress);
   { const k = LS.findIndex(t => t.id === app.trail); if (k < 0 || k >= open) app.trail = LS[open - 1].id; }
   const t = LS.find(t => t.id === app.trail);
   // hero card for the chosen finish line
-  $('heroName').textContent = t.name;
+  $('heroName').textContent = t.name; $('startPinName').textContent = t.name;
   const mine = app.bests[`${t.id}_s${app.driver}`]?.t; let rec = null; for (const sl of SLOTS) { const v = app.bests[`${t.id}_s${sl.slot}`]?.t; if (v && (!rec || v < rec.t)) rec = { t: v, s: sl.slot }; }
   $('heroStats').innerHTML = t.far ? `<div class="stat"><small>${t.roam ? 'PACE' : 'DISTANCE'}</small><b>${t.roam ? 'Easy' : (t.len / 1609).toFixed(1) + ' mi'}</b></div><div class="stat"><small>CLOCK</small><b>Off</b></div>` : `<div class="stat"><small>DISTANCE</small><b>${(t.len / 1609).toFixed(1)} mi</b></div><div class="stat"><small>YOUR BEST</small><b>${fmt(mine)}</b></div><div class="stat"><small>RECORD</small><b>${rec ? fmt(rec.t) : '–'}</b></div>`;
   // the finish picture and this run's forecast (Batch 10)
@@ -351,6 +355,11 @@ function drawHome() {
   const ch = (app.challenges || []).at(-1); const cb = $('challenge');
   if (ch) { const tr = TRAILS.find(x => x.id === ch.trail); cb.hidden = false; cb.innerHTML = `<span><b>${esc(nameOf(ch.from))} challenged you</b>${tr ? tr.name : ''}: beat ${fmt(ch.t)}</span><span class="go">Take it ›</span>`;
     cb.onclick = () => { app.trail = ch.trail; app.ghostPick = 's' + ch.from; drawHome(); showOpenFL('center'); }; } else cb.hidden = true;
+  // records (Batch 17): every open finish line with the family record and each of your bests; tap a time to race that ghost
+  { const LS2 = LIST(), open2 = LS2.length > TRAILS.length ? LS2.length : unlockedCount(app.progress), rows = LS2.slice(0, open2).filter(tr => !tr.far);
+    $('records').innerHTML = rows.map(tr => { const ts = SLOTS.map(sl => ({ s: sl.slot, t: app.bests[`${tr.id}_s${sl.slot}`]?.t })).filter(x => x.t); ts.sort((a, b) => a.t - b.t);
+      return `<div class="rec"><div class="rhead"><b>${esc(tr.name)}</b>${ts[0] ? `<span class="crown">Record · ${esc(nameOf(ts[0].s))}</span>` : '<span class="crown none">No times yet</span>'}</div>${ts.length ? `<div class="rtimes">${ts.map((x, i) => `<button class="rt${i ? '' : ' top'}${x.s === app.driver ? ' me' : ''}" data-tr="${tr.id}" data-s="${x.s}" aria-label="Race ${esc(nameOf(x.s))}'s ghost on ${esc(tr.name)}"><small>${esc(nameOf(x.s))}</small><b>${fmt(x.t)}</b></button>`).join('')}</div>` : ''}</div>`; }).join('') || '<p class="muted small">Finish a run and your times show up here.</p>';
+    document.querySelectorAll('#records .rt').forEach(b => b.onclick = () => { app.trail = b.dataset.tr; localStorage.setItem('sxs-trail', app.trail); app.ghostPick = 's' + b.dataset.s; localStorage.setItem('sxs-ghost', app.ghostPick); drawHome(); tab('drive'); showOpenFL('center'); }); }
   // rivalries: head-to-head trail wins against each family member
   $('rivals').innerHTML = SLOTS.filter(x => x.slot !== app.driver).map(x => { const [w2, l2] = headToHead(app.driver, x.slot); const cls = w2 > l2 ? 'lead' : w2 < l2 ? 'trail' : '';
     return `<div class="rival"><b>vs ${esc(nameOf(x.slot))}</b><span class="score ${cls}">${w2} – ${l2}</span><small>${w2 + l2 ? (w2 > l2 ? `You lead on ${w2} of ${w2 + l2} shared trails` : w2 < l2 ? `${esc(nameOf(x.slot))} leads on ${l2} of ${w2 + l2} shared trails` : 'Dead even') : 'No shared trails yet'}</small></div>`; }).join('');
@@ -394,6 +403,13 @@ $('tbReset').onclick = () => { if (confirm('Erase all test runs, badges and unlo
 $('tbWipe').onclick = async () => { if (!confirm('Clear ALL times, ghosts, badges and unlocks from the family board? Family names stay. This cannot be undone.')) return;
   $('tbWipe').disabled = true; try { const n = await S.clearFamilyRuns(); toast('Family board cleared', n ? `${n} saved items removed` : 'It was already empty'); } catch (e) { toast('Could not clear the board', 'Check your connection and try again'); } $('tbWipe').disabled = false; };
 $('goBtn').onclick = () => { A.unlock(); startRun(LIST().find(t => t.id === app.trail) || TRAILS[0]); };
+// the pinned Start: shows on the Drive tab only while the real Start is off screen, so one tap starts a run from anywhere in the list
+{ const pin = $('startPin'); let seen = true; pin.onclick = () => $('goBtn').click();
+  const sync = () => { const onDrive = document.body.classList.contains('on-home') && !document.querySelector('#home .tabpane[data-pane="drive"]').hidden; pin.hidden = !onDrive || seen;
+    $('startPinName').textContent = (LIST().find(t => t.id === app.trail) || {}).name || ''; };
+  new IntersectionObserver(es => { seen = es[0].isIntersecting; sync(); }, { threshold: .6 }).observe($('goBtn'));
+  new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] }); document.querySelectorAll('#tabbar .tab').forEach(b => b.addEventListener('click', () => setTimeout(sync)));
+  window.__pinSync = sync; }
 function loading(msg) { $('loadMsg').textContent = msg; show('loading'); return new Promise(r => setTimeout(r, 60)); }
 
 // ---------- weather & lighting ----------
