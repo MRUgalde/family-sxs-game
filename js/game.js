@@ -1014,7 +1014,7 @@ const paintFor = slot => { const c = localStorage.getItem('sxs-paint-' + slot); 
 const ikOK = slot => Object.keys((slot === app.driver ? app.badges : app.allBadges['s' + slot]) || {}).filter(k => k.startsWith('sb_')).length >= BASE_TRAILS.length;
 // earned extras are optional: each driver turns them on in the Extras row on the home screen
 // ground grip (Batch 19): only in Test drive mode for now, behind its own switch, until Michael has driven it and said yes
-const gripOn = () => S.sandbox && localStorage.getItem('sxs-grip') === 'new';
+const gripOn = () => (S.sandbox && localStorage.getItem('sxs-grip') === 'new') || (TEST && params.has('grip'));
 const powOn = slot => localStorage.getItem('sxs-hexpow-' + slot) === '1';
 const hasPow = (R, id) => !!(R && R.powers && R.held && R.held.has(id));
 function paceHorse(R, w, dt, go) { const B = R.blackHorse; if (!B || !go) return;

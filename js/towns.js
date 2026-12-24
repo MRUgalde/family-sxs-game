@@ -861,7 +861,12 @@ export function buildRedFinish(scene, o) {
   for (const [nm, spots] of [['willows/willow-tall', [[L - 40, 6.4], [L + 23, 2.5], [L + 25, -4]]], ['willows/willow-wide', [[L - 22, -7], [L - 8, 6.4], [L + 21.5, -1]]]]) for (const [t, d] of spots) {
     const m = MD.scene(nm); if (!m) continue; const p = at(t, d); m.position.set(p.x, ground(p.x, p.z) - .05, p.z); m.rotation.y = rnd() * 6; m.scale.setScalar(.95 + rnd() * .2); m.name = nm; g.add(m); }
   { const bg = new THREE.IcosahedronGeometry(1, 2); { const p = bg.attributes.position; for (let i = 0; i < p.count; i++) { const x0 = p.getX(i), y0 = p.getY(i), z0 = p.getZ(i), k = 1 + Math.abs(Math.sin(x0 * 12.9898 + y0 * 78.233 + z0 * 37.719) * 43758.5453 % 1) * .2;   /* jitter by position, so faces that share a corner stay joined */ p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 1.15, p.getZ(i) * k); } bg.computeVertexNormals(); }
-    const inst = new THREE.InstancedMesh(bg, M({ color: '#ffffff', roughness: 1 }), blobs.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pp = new THREE.Vector3(), col = new THREE.Color();
+    // Batch 19: the thickets were smooth balls; now each carries a painted mass of small willow leaves, light on top and dark inside
+    const leafT = canvasTex(256, 256, (c, W, H) => { const R = (() => { let q = 811; return () => (q = q * 16807 % 2147483647) / 2147483647; })(); c.fillStyle = '#7d8f5c'; c.fillRect(0, 0, W, H);
+      for (let k = 0; k < 2600; k++) { const x = R() * W, y = R() * H, a = R() * 6.28, l = 5 + R() * 9, t = R(); c.strokeStyle = t < .25 ? '#3f4f2c' : t < .55 ? '#5f7342' : t < .85 ? '#8aa064' : '#b3c48a'; c.lineWidth = 2 + R() * 2.2; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke(); } });
+    leafT.wrapS = leafT.wrapT = THREE.RepeatWrapping; leafT.repeat.set(3, 2);
+    const inst = new THREE.InstancedMesh(bg, M({ color: '#ffffff', map: leafT, bumpMap: leafT, bumpScale: 2.5, roughness: 1 }), blobs.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pp = new THREE.Vector3(), col = new THREE.Color();
     blobs.forEach(([x, y, z, r, c], k) => { q.setFromEuler(new THREE.Euler(0, rnd() * 6, 0)); m4.compose(pp.set(x, y, z), q, sc.set(r * (1 + rnd() * .3), r * (.85 + rnd() * .4), r * (1 + rnd() * .3))); inst.setMatrixAt(k, m4); inst.setColorAt(k, col.set(c).multiplyScalar(.9 + rnd() * .2)); });
     inst.castShadow = inst.receiveShadow = true; inst.name = 'redWillows'; g.add(inst); }
   { const geos = stems.map(([x, y, z, s]) => { const sg = new THREE.CylinderGeometry(.015, .035, s * 1.9, 4); sg.rotateZ((rnd() - .5) * 1.3); sg.rotateX((rnd() - .5) * 1.3); return loc(sg, x, y + s * .7, z); });

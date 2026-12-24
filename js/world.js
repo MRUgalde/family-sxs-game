@@ -90,8 +90,8 @@ function roadTexture() { if (_rt) return _rt;
       g.fillStyle = 'rgba(40,28,18,.35)'; g.beginPath(); g.ellipse(x + r * .35, y + r * .4, r, r * .75, 0, 0, 7); g.fill();
       g.fillStyle = t < .45 ? '#b8a07e' : t < .75 ? '#8a7257' : t < .92 ? '#d6c4a6' : '#6e5e52'; g.beginPath(); g.ellipse(x, y, r, r * .75, Math.random() * 3, 0, 7); g.fill(); }
     // dry grass and weeds down the crown between the ruts, and darker gravel out at the edges (Michael's road photos, Batch 19)
-    for (let k = 0; k < 2600; k++) { const x = W * (.45 + (Math.random() - .5) * .1 * (1 + Math.random())), y = Math.random() * H, h = 6 + Math.random() * 16, lean = (Math.random() - .5) * 8; const t = Math.random();
-      g.strokeStyle = t < .35 ? 'rgba(184,164,106,.75)' : t < .6 ? 'rgba(143,140,82,.7)' : t < .82 ? 'rgba(210,192,138,.7)' : 'rgba(127,138,98,.7)'; g.lineWidth = 1 + Math.random(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + lean, y - h); g.stroke(); }
+    for (let k = 0; k < 1300; k++) { const x = W * (.45 + (Math.random() - .5) * .1 * (1 + Math.random())), y = Math.random() * H, h = 6 + Math.random() * 16, lean = (Math.random() - .5) * 8; const t = Math.random();
+      g.strokeStyle = t < .35 ? 'rgba(160,144,96,.6)' : t < .6 ? 'rgba(128,126,76,.6)' : t < .82 ? 'rgba(178,162,116,.55)' : 'rgba(112,122,88,.6)'; g.lineWidth = 1 + Math.random(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + lean, y - h); g.stroke(); }
     for (let k = 0; k < 2500; k++) { const x = Math.random() < .5 ? W * (.08 + Math.random() * .1) : W * (.82 + Math.random() * .1), y = Math.random() * H, r = .8 + Math.random() * 2.2; g.fillStyle = Math.random() < .5 ? 'rgba(90,82,74,.55)' : 'rgba(120,112,100,.5)'; g.beginPath(); g.ellipse(x, y, r, r * .8, 0, 0, 7); g.fill(); }
     // soft, ragged edges that fade into the desert (alpha)
     g.globalCompositeOperation = 'destination-out';
@@ -400,18 +400,18 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   for (const r of [short, spur]) if (r) for (let k = 0; k < r.SX.length; k += 4) { CX.push(r.SX[k]); CZ.push(r.SZ[k]); }
   { const geo = new THREE.PlaneGeometry(16000, 16000, 140, 140); geo.rotateX(-Math.PI / 2);
     const cx = (PX[0] + PX[finishI]) / 2, cz = (PZ[0] + PZ[finishI]) / 2; geo.translate(cx, 0, cz);
-    const p = geo.attributes.position, cols = []; const snow = C('#d9d6d0'), far = C('#5f5248'), farB = C('#8e7d64'), rockD = C('#4a4038'), sageF = C('#857f66');   // darker, rockier ranges like Michael's photos (Batch 19)
+    const p = geo.attributes.position, cols = []; const snow = C('#d9d6d0'), far = C('#5f5248'), farB = C('#8e7d64'), rockD = C('#4a4038'), sageF = C('#7c7d66');   // darker, rockier ranges like Michael's photos (Batch 19)
     for (let v = 0; v < p.count; v++) { const X = p.getX(v), Z = p.getZ(v);
       let dmin = 1e9; for (let i = 0; i < CX.length; i++) { const d = (CX[i] - X) ** 2 + (CZ[i] - Z) ** 2; if (d < dmin) dmin = d; } dmin = Math.sqrt(dmin);
       const ridge = 1 - Math.abs(fbm(X * .0012 + off, Z * .0012, 5) * 2 - 1);
       let Y = ss(450, 3200, dmin) * (60 + 520 * ridge * fbm(X * .0007, Z * .0007 + off, 3)) - 30 * (1 - ss(300, 450, dmin)) - 4;
       if (FX) Y = FX.farY(X, Z, Y);
-      p.setY(v, Y); col.copy(farB).lerp(sageF, (1 - ss(20, 140, Y)) * .55).lerp(far, ss(60, 300, Y)); col.lerp(rockD, ss(.55, .85, ridge) * ss(80, 260, Y) * .6); col.multiplyScalar(.9 + fbm(X * .004 + 3, Z * .004, 2) * .2); col.lerp(snow, ss(420, 560, Y) * .8); if (FX && X > FAR.XB * .5) FX.farColor(X, Z, Y, col); cols.push(col.r, col.g, col.b); }
+      p.setY(v, Y); if (trail.far) col.copy(C('#9a8a70')).lerp(C('#7d6c5c'), ss(60, 300, Y)); else { col.copy(farB).lerp(sageF, (1 - ss(20, 160, Y)) * .85).lerp(far, ss(60, 300, Y)); col.lerp(rockD, ss(.55, .85, ridge) * ss(80, 260, Y) * .6); col.multiplyScalar(.9 + fbm(X * .004 + 3, Z * .004, 2) * .2); } col.lerp(snow, ss(420, 560, Y) * .8); if (FX && X > FAR.XB * .5) FX.farColor(X, Z, Y, col); cols.push(col.r, col.g, col.b); }
     geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
     // the ranges keep their shape and color far out: a light blue haze that builds slowly with distance instead of the
     // near fog, which turned every range into a pale white band (Batch 19, from Michael's road photos)
-    const mm = M({ vertexColors: true, roughness: 1 }); mm.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', `#ifdef USE_FOG
-        float hz = smoothstep(fogNear, fogFar * 4.5, vFogDepth); gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(fogColor, vec3(.55, .66, .82) * dot(fogColor, vec3(.3, .5, .2)) * 1.25, .45), hz * .82);
+    const mm = M({ vertexColors: true, roughness: 1 }); if (!trail.far) mm.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', `#ifdef USE_FOG
+        float hz = smoothstep(fogNear, fogFar * 4.5, vFogDepth); vec3 haze = mix(fogColor, vec3(.52, .62, .80) * dot(fogColor, vec3(.3, .5, .2)) * 1.2, .6); gl_FragColor.rgb = mix(gl_FragColor.rgb, haze, hz * .78);   /* far ranges go blue-grey */
       #endif`); };
     scene.add(new THREE.Mesh(geo, mm)); }
 
@@ -438,8 +438,8 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float snowAmt; varying float vWb; varying float vGr;')
       .replace('#include <map_fragment>', `#include <map_fragment>
         if (vGr > .01) { float u = vMapUv.x, n = fract(sin(dot(floor(vMapUv * vec2(90., 60.)), vec2(12.9898, 78.233))) * 43758.5453);   // the graded road: pale, smooth, faint tire lines, gravel windrows
-          vec3 gcol = vec3(.80, .72, .59) * (.93 + .1 * n) * (1. - .06 * sin(u * 70.)); float wind = smoothstep(.12, .05, abs(u - .1)) + smoothstep(.12, .05, abs(u - .9)); gcol = mix(gcol, vec3(.62, .55, .46), wind * .6);
-          diffuseColor.rgb = mix(diffuseColor.rgb, gcol, vGr * .8); }
+          vec3 gcol = vec3(.45, .36, .25) * (.93 + .1 * n) * (1. - .05 * sin(u * 70.)); float wind = smoothstep(.12, .05, abs(u - .1)) + smoothstep(.12, .05, abs(u - .9)); gcol = mix(gcol, vec3(.27, .21, .15), wind * .6);   /* linear color: pale tan in sRGB */
+          diffuseColor.rgb = mix(diffuseColor.rgb, gcol * (.85 + .3 * diffuseColor.r), vGr * .8); }
         if (vWb > .01) { float r = sin(vMapUv.y * 9. * 6.283 / .62); diffuseColor.rgb *= 1. + vWb * (r * .11 - .02); }   // washboard ripples, only where they form
         { vec4 lo = texture2D(map, vec2(.5, vMapUv.y * .071 + .37)); diffuseColor.rgb *= mix(vec3(1.), lo.rgb * 1.18, .35); }   // slow color changes along the road, so the pattern never repeats
         { float u = vMapUv.x; float tracks = exp(-pow((u - .35) / .055, 2.)) + exp(-pow((u - .65) / .055, 2.)); float n = fract(sin(dot(floor(vMapUv * vec2(40., 12.)), vec2(12.9898, 78.233))) * 43758.5453);
