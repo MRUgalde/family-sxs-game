@@ -2,7 +2,8 @@
 // Weather follows the season. For two weeks before each holiday and on the day itself, themed critters cross the road,
 // themed pickups lie on the trail, and the General and the finish line get decorated. Every critter always gets away unharmed.
 import * as THREE from 'three';
-import { M, canvasTex, ROAD_W } from './world.js?v=20261224-0557';
+import { M, canvasTex, ROAD_W } from './world.js?v=20261224-0802';
+import * as MD from './models.js?v=20261224-0802';
 
 const DAY = 864e5;
 export const SEASONS = { winter: 'Winter', spring: 'Spring', summer: 'Summer', fall: 'Fall' };
@@ -35,7 +36,15 @@ export function holidaysOn(d = new Date()) { const t = new Date(d.getFullYear(),
 const box = (w, h, d, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.castShadow = true; return o; };
 const ball = (r, m) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), m); o.castShadow = true; return o; };
 function legs4(g, m, w, l, h, r = .05) { const legs = []; for (const [x, z] of [[-w, -l], [w, -l], [-w, l], [w, l]]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(r, r * .8, h, 5), m); p.position.set(x, h / 2, z); g.add(p); legs.push(p); } return legs; }
-function reindeer(red = false) { const g = new THREE.Group(); const fur = M({ color: '#7a5434', roughness: .9 }), pale = M({ color: '#d9c8ae', roughness: .9 }), ant = M({ color: '#d8ccb4', roughness: .8 });
+// a lifelike reindeer from the elk or mule deer model, a little smaller and greyer, Rudolph with his glowing nose (Batch 13:
+// the box-built ones looked like blocks). The old box version stays only for a phone that hasn't loaded the models.
+function reindeer(red = false) { const nm = MD.has('elk') ? 'elk' : MD.has('muledeer') ? 'muledeer' : null;
+  if (nm) { const m = MD.mesh(nm, nm === 'elk' ? 1.95 : 1.8); m.material = m.material.clone(); m.material.color.set('#cbc2b6'); const g = new THREE.Group(); g.add(m);
+    if (red) { const pa = m.geometry.attributes.position; let top = 0; for (let i = 0; i < pa.count; i++) top = Math.max(top, pa.getY(i)); let bi = -1, bs = 0; for (let i = 0; i < pa.count; i++) { const y = pa.getY(i); if (y > top * .63 && y < top * .71 && pa.getZ(i) < 0) { const sc = -pa.getZ(i) + Math.abs(pa.getX(i)) * .6; if (bi < 0 || sc > bs) { bi = i; bs = sc; } } } if (bi < 0) bi = 0;   // below the antlers   // the tip of the muzzle
+      const nose = ball(.06, M({ color: '#ff2a1a', emissive: '#ff2a1a', emissiveIntensity: 1.4 })); nose.position.set(pa.getX(bi) * m.scale.x, pa.getY(bi) * m.scale.y, pa.getZ(bi) * m.scale.z - .01); g.add(nose); }
+    return { g, legs: [], model: true }; }
+  return reindeerBox(red); }
+function reindeerBox(red = false) { const g = new THREE.Group(); const fur = M({ color: '#7a5434', roughness: .9 }), pale = M({ color: '#d9c8ae', roughness: .9 }), ant = M({ color: '#d8ccb4', roughness: .8 });
   const body = box(.5, .5, 1.1, fur); body.position.y = 1.05; g.add(body); const legs = legs4(g, fur, .18, .4, .8);
   const neck = box(.2, .5, .22, fur); neck.position.set(0, 1.45, -.5); neck.rotation.x = .4; g.add(neck); const head = box(.24, .24, .42, fur); head.position.set(0, 1.7, -.68); g.add(head);
   const chest = box(.42, .3, .2, pale); chest.position.set(0, 1.05, -.52); g.add(chest);
@@ -139,10 +148,15 @@ function buildFireworks(scene) { const N = 1200, geo = new THREE.BufferGeometry(
 export function stepHolidays(H, R, w, dt, opts) { if (!H || !H.ids.length) return;
   const t = R.t || 0; H.lit.forEach(f => f(t)); if (H.lanterns) H.lanterns.forEach(p => { p.mat.emissiveIntensity = opts.dark ? .9 : .1; if (p.g.userData.face) p.g.userData.face.visible = opts.dark; });
   for (const c of H.crossers) { const d = Math.hypot(R.x - c.x, R.z - c.z); if (c.state === 'wait' && d < 75) c.state = 'cross';
+    // anyone waiting behind a fence or a tree stands on the road side of it instead (checked once, before they're seen)
+    if (!c.fixed && w.solidAt) { c.fixed = true; for (const m of c.members) { const a0 = c.prog + m.oa; let last = null; for (let a = a0; a < 0; a += .5) { const x = c.x + c.rx * a + c.tx * m.ob, z = c.z + c.rz * a + c.tz * m.ob; if (w.solidAt(x, z, .5)) last = a; } if (last != null) m.oa += last + 1.4 - a0; } }
     if (c.state === 'cross') { c.prog += dt * (c.kind === 'bunny' || c.kind === 'leprechaun' ? 3.4 : c.kind === 'pumpkin' ? 2.6 : 2.2); if (c.prog > ROAD_W + 30) c.state = 'gone'; }
-    for (const m of c.members) { const a = c.prog + m.oa; const x = c.x + c.rx * a + c.tx * m.ob + (m.ax || 0), z = c.z + c.rz * a + c.tz * m.ob + (m.az || 0); m.g.visible = c.state !== 'gone';
+    for (const m of c.members) { let a = c.prog + m.oa; if (m.stop != null) a = Math.min(a, m.stop);
+      else if (w.solidAt && c.state === 'cross') { const a2 = a + .9, x2 = c.x + c.rx * a2 + c.tx * m.ob + (m.ax || 0), z2 = c.z + c.rz * a2 + c.tz * m.ob + (m.az || 0); if (w.solidAt(x2, z2, .5)) m.stop = a; }   // a fence, tree or rock ends the walk there: never through it (Batch 12)
+      const x = c.x + c.rx * a + c.tx * m.ob + (m.ax || 0), z = c.z + c.rz * a + c.tz * m.ob + (m.az || 0); m.g.visible = c.state !== 'gone' || m.stop != null || m.model;
+      const walking = c.state === 'cross' && m.stop == null;
       const hop = c.kind === 'bunny' ? Math.abs(Math.sin((t + m.ph) * 8)) * .35 : c.kind === 'leprechaun' ? Math.abs(Math.sin((t + m.ph) * 10)) * .2 : 0;
-      m.g.position.set(x, w.ground(x, z) + hop + (m.hop > 0 ? Math.sin(m.hop * 9) * .4 : 0), z); m.g.rotation.y = c.kind === 'pumpkin' ? Math.atan2(-c.rx, -c.rz) : Math.atan2(-c.rx, -c.rz);
+      m.g.position.set(x, w.ground(x, z) + hop + (m.model && walking ? Math.abs(Math.sin((t + m.ph) * 6)) * .05 : 0) + (m.hop > 0 ? Math.sin(m.hop * 9) * .4 : 0), z); m.g.rotation.y = c.kind === 'pumpkin' ? Math.atan2(-c.rx, -c.rz) : Math.atan2(-c.rx, -c.rz);
       if (c.kind === 'pumpkin') m.g.rotateX(-dt * 4); m.legs.forEach((l, k) => l.rotation.x = Math.sin((t + m.ph) * 12) * (k % 2 ? .6 : -.6) * (c.state === 'cross' ? 1 : 0));
       m.hop = Math.max(0, m.hop - dt);
       // a critter the General gets close to jumps clear, unharmed; it still costs the driver a moment

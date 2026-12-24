@@ -39,7 +39,7 @@ export function update(speed, throttle, offroad, wind, on, slide = 0) {
   dirtF.frequency.setTargetAtTime(offroad ? 500 : 900, t, .2);
   windG.gain.setTargetAtTime(on ? wind * .12 : 0, t, .4);
 }
-export function mute() { if (!ctx) return; const t = ctx.currentTime; engG.gain.setTargetAtTime(0, t, .05); skidG.gain.setTargetAtTime(0, t, .05); rumbleG.gain.setTargetAtTime(0, t, .05); dirtG.gain.setTargetAtTime(0, t, .05); windG.gain.setTargetAtTime(0, t, .05); }
+export function mute() { if (!ctx) return; const t = ctx.currentTime; if (amb0) for (const k of ['grass', 'river', 'steam']) amb0[k].gain.setTargetAtTime(0, t, .05); engG.gain.setTargetAtTime(0, t, .05); skidG.gain.setTargetAtTime(0, t, .05); rumbleG.gain.setTargetAtTime(0, t, .05); dirtG.gain.setTargetAtTime(0, t, .05); windG.gain.setTargetAtTime(0, t, .05); }
 
 export function horn() {
   if (!ctx) return; const t = ctx.currentTime; const g = ctx.createGain(), f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800;
@@ -101,3 +101,35 @@ export function howl(v = .7) { if (!ctx) return; const t = ctx.currentTime, out 
     o.frequency.setValueAtTime(330 * p, t0); o.frequency.exponentialRampToValueAtTime(620 * p, t0 + 1.1); o.frequency.setValueAtTime(620 * p, t0 + 2.4); o.frequency.exponentialRampToValueAtTime(410 * p, t0 + 3.6);
     lfo.frequency.value = 5; lg.gain.value = 7; lfo.connect(lg); lg.connect(o.frequency); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.55, t0 + .6); g.gain.setValueAtTime(.55, t0 + 2.6); g.gain.linearRampToValueAtTime(0, t0 + 3.7);
     o.connect(g); g.connect(out); o.start(t0); lfo.start(t0); o.stop(t0 + 3.8); lfo.stop(t0 + 3.8); } }
+
+// the sounds of the far country (Michael, Batch 13): wind moving through the grass in slow gusts, the river, the hiss of the
+// hot springs. Each is a loop of soft noise whose level follows how near you are; the game sets the levels every frame.
+let amb0 = null;
+function noiseLoop(rate = 1) { const buf = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate), d = buf.getChannelData(0); let b = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b = b * .7 + w * .3; d[i] = i % 2 ? w : b; }
+  const n = ctx.createBufferSource(); n.buffer = buf; n.loop = true; n.playbackRate.value = rate; n.start(); return n; }
+function ambBuild() { const A = {}; const out = ctx.createGain(); out.gain.value = 1; out.connect(master);
+  // grass: a breathy rustle with gusts that come and go
+  { const n = noiseLoop(.9), bp = ctx.createBiquadFilter(), hp = ctx.createBiquadFilter(), g = ctx.createGain(), gust = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain(), lfo2 = ctx.createOscillator(), lg2 = ctx.createGain();
+    bp.type = 'bandpass'; bp.frequency.value = 1300; bp.Q.value = .45; hp.type = 'highpass'; hp.frequency.value = 350; g.gain.value = 0; gust.gain.value = .55;
+    lfo.frequency.value = .11; lg.gain.value = .35; lfo.connect(lg); lg.connect(gust.gain); lfo2.frequency.value = .043; lg2.gain.value = .2; lfo2.connect(lg2); lg2.connect(gust.gain); lfo.start(); lfo2.start();
+    n.connect(hp); hp.connect(bp); bp.connect(gust); gust.connect(g); g.connect(out); A.grass = g; }
+  // the river: a low, steady rush with a little babble on top
+  { const n = noiseLoop(.6), lp = ctx.createBiquadFilter(), g = ctx.createGain(), n2 = noiseLoop(1.3), bp = ctx.createBiquadFilter(), g2 = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain();
+    lp.type = 'lowpass'; lp.frequency.value = 700; bp.type = 'bandpass'; bp.frequency.value = 1900; bp.Q.value = 2.2; g2.gain.value = .25; lfo.frequency.value = 3.1; lg.gain.value = 600; lfo.connect(lg); lg.connect(bp.frequency); lfo.start();
+    g.gain.value = 0; n.connect(lp); lp.connect(g); n2.connect(bp); bp.connect(g2); g2.connect(g); g.connect(out); A.river = g; }
+  // steam: a bright hiss that flutters
+  { const n = noiseLoop(1.1), hp = ctx.createBiquadFilter(), bp = ctx.createBiquadFilter(), g = ctx.createGain(), fl = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain();
+    hp.type = 'highpass'; hp.frequency.value = 2600; bp.type = 'peaking'; bp.frequency.value = 5200; bp.gain.value = 6; fl.gain.value = .8; lfo.frequency.value = 7; lg.gain.value = .2; lfo.connect(lg); lg.connect(fl.gain); lfo.start();
+    g.gain.value = 0; n.connect(hp); hp.connect(bp); bp.connect(fl); fl.connect(g); g.connect(out); A.steam = g; }
+  return A; }
+export function amb(lv) { if (!ctx) return; if (!lv) { if (amb0) { const t = ctx.currentTime; for (const k of ['grass', 'river', 'steam']) amb0[k].gain.setTargetAtTime(0, t, .4); } return; }
+  if (!amb0) amb0 = ambBuild(); const t = ctx.currentTime; amb0.grass.gain.setTargetAtTime(.07 * (lv.grass || 0), t, .8); amb0.river.gain.setTargetAtTime(.13 * (lv.river || 0), t, .6); amb0.steam.gain.setTargetAtTime(.06 * (lv.steam || 0), t, .4); }
+// a bison close by: a deep grunt through the nose, sometimes two
+export function grunt(v = .7) { if (!ctx) return; const t = ctx.currentTime; const n = 1 + (Math.random() < .4 ? 1 : 0);
+  for (let k = 0; k < n; k++) { const t0 = t + k * .7, o = ctx.createOscillator(), o2 = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(), p = .85 + Math.random() * .3;
+    o.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; f.frequency.setValueAtTime(380, t0); f.frequency.exponentialRampToValueAtTime(160, t0 + .55); f.Q.value = 3;
+    for (const [x, m] of [[o, 1], [o2, .5]]) { x.frequency.setValueAtTime(92 * p * m, t0); x.frequency.exponentialRampToValueAtTime(64 * p * m, t0 + .55); x.connect(f); x.start(t0); x.stop(t0 + .7); }
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.3 * v, t0 + .06); g.gain.exponentialRampToValueAtTime(.001, t0 + .62); f.connect(g); g.connect(master); }
+  // a short snort of breath after it
+  const buf = ctx.createBuffer(1, ctx.sampleRate * .4, ctx.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+  const sn = ctx.createBufferSource(), sf = ctx.createBiquadFilter(), sg = ctx.createGain(); sn.buffer = buf; sf.type = 'bandpass'; sf.frequency.value = 800; sf.Q.value = .8; sg.gain.value = .12 * v; sn.connect(sf); sf.connect(sg); sg.connect(master); sn.start(t + .1 + n * .7); }
