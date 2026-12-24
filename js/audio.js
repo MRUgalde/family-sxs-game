@@ -153,6 +153,7 @@ export function boost() { if (!ctx) return; const t = ctx.currentTime;
 // Western fingerpicked guitar with Basque touches (txistu, trikitixa, pandero), made from scratch by tools/music/compose.py.
 // On by default with a switch the family can flip; the audio session stays "ambient", so their own music app can play
 // alongside, and anyone who'd rather hear their own songs turns ours off once and the phone remembers.
+export const MUSIC_LIVE = false;   // the music waits for Michael's pick of a new menu theme (Batch 18); nothing plays and the switch stays hidden until then
 const MV = { theme: .5, drive: .26, finish: .55 }, MQ = new URL(import.meta.url).search;
 let musG = null, musWant = null, musCur = null, musSrc = null, musDuck = 1; const MB = {}, MP = {};
 let musOn = (() => { try { return localStorage.getItem('sxs-music') !== '0'; } catch { return true; } })();
@@ -166,10 +167,10 @@ async function musStart(k) { if (!ctx || !musOn || !k) return; if (musCur === k 
   const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = buf; src.loop = true; g.gain.value = 0; src.connect(g); g.connect(musG); src.start();
   musFade(null, g, MV[k] * musDuck, 1.2); musSrc = { src, g, k }; musCur = k; }
 // music('theme' | 'drive' | null): what should be playing now
-export function music(k) { musWant = k; if (!ctx) return; if (!k || !musOn) { if (musSrc) { musFade(musSrc.src, musSrc.g, 0, .8); musSrc = null; musCur = null; } return; } musStart(k); }
+export function music(k) { musWant = k; if (!ctx || !MUSIC_LIVE) return; if (!k || !musOn) { if (musSrc) { musFade(musSrc.src, musSrc.g, 0, .8); musSrc = null; musCur = null; } return; } musStart(k); }
 export function musicDuck(on) { musDuck = on ? .35 : 1; if (ctx && musSrc) musFade(null, musSrc.g, MV[musSrc.k] * musDuck, .4); }
-export async function musicSting() { music(null); if (!ctx || !musOn) return; const buf = await musLoad('finish'); if (!buf) return;
+export async function musicSting() { music(null); if (!ctx || !musOn || !MUSIC_LIVE) return; const buf = await musLoad('finish'); if (!buf) return;
   if (!musG) { musG = ctx.createGain(); musG.connect(master); } const src = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = MV.finish; src.buffer = buf; src.connect(g); g.connect(musG); src.start(); }
 export function musicOn() { return musOn; }
 export function setMusic(on) { musOn = !!on; try { localStorage.setItem('sxs-music', on ? '1' : '0'); } catch {} if (on) { const k = musWant; musWant = null; music(k); } else { const k = musWant; music(null); musWant = k; } }
-export function musicWarm() { if (ctx) for (const k of ['theme', 'drive', 'finish']) musLoad(k); }
+export function musicWarm() { if (ctx && MUSIC_LIVE) for (const k of ['theme', 'drive', 'finish']) musLoad(k); }

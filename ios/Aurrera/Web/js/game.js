@@ -1,16 +1,16 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261224-2026';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261224-2026';
-import * as M3 from './models.js?v=20261224-2026';
-import * as FAR from './far.js?v=20261224-2026';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle } from './world.js?v=20261224-2026';
-import * as S from './store.js?v=20261224-2026';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261224-2026';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261224-2026';
-import * as A from './audio.js?v=20261224-2026';
-import { licenseFront, licenseBack } from './license.js?v=20261224-2026';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261224-2026';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261224-2151';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261224-2151';
+import * as M3 from './models.js?v=20261224-2151';
+import * as FAR from './far.js?v=20261224-2151';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle } from './world.js?v=20261224-2151';
+import * as S from './store.js?v=20261224-2151';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261224-2151';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261224-2151';
+import * as A from './audio.js?v=20261224-2151';
+import { licenseFront, licenseBack } from './license.js?v=20261224-2151';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261224-2151';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -107,6 +107,8 @@ function show(id) { for (const s of document.querySelectorAll('.screen')) s.clas
 function tab(name) { document.querySelectorAll('#tabbar .tab').forEach(b => { b.classList.toggle('on', b.dataset.tab === name); b.setAttribute('aria-selected', b.dataset.tab === name); });
   document.querySelectorAll('#home .tabpane').forEach(p => p.hidden = p.dataset.pane !== name); $('home').scrollTop = 0; if (name === 'family') drawPostcards(); }
 document.querySelectorAll('#tabbar .tab').forEach(b => b.onclick = () => tab(b.dataset.tab));
+function aurrera() { let el = $('aurrera'); if (!el) { el = document.createElement('div'); el.id = 'aurrera'; el.textContent = 'Aurrera!'; document.body.appendChild(el); }   // the boost's word flashes big and gold (Batch 17)
+  el.classList.remove('on'); el.offsetHeight; el.classList.add('on'); }
 function toast(a, b) { if (run?.tut) return; const t = $('toast'); $('earnMini').hidden = $('flatMini').hidden = true; $('toT1').textContent = a; $('toT2').textContent = b || ''; t.hidden = false; t.style.animation = 'none'; t.offsetHeight; t.style.animation = ''; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 3000); }
 async function award(id) { const slot = app.driver; if (app.badges[id] || run?.tut) return; app.badges[id] = Date.now(); haptic('success');
   const b = [...BADGES, FAR.BADGE, FAR.SPOT, FAR.FAITH].find(x => x.id === id); try { await S.addBadge(slot, id); } catch (e) { console.warn(e); }
@@ -125,7 +127,8 @@ function oldBadgeToast(b) { const t = $('toast'); t.classList.add('badge'); $('t
   t.hidden = false; t.style.animation = 'none'; t.offsetHeight; t.style.animation = ''; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; t.classList.remove('badge'); t.querySelector('.hex').style.background = ''; t.querySelector('.hex').innerHTML = ''; }, 3600); }
 function alertMsg(s) { const a = $('alert'); if (a.textContent !== s) a.textContent = s; clearTimeout(alertMsg.h); alertMsg.h = setTimeout(() => a.textContent = '', 1400); }
 const fmt = t => { if (t == null) return '–'; const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(2).padStart(5, '0')}`; };
-const nameOf = slot => app.players['s' + slot]?.name || SLOTS[slot - 1].hint;
+const nameOf = slot => app.players['s' + slot]?.nick || app.players['s' + slot]?.name || SLOTS[slot - 1].hint;   // a trail nickname, when there is one (Batch 17)
+const realOf = slot => app.players['s' + slot]?.name || SLOTS[slot - 1].hint;   // the license always carries the real first name
 
 async function boot() {
   $('bootMsg').textContent = 'Starting up…';
@@ -154,17 +157,19 @@ $('codeNew').onclick = async () => { const v = $('codeIn').value; $('codeErr').t
   else $('codeErr').textContent = 'Something went wrong. Check the connection and try again.'; };
 
 function buildFamilyForm() {
-  $('famList').innerHTML = SLOTS.map(s => `<label class="famrow"><small>${s.hint} · ${s.look}</small><input data-slot="${s.slot}" value="${(app.players['s' + s.slot]?.name || '').replace(/"/g, '&quot;')}" placeholder="${s.hint}'s first name" maxlength="20" autocomplete="off"></label>`).join('');
+  const q = v => (v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  $('famList').innerHTML = SLOTS.map(s => `<div class="famrow"><small>${s.hint} · ${s.look}</small><div class="fampair"><input data-slot="${s.slot}" value="${q(app.players['s' + s.slot]?.name)}" placeholder="${s.hint}'s first name" maxlength="20" autocomplete="off" aria-label="${s.hint}'s first name"><input data-nick="${s.slot}" value="${q(app.players['s' + s.slot]?.nick)}" placeholder="Nickname (optional)" maxlength="16" autocomplete="off" aria-label="${s.hint}'s trail nickname"></div></div>`).join('');
 }
 $('famSave').onclick = async () => {
-  const ins = [...document.querySelectorAll('#famList input')];
+  const ins = [...document.querySelectorAll('#famList input[data-slot]')];
   if (ins.some(i => !i.value.trim())) { ins.find(i => !i.value.trim()).focus(); return; }
   $('famSave').disabled = true;
-  for (const i of ins) { const slot = +i.dataset.slot; await S.setPlayer(slot, i.value.trim()); app.players['s' + slot] = { name: i.value.trim() }; }
+  for (const i of ins) { const slot = +i.dataset.slot, nick = (document.querySelector(`#famList input[data-nick="${slot}"]`)?.value || '').trim(); await S.setPlayer(slot, i.value.trim(), nick); app.players['s' + slot] = nick ? { name: i.value.trim(), nick } : { name: i.value.trim() }; }
   $('famSave').disabled = false; home();
 };
 
 async function home() {
+  A.music('theme');
   stopRun(); $('hud').hidden = true;
   $('netTag').textContent = S.sandbox ? 'Test drive: not saved' : S.mode === 'online' ? 'Family board online' : 'Offline: times stay on this phone';
   document.body.classList.toggle('sandbox', S.sandbox); $('testBanner').hidden = !S.sandbox; $('tbOn').hidden = S.sandbox; $('tbWipe').hidden = S.mode !== 'online';
@@ -188,7 +193,7 @@ $('licNudge').onclick = () => tutIntro();
 function licData() { return { stats: null, trails: TRAILS, bests: app.bests, badgeTotal: BADGES.length, badges: 0 }; }
 function licFor(slot) { const d = licData(); d.stats = app.stats['s' + slot] || {}; d.badges = BADGES.filter(b => app.allBadges['s' + slot]?.[b.id]).length; return d; }
 function openLicense(slot, fresh = false) { const lic = app.licenses['s' + slot]; if (!lic) return;
-  $('lsFront').innerHTML = licenseFront(slot, nameOf(slot), lic.issued); $('lsBackFace').innerHTML = licenseBack(slot, nameOf(slot), licFor(slot));
+  $('lsFront').innerHTML = licenseFront(slot, realOf(slot), lic.issued, app.players['s' + slot]?.nick); $('lsBackFace').innerHTML = licenseBack(slot, realOf(slot), licFor(slot));
   $('lsKick').textContent = fresh ? 'DRIVER TRAINING COMPLETE' : 'TRAIL LICENSE'; $('lsTitle').textContent = fresh ? "You're licensed" : nameOf(slot);
   $('lsTour').hidden = !fresh; $('lsCard').classList.remove('flipped'); const inn = $('lsCard').firstElementChild; inn.classList.remove('issue'); if (fresh) { inn.offsetHeight; inn.classList.add('issue'); }
   show('licScreen'); $('licScreen').scrollTop = 0; }
@@ -196,7 +201,7 @@ $('lsCard').onclick = () => { $('lsCard').classList.toggle('flipped'); A.click()
 $('lsBack').onclick = () => { home().then(() => tab($('lsTour').hidden ? 'family' : 'drive')); };
 function drawLicenses() {
   $('licenses').innerHTML = SLOTS.map(s => { const lic = app.licenses?.['s' + s.slot];
-    return lic ? `<button data-lic="${s.slot}">${licenseFront(s.slot, nameOf(s.slot), lic.issued)}<small>${esc(nameOf(s.slot))} · tap to see the record</small></button>`
+    return lic ? `<button data-lic="${s.slot}">${licenseFront(s.slot, realOf(s.slot), lic.issued, app.players['s' + s.slot]?.nick)}<small>${esc(nameOf(s.slot))} · tap to see the record</small></button>`
       : `<div><div class="nolic"><b>${esc(nameOf(s.slot))}</b>Not licensed yet${s.slot === app.driver ? '<br><button class="linkbtn" data-tut="1">Take the one-minute drive</button>' : ''}</div></div>`; }).join('');
   document.querySelectorAll('#licenses [data-lic]').forEach(b => b.onclick = () => openLicense(+b.dataset.lic));
   document.querySelectorAll('#licenses [data-tut]').forEach(b => b.onclick = () => tutIntro());
@@ -299,18 +304,20 @@ $('badgeRow').onclick = () => { drawBadges(); drawCaches(); show('badgeScreen');
 // bring the open finish line, Start button included, into view
 function showOpenFL(at = 'nearest') { requestAnimationFrame(() => { const el = document.querySelector('#trails .trailopen'); if (el) el.scrollIntoView({ block: at, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }); }
 function drawHome() {
+  { const ch = $('drvChip'); $('drvFace').textContent = nameOf(app.driver).charAt(0); $('drvFace').style.background = FACE[app.driver]; $('drvName').textContent = nameOf(app.driver);
+    ch.onclick = () => { const sh = $('drvSheet'), open = sh.hidden; sh.hidden = !open; ch.setAttribute('aria-expanded', open); }; }
   $('drivers').innerHTML = SLOTS.map(s => `<button class="tile" data-slot="${s.slot}" aria-pressed="${s.slot === app.driver}"><span class="face" style="background:${FACE[s.slot]}">${esc(nameOf(s.slot)).charAt(0)}</span>${esc(nameOf(s.slot))}</button>`).join('');
   { const ik = ikOK(app.driver), bb = bbOK(app.driver), hx = heldBy(app.driver).length > 0, pr = $('paintRow'); pr.hidden = !(ik || bb || hx); const cur = paintFor(app.driver); let h = '';
     if (ik || bb) h += `<div class="xrow"><span>Paint</span><button class="btn sm secondary" data-p="stock" aria-pressed="${cur === 'stock'}">Stock</button>${ik ? `<button class="btn sm ik" data-p="ikurrina" aria-pressed="${cur === 'ikurrina'}">Ikurriña</button>` : ''}${bb ? `<button class="btn sm bb" data-p="battleborn" aria-pressed="${cur === 'battleborn'}">Battle Born</button>` : ''}</div>`;
     if (hx) { const on = powOn(app.driver); h += `<div class="xrow"><span>Loose Hex powers</span><button class="btn sm secondary" data-h="0" aria-pressed="${!on}">Off</button><button class="btn sm secondary" data-h="1" aria-pressed="${on}">On</button></div>`; }
     pr.innerHTML = h; $('extrasLbl').hidden = pr.hidden; pr.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { localStorage.setItem('sxs-paint-' + app.driver, b.dataset.p); drawHome(); });
     pr.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { localStorage.setItem('sxs-hexpow-' + app.driver, b.dataset.h); drawHome(); }); G.paint(cur); }
-  document.querySelectorAll('#drivers .tile').forEach(b => b.onclick = async () => { app.driver = +b.dataset.slot; localStorage.setItem('sxs-driver', app.driver); app.progress = await S.getProgress(app.driver).catch(() => ({})); app.badges = app.allBadges['s' + app.driver] || {}; app.beaten = await S.getBeaten(app.driver).catch(() => []); app.challenges = await S.getChallenges(app.driver).catch(() => []); G.seat(app.driver); drawHome(); });
+  document.querySelectorAll('#drivers .tile').forEach(b => b.onclick = async () => { app.driver = +b.dataset.slot; localStorage.setItem('sxs-driver', app.driver); app.progress = await S.getProgress(app.driver).catch(() => ({})); app.badges = app.allBadges['s' + app.driver] || {}; app.beaten = await S.getBeaten(app.driver).catch(() => []); app.challenges = await S.getChallenges(app.driver).catch(() => []); G.seat(app.driver); $('drvSheet').hidden = true; $('drvChip').setAttribute('aria-expanded', false); drawHome(); });
   const LS = LIST(), open = LS.length > TRAILS.length ? LS.length : unlockedCount(app.progress);
   { const k = LS.findIndex(t => t.id === app.trail); if (k < 0 || k >= open) app.trail = LS[open - 1].id; }
   const t = LS.find(t => t.id === app.trail);
   // hero card for the chosen finish line
-  $('heroName').textContent = t.name;
+  $('heroName').textContent = t.name; $('startPinName').textContent = t.name;
   const mine = app.bests[`${t.id}_s${app.driver}`]?.t; let rec = null; for (const sl of SLOTS) { const v = app.bests[`${t.id}_s${sl.slot}`]?.t; if (v && (!rec || v < rec.t)) rec = { t: v, s: sl.slot }; }
   $('heroStats').innerHTML = t.far ? `<div class="stat"><small>${t.roam ? 'PACE' : 'DISTANCE'}</small><b>${t.roam ? 'Easy' : (t.len / 1609).toFixed(1) + ' mi'}</b></div><div class="stat"><small>CLOCK</small><b>Off</b></div>` : `<div class="stat"><small>DISTANCE</small><b>${(t.len / 1609).toFixed(1)} mi</b></div><div class="stat"><small>YOUR BEST</small><b>${fmt(mine)}</b></div><div class="stat"><small>RECORD</small><b>${rec ? fmt(rec.t) : '–'}</b></div>`;
   // the finish picture and this run's forecast (Batch 10)
@@ -349,6 +356,11 @@ function drawHome() {
   const ch = (app.challenges || []).at(-1); const cb = $('challenge');
   if (ch) { const tr = TRAILS.find(x => x.id === ch.trail); cb.hidden = false; cb.innerHTML = `<span><b>${esc(nameOf(ch.from))} challenged you</b>${tr ? tr.name : ''}: beat ${fmt(ch.t)}</span><span class="go">Take it ›</span>`;
     cb.onclick = () => { app.trail = ch.trail; app.ghostPick = 's' + ch.from; drawHome(); showOpenFL('center'); }; } else cb.hidden = true;
+  // records (Batch 17): every open finish line with the family record and each of your bests; tap a time to race that ghost
+  { const LS2 = LIST(), open2 = LS2.length > TRAILS.length ? LS2.length : unlockedCount(app.progress), rows = LS2.slice(0, open2).filter(tr => !tr.far);
+    $('records').innerHTML = rows.map(tr => { const ts = SLOTS.map(sl => ({ s: sl.slot, t: app.bests[`${tr.id}_s${sl.slot}`]?.t })).filter(x => x.t); ts.sort((a, b) => a.t - b.t);
+      return `<div class="rec"><div class="rhead"><b>${esc(tr.name)}</b>${ts[0] ? `<span class="crown">Record · ${esc(nameOf(ts[0].s))}</span>` : '<span class="crown none">No times yet</span>'}</div>${ts.length ? `<div class="rtimes">${ts.map((x, i) => `<button class="rt${i ? '' : ' top'}${x.s === app.driver ? ' me' : ''}" data-tr="${tr.id}" data-s="${x.s}" aria-label="Race ${esc(nameOf(x.s))}'s ghost on ${esc(tr.name)}"><small>${esc(nameOf(x.s))}</small><b>${fmt(x.t)}</b></button>`).join('')}</div>` : ''}</div>`; }).join('') || '<p class="muted small">Finish a run and your times show up here.</p>';
+    document.querySelectorAll('#records .rt').forEach(b => b.onclick = () => { app.trail = b.dataset.tr; localStorage.setItem('sxs-trail', app.trail); app.ghostPick = 's' + b.dataset.s; localStorage.setItem('sxs-ghost', app.ghostPick); drawHome(); tab('drive'); showOpenFL('center'); }); }
   // rivalries: head-to-head trail wins against each family member
   $('rivals').innerHTML = SLOTS.filter(x => x.slot !== app.driver).map(x => { const [w2, l2] = headToHead(app.driver, x.slot); const cls = w2 > l2 ? 'lead' : w2 < l2 ? 'trail' : '';
     return `<div class="rival"><b>vs ${esc(nameOf(x.slot))}</b><span class="score ${cls}">${w2} – ${l2}</span><small>${w2 + l2 ? (w2 > l2 ? `You lead on ${w2} of ${w2 + l2} shared trails` : w2 < l2 ? `${esc(nameOf(x.slot))} leads on ${l2} of ${w2 + l2} shared trails` : 'Dead even') : 'No shared trails yet'}</small></div>`; }).join('');
@@ -391,7 +403,17 @@ $('tbOff').onclick = () => { S.setSandbox(false); home(); };
 $('tbReset').onclick = () => { if (confirm('Erase all test runs, badges and unlocks on this phone?')) { S.resetSandbox(); home(); } };
 $('tbWipe').onclick = async () => { if (!confirm('Clear ALL times, ghosts, badges and unlocks from the family board? Family names stay. This cannot be undone.')) return;
   $('tbWipe').disabled = true; try { const n = await S.clearFamilyRuns(); toast('Family board cleared', n ? `${n} saved items removed` : 'It was already empty'); } catch (e) { toast('Could not clear the board', 'Check your connection and try again'); } $('tbWipe').disabled = false; };
+// the music switch, on the home screen and the pause screen (Batch 17)
+function drawMusic() { for (const id of ['musOn', 'pMusic']) { const b = $(id); if (!b) continue; b.hidden = !A.MUSIC_LIVE; if (b.previousSibling?.nodeType === 3 && b.previousSibling.textContent.trim() === '·') b.previousSibling.textContent = A.MUSIC_LIVE ? ' · ' : ' '; b.textContent = `Music: ${A.musicOn() ? 'On' : 'Off'}`; b.setAttribute('aria-pressed', A.musicOn()); b.onclick = () => { A.unlock(); A.setMusic(!A.musicOn()); drawMusic(); }; } }
+drawMusic();
 $('goBtn').onclick = () => { A.unlock(); startRun(LIST().find(t => t.id === app.trail) || TRAILS[0]); };
+// the pinned Start: shows on the Drive tab only while the real Start is off screen, so one tap starts a run from anywhere in the list
+{ const pin = $('startPin'); let seen = true; pin.onclick = () => $('goBtn').click();
+  const sync = () => { const onDrive = document.body.classList.contains('on-home') && !document.querySelector('#home .tabpane[data-pane="drive"]').hidden; pin.hidden = !onDrive || seen;
+    $('startPinName').textContent = (LIST().find(t => t.id === app.trail) || {}).name || ''; };
+  new IntersectionObserver(es => { seen = es[0].isIntersecting; sync(); }, { threshold: .6 }).observe($('goBtn'));
+  new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] }); document.querySelectorAll('#tabbar .tab').forEach(b => b.addEventListener('click', () => setTimeout(sync)));
+  window.__pinSync = sync; }
 function loading(msg) { $('loadMsg').textContent = msg; show('loading'); return new Promise(r => setTimeout(r, 60)); }
 
 // ---------- weather & lighting ----------
@@ -488,6 +510,7 @@ const WX_ICON = (() => { const S2 = (d) => `<svg viewBox="0 0 24 24" fill="none"
     snow: S2('<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/>'), dust: S2('<path d="M3 8h10M3 12h14M3 16h8"/><circle cx="18" cy="7.5" r=".8"/><circle cx="20.5" cy="15" r=".8"/><circle cx="15" cy="17.5" r=".8"/>'), wind: S2('<path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h8"/>') }; })();
 const WX_CARD = { morning: ['Morning', 'Clear'], overcast: ['Daytime', 'Overcast'], midday: ['Midday', 'Hot and clear'], sunset: ['Sunset', 'Clear'], dusk: ['Dusk', 'Clear'], night: ['Night', 'Clear'], dust: ['Afternoon', 'Dust storm'], snow: ['Daytime', 'Snow'], rain: ['Daytime', 'Rain'], wind: ['Afternoon', 'High wind'] };
 async function startRun(trail, opts = {}) {
+  A.music(trail.far ? null : 'drive'); A.musicDuck(false);   // the last run keeps its own quiet score
   cancelAnimationFrame(raf); $('hud').hidden = true; $('replayBar').hidden = true; if (opts.quick) { show(null); await new Promise(r => setTimeout(r, 0)); } else await loading(opts.replay ? 'Loading the replay…' : `Heading to ${trail.name}…`); disposeScene(scene);
   const now = new Date(); const prevS = S.sandbox || TEST ? (params.get('season') || localStorage.getItem('sxs-prev-season') || '') : '', prevH = S.sandbox || TEST ? (params.get('holiday') || localStorage.getItem('sxs-prev-holiday') || '') : '';
   const season = trail.far ? 'summer' : SEASONS[prevS] ? prevS : seasonOf(now); const hols = prevH === 'none' || prevH === 'bday' ? [] : HOLIDAYS.some(h => h.id === prevH) ? [prevH] : holidaysOn(now);
@@ -564,7 +587,7 @@ async function startRun(trail, opts = {}) {
   setTimeout(() => tc.hidden = true, 2800); }
   last = performance.now(); raf = requestAnimationFrame(loop);
 }
-function stopRun() { cancelAnimationFrame(raf); A.mute(); A.score(false); if (run) run = null; }
+function stopRun() { cancelAnimationFrame(raf); A.mute(); A.score(false); A.musicDuck(false); if (run) run = null; }
 
 // ---------- input ----------
 const input = { l: 0, r: 0, g: 0, b: 0, ax: null };
@@ -621,7 +644,7 @@ $('pauseBtn').onclick = () => pause(true);
 $('pResume').onclick = () => pause(false);
 $('pQuit').onclick = () => { pause(false); home(); };
 $('pRestart').onclick = () => { if (!run || run.state === 'replay') return; const t = run.trail, cup = run.cup, tut = !!run.tut, wx = run.wx; pause(false); A.unlock(); startRun(t, tut ? { quick: true, tutorial: true, wx } : { quick: true, cup }); };
-function pause(v) { if (!run) return; run.paused = v; show(v ? 'pause' : null); if (v) A.mute(); last = performance.now(); }
+function pause(v) { if (!run) return; run.paused = v; show(v ? 'pause' : null); if (v) A.mute(); A.musicDuck(v); drawMusic(); last = performance.now(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden && run && run.state === 'go') pause(true); });
 
 let barWx = { night: 0, lamps: 0 }, barOn = false;
@@ -737,7 +760,8 @@ function step(dt) {
   let maxV = 29.5 * (offroad ? .55 : 1) * (1 - R.dmg / 100 * .4) * (overheat ? .6 : 1) * (R.water < 25 && !overheat ? .85 : 1) * (R.fuel < 15 && !empty ? .85 : 1) * (wx.slow || 1);
   if (w.farScene && w.farScene.cap < maxV) maxV = Math.max(0, w.farScene.cap);
   if (R.flat > 0) { maxV *= .68; R.flat -= go ? dt : 0; if (R.flat <= 0) toast('Tire plugged', 'Back up to speed'); }
-  if (R.boost > 0) { R.boost -= go ? dt : 0; maxV *= 1.15; }
+  if (R.boost > 0) R.boost -= go ? dt : 0; if (R.lau > 0) R.lau -= go ? dt : 0;
+  maxV *= Math.max(R.lau > 0 ? 1.25 : 1, R.boost > 0 ? 1.15 : 1);   // the lauburu boost and the Spark Plug never stack: the stronger one counts (Michael, Batch 17)
   if (inf.inCreek) maxV = Math.min(maxV, 11);
   dirtStep(R, inf, wx, offroad, dt, go);
   if (empty) maxV = Math.min(maxV, 3.2);
@@ -746,7 +770,7 @@ function step(dt) {
   // Granite ends in the aspen clearing and Red Mountain in its willow creek bed: past the finish line the General rolls in and stops right there
   if (R.state === 'done' && (w.clearing || w.redDraw || w.campStop) && R.v > 0) { const left = Math.max(.6, (w.clearing || w.redDraw || w.campStop).stopS - inf.s); R.v = Math.max(0, R.v - Math.max(3, R.v * R.v / (2 * left)) * dt); input.ax = null; }
   const st = R.warp && R.warp.t < WARP ? 0 : input.ax != null && !(TEST && autoDrive) ? input.ax : (input.r - input.l); R.steer += (st - R.steer) * Math.min(1, dt * 7);
-  if (thr) R.v += (R.boost > 0 ? 13 : 10) * dt * Math.max(0, 1 - R.v / maxV); else R.v -= (.7 + Math.abs(R.v) * .03) * dt * Math.sign(R.v);
+  if (thr) R.v += (R.lau > 0 ? 15 : R.boost > 0 ? 13 : 10) * dt * Math.max(0, 1 - R.v / maxV); else R.v -= (.7 + Math.abs(R.v) * .03) * dt * Math.sign(R.v);
   if (R.v > maxV) R.v -= 12 * dt;
   if (brk) { if (R.v > .5) R.v -= 22 * dt; else R.v = Math.max(-5, R.v - 6 * dt); }
   if (!thr && !brk && Math.abs(R.v) < .3) R.v = 0;
@@ -800,6 +824,9 @@ function step(dt) {
   for (const p of w.pickups) { if (p.taken) continue; p.g.rotation.y += dt * 1.2; if (p.y0 != null) p.g.position.y = p.y0 + Math.sin(R.t * 2.4 + p.x) * .08; twinkle(p.g, R.t);   // good things: a gentle bob and a glint (Batch 14)
     if (Math.hypot(R.x - p.x, R.z - p.z) < 2) { p.taken = true; p.g.visible = false; p.ring.visible = false; A.click();
       const amt = hasPow(R, 'dollar') ? 90 : 45; if (p.type === 'fuel') { R.fuel = Math.min(100, R.fuel + amt); toast('Fuel', `+${amt}%`); } else { R.water = Math.min(100, R.water + amt); toast('Water', `Engine cooled +${amt}%`); } } }
+  // --- the gold lauburu boosts (Batch 17): spin, bob and glint like every good thing; grab one for four seconds of speed ---
+  for (const b of w.boosts || []) { if (b.taken) continue; b.g.rotation.y = R.t * 1.6 + b.ph; b.g.position.y = b.y0 + Math.sin(R.t * 2.2 + b.ph) * .1; twinkle(b.g, R.t);
+    if (go && Math.hypot(R.x - b.x, R.z - b.z) < 2.4) { b.taken = true; b.g.visible = false; R.lau = 4; A.boost?.(); aurrera(); } }
   // --- Loose Hexes on the trail ---
   for (const tk of R.tokens) { if (tk.taken) continue; tk.g.rotation.y += dt * 1.2; tk.y0 ??= tk.g.position.y; tk.g.position.y = tk.y0 + Math.sin(R.t * 2.4 + tk.x) * .08; twinkle(tk.g, R.t);
     if (!R.tut && Math.hypot(R.x - tk.x, R.z - tk.z) < 2.2) { tk.taken = true; tk.g.visible = false; R.held.add(tk.id); const h = HEXES.find(x => x.id === tk.id);
@@ -876,7 +903,7 @@ function step(dt) {
   for (const [k, wh] of G.wheels.entries()) { wh.spin.rotation.x -= R.v * dt / G.wheelR(); if (wh.front) wh.w.rotation.y = -R.steer * .5; wh.w.scale.y = (R.flat > 0 && k === 1) ? .82 : 1; }
   if (R.flat > 0) c.rotateZ(Math.sin(R.t * 18) * .012);
   // dust puffs
-  if (Math.abs(R.v) > 3) { R.dustAcc = (R.dustAcc || 0) + dt * (Math.abs(R.v) * 2.4 + (offroad ? 30 : 0) + (Math.abs(R.drift || 0) > .06 ? 40 : 0)); const pa = puffs.geometry.attributes.position, ag = puffs.geometry.attributes.age;
+  if (Math.abs(R.v) > 3) { R.dustAcc = (R.dustAcc || 0) + dt * (Math.abs(R.v) * 2.4 + (R.lau > 0 ? 45 : 0) + (offroad ? 30 : 0) + (Math.abs(R.drift || 0) > .06 ? 40 : 0)); const pa = puffs.geometry.attributes.position, ag = puffs.geometry.attributes.age;
     const pv = puffs.userData.v || (puffs.userData.v = new Float32Array(puffAge.length * 2));
     while (R.dustAcc >= 1) { R.dustAcc -= 1; const s = (puffI % 2 ? 1 : -1) * .72, sp = (Math.random() - .5) * 2.2, carry = R.v * (.3 + Math.random() * .18);   // the General's wake drags the dust along behind it for a moment
       pa.setXYZ(puffI, R.x - fwd.x * 1.55 - fwd.z * s + (Math.random() - .5) * .35, y + .25, R.z - fwd.z * 1.55 + fwd.x * s + (Math.random() - .5) * .35); pv[puffI * 2] = fwd.x * carry - fwd.z * (s + sp); pv[puffI * 2 + 1] = fwd.z * carry + fwd.x * (s + sp);
@@ -1121,7 +1148,8 @@ function render(dt) {
     sun.position.copy(cp).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(cp); renderer.render(scene, camera); return; }
   if (!dashPx) { dashPx = $('dash').offsetHeight; setBand(); } setLift(dashPx * (innerWidth > innerHeight ? 1.2 : .55));
   const k = 1 + Math.min(1, Math.abs(R.v) / 26) * .1; const portrait = innerWidth < innerHeight;
-  const wide = R.trail.far ? 1.24 : 1, back = (portrait ? 8.6 : 7.4) * k * wide, up = (portrait ? 4.6 : 3.7) * k * (R.trail.far ? 1.14 : 1); R.glow?.update(performance.now() / 1000, camera);   // classic chase view, low behind the General (Michael, Dec 20)
+  R.lauE = (R.lauE || 0) + ((R.lau > 0 ? 1 : 0) - (R.lauE || 0)) * Math.min(1, dt * (R.lau > 0 ? 3 : 1.2));   // the camera eases back a little while the boost runs
+  const wide = (R.trail.far ? 1.24 : 1) * (1 + .13 * R.lauE), back = (portrait ? 8.6 : 7.4) * k * wide, up = (portrait ? 4.6 : 3.7) * k * (R.trail.far ? 1.14 : 1); R.glow?.update(performance.now() / 1000, camera);   // classic chase view, low behind the General (Michael, Dec 20)
   tmpV.copy(c.position).addScaledVector(fwd, -back); tmpV.y += up;
   if (R.state === 'count' && !R.tut) {   // every run opens on the driver's side, just ahead, so whoever drives sees themselves at the wheel,
     // then swings around that side to the chase view behind before GO (Michael, Batch 12)
@@ -1340,6 +1368,7 @@ function fpsNote(R) { const F = R.fps; if (!S.sandbox || !F || F.length < 60) re
   return ` Smoothness on this phone: ${Math.round(avg)} frames a second on average, ${Math.round(low)} at the slowest moments.`; }
 async function endRun(finished) {
   const R = run; if (R.tut) return;
+  if (!R.trail.far) { if (finished && !R.replay) A.musicSting(); else A.music(null); }   // the finish sting (Batch 17)
   { const q = R.newBadges || []; R.newBadges = null; $('earnMini').hidden = true; $('flatMini').hidden = true; q.forEach((b, k) => setTimeout(() => { if (run === R) badgeFull(b); }, 1200 + k * 3500)); }
   S.addRun(app.driver, R.trail.id, !!finished, (finished ? R.trail.len : Math.max(0, R.s || 0)) / 1609).then(st => { app.stats['s' + app.driver] = st; }).catch(() => {}); A.mute(); $('count').hidden = true;
   const base = R.trail, t = R.hearth ? { id: 'hearth', name: 'The Country Hearth' } : base; const wasAll = allDone(app.progress); const slot = app.driver; const idx = TRAILS.findIndex(x => x.id === t.id);

@@ -642,3 +642,32 @@ body.tut .alert{top:var(--bandB)}
 .finrep .tag{left:18px;top:calc(11vh - 26px)}.finrep .tag::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--org);margin-right:8px;vertical-align:1px}
 .finrep .skip{right:18px;bottom:calc(11vh - 26px);letter-spacing:.14em;opacity:0;color:rgba(255,255,255,.7)}
 .finrep.on .tag,.finrep.on .skip{opacity:1}
+/* the lauburu boost's word (Batch 17): gold, big, quick in and out, centered above the General so it never covers him */
+#aurrera{position:fixed;left:0;right:0;top:22%;text-align:center;font:800 italic 64px/1 'Barlow Condensed',Arial,sans-serif;letter-spacing:.02em;color:#ffd76a;text-shadow:0 2px 0 #8a5a10,0 0 18px rgba(255,190,60,.7),0 4px 14px rgba(0,0,0,.55);pointer-events:none;opacity:0;z-index:40}
+#aurrera.on{animation:aurrera 1.3s ease-out}
+@keyframes aurrera{0%{opacity:0;transform:scale(.6)}12%{opacity:1;transform:scale(1.12)}22%{transform:scale(1)}70%{opacity:1}100%{opacity:0;transform:scale(1.04) translateY(-14px)}}
+@media (prefers-reduced-motion:reduce){#aurrera.on{animation:aurrera-r 1.3s}@keyframes aurrera-r{0%,80%{opacity:1}100%{opacity:0}}}
+/* Batch 17: who's driving on one line, the four of you a tap away */
+.drvbar{margin:14px 0 4px}
+.drvchip{width:100%;display:flex;align-items:center;gap:12px;padding:8px 14px 8px 8px;border-radius:var(--r2);border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;text-align:left}
+.drvchip .face{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font:800 17px var(--hd);color:#fff;flex:none}
+.drvchip .who{display:grid;flex:1;line-height:1.1}.drvchip .who small{font:700 11px var(--bd);letter-spacing:.18em;color:var(--sand)}.drvchip .who b{font:800 21px var(--hd);letter-spacing:.03em}
+.drvchip .sw{font:700 13px var(--hd);letter-spacing:.1em;text-transform:uppercase;color:var(--org);border:1px solid rgba(232,98,28,.5);border-radius:14px;padding:5px 12px}
+.drvchip[aria-expanded=true] .sw{background:var(--org);color:#fff}
+.drvsheet{margin:8px 0 4px;animation:sheetIn .18s ease-out}@keyframes sheetIn{from{opacity:0;transform:translateY(-6px)}}
+.drvsheet .tile{min-height:72px}
+.fampair{display:grid;grid-template-columns:1.2fr 1fr;gap:6px}
+/* the Records board on the Family tab */
+.records{display:grid;gap:8px}
+.rec{padding:10px 12px;border-radius:var(--r2);border:1px solid var(--line);background:var(--panel)}
+.rhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}.rhead b{font:800 17px var(--hd);letter-spacing:.03em;text-transform:uppercase}
+.crown{font:700 12px var(--bd);color:#f0c65a;letter-spacing:.04em}.crown.none{color:var(--mut)}
+.rtimes{display:flex;flex-wrap:wrap;gap:6px}
+.rt{display:grid;justify-items:start;gap:1px;padding:6px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);cursor:pointer;min-height:44px}
+.rt small{font:700 11px var(--bd);letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}.rt b{font:800 16px var(--hd);letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.rt.top{border-color:rgba(240,198,90,.7);background:linear-gradient(180deg,rgba(240,198,90,.18),var(--panel2))}.rt.me small{color:var(--sky)}
+.rt:active{transform:scale(.97)}
+.startpin{position:fixed;left:calc(12px + var(--sal));right:calc(12px + var(--sar));bottom:calc(74px + var(--sab));z-index:29;display:flex;align-items:center;justify-content:center;gap:10px;min-height:52px;border:0;border-radius:14px;background:linear-gradient(180deg,#f47a34,#e8621c);color:#fff;box-shadow:0 10px 26px rgba(0,0,0,.45);cursor:pointer;animation:pinIn .18s ease-out}
+.startpin small{font:800 15px var(--hd);letter-spacing:.12em}.startpin b{font:600 14px var(--bd);opacity:.9}
+@keyframes pinIn{from{opacity:0;transform:translateY(8px)}}
+@media (orientation:landscape) and (max-height:500px){.startpin{bottom:calc(56px + var(--sab))}}

@@ -39,14 +39,14 @@ const BG = `<svg class="licbg" viewBox="0 0 320 202" preserveAspectRatio="none" 
     o += `<g fill="#7d8a5f" opacity="${(.16 + rnd() * .12).toFixed(2)}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${k.toFixed(1)}"/><circle cx="${(x + k * .9).toFixed(1)}" cy="${(y + k * .3).toFixed(1)}" r="${(k * .8).toFixed(1)}"/><circle cx="${(x - k * .8).toFixed(1)}" cy="${(y + k * .35).toFixed(1)}" r="${(k * .7).toFixed(1)}"/></g>`; } return o; })()}
   <g fill="none" stroke="#8a7656" stroke-opacity=".12">${Array.from({ length: 9 }, (_, i) => `<path d="M0 ${30 + i * 12} C80 ${20 + i * 12} 160 ${42 + i * 12} 320 ${28 + i * 12}"/>`).join('')}</g></svg>`;
 
-export function licenseFront(slot, name, issued) {
+export function licenseFront(slot, name, issued, nick = '') {
   const L = LOOK[slot] || LOOK[1];
   return `<div class="lic front">${BG}
     <header><b>AURRERA!</b><span>TRAIL LICENSE</span></header>
     <div class="licbody">
       <div class="pcol">${portrait(slot)}<small>DRIVER ${slot} OF 4</small></div>
       <div class="fcol"><dl>
-        <div class="wide"><dt>NAME</dt><dd class="nm">${esc(name).toUpperCase()}</dd></div>
+        <div class="wide"><dt>NAME</dt><dd class="nm">${esc(name).toUpperCase()}</dd></div>${nick ? `<div class="wide"><dt>TRAIL NAME</dt><dd>${esc(nick).toUpperCase()}</dd></div>` : ''}
         <div><dt>CLASS</dt><dd>SxS</dd></div><div><dt>ISSUED</dt><dd>${issued ? fmtD(issued) : '–'}</dd></div>
         <div><dt>EYES</dt><dd>On the trail</dd></div><div><dt>HAIR</dt><dd>${L.hair}</dd></div>
         <div><dt>RIDES WITH</dt><dd>Barrett</dd></div><div><dt>EXPIRES</dt><dd>Never</dd></div>

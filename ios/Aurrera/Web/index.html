@@ -13,7 +13,7 @@
 
 <title>Aurrera!</title>
 <link href="vendor/fonts.css" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261224-2026">
+<link rel="stylesheet" href="style.css?v=20261224-2151">
 </head>
 <body>
 <div id="stage"></div>
@@ -40,7 +40,7 @@
 <section id="family" class="screen">
   <div class="card">
     <h2>Who rides in the General?</h2>
-    <p class="muted">Type each first name once. Everyone sees these on the leaderboard.</p>
+    <p class="muted">Type each first name once. Add a trail nickname if you want one: the boards, ghosts and badges show it instead of the first name.</p>
     <div id="famList"></div>
     <button id="famSave" class="btn primary">Save the family</button>
   </div>
@@ -64,8 +64,9 @@
   <button id="challenge" class="beaten" hidden></button>
   <button id="beaten" class="beaten" hidden></button>
   <button id="licNudge" class="beaten lic-nudge" hidden></button>
-  <h3 class="lbl">Driver</h3>
-  <div id="drivers" class="drivers" role="group" aria-label="Who's driving"></div>
+  <!-- who's driving, one line; Switch opens the four of you (Batch 17) -->
+  <div class="drvbar"><button id="drvChip" class="drvchip" aria-expanded="false" aria-controls="drvSheet"><span class="face" id="drvFace"></span><span class="who"><small>DRIVING</small><b id="drvName"></b></span><span class="sw">Switch</span></button></div>
+  <div id="drvSheet" class="drvsheet" hidden><div id="drivers" class="drivers" role="group" aria-label="Who's driving"></div></div>
   <h3 class="lbl" id="extrasLbl" hidden>Extras you earned</h3><div id="paintRow" class="paintrow" hidden></div>
   <h3 class="lbl">Finish lines</h3>
   <div id="trails" class="trails"></div>
@@ -100,6 +101,8 @@
   <div id="licenses" class="licgrid"></div>
   <h3 class="lbl">Sunset postcards</h3>
   <div id="pcWall" class="pcwall"></div>
+  <h3 class="lbl">Records <span class="lbl-note">Tap a time to race it</span></h3>
+  <div id="records" class="records"></div>
   <h3 class="lbl">Rivalries</h3>
   <div id="rivals" class="rivals"></div>
   <h3 class="lbl">Family Cup trophies</h3>
@@ -107,9 +110,11 @@
   <h3 class="lbl">Family board</h3>
   <div id="board" class="board"></div>
   </div>
-  <p class="foot muted small">Slide your left thumb to steer. Gas and brake are on the right. Add to Home Screen to play full screen.<br><button id="tutOn" class="linkbtn">Driver training</button> · <button id="tbOn" class="linkbtn">Test drive mode</button> · <button id="aboutOn" class="linkbtn">About</button><br><span id="verTag"></span> · <button id="newsOn" class="linkbtn">What's new</button></p>
+  <p class="foot muted small">Slide your left thumb to steer. Gas and brake are on the right. Add to Home Screen to play full screen.<br><button id="tutOn" class="linkbtn">Driver training</button> · <button id="tbOn" class="linkbtn">Test drive mode</button> · <button id="aboutOn" class="linkbtn">About</button> · <button id="musOn" class="linkbtn">Music: On</button><br><span id="verTag"></span> · <button id="newsOn" class="linkbtn">What's new</button></p>
 </section>
 
+<!-- when the chosen finish line's Start button is scrolled out of view, the same Start rides just above the tabs (Batch 17) -->
+<button id="startPin" class="startpin" hidden><small>START THE RUN</small><b id="startPinName"></b></button>
 <nav id="tabbar" class="tabbar" role="tablist" aria-label="Home sections">
   <button class="tab on" data-tab="drive" role="tab"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 3a6 6 0 0 1 5.7 4.1H6.3A6 6 0 0 1 12 6zm-1 12a6 6 0 0 1-4.9-5h3.4l1.5 1.5zm2 0v-3.5l1.5-1.5h3.4a6 6 0 0 1-4.9 5z" fill="currentColor"/></svg>Drive</button>
   <button class="tab" data-tab="badges" role="tab"><svg viewBox="0 0 24 24"><path d="M12 2 20.7 7v10L12 22 3.3 17V7z" fill="currentColor"/></svg>Badges</button>
@@ -230,10 +235,11 @@
   <div class="card"><h2>Paused</h2>
     <button id="pResume" class="btn primary">Keep driving</button>
     <button id="pRestart" class="btn secondary">Restart the run</button>
-    <button id="pQuit" class="btn ghost">Back to home</button></div>
+    <button id="pQuit" class="btn ghost">Back to home</button>
+    <button id="pMusic" class="linkbtn">Music: On</button></div>
 </section>
 
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
-<script type="module" src="js/game.js?v=20261224-2026"></script>
+<script type="module" src="js/game.js?v=20261224-2151"></script>
 </body>
 </html>

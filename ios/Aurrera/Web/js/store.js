@@ -1,6 +1,6 @@
 // Family data: Firebase Realtime Database behind the family code, with a local
 // fallback so the game still plays if the phone is offline.
-import { firebaseConfig, LAYOUT_AT } from './config.js?v=20261224-2026';
+import { firebaseConfig, LAYOUT_AT } from './config.js?v=20261224-2151';
 
 const V = '10.12.2';
 let fb = null, db = null, auth = null, uid = null;
@@ -112,7 +112,7 @@ export async function createCode(code) {
 
 const fam = p => `family/${p}`;
 export async function getPlayers() { return (await rget(fam('players'))) || {}; }
-export async function setPlayer(slot, name) { await rset(fam(`players/s${slot}`), { name: String(name).slice(0, 20) }); }
+export async function setPlayer(slot, name, nick = '') { const v = { name: String(name).slice(0, 20) }; if (nick) v.nick = String(nick).slice(0, 16); await rset(fam(`players/s${slot}`), v); }
 
 export async function getProgress(slot) { return (await rget(fam(`progress/s${slot}`))) || {}; }
 export async function markDone(slot, trailId) { const p = await getProgress(slot); p[trailId] = true; await rset(fam(`progress/s${slot}`), p); }
