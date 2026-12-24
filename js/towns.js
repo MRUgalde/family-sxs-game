@@ -824,7 +824,7 @@ export function buildRedFinish(scene, o) {
   const place = mm => { mm.position.set(cx, cy, cz); g.add(mm); return mm; };
   const wd = t => -3.4 + Math.sin(t * .08 + 1) * .6;   // the creek runs just left of the tracks, between the road and the left bank
   // the rock wall: broken columns of dark-brown rock standing in a long jagged face, with a taller row behind
-  { const geos = [], pal = ['#7a5440', '#8c6248', '#6a4836', '#9a7258', '#5e4232', '#a07a5e'], c = new THREE.Color(), dk = new THREE.Color('#3a2a20'), li = new THREE.Color('#a89a88');
+  { const geos = [], pal = ['#84604a', '#95705a', '#76584a', '#a07e64', '#6a5244', '#a8866a'], c = new THREE.Color(), dk = new THREE.Color('#3a2a20'), li = new THREE.Color('#a89a88');
     const column = (x, z, y0, h, r, tilt, base) => { let y = y0; const segs = 2 + Math.floor(rnd() * 3); let ox = 0, oz = 0;
       for (let k = 0; k < segs; k++) { const sh = h / segs * (.8 + rnd() * .4); const sides = 4 + Math.floor(rnd() * 2);
         const cg = new THREE.CylinderGeometry(r * (.82 + rnd() * .1), r, sh, sides, 2); const p = cg.attributes.position, cl = [];
@@ -833,7 +833,7 @@ export function buildRedFinish(scene, o) {
         cg.rotateZ(tilt * (rnd() - .5)); cg.rotateX(tilt * (rnd() - .5)); cg.rotateY(rnd() * 6);
         for (let i = 0; i < p.count; i++) { c.set(base).lerp(rnd() < .4 ? new THREE.Color(pal[(Math.floor(rnd() * 6))]) : rnd() < .6 ? dk : li, rnd() * .4); const lo = 1 - (p.getY(i) + sh / 2) / sh; c.multiplyScalar(1 - lo * .18); cl.push(c.r, c.g, c.b); }
         cg.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); geos.push(loc(cg.toNonIndexed(), x + ox, y + sh / 2, z + oz)); y += sh * .96; ox += (rnd() - .5) * r * .3; oz += (rnd() - .5) * r * .3; } };
-    for (let t = L - 92; t < L + 34; t += 2.2 + rnd() * 1.4) { const fade = Math.min(1, (t - (L - 92)) / 22);
+    for (let t = L - 92; t < L + 34; t += 2.2 + rnd() * 1.4) { const fade = Math.min(1, (t - (L - 92)) / 22, (L + 34 - t) / 14 + .25);
       for (const [d0, hh] of [[10.5, 11], [13.5, 17]]) { const d = d0 + Math.sin(t * .07) * 1.3 + rnd() * 1.6, p = at(t, d), gy = ground(p.x, p.z);
         const h = (hh + rnd() * 7 - (rnd() < .2 ? 5 : 0)) * (.45 + .55 * fade); column(p.x, p.z, gy - 3, h + 3, 1.4 + rnd() * 1.1, .12, pal[Math.floor(rnd() * 6)]); } }
     // fallen blocks at the foot of the wall

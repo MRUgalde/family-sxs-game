@@ -164,9 +164,18 @@ export function buildLake(scene, ground, L, rnd) {
     // red-brown lava cliffs on the far shore, a green algae line where they meet the water
     const cg = new THREE.BoxGeometry(1, 1, 1, 4, 3, 2); { const p = cg.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setXYZ(i, p.getX(i) * (1 + (rnd() - .5) * .18), y + (y > .4 ? (rnd() - .5) * .08 : 0), p.getZ(i) * (1 + (rnd() - .5) * .35)); } cg.computeVertexNormals(); }
     const cm = M({ color: '#6a3f33', roughness: 1, flatShading: true }), am = M({ color: '#5d7a3a', roughness: .9 });
+    const rockM = ['#6e4334', '#7d5040', '#87604a', '#5f3d31', '#946e56'].map(c => M({ color: c, roughness: 1, flatShading: true }));
+    const rockG = [0, 1, 2].map(() => { const r0 = new THREE.IcosahedronGeometry(1, 1), pp = r0.attributes.position; const seen = new Map();
+      for (let i = 0; i < pp.count; i++) { const key = pp.getX(i).toFixed(3) + ',' + pp.getY(i).toFixed(3) + ',' + pp.getZ(i).toFixed(3); if (!seen.has(key)) seen.set(key, .72 + rnd() * .5); const k = seen.get(key);
+        pp.setXYZ(i, pp.getX(i) * k, Math.max(-.6, pp.getY(i) * k * (pp.getY(i) > .3 ? .8 + rnd() * .1 : 1)), pp.getZ(i) * k); } r0.computeVertexNormals(); return r0; });
     // a lava rim wall along the far shore: blocky columns stepping up from the waterline
     for (let k = 0; k < 64; k++) { const a = (k / 64) * 6.283; if (Math.sin(a) * L.sd < .05) continue; const p = at(Math.cos(a), Math.sin(a), 1.03 + rnd() * .05), q = at(Math.cos(a + .1), Math.sin(a + .1), 1.03);
-      const h = 4 + rnd() * 6; const m = new THREE.Mesh(cg, cm); m.position.set(p.x, L.y + h / 2 - .4, p.z); m.scale.set(Math.hypot(q.x - p.x, q.z - p.z) + 3, h, 5 + rnd() * 4); m.rotation.y = Math.atan2(q.x - p.x, q.z - p.z) - Math.PI / 2; m.castShadow = m.receiveShadow = true; g.add(m);
+      // Batch 19: broken, faceted rock in mixed red-browns stepping back up the bank (Michael's Squaw photos), not a row of boxes
+      const h = 4 + rnd() * 6, seg = Math.hypot(q.x - p.x, q.z - p.z) + 3, ry = Math.atan2(q.x - p.x, q.z - p.z) - Math.PI / 2;
+      const m = new THREE.Group(); m.position.set(p.x, L.y - .4, p.z); m.rotation.y = ry; m.scale.set(seg, h, 5 + rnd() * 4); g.add(m);
+      for (let j = 0; j < 3; j++) { const r = new THREE.Mesh(rockG[Math.floor(rnd() * rockG.length)], rockM[Math.floor(rnd() * rockM.length)]);
+        r.position.set((rnd() - .5) * .5, j === 0 ? .35 : .55 + rnd() * .35, j === 0 ? 0 : .2 + rnd() * .35); const k2 = j === 0 ? 1 : .55 + rnd() * .35;
+        r.scale.set(.42 * k2 * (1 + rnd() * .3), .5 * k2 * (.7 + rnd() * .5), .55 * k2); r.rotation.set((rnd() - .5) * .3, rnd() * 6, (rnd() - .5) * .3); r.castShadow = r.receiveShadow = true; m.add(r); }
       const al = new THREE.Mesh(cg, am); al.position.set(p.x, L.y + .2, p.z); al.scale.set(m.scale.x, .35, m.scale.z + .4); al.rotation.y = m.rotation.y; g.add(al); }
     for (let k = 0; k < 9; k++) { const a = rnd() * 6.283; if (Math.sin(a) * L.sd > .3) continue; willow(at(Math.cos(a), Math.sin(a), 1.04), 1.4 + rnd()); }
     // the fishing ledge on the near shore, with a pole propped on a rock

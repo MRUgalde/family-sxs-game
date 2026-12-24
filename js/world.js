@@ -79,7 +79,7 @@ function roadTexture() { if (_rt) return _rt;
   _rt = canvasTex(512, 2048, (g, W, H) => { const T1 = .35 * W, T2 = .65 * W, TW = .1 * W;
     g.fillStyle = '#9d8360'; g.fillRect(0, 0, W, H);
     // long, slow color variation and fine grain
-    const d = g.getImageData(0, 0, W, H), D = d.data; for (let y = 0; y < H; y++) { const slow = Math.sin(y / H * 6.283 * 3) * 6 + Math.sin(y / H * 6.283 * 7 + 1.3) * 4;
+    const d = g.getImageData(0, 0, W, H), D = d.data; for (let y = 0; y < H; y++) { const slow = Math.sin(y / H * 6.283) * 1.5;
       for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, n = (Math.random() - .5) * 26 + slow; D[i] = Math.max(0, Math.min(255, D[i] + n)); D[i + 1] = Math.max(0, Math.min(255, D[i + 1] + n * .92)); D[i + 2] = Math.max(0, Math.min(255, D[i + 2] + n * .8)); } } g.putImageData(d, 0, 0);
     // packed tire tracks: darker, smoother, with washboard ripples across them
     for (const c of [T1, T2]) { const gr = g.createLinearGradient(c - TW, 0, c + TW, 0); gr.addColorStop(0, 'rgba(80,60,40,0)'); gr.addColorStop(.25, 'rgba(84,63,42,.2)'); gr.addColorStop(.5, 'rgba(78,58,38,.28)'); gr.addColorStop(.75, 'rgba(84,63,42,.2)');   /* lighter packed ruts, like the photos (Batch 19) */ gr.addColorStop(1, 'rgba(80,60,40,0)'); g.fillStyle = gr; g.fillRect(c - TW, 0, TW * 2, H);
@@ -235,8 +235,11 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   // rocky creek with grassy edges, and a tall broken dark-brown rock wall on the driver's right; tan sage hillside and junipers beyond.
   // The road drops into the draw over its last stretch and the General stops in the creek bed just past the finish line.
   const rdr = trail.id === 'red' ? (() => { const i = atS(L + 11), a = PH[i]; return { s0: L - 105, s1: L + 46, i, stopS: L + 11, sx: PX[i], sz: PZ[i], fx: Math.sin(a), fz: -Math.cos(a), rx: Math.cos(a), rz: Math.sin(a) }; })() : null;
-  function drawAt(x, z, n = nearest(x, z)) { if (!rdr || !n) return null; const t = PS[n.i]; if (t < rdr.s0 || t > rdr.s1) return null; const a = PH[n.i];
-    return { t, d: (x - PX[n.i]) * Math.cos(a) + (z - PZ[n.i]) * Math.sin(a), w: ss(rdr.s0, rdr.s0 + 32, t) * (1 - ss(L + 30, rdr.s1, t)) }; }
+  function drawAt(x, z, n = nearest(x, z)) { if (!rdr || !n) return null; const a = PH[n.i]; let t = PS[n.i];
+    // past the last road point the ground keeps easing down ahead instead of stopping in a wall (Batch 19)
+    if (n.i >= PS.length - 2) t += Math.max(0, Math.abs((x - PX[n.i]) * Math.sin(a) - (z - PZ[n.i]) * Math.cos(a)));
+    if (t < rdr.s0 || t > rdr.s1 + 140) return null;
+    return { t, d: (x - PX[n.i]) * Math.cos(a) + (z - PZ[n.i]) * Math.sin(a), w: ss(rdr.s0, rdr.s0 + 32, t) * (1 - ss(L + 30, rdr.s1 + 140, t)), w2: ss(rdr.s0, rdr.s0 + 70, t) * (1 - ss(L - 5, rdr.s1 + 140, t)) }; }
   const inDraw = (x, z) => { const q = drawAt(x, z); return !!q && q.w > .05 && q.d > -13 && q.d < 30; };
   // ---------- Squaw and High Rock finishes (Michael, Dec 21, Batch 3): past the finish line the General rolls into a small flat dirt
   // clearing and stops. Squaw's sits on the reservoir bench, lined with big boulders, with a metal fire pit; High Rock's, just out of the
@@ -310,7 +313,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     if (clr) { const dc = Math.hypot(x - clr.x, z - clr.z); if (dc < clr.r + 14) { const w = ss(clr.r - 3, clr.r + 14, dc); h = PY[clr.i] * (1 - w) + h * w; }   // the meadow lies nearly flat
       const f = finCreek(x, z), ck = clr.ck; if (f) { const w = ck.bw(f.t, f.sd), e = ck.end(f.t); h -= (ck.dip ?? 1.3) * (1 - ss((ck.in ?? 2) * w, (ck.out ?? 6.5) * w, f.dd)) * e; } }
     if (camp) { const dc = Math.hypot(x - camp.x, z - camp.z); if (dc < camp.r + 12) { const w = ss(camp.r - 2, camp.r + 12, dc); h = PY[camp.i] * (1 - w) + h * w; } }   // the clearing lies flat
-    if (rdr) { const q = drawAt(x, z, n); if (q && q.w > 0) h += q.w * (-1.3 * (1 - ss(6, 10, Math.abs(q.d))) + 15 * ss(8, 26, q.d) + 8 * ss(10, 45, -q.d)); }   // the draw: a creek bed between a steep right bank and a sage hillside
+    if (rdr) { const q = drawAt(x, z, n); if (q && q.w > 0) h += q.w * (-1.3 * (1 - ss(6, 10, Math.abs(q.d))) + (15 * ss(8, 26, q.d) + 7 * ss(18, 30, q.d) * (.75 + .5 * fbm(x * .02, z * .02, 2)) * q.w2 / Math.max(q.w, .001)) * (1 - ss(32, 46, q.d)) + 8 * ss(10, 30, -q.d) * (1 - ss(32, 46, -q.d))); }   // banks crest and fall away before the far ground takes over, so neither ends in a wall   // the draw: a creek bed between a steep right bank and a sage hillside
     h -= creekDip(x, z);
     if (lake) { const e = lakeE(x, z); if (e < 1.35) { const bottom = lake.y - 3 * (1 - Math.min(1, e)) - .3; const w = ss(.82, 1.3, e); h = Math.min(h, bottom * (1 - w) + h * w); } }
     if (FX) h = FX.ground(x, z, h, n, ground);
@@ -400,18 +403,19 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   for (const r of [short, spur]) if (r) for (let k = 0; k < r.SX.length; k += 4) { CX.push(r.SX[k]); CZ.push(r.SZ[k]); }
   { const geo = new THREE.PlaneGeometry(16000, 16000, 140, 140); geo.rotateX(-Math.PI / 2);
     const cx = (PX[0] + PX[finishI]) / 2, cz = (PZ[0] + PZ[finishI]) / 2; geo.translate(cx, 0, cz);
-    const p = geo.attributes.position, cols = []; const snow = C('#d9d6d0'), far = C('#5f5248'), farB = C('#8e7d64'), rockD = C('#4a4038'), sageF = C('#7c7d66');   // darker, rockier ranges like Michael's photos (Batch 19)
+    const p = geo.attributes.position, cols = [], lows = []; const snow = C('#d9d6d0'), far = C('#5f5248'), farB = C('#8e7d64'), rockD = C('#4a4038'), sageF = C('#7c7d66');   // darker, rockier ranges like Michael's photos (Batch 19)
     for (let v = 0; v < p.count; v++) { const X = p.getX(v), Z = p.getZ(v);
       let dmin = 1e9; for (let i = 0; i < CX.length; i++) { const d = (CX[i] - X) ** 2 + (CZ[i] - Z) ** 2; if (d < dmin) dmin = d; } dmin = Math.sqrt(dmin);
       const ridge = 1 - Math.abs(fbm(X * .0012 + off, Z * .0012, 5) * 2 - 1);
       let Y = ss(450, 3200, dmin) * (60 + 520 * ridge * fbm(X * .0007, Z * .0007 + off, 3)) - 30 * (1 - ss(300, 450, dmin)) - 4;
       if (FX) Y = FX.farY(X, Z, Y);
-      p.setY(v, Y); if (trail.far) col.copy(C('#9a8a70')).lerp(C('#7d6c5c'), ss(60, 300, Y)); else { col.copy(farB).lerp(sageF, (1 - ss(20, 160, Y)) * .85).lerp(far, ss(60, 300, Y)); col.lerp(rockD, ss(.55, .85, ridge) * ss(80, 260, Y) * .6); col.multiplyScalar(.9 + fbm(X * .004 + 3, Z * .004, 2) * .2); } col.lerp(snow, ss(420, 560, Y) * .8); if (FX && X > FAR.XB * .5) FX.farColor(X, Z, Y, col); cols.push(col.r, col.g, col.b); }
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
+      p.setY(v, Y); lows.push(1 - ss(10, 150, Y)); if (trail.far) col.copy(C('#9a8a70')).lerp(C('#7d6c5c'), ss(60, 300, Y)); else { col.copy(farB).lerp(sageF, (1 - ss(20, 160, Y)) * .85).lerp(far, ss(60, 300, Y)); col.lerp(rockD, ss(.55, .85, ridge) * ss(80, 260, Y) * .6); col.multiplyScalar(.9 + fbm(X * .004 + 3, Z * .004, 2) * .2); col.lerp(C('#9c8261'), (1 - ss(10, 150, Y)) * .8); } col.lerp(snow, ss(420, 560, Y) * .8); if (FX && X > FAR.XB * .5) FX.farColor(X, Z, Y, col); cols.push(col.r, col.g, col.b); }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.setAttribute('lo', new THREE.Float32BufferAttribute(lows, 1)); geo.computeVertexNormals();
     // the ranges keep their shape and color far out: a light blue haze that builds slowly with distance instead of the
     // near fog, which turned every range into a pale white band (Batch 19, from Michael's road photos)
-    const mm = M({ vertexColors: true, roughness: 1 }); if (!trail.far) mm.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', `#ifdef USE_FOG
-        float hz = smoothstep(fogNear, fogFar * 4.5, vFogDepth); vec3 haze = mix(fogColor, vec3(.52, .62, .80) * dot(fogColor, vec3(.3, .5, .2)) * 1.2, .6); gl_FragColor.rgb = mix(gl_FragColor.rgb, haze, hz * .78);   /* far ranges go blue-grey */
+    const mm = M({ vertexColors: true, roughness: 1 }); if (!trail.far) mm.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float lo; varying float vLo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLo = lo;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLo;').replace('#include <fog_fragment>', `#ifdef USE_FOG
+        float hz = smoothstep(fogNear, fogFar * 4.5, vFogDepth); vec3 haze = mix(fogColor, vec3(.52, .62, .80) * dot(fogColor, vec3(.3, .5, .2)) * 1.2, .6); gl_FragColor.rgb = mix(gl_FragColor.rgb, haze, hz * .78 * (1. - vLo * .6));   /* far ranges go blue-grey */
       #endif`); };
     scene.add(new THREE.Mesh(geo, mm)); }
 
@@ -441,7 +445,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
           vec3 gcol = vec3(.45, .36, .25) * (.93 + .1 * n) * (1. - .05 * sin(u * 70.)); float wind = smoothstep(.12, .05, abs(u - .1)) + smoothstep(.12, .05, abs(u - .9)); gcol = mix(gcol, vec3(.27, .21, .15), wind * .6);   /* linear color: pale tan in sRGB */
           diffuseColor.rgb = mix(diffuseColor.rgb, gcol * (.85 + .3 * diffuseColor.r), vGr * .8); }
         if (vWb > .01) { float r = sin(vMapUv.y * 9. * 6.283 / .62); diffuseColor.rgb *= 1. + vWb * (r * .11 - .02); }   // washboard ripples, only where they form
-        { vec4 lo = texture2D(map, vec2(.5, vMapUv.y * .071 + .37)); diffuseColor.rgb *= mix(vec3(1.), lo.rgb * 1.18, .35); }   // slow color changes along the road, so the pattern never repeats
+        { float t = vMapUv.y * .9, fa = fract(sin(floor(t) * 12.9898) * 43758.5453), fb = fract(sin((floor(t) + 1.) * 12.9898) * 43758.5453); diffuseColor.rgb *= .95 + .1 * mix(fa, fb, smoothstep(0., 1., fract(t))); }   // slow color changes along the road, so the pattern never repeats
         { float u = vMapUv.x; float tracks = exp(-pow((u - .35) / .055, 2.)) + exp(-pow((u - .65) / .055, 2.)); float n = fract(sin(dot(floor(vMapUv * vec2(40., 12.)), vec2(12.9898, 78.233))) * 43758.5453);
           float m = clamp((1. - tracks * 1.15) * (.75 + .25 * n), 0., 1.); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .95, .97), snowAmt * m); }`); };
     const road = new THREE.Mesh(geo, roadMat); road.renderOrder = 1; road.receiveShadow = true; scene.add(road); }
