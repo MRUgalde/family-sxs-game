@@ -1,7 +1,7 @@
 // Three family Easter eggs (Michael's picks, Dec 20):
 // "M + I" behind the Gerlach school at night, a wish on a star at the finish, and Barrett's rabbit.
 import * as THREE from 'three';
-import { M, canvasTex } from './world.js?v=20261224-0802';
+import { M, canvasTex, glint, twinkle } from './world.js?v=20261224-0802';
 
 // ---------- the Gerlach school, with an old cottonwood behind it carrying a carved heart ----------
 export function buildSchool(scene, ground, south = false) {
@@ -97,8 +97,8 @@ export function buildTennisBall(scene, w, seed) {
   const p = roadAt(w, w.finish.s * (.22 + u * .6), side * 3.3);   // just off the edge of the road, tucked by a sage
   const g = new THREE.Group(); g.position.set(p.x, w.ground(p.x, p.z) + .26, p.z); scene.add(g);
   const tex = canvasTex(256, 128, c => { c.fillStyle = '#d7f23a'; c.fillRect(0, 0, 256, 128); c.strokeStyle = '#f6f9e8'; c.lineWidth = 10; c.beginPath(); for (let x = 0; x <= 256; x += 4) { const y = 64 + Math.sin(x / 256 * Math.PI * 4) * 38; x ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); });
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(.24, 18, 12), new THREE.MeshStandardMaterial({ map: tex, roughness: .95, emissive: '#3a4a00', emissiveIntensity: .25 })); ball.castShadow = true; g.add(ball);
-  return { x: p.x, z: p.z, g, taken: false, update(t) { if (!this.taken) ball.rotation.y = t * .6; } };
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(.24, 18, 12), new THREE.MeshStandardMaterial({ map: tex, roughness: .95, emissive: '#3a4a00', emissiveIntensity: .25 })); ball.castShadow = true; g.add(ball); glint(g, .32, .45); const y0 = g.position.y;
+  return { x: p.x, z: p.z, g, taken: false, update(t) { if (!this.taken) { ball.rotation.y = t * .6; g.position.y = y0 + Math.abs(Math.sin(t * 2.4)) * .06; twinkle(g, t); } } };
 }
 
 // ---------- the jackalope: a jackrabbit with antlers, out only after dark, and only now and then ----------

@@ -2,7 +2,7 @@
 // Weather follows the season. For two weeks before each holiday and on the day itself, themed critters cross the road,
 // themed pickups lie on the trail, and the General and the finish line get decorated. Every critter always gets away unharmed.
 import * as THREE from 'three';
-import { M, canvasTex, ROAD_W } from './world.js?v=20261224-0802';
+import { M, canvasTex, ROAD_W, glint, twinkle } from './world.js?v=20261224-0802';
 import * as MD from './models.js?v=20261224-0802';
 
 const DAY = 864e5;
@@ -95,7 +95,7 @@ export function buildHolidays(scene, w, ids, rnd = Math.random) {
     if (pk === 'shamrock') { m = M({ color: '#2fa84a', emissive: '#1a7a2a', emissiveIntensity: .6 }); for (let q = 0; q < 3; q++) { const l = ball(.28, m); l.scale.set(1, 1, .3); const an = q * 2.094 + Math.PI / 2; l.position.set(Math.cos(an) * .26, Math.sin(an) * .26, 0); o.add(l); } const st = box(.06, .4, .04, m); st.position.y = -.35; st.rotation.z = .3; o.add(st); }
     else if (pk === 'egg') { m = M({ color: ['#f4a6c8', '#9ad6f0', '#f2e07a', '#b8e2a0', '#c8a8f0'][k % 5], emissive: '#ffffff', emissiveIntensity: .12 }); const e = ball(.3, m); e.scale.set(.8, 1.05, .8); o.add(e); const band = new THREE.Mesh(new THREE.TorusGeometry(.245, .03, 6, 18), M({ color: '#ffffff' })); band.rotation.x = Math.PI / 2; o.add(band); }
     else { m = M({ color: '#e8263a', emissive: '#ff3a5a', emissiveIntensity: .5 }); const sh = new THREE.Shape(); sh.moveTo(0, -.35); sh.bezierCurveTo(-.5, -.05, -.35, .35, 0, .15); sh.bezierCurveTo(.35, .35, .5, -.05, 0, -.35); const h = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: .14, bevelEnabled: true, bevelSize: .03, bevelThickness: .03, bevelSegments: 2 }), m); h.position.z = -.07; o.add(h); }
-    o.position.set(a.x, w.ground(a.x, a.z) + 1, a.z); g.add(o); out.pickups.push({ kind: pk, o, x: a.x, z: a.z, taken: false }); }
+    o.position.set(a.x, w.ground(a.x, a.z) + 1, a.z); glint(o, .45, .5); g.add(o); out.pickups.push({ kind: pk, o, x: a.x, z: a.z, taken: false }); }
   // decorations by the finish line and at the start
   const fin = at(L, 0), start = at(14, 0); const ys = (p, off) => w.ground(p.x + p.rx * off, p.z + p.rz * off);
   const bunting = (p, cols, off = ROAD_W / 2 + 1.4) => { const strand = new THREE.Group(); const pts = []; for (let k = 0; k <= 16; k++) { const u = k / 16, sag = Math.sin(u * Math.PI) * .9; pts.push([-off + u * off * 2, 5.4 - sag]); }
@@ -162,7 +162,7 @@ export function stepHolidays(H, R, w, dt, opts) { if (!H || !H.ids.length) retur
       // a critter the General gets close to jumps clear, unharmed; it still costs the driver a moment
       if (c.state === 'cross' && Math.hypot(R.x - x, R.z - z) < 1.7) { const aa = Math.atan2(x - R.x, z - R.z); m.ax = (m.ax || 0) + Math.sin(aa) * 3; m.az = (m.az || 0) + Math.cos(aa) * 3; m.hop = .5; if (Math.abs(R.v) > 3 && !(R.holCool > 0)) { R.holCool = .8; opts.bump(c.kind); } } } }
   R.holCool = Math.max(0, (R.holCool || 0) - dt);
-  for (const p of H.pickups) { if (p.taken) continue; p.o.rotation.y += dt * 2; p.o.position.y = w.ground(p.x, p.z) + 1 + Math.sin(t * 3 + p.x) * .15; if (Math.hypot(R.x - p.x, R.z - p.z) < 2.1) { p.taken = true; p.o.visible = false; opts.pickup(p.kind, H.pickups.filter(q => q.taken).length, H.pickups.length); } }
+  for (const p of H.pickups) { if (p.taken) continue; p.o.rotation.y += dt * 1.2; p.o.position.y = w.ground(p.x, p.z) + .8 + Math.sin(t * 2.4 + p.x) * .08; twinkle(p.o, t); if (Math.hypot(R.x - p.x, R.z - p.z) < 2.1) { p.taken = true; p.o.visible = false; opts.pickup(p.kind, H.pickups.filter(q => q.taken).length, H.pickups.length); } }
   const sk = H.sky; if (sk?.sleigh) { const s = sk.sleigh; sk.next -= dt; if (s.t < 0 && sk.next <= 0) { s.t = 0; const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw), side = Math.random() < .5 ? -1 : 1; s.cx = R.x + fx * 120; s.cz = R.z + fz * 120; s.dx = fz * side; s.dz = -fx * side; s.h = w.ground(R.x, R.z) + 38 + Math.random() * 18; }
     if (s.t >= 0) { s.t += dt; const u = s.t * 26 - 150; s.g.visible = true; s.g.position.set(s.cx + s.dx * u, s.h + Math.sin(s.t * 1.3) * 3, s.cz + s.dz * u); s.g.rotation.y = Math.atan2(-s.dx, -s.dz);
       s.team.forEach((r, k) => r.legs.forEach((l, j) => l.rotation.x = Math.sin(s.t * 9 + k) * (j % 2 ? .8 : -.8))); if (u > 150) { s.t = -1; s.g.visible = false; sk.next = 22 + Math.random() * 30; } } }

@@ -4,7 +4,7 @@ import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES
 import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261224-0802';
 import * as M3 from './models.js?v=20261224-0802';
 import * as FAR from './far.js?v=20261224-0802';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal } from './world.js?v=20261224-0802';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle } from './world.js?v=20261224-0802';
 import * as S from './store.js?v=20261224-0802';
 import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261224-0802';
 import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261224-0802';
@@ -784,11 +784,11 @@ function step(dt) {
   // --- wildlife ---
   for (const a of w.animals) animal(a, dt, R);
   // --- pickups ---
-  for (const p of w.pickups) { if (p.taken) continue; p.g.rotation.y += dt * 1.6; p.g.position.y += Math.sin(R.t * 3 + p.x) * .002;
+  for (const p of w.pickups) { if (p.taken) continue; p.g.rotation.y += dt * 1.2; if (p.y0 != null) p.g.position.y = p.y0 + Math.sin(R.t * 2.4 + p.x) * .08; twinkle(p.g, R.t);   // good things: a gentle bob and a glint (Batch 14)
     if (Math.hypot(R.x - p.x, R.z - p.z) < 2) { p.taken = true; p.g.visible = false; p.ring.visible = false; A.click();
       const amt = hasPow(R, 'dollar') ? 90 : 45; if (p.type === 'fuel') { R.fuel = Math.min(100, R.fuel + amt); toast('Fuel', `+${amt}%`); } else { R.water = Math.min(100, R.water + amt); toast('Water', `Engine cooled +${amt}%`); } } }
   // --- Loose Hexes on the trail ---
-  for (const tk of R.tokens) { if (tk.taken) continue; tk.g.rotation.y += dt * 2; tk.g.children[0].rotation.z += 0;
+  for (const tk of R.tokens) { if (tk.taken) continue; tk.g.rotation.y += dt * 1.2; tk.y0 ??= tk.g.position.y; tk.g.position.y = tk.y0 + Math.sin(R.t * 2.4 + tk.x) * .08; twinkle(tk.g, R.t);
     if (!R.tut && Math.hypot(R.x - tk.x, R.z - tk.z) < 2.2) { tk.taken = true; tk.g.visible = false; R.held.add(tk.id); const h = HEXES.find(x => x.id === tk.id);
       app.hexes[tk.id] = { holder: app.driver, trail: R.trail.id, at: Date.now() }; S.setHex(tk.id, app.hexes[tk.id]).catch(() => {});
       $('heldHex').innerHTML = [...R.held].map(id => `<span>${HEXES.find(x => x.id === id).name.charAt(0)}</span>`).join(''); if (tk.id === 'spark' && R.powers) $('cBoost').hidden = false;
@@ -797,7 +797,7 @@ function step(dt) {
   if (w.cache && !R.cacheDone) { const d = Math.hypot(R.x - w.cache.x, R.z - w.cache.z); if (d < 7 && Math.abs(R.v) < .8) { R.cacheT += dt; if (R.cacheT > 1) { R.cacheDone = true; signCache(R.trail); } } else R.cacheT = 0; }
   for (const m of R.marks) m.material.opacity = .5 + .5 * Math.sin(R.t * 3);
   // --- arrowheads ---
-  for (const ar of w.arrows) { const pu = .5 + .5 * Math.sin(R.t * 4.19 + ar.ph), nk = wx.night ? 1.3 : 1; ar.sp.material.opacity = .2 + .55 * pu * pu; if (ar.glowM) ar.glowM.emissiveIntensity = (.2 + .25 * pu) * nk; if (ar.halo) ar.halo.opacity = ar.hit ? .1 : Math.min(1, (.55 + .25 * pu) * nk); if (ar.hit) continue;   // a soft pulse about every 1.5 s
+  for (const ar of w.arrows) { if (ar.hit) continue;   // hazards don't glow or pulse (Batch 14): they're dark, with a shadow under them
     if (Math.hypot(R.x - ar.x, R.z - ar.z) < 1.15 && Math.abs(R.v) > 2) { ar.hit = true; R.flat = 14; R.v *= .8; R.slip += (Math.random() < .5 ? -1 : 1) * .5; A.thump(.8); flatMini(w.arrows.pics?.[ar.kind || 0]); } }
   // --- creeks ---
   if (inf.inCreek && !R.inCreek) { R.inCreek = true; R.creekClean = true; R.creekV = Math.abs(R.v); if (Math.abs(R.v) > 8) { R.shake = .3; R.bar -= 6; } alertMsg('Creek crossing!'); }
@@ -1044,6 +1044,9 @@ function animal(a, dt, R) {
     g.position.y = W.surf(g.position.x, g.position.z); g.rotation.y = -dir; const sw = Math.sin(performance.now() / 1000 * sp * 1.8 + a.x) * .8; a.legs.forEach((l, i) => l.rotation.x = (i % 2 ? sw : -sw));
     if (a.t > 10) { a.state = 'flee'; a.t = 0; a.fleeDir = dir + (a.z % 1 > .5 ? .9 : -.9); } return; }
   if (a.kind === 'rattlesnake') {
+    // as you come close it rattles and rises up out of its coil, so you see it in time (Batch 14)
+    if (a.state === 'wait') { const d = Math.hypot(R.x - a.x, R.z - a.z); if (d < 26 && !a.rattled) { a.rattled = true; A.rattle?.(Math.max(.35, 1 - d / 30)); } if (d > 40) a.rattled = false;
+      const up = 1 - Math.min(1, Math.max(0, (d - 4) / 22)); a.rise = (a.rise || 0) + (up - (a.rise || 0)) * Math.min(1, dt * 4); g.scale.set(1, 1 + a.rise * .9, 1); g.rotation.x = 0; if (a.rise > .05) { a.rt = (a.rt || 0) + dt; g.rotation.z = Math.sin(a.rt * 2.2) * .04 * a.rise; } }
     if (a.state === 'wait' && Math.hypot(R.x - a.x, R.z - a.z) < 1.6) { a.state = 'flee'; const side = Math.random() < .5 ? -1 : 1; R.slip += side * (1.2 + R.v * .06); if (R.v > 14) R.v *= .8; R.dmg = Math.min(100, R.dmg + 2); R.bar -= 4 + R.v * .4; alertMsg('Rattlesnake!'); A.thump(.6); }
     if (a.state === 'flee') { a.t += dt; g.position.x += dt * 2; g.scale.setScalar(Math.max(.01, 1 - a.t)); if (a.t > 1) { a.gone = true; g.visible = false; } }
     return; }

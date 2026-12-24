@@ -464,6 +464,10 @@ function buildHome(scene, api, F, out) { const H = F.home, P = H.P, ry = -H.a; c
     kinds.forEach(([n, look], k) => { const m = MD.mesh(n, 2.25); if (!m) return; if (look === 'paint') paintHorse(m); else if (look) { m.material = m.material.clone(); m.material.color.set(look); }
       const g = new THREE.Group(); g.add(m); const p = c((R() - .5) * hd * 1.2, (R() - .5) * hw * 1.2); g.position.set(p.x, api.ground(p.x, p.z), p.z); g.rotation.y = R() * 6.28; scene.add(g);
       out.horses.push({ g, x: p.x, z: p.z, tx: p.x, tz: p.z, t: R() * 5, ph: R() * 6, k, box: { c: c(0, 0), hw: hw - 3, hd: hd - 3 } }); }); }
+  // a few white hens scratching about the gravel yard in front of the house, and a horse standing out in the pasture behind the corral
+  // (Michael, Dec 24, Batch 14: his own Meshy models, still for now; this horse isn't one of the four that move)
+  { const R = lcg(707); out.hens = []; for (const [f, r] of [[17, -12], [14, -16], [19.5, -18], [15, -8]]) { const m = MD.mesh('scenery/hen', .38 + R() * .08); if (!m) break; const p = P(f + (R() - .5), r + (R() - .5)); m.position.set(p.x, api.ground(p.x, p.z), p.z); m.rotation.y = R() * 6.28; m.castShadow = true; scene.add(m); out.hens.push(m); }
+    const hz = MD.mesh('scenery/horse-standing', 2.3); if (hz) { const p = P(84, 46); hz.position.set(p.x, api.ground(p.x, p.z), p.z); hz.rotation.y = ry + Math.PI * .8; hz.castShadow = true; hz.userData.solid = 'all'; scene.add(hz); out.pastureHorse = hz; } }
   // the Highland corral behind the garage: a wood corral with five cows, each with her calf
   { const hf = 66, hr = -40, w2 = 15, d2 = 11; const h = (f, r) => P(hf + f, hr + r); out.hl = { h, w2, d2 };
     logFence(scene, solids, api, [h(-d2, w2 - 5), h(-d2, w2), h(d2, w2), h(d2, -w2), h(-d2, -w2), h(-d2, w2 - 9)], { seed: 57, rails: 4 });
