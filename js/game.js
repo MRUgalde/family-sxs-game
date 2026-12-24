@@ -485,7 +485,7 @@ async function startRun(trail, opts = {}) {
   await M3.waitReady(9000); if (trail.far) await M3.loadLazy(20000); useModels();
   const sc = new THREE.Scene(); const w = buildWorld(sc, trail, seeded(trail.seed * 7919), { snow: WEATHER[wx].precip === 'snow', wet: !!WEATHER[wx].wet });
   if (w.aspens?.setSeason) w.aspens.setSeason(season); else if (w.aspens?.leaves) { if (season === 'winter') w.aspens.leaves.visible = false; else if (season === 'fall') { const c = new THREE.Color(), gold = ['#f2c21b', '#e8a21a', '#f4d03a', '#d8741a', '#f2b632']; for (let i = 0; i < w.aspens.leaves.count; i++) { c.set(gold[i % 5]); w.aspens.leaves.setColorAt(i, c); } w.aspens.leaves.instanceColor.needsUpdate = true; } }
-  lightScene(sc, wx); scene = sc; W = w; if (trail.far && !opts.replay) farSky(w, trail.roam ? .55 : 0); A.score(false); $('hud').classList.toggle('far', !!trail.far);
+  lightScene(sc, wx); scene = sc; W = w; if (trail.far && !opts.replay) farSky(w, trail.roam ? .55 : 0); A.score(false); A.amb?.(null); $('hud').classList.toggle('far', !!trail.far);
   const glowFx = !trail.far && !opts.tutorial && farOpen() ? FAR.glow(sc, firstGlow ? 1 : .45) : null;
   if (w.lakeDecor?.setCalm) w.lakeDecor.setCalm(!!WEATHER[wx].calm || (WEATHER[wx].wind ?? .3) < .15);
   if (w.waterU) w.waterU.skyCol.value.set(WEATHER[wx].night ? '#0e1420' : WEATHER[wx].golden ? WEATHER[wx].mid : WEATHER[wx].hor); if (w.roadU) w.roadU.snowAmt.value = WEATHER[wx].precip === 'snow' ? .22 : 0;
@@ -942,7 +942,7 @@ function step(dt) {
   if (R.school) R.school.update(dt);
   { const b = R.ball; b.update(R.t); if (!b.taken && R.state === 'go' && Math.hypot(R.x - b.x, R.z - b.z) < 2.3) { b.taken = true; b.g.visible = false; A.bark(); haptic('success'); R.bar = Math.min(100, R.bar + 20); toast('Fetch!', "Barrett's got his tennis ball"); } }
   if (w.farScene && R.state !== 'replay') farSky(w, Math.min(1, Math.max(0, (inf.s - 300) / (R.trail.len - 450))));
-  if (w.farScene) { if (go && !R.scoreOn) { R.scoreOn = true; A.score(true); } while (w.farScene.sfx?.length) { const q = w.farScene.sfx.shift(); A[q.kind]?.(q.v); } { if (!R.warp && (R.state === 'go' || R.state === 'replay') && Math.abs(R.v) > .8) R.pGo = true;   // the wormhole appears only once you start driving
+  if (w.farScene) { if (go && !R.scoreOn) { R.scoreOn = true; A.score(true); } while (w.farScene.sfx?.length) { const q = w.farScene.sfx.shift(); A[q.kind]?.(q.v); } A.amb?.(w.farScene.amb && !R.paused ? w.farScene.amb : null); { if (!R.warp && (R.state === 'go' || R.state === 'replay') && Math.abs(R.v) > .8) R.pGo = true;   // the wormhole appears only once you start driving
     if (R.pGo) { const dp = Math.hypot(R.x, R.z - FAR.PORTAL_Z); if (R.pd0 == null) R.pd0 = Math.max(60, dp); R.pT = (R.pT || 0) + dt; const pr = Math.max(0, Math.min(1, (R.pd0 - dp) / (R.pd0 - 35)));   // a faint shimmer first, then it opens up the closer you get
       R.pA = Math.max(R.pA || 0, Math.min(R.pT * .2, .2 + .8 * pr)); } w.farScene.portalA = R.warp ? 1 : (R.pA || 0); }
     w.farScene.update(performance.now() / 1000, dt, R, camera, renderer.domElement.height); if (w.farScene.spotted && !R.spotDone && go) { R.spotDone = true; award(FAR.SPOT.id); } if (w.farScene.faithful && !R.faithDone && go) { R.faithDone = true; setTimeout(() => award(FAR.FAITH.id), 2500); } }
