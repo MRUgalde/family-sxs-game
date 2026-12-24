@@ -169,6 +169,7 @@ $('famSave').onclick = async () => {
 };
 
 async function home() {
+  A.music('theme');
   stopRun(); $('hud').hidden = true;
   $('netTag').textContent = S.sandbox ? 'Test drive: not saved' : S.mode === 'online' ? 'Family board online' : 'Offline: times stay on this phone';
   document.body.classList.toggle('sandbox', S.sandbox); $('testBanner').hidden = !S.sandbox; $('tbOn').hidden = S.sandbox; $('tbWipe').hidden = S.mode !== 'online';
@@ -402,6 +403,9 @@ $('tbOff').onclick = () => { S.setSandbox(false); home(); };
 $('tbReset').onclick = () => { if (confirm('Erase all test runs, badges and unlocks on this phone?')) { S.resetSandbox(); home(); } };
 $('tbWipe').onclick = async () => { if (!confirm('Clear ALL times, ghosts, badges and unlocks from the family board? Family names stay. This cannot be undone.')) return;
   $('tbWipe').disabled = true; try { const n = await S.clearFamilyRuns(); toast('Family board cleared', n ? `${n} saved items removed` : 'It was already empty'); } catch (e) { toast('Could not clear the board', 'Check your connection and try again'); } $('tbWipe').disabled = false; };
+// the music switch, on the home screen and the pause screen (Batch 17)
+function drawMusic() { for (const id of ['musOn', 'pMusic']) { const b = $(id); if (!b) continue; b.textContent = `Music: ${A.musicOn() ? 'On' : 'Off'}`; b.setAttribute('aria-pressed', A.musicOn()); b.onclick = () => { A.unlock(); A.setMusic(!A.musicOn()); drawMusic(); }; } }
+drawMusic();
 $('goBtn').onclick = () => { A.unlock(); startRun(LIST().find(t => t.id === app.trail) || TRAILS[0]); };
 // the pinned Start: shows on the Drive tab only while the real Start is off screen, so one tap starts a run from anywhere in the list
 { const pin = $('startPin'); let seen = true; pin.onclick = () => $('goBtn').click();
@@ -506,6 +510,7 @@ const WX_ICON = (() => { const S2 = (d) => `<svg viewBox="0 0 24 24" fill="none"
     snow: S2('<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/>'), dust: S2('<path d="M3 8h10M3 12h14M3 16h8"/><circle cx="18" cy="7.5" r=".8"/><circle cx="20.5" cy="15" r=".8"/><circle cx="15" cy="17.5" r=".8"/>'), wind: S2('<path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h8"/>') }; })();
 const WX_CARD = { morning: ['Morning', 'Clear'], overcast: ['Daytime', 'Overcast'], midday: ['Midday', 'Hot and clear'], sunset: ['Sunset', 'Clear'], dusk: ['Dusk', 'Clear'], night: ['Night', 'Clear'], dust: ['Afternoon', 'Dust storm'], snow: ['Daytime', 'Snow'], rain: ['Daytime', 'Rain'], wind: ['Afternoon', 'High wind'] };
 async function startRun(trail, opts = {}) {
+  A.music(trail.far ? null : 'drive'); A.musicDuck(false);   // the last run keeps its own quiet score
   cancelAnimationFrame(raf); $('hud').hidden = true; $('replayBar').hidden = true; if (opts.quick) { show(null); await new Promise(r => setTimeout(r, 0)); } else await loading(opts.replay ? 'Loading the replay…' : `Heading to ${trail.name}…`); disposeScene(scene);
   const now = new Date(); const prevS = S.sandbox || TEST ? (params.get('season') || localStorage.getItem('sxs-prev-season') || '') : '', prevH = S.sandbox || TEST ? (params.get('holiday') || localStorage.getItem('sxs-prev-holiday') || '') : '';
   const season = trail.far ? 'summer' : SEASONS[prevS] ? prevS : seasonOf(now); const hols = prevH === 'none' || prevH === 'bday' ? [] : HOLIDAYS.some(h => h.id === prevH) ? [prevH] : holidaysOn(now);
@@ -582,7 +587,7 @@ async function startRun(trail, opts = {}) {
   setTimeout(() => tc.hidden = true, 2800); }
   last = performance.now(); raf = requestAnimationFrame(loop);
 }
-function stopRun() { cancelAnimationFrame(raf); A.mute(); A.score(false); if (run) run = null; }
+function stopRun() { cancelAnimationFrame(raf); A.mute(); A.score(false); A.musicDuck(false); if (run) run = null; }
 
 // ---------- input ----------
 const input = { l: 0, r: 0, g: 0, b: 0, ax: null };
@@ -639,7 +644,7 @@ $('pauseBtn').onclick = () => pause(true);
 $('pResume').onclick = () => pause(false);
 $('pQuit').onclick = () => { pause(false); home(); };
 $('pRestart').onclick = () => { if (!run || run.state === 'replay') return; const t = run.trail, cup = run.cup, tut = !!run.tut, wx = run.wx; pause(false); A.unlock(); startRun(t, tut ? { quick: true, tutorial: true, wx } : { quick: true, cup }); };
-function pause(v) { if (!run) return; run.paused = v; show(v ? 'pause' : null); if (v) A.mute(); last = performance.now(); }
+function pause(v) { if (!run) return; run.paused = v; show(v ? 'pause' : null); if (v) A.mute(); A.musicDuck(v); drawMusic(); last = performance.now(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden && run && run.state === 'go') pause(true); });
 
 let barWx = { night: 0, lamps: 0 }, barOn = false;
@@ -1363,6 +1368,7 @@ function fpsNote(R) { const F = R.fps; if (!S.sandbox || !F || F.length < 60) re
   return ` Smoothness on this phone: ${Math.round(avg)} frames a second on average, ${Math.round(low)} at the slowest moments.`; }
 async function endRun(finished) {
   const R = run; if (R.tut) return;
+  if (!R.trail.far) { if (finished && !R.replay) A.musicSting(); else A.music(null); }   // the finish sting (Batch 17)
   { const q = R.newBadges || []; R.newBadges = null; $('earnMini').hidden = true; $('flatMini').hidden = true; q.forEach((b, k) => setTimeout(() => { if (run === R) badgeFull(b); }, 1200 + k * 3500)); }
   S.addRun(app.driver, R.trail.id, !!finished, (finished ? R.trail.len : Math.max(0, R.s || 0)) / 1609).then(st => { app.stats['s' + app.driver] = st; }).catch(() => {}); A.mute(); $('count').hidden = true;
   const base = R.trail, t = R.hearth ? { id: 'hearth', name: 'The Country Hearth' } : base; const wasAll = allDone(app.progress); const slot = app.driver; const idx = TRAILS.findIndex(x => x.id === t.id);

@@ -5,6 +5,7 @@ let ctx = null, master, eng, engF, engG, dirtG, dirtF, windG, skidG, rumble, rum
 
 export function unlock() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+  queueMicrotask(() => { if (ctx) { musicWarm(); const k = musWant; musWant = null; music(k); } });   // music asked for before the first tap starts now
   try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch {}
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   ctx = new AC(); master = ctx.createGain(); master.gain.value = .9; master.connect(ctx.destination);
@@ -147,3 +148,28 @@ export function boost() { if (!ctx) return; const t = ctx.currentTime;
   const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(500, t); f.frequency.linearRampToValueAtTime(1500, t + .7); f.frequency.linearRampToValueAtTime(700, t + 4.2);
   const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.07, t + .35); g.gain.setValueAtTime(.07, t + 3.3); g.gain.linearRampToValueAtTime(0, t + 4.3); f.connect(g); g.connect(master);
   for (const dt of [-7, 7]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.detune.value = dt; o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(190, t + .8); o.frequency.setValueAtTime(190, t + 3.4); o.frequency.exponentialRampToValueAtTime(120, t + 4.3); o.connect(f); o.start(t); o.stop(t + 4.4); } }
+
+// ---------- music (Batch 17): an original theme for the menus, driving music for the runs, a short sting at the finish ----------
+// Western fingerpicked guitar with Basque touches (txistu, trikitixa, pandero), made from scratch by tools/music/compose.py.
+// On by default with a switch the family can flip; the audio session stays "ambient", so their own music app can play
+// alongside, and anyone who'd rather hear their own songs turns ours off once and the phone remembers.
+const MV = { theme: .5, drive: .26, finish: .55 }, MQ = new URL(import.meta.url).search;
+let musG = null, musWant = null, musCur = null, musSrc = null, musDuck = 1; const MB = {}, MP = {};
+let musOn = (() => { try { return localStorage.getItem('sxs-music') !== '0'; } catch { return true; } })();
+function musLoad(k) { if (MB[k]) return Promise.resolve(MB[k]); if (MP[k]) return MP[k];
+  return MP[k] = fetch(new URL(`../audio/music/${k}.mp3${MQ}`, import.meta.url)).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).then(buf => (MB[k] = buf)).catch(() => { MP[k] = null; return null; }); }
+function musFade(src, g, to, sec) { const t = ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(to, t + sec); if (to === 0 && src) { try { src.stop(t + sec + .05); } catch {} } }
+async function musStart(k) { if (!ctx || !musOn || !k) return; if (musCur === k && musSrc) return;
+  const buf = await musLoad(k); if (!buf || musWant !== k) return; if (musCur === k && musSrc) return;
+  if (!musG) { musG = ctx.createGain(); musG.gain.value = 1; musG.connect(master); }
+  if (musSrc) musFade(musSrc.src, musSrc.g, 0, .9);
+  const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = buf; src.loop = true; g.gain.value = 0; src.connect(g); g.connect(musG); src.start();
+  musFade(null, g, MV[k] * musDuck, 1.2); musSrc = { src, g, k }; musCur = k; }
+// music('theme' | 'drive' | null): what should be playing now
+export function music(k) { musWant = k; if (!ctx) return; if (!k || !musOn) { if (musSrc) { musFade(musSrc.src, musSrc.g, 0, .8); musSrc = null; musCur = null; } return; } musStart(k); }
+export function musicDuck(on) { musDuck = on ? .35 : 1; if (ctx && musSrc) musFade(null, musSrc.g, MV[musSrc.k] * musDuck, .4); }
+export async function musicSting() { music(null); if (!ctx || !musOn) return; const buf = await musLoad('finish'); if (!buf) return;
+  if (!musG) { musG = ctx.createGain(); musG.connect(master); } const src = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = MV.finish; src.buffer = buf; src.connect(g); g.connect(musG); src.start(); }
+export function musicOn() { return musOn; }
+export function setMusic(on) { musOn = !!on; try { localStorage.setItem('sxs-music', on ? '1' : '0'); } catch {} if (on) { const k = musWant; musWant = null; music(k); } else { const k = musWant; music(null); musWant = k; } }
+export function musicWarm() { if (ctx) for (const k of ['theme', 'drive', 'finish']) musLoad(k); }
