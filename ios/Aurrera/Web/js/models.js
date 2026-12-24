@@ -28,6 +28,8 @@ const CFG = {
   bison: { head: [0, 1], fit: 'len', size: 2.9, lazy: true }, elk: { head: [0, 1], fit: 'len', size: 2.4, lazy: true }, wolf: { head: [0, 1], fit: 'len', size: 1.55, lazy: true },
   'highland-cow': { head: [0, 1], fit: 'len', size: 2.1, lazy: true }, 'highland-calf': { head: [0, 1], fit: 'len', size: 1.15, lazy: true },
   brownbear: { head: [0, 1], fit: 'len', size: 2.1, lazy: true }, bearcub: { head: [0, 1], fit: 'len', size: 1, lazy: true },
+  // still props for the ranch (Michael's own Meshy downloads, Dec 24, Batch 14), cut down to about 20k triangles for the phones
+  'scenery/hen': { head: [0, 1], fit: 'h', size: .42, lazy: true }, 'scenery/horse-standing': { head: [0, 1], fit: 'len', size: 2.3, lazy: true },
   fence: { fit: 'len', size: 6 }, cattleguard: { fit: 'len', size: 5 }, sheepwagon: { fit: 'len', size: 4 }, stoneboys: { fit: 'h', size: 2 },
 };
 const store = {};

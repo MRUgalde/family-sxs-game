@@ -133,3 +133,8 @@ export function grunt(v = .7) { if (!ctx) return; const t = ctx.currentTime; con
   // a short snort of breath after it
   const buf = ctx.createBuffer(1, ctx.sampleRate * .4, ctx.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
   const sn = ctx.createBufferSource(), sf = ctx.createBiquadFilter(), sg = ctx.createGain(); sn.buffer = buf; sf.type = 'bandpass'; sf.frequency.value = 800; sf.Q.value = .8; sg.gain.value = .12 * v; sn.connect(sf); sf.connect(sg); sg.connect(master); sn.start(t + .1 + n * .7); }
+// a rattlesnake's rattle: a fast dry buzz of tiny clicks, rising then dying away (Batch 14)
+export function rattle(v = .7) { if (!ctx) return; const t = ctx.currentTime, dur = 1.8, sr = ctx.sampleRate, buf = ctx.createBuffer(1, Math.floor(sr * dur), sr), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) { const tt = i / sr, rate = 48 + 10 * Math.sin(tt * 3), ph = (tt * rate) % 1, env = Math.min(1, tt / .15) * Math.min(1, (dur - tt) / .5); d[i] = (Math.random() * 2 - 1) * Math.exp(-ph * 14) * env; }
+  const n = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), bp = ctx.createBiquadFilter(), g = ctx.createGain(); n.buffer = buf; hp.type = 'highpass'; hp.frequency.value = 2400; bp.type = 'peaking'; bp.frequency.value = 6000; bp.gain.value = 5; g.gain.value = .32 * v;
+  n.connect(hp); hp.connect(bp); bp.connect(g); g.connect(master); n.start(t); }

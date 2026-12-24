@@ -2,16 +2,28 @@
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as MD from './models.js?v=20261224-0802';
-import * as FAR from './far.js?v=20261224-0802';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261224-0802';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261224-0802';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261224-0802';
+import * as MD from './models.js?v=20261224-2026';
+import * as FAR from './far.js?v=20261224-2026';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261224-2026';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261224-2026';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261224-2026';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
 export const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export function canvasTex(w, h, draw, srgb = true) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); draw(g, w, h); const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
+// one look for everything on the road (Michael, Batch 14, "use the mix"): good things float a little, bob gently and catch a
+// small glint of light now and then; hazards stay real and unlit, a shade darker, with a dark patch under them so they stand
+// out against the dirt from far enough off to steer around.
+let _glintT = null, _shadeT = null;
+export function glint(g, y = .45, s = .5) { _glintT ||= canvasTex(64, 64, c => { c.clearRect(0, 0, 64, 64); const r = c.createRadialGradient(32, 32, 0, 32, 32, 12); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = r; c.fillRect(0, 0, 64, 64);
+    c.fillStyle = 'rgba(255,255,255,.9)'; for (const [w, h] of [[30, 2.2], [2.2, 30]]) { c.beginPath(); c.ellipse(32, 32, w, h, 0, 0, 7); c.fill(); } c.globalAlpha = .5; for (const [w, h] of [[16, 1.4], [1.4, 16]]) { c.save(); c.translate(32, 32); c.rotate(Math.PI / 4); c.beginPath(); c.ellipse(0, 0, w, h, 0, 0, 7); c.fill(); c.restore(); } });
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: _glintT, color: '#fff6e0', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  sp.position.y = y; sp.scale.setScalar(s); sp.userData.s = s; sp.userData.ph = Math.random() * 20; g.add(sp); g.userData.glint = sp; return sp; }
+// a twinkle every few seconds, a soft shine between
+export function twinkle(g, t) { const sp = g?.userData?.glint; if (!sp) return; const q = sp.userData, k = Math.pow(Math.max(0, Math.sin(t * 1.25 + q.ph)), 30); sp.material.opacity = .18 + .82 * k; sp.scale.setScalar(q.s * (.6 + .9 * k)); sp.material.rotation = t * .4; }
+export function shadeUnder(scene, x, y, z, r) { _shadeT ||= canvasTex(64, 64, c => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(.55, 'rgba(0,0,0,.32)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2.6, r * 2.6), new THREE.MeshBasicMaterial({ map: _shadeT, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); m.rotation.x = -Math.PI / 2; m.position.set(x, y + .065, z); m.renderOrder = 3; scene.add(m); return m; }
 
 const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
 const vnoise = (x, z) => { const xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi; const u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf);
@@ -186,8 +198,11 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   const creeks = (trail.creeks || []).map((f, k) => { const i = atS(f * L); const a = PH[i] + Math.PI / 2 + (rnd() - .5) * .5;
     return { i, cx: PX[i], cz: PZ[i], ux: Math.sin(a), uz: -Math.cos(a), nx: Math.cos(a), nz: Math.sin(a), ph: rnd() * 6, s: PS[i], len: 170 }; });
   function creekAt(x, z) { for (const c of creeks) { const dx = x - c.cx, dz = z - c.cz; const t = dx * c.ux + dz * c.uz; if (Math.abs(t) > c.len) continue;
-      const q = dx * c.nx + dz * c.nz; const m = Math.sin(t * .025 + c.ph) * 7 * ss(10, 40, Math.abs(t)); const dd = Math.abs(q - m); if (dd < 9) return { c, t, dd, m }; } return null; }
-  function creekDip(x, z) { const k = creekAt(x, z); return k ? 1.4 * (1 - ss(2.2, 7.5, k.dd)) * (1 - ss(130, 170, Math.abs(k.t))) : 0; }
+      const q = dx * c.nx + dz * c.nz; const m = Math.sin(t * .025 + c.ph) * 7 * ss(10, 40, Math.abs(t)); const dd = Math.abs(q - m); if (dd < 11) return { c, t, dd, m, sd: q > m ? 1 : -1 }; } return null; }
+  // Batch 16 (Michael: "make the edge of all creeks in the game more natural and not straight lines"; Granite's "just starts out of
+  // nowhere"): each bank wanders in and out on its own, and toward its ends the creek narrows and shallows away to nothing
+  const creekW = (c, t, sd) => .72 + .62 * fbm(t * .028 + c.ph * 3 + (sd > 0 ? 0 : 17), c.ph + sd * 4, 3);
+  function creekDip(x, z) { const k = creekAt(x, z); if (!k) return 0; const w = creekW(k.c, k.t, k.sd), e = 1 - ss(k.c.len - 24, k.c.len - 4, Math.abs(k.t)); return 1.4 * (1 - ss(2.2 * w, 7.5 * w, k.dd)) * e; }
   // ---------- Granite finish (Michael, Dec 21, from his photos): the trail ends in a small green clearing inside an aspen grove,
   // a rock fire ring in the grass and a creek running past on the driver's right. The General stops in the clearing.
   // Its creek is kept apart from the road crossings, so nothing else on the trail moves.
@@ -197,7 +212,8 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       ck: stk ? { cx: PX[i] + rx * 15, cz: PZ[i] + rz * 15, ux: fx, uz: fz, nx: rx, nz: rz, len: 70, ph: 2.1, amp: 1.6, hw: 1.6, dip: 1, in: 2.1, out: 5.8, wy: .52, wil: 9 }
         : { cx: PX[i] + rx * 14.5, cz: PZ[i] + rz * 14.5, ux: fx, uz: fz, nx: rx, nz: rz, len: 70, ph: 1.3, amp: 2.4 } }; })() : null;
   function finCreek(x, z) { if (!clr) return null; const c = clr.ck, dx = x - c.cx, dz = z - c.cz, t = dx * c.ux + dz * c.uz; if (Math.abs(t) > c.len) return null;
-    const m = Math.sin(t * .05 + c.ph) * c.amp, dd = Math.abs(dx * c.nx + dz * c.nz - m); return dd < 9 ? { t, dd, m } : null; }
+    const m = Math.sin(t * .05 + c.ph) * c.amp, q = dx * c.nx + dz * c.nz, dd = Math.abs(q - m); return dd < 9 ? { t, dd, m, sd: q > m ? 1 : -1 } : null; }
+  if (clr) { const c = clr.ck; c.bw = (t, sd) => .72 + .62 * fbm(t * .07 + c.ph * 3 + (sd > 0 ? 0 : 17), c.ph + sd * 4, 3); c.end = t => 1 - ss(c.len - 24, c.len - 4, Math.abs(t)); c.endW = t => 1 - ss(c.len - 40, c.len - 14, Math.abs(t)); }   // wandering banks; the ends narrow and shallow away (Batch 16)
   const inClear = (x, z) => !!clr && Math.hypot(x - clr.x, z - clr.z) < clr.r + 1.5;
   // ---------- Red Mountain finish (Michael, Dec 21, from his photos): the run ends up a narrow creek bed in thick willows, a shallow
   // rocky creek with grassy edges, and a tall broken dark-brown rock wall on the driver's right; tan sage hillside and junipers beyond.
@@ -253,18 +269,30 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   const DS = (() => { const X = [], Z = []; for (const r of [short, spur]) if (r) for (let k = 0; k < r.SX.length; k++) { X.push(r.SX[k]); Z.push(r.SZ[k]); } return X.length ? mkDF(X, Z) : null; })();
   function roadDist(x, z, F = DF) { const { C, x0, z0, W, H, d } = F; const fx = (x - x0) / C, fz = (z - z0) / C; if (fx < 0 || fz < 0 || fx >= W - 1 || fz >= H - 1) return 999; const ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz;
     const a = d[iz * W + ix], b = d[iz * W + ix + 1], c = d[(iz + 1) * W + ix], e = d[(iz + 1) * W + ix + 1]; return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + e * u) * v; }
+  let _wb = null;
+  function wbAll() { if (_wb) return _wb; const WB = _wb = new Float32Array(pts.length); if (far) return WB;
+    const stp = Math.max(1, Math.round(30 / sp)), cand = [];
+    for (let i = stp; i < pts.length - stp; i++) { if (PS[i] < START_STRAIGHT + 60) continue;
+      let dh = PH[i + stp] - PH[i]; dh = Math.abs(Math.atan2(Math.sin(dh), Math.cos(dh))); const climb = (PY[i + stp] - PY[i - stp]) / 60;
+      const sc = Math.max(0, dh - .3) * 2 + Math.max(0, climb - .045) * 12; if (sc > 0) cand.push([i, sc + fbm(PS[i] * .01, 3.3, 1) * .3]); }
+    // strongest spots first, each about 25 m long, at least 120 m apart, until about 6% of the run is covered
+    cand.sort((a, b) => b[1] - a[1]); const L = (PS[pts.length - 1] - PS[0]) || 1, cap = L * .06, zones = []; let tot = 0;
+    for (const [i] of cand) { if (tot + 25 > cap) break; if (zones.some(z => Math.abs(PS[z] - PS[i]) < 120)) continue; zones.push(i); tot += 25; }
+    for (const i0 of zones) { const a = PS[i0] - 22, b = PS[i0] + 3; for (let i = Math.max(0, i0 - 40); i < Math.min(pts.length, i0 + 40); i++) if (PS[i] >= a && PS[i] <= b) WB[i] = 1; }   // on the approach, where tires brake
+    const sm = Float32Array.from(WB); for (let i = 2; i < pts.length - 2; i++) sm[i] = Math.max(WB[i], (WB[i - 1] + WB[i + 1]) * .4, (WB[i - 2] + WB[i + 2]) * .15); WB.set(sm);
+    let n = 0; for (let i = 0; i < pts.length; i++) if (WB[i] > .5) n++; _wb.frac = n * sp / L; return WB; }
   function ground(x, z) {
     let h = raw(x, z) * (1 - townFlat(x, z));
     const n = nearest(x, z);
     // rolling high-desert swells away from the road (Michael, Dec 20: "rolling hills"); the road corridor keeps its shape
     h += (fbm(x * .0042 + off, z * .0042 - off, 3) - .5) * 46 * ss(70, 240, roadDist(x, z)) * (DS ? ss(20, 90, roadDist(x, z, DS)) : 1) * (1 - townFlat(x, z));
     if (n) { const w = ss(ROAD_W * .5 + 1, ROAD_W * .5 + 16, n.d); h = PY[n.i] * (1 - w) + h * w;
-      if (n.d < ROAD_W * .5 + .5 && !far) h += (fbm(x * .9, z * .9, 2) - .5) * .12; }      // ruts and washboard (none on the last run)
+      if (n.d < ROAD_W * .5 + .5 && !far) { const wb = wbAll()[n.i] || 0; h += (fbm(x * .9, z * .9, 2) - .5) * .035 + wb * (Math.sin((PS[n.i] + (x - PX[n.i]) * Math.sin(PH[n.i]) - (z - PZ[n.i]) * Math.cos(PH[n.i])) * 10.1) * .5 + (fbm(x * .9, z * .9, 2) - .5)) * .11; } }   // mostly smooth; ripples only in the washboard spots (Batch 14)
     const sc = nearShort(x, z);
     if (sc && sc.d < 14) { const ya = PY[short.a], yb = PY[short.b]; const yS = ya + (yb - ya) * sc.u + Math.sin(sc.u * Math.PI) * (raw(x, z) - (ya + yb) / 2) * .6; const w = ss(2, 12, sc.d); h = yS * (1 - w) + h * w; }
     const sp = nearSpur(x, z); if (sp && sp.d < 16) { const w = ss(ROAD_W * .5 + 1, ROAD_W * .5 + 14, sp.d); h = spur.y * (1 - w) + h * w; }
     if (clr) { const dc = Math.hypot(x - clr.x, z - clr.z); if (dc < clr.r + 14) { const w = ss(clr.r - 3, clr.r + 14, dc); h = PY[clr.i] * (1 - w) + h * w; }   // the meadow lies nearly flat
-      const f = finCreek(x, z), ck = clr.ck; if (f) h -= (ck.dip ?? 1.3) * (1 - ss(ck.in ?? 2, ck.out ?? 6.5, f.dd)) * (1 - ss(ck.len - 25, ck.len, Math.abs(f.t))); }
+      const f = finCreek(x, z), ck = clr.ck; if (f) { const w = ck.bw(f.t, f.sd), e = ck.end(f.t); h -= (ck.dip ?? 1.3) * (1 - ss((ck.in ?? 2) * w, (ck.out ?? 6.5) * w, f.dd)) * e; } }
     if (camp) { const dc = Math.hypot(x - camp.x, z - camp.z); if (dc < camp.r + 12) { const w = ss(camp.r - 2, camp.r + 12, dc); h = PY[camp.i] * (1 - w) + h * w; } }   // the clearing lies flat
     if (rdr) { const q = drawAt(x, z, n); if (q && q.w > 0) h += q.w * (-1.3 * (1 - ss(6, 10, Math.abs(q.d))) + 15 * ss(8, 26, q.d) + 8 * ss(10, 45, -q.d)); }   // the draw: a creek bed between a steep right bank and a sage hillside
     h -= creekDip(x, z);
@@ -362,12 +390,10 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   roadTex.wrapS = roadTex.wrapT = THREE.RepeatWrapping;
   // washboard (Michael, Dec 21: "too frequent and last too long... only in the normal places"): short stretches where tires
   // brake and spin: the approach to a sharp corner and the steeper climbs, about 30 m at most, and not every one
-  const WB = new Float32Array(pts.length);
-  { const stp = Math.max(1, Math.round(30 / sp)); for (let i = stp; i < pts.length - stp; i++) { if (PS[i] < START_STRAIGHT + 60) continue;
-      let dh = PH[i + stp] - PH[i]; dh = Math.abs(Math.atan2(Math.sin(dh), Math.cos(dh))); const climb = (PY[i + stp] - PY[i - stp]) / 60;
-      if (((dh > .5 ? 1 : 0) + (climb > .07 ? 1 : 0)) && fbm(PS[i] * .01, 3.3, 1) > .5) WB[i] = 1; }
-    let run = 0; for (let i = pts.length - 1; i >= 0; i--) { if (WB[i]) { run += sp; if (run > 30) WB[i] = 0; } else run = 0; }
-    const sm = Float32Array.from(WB); for (let i = 2; i < pts.length - 2; i++) sm[i] = Math.max(WB[i], (WB[i - 1] + WB[i + 1]) * .4, (WB[i - 2] + WB[i + 2]) * .15); WB.set(sm); if (far) WB.fill(0); }
+  // Batch 14 (Michael, Dec 24): "the road in all the runs should be mostly smooth with an average of about 5% of the run has
+  // washboards in strategic spots only. A run should never have more than 10%". The spots are kept to the worst corners and
+  // climbs, cut back until they cover no more than about 6% of the run, never over 10%; none on the last run.
+  const WB = wbAll();
   { const pos = [], uv = [], idx = [], wbv = []; const hw = ROAD_W / 2 + 1.2;   // a little wider than the road: its soft edges fade into the desert
     for (let i = 0; i < pts.length; i++) { const nx = Math.cos(PH[i]), nz = Math.sin(PH[i]);
       for (const s of [-1, 1]) { const X = PX[i] + nx * hw * s, Z = PZ[i] + nz * hw * s; pos.push(X, ground(X, Z) + .05, Z); uv.push(s < 0 ? 0 : 1, PS[i] / 9); wbv.push(WB[i]); }
@@ -423,11 +449,25 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     return { wt, rn, mat }; }
   for (const c of creeks) { const pos = [], uv = [], idx = []; let n = 0;
     for (let t = -c.len + 10; t <= c.len - 10; t += 4) { const m = Math.sin(t * .025 + c.ph) * 7 * ss(10, 40, Math.abs(t)); const bx = c.cx + c.ux * t + c.nx * m, bz = c.cz + c.uz * t + c.nz * m;
-      const y = ground(bx, bz) + .62; for (const sd of [-1, 1]) { pos.push(bx + c.nx * 4.6 * sd, y, bz + c.nz * 4.6 * sd); uv.push(sd < 0 ? 0 : 1, t / 12); }
+      const e = 1 - ss(c.len - 50, c.len - 14, Math.abs(t)), cap = Math.sqrt(Math.max(0, Math.min(1, (c.len - 10 - Math.abs(t)) / 9))), hw = [-1, 1].map(sd => 4.3 * creekW(c, t, sd) * (.45 + .55 * e) * cap);
+      // each edge follows its own bank; the water sits just above the ground as it is drawn at both edges, so the coarse ground never pokes through it
+      const y = Math.max(ground(bx, bz) + .62, ...[-1, 1].map((sd, j) => meshY(bx + c.nx * hw[j] * sd, bz + c.nz * hw[j] * sd) + .04));
+      [-1, 1].forEach((sd, j) => { pos.push(bx + c.nx * hw[j] * sd, y, bz + c.nz * hw[j] * sd); uv.push(sd < 0 ? 0 : 1, t / 12); });
       if (n) { const a = (n - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } n++; }
+    { const ys = []; for (let k = 0; k < n; k++) ys.push(pos[k * 6 + 1]);   // the water's level runs smoothly downstream instead of stepping
+      const hi = ys.map((_, k) => Math.max(ys[Math.max(0, k - 2)], ys[Math.max(0, k - 1)], ys[k], ys[Math.min(n - 1, k + 1)], ys[Math.min(n - 1, k + 2)]));
+      for (let k = 0; k < n; k++) { const v = (hi[Math.max(0, k - 1)] + hi[k] * 2 + hi[Math.min(n - 1, k + 1)]) / 4; pos[k * 6 + 1] = pos[k * 6 + 4] = Math.max(v, ys[k]); } }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
     const { wt, rn, mat } = newWaterMat();
     const wm = new THREE.Mesh(geo, mat); wm.renderOrder = 2; scene.add(wm); waters.push(wt); if (!creekMat0) creekMat0 = mat; if (!waters.includes(rn)) waters.push(rn);
+    // where each end of the creek comes up out of the ground: a spring in a thicket of low willows and a few mossy rocks,
+    // so the water rises out of brush instead of starting from nothing (Michael, Batch 16)
+    { const rockM = M({ color: '#6f6a5c', roughness: 1, flatShading: true }), moss = M({ color: '#56633e', roughness: 1, flatShading: true });
+      for (const end of [-1, 1]) { const t0 = end * (c.len - 13), m0 = Math.sin(t0 * .025 + c.ph) * 7, ex = c.cx + c.ux * t0 + c.nx * m0, ez = c.cz + c.uz * t0 + c.nz * m0;
+        for (let k = 0; k < 16; k++) { const a = rnd() * Math.PI * 2, r = 2.5 + rnd() * 7, along = end * (Math.cos(a) * r * .6 + 3), x = ex + c.ux * along + c.nx * Math.sin(a) * r, z = ez + c.uz * along + c.nz * Math.sin(a) * r;
+          const nn = nearest(x, z); if (nn && nn.d < 9) continue; const l = foliageMesh(rnd() < .7 ? 'willow' : 'leafy'), sc = 1.1 + rnd() * 1.4; l.position.set(x, ground(x, z) + sc * .55, z); l.scale.set(sc * 1.3, sc, sc * 1.3); l.rotation.y = rnd() * 6; scene.add(l); }
+        for (let k = 0; k < 7; k++) { const a = rnd() * Math.PI * 2, r = 1 + rnd() * 3.5, x = ex + c.ux * end * (Math.cos(a) * r) + c.nx * Math.sin(a) * r * 1.4, z = ez + c.uz * end * (Math.cos(a) * r) + c.nz * Math.sin(a) * r * 1.4;
+          const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(.25 + rnd() * .45, 0), rnd() < .4 ? moss : rockM); rk.scale.y = .6; rk.position.set(x, ground(x, z) + .08, z); rk.rotation.set(rnd() * 3, rnd() * 3, 0); rk.castShadow = true; scene.add(rk); } } }
     // trees along the banks, kept away from the road
     const trunkM = M({ color: '#5b4636', roughness: 1 }), leafA = M({ color: '#6f8a4a', roughness: .9 }), leafB = M({ color: '#8b9a52', roughness: .9 });
     for (let k = 0; k < 22; k++) { const t = (rnd() < .5 ? -1 : 1) * (14 + rnd() * 130); const sd = rnd() < .5 ? -1 : 1; const m = Math.sin(t * .025 + c.ph) * 7 * ss(10, 40, Math.abs(t)); const off = sd * (6 + rnd() * 7);
@@ -436,6 +476,9 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       const tr = new THREE.Mesh(new THREE.CylinderGeometry(.12, .22, hgt, 7), trunkM); tr.position.y = hgt / 2; tr.rotation.z = (rnd() - .5) * .2; tr.castShadow = true; tree.add(tr);
       for (let b = 0; b < 4; b++) { const r = 1.1 + rnd() * 1.3; const l = foliageMesh(rnd() < .5 ? 'leafy' : 'willow'); l.position.set((rnd() - .5) * 2, hgt + (rnd() - .3) * 1.4, (rnd() - .5) * 2); l.scale.set(r, r * .85, r); l.rotation.y = r * 7; tree.add(l); } } }
 
+  // everything on the road keeps its distance from everything else (Michael, Batch 15: a rock with a can right behind it):
+  // about 22 m apart, so each one can be seen and steered around on its own
+  const taken = [], roomAt = (x, z, d = 22) => !taken.some(o => Math.hypot(o.x - x, o.z - z) < d);
   // arrowheads: obsidian points on the road that give you a flat
   const arrows = [];
   // Michael, Dec 21: the old painted point was WAY too big. Now three kinds of small knapped points lie on the road, about a
@@ -449,12 +492,13 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     const geos = SH.map(P => { const sh = new THREE.Shape(P.map(([x, y]) => new THREE.Vector2(x * SZ / 1.1, y * SZ / 1.1)));
       const g = new THREE.ExtrudeGeometry(sh, { depth: .035, bevelEnabled: true, bevelThickness: .012, bevelSize: .014, bevelSegments: 1 }); g.rotateX(-Math.PI / 2); g.computeVertexNormals(); return g; });
     const am = M({ color: '#1a1b22', roughness: .18, metalness: .4, emissive: '#55617e', emissiveIntensity: .25, flatShading: true });
+    const darkPoint = M({ color: '#141418', roughness: .3, metalness: .3, flatShading: true });
     const halo = canvasTex(128, 128, g => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,246,214,1)'); r.addColorStop(.3, 'rgba(255,222,140,.85)'); r.addColorStop(.62, 'rgba(255,190,90,.3)'); r.addColorStop(1, 'rgba(255,170,70,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
     const hg = new THREE.PlaneGeometry(1.9, 1.9); hg.rotateX(-Math.PI / 2);
     const glint = canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.25, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); g.fillStyle = '#fff'; g.fillRect(30, 10, 4, 44); g.fillRect(10, 30, 44, 4); });
     const n = far ? 0 : Math.max(2, Math.round(L / (520 - 260 * D)));
     for (let k = 0; k < n; k++) { const i = atS(260 + rnd() * (L - 340)); const lat = (rnd() - .5) * (ROAD_W - 2.2); const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat;
-      if (creekAt(x, z)) continue;
+      if (creekAt(x, z) || !roomAt(x, z)) continue; taken.push({ x, z });
       // the road ribbon is drawn flat from edge to edge, a little above the ground, and covers anything lower: sit the point on top of it
       const rw = ROAD_W / 2 + 1.2, cx0 = Math.cos(PH[i]), cz0 = Math.sin(PH[i]), yA = ground(PX[i] - cx0 * rw, PZ[i] - cz0 * rw), yB = ground(PX[i] + cx0 * rw, PZ[i] + cz0 * rw);
       const ribY = yA + (yB - yA) * (lat + rw) / (2 * rw) + .06;
@@ -465,10 +509,10 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       // standing on its base, point straight up, about the size of a fuel can, flat face toward the oncoming General (Michael, Dec 21)
       const a = mdl || new THREE.Mesh(geos[kind], am); if (!mdl) a.scale.setScalar(4); a.rotation.set(-Math.PI / 2, 0, 0); a.castShadow = true;
       const up = new THREE.Group(); up.rotation.set(0, face - Math.PI, (rnd() - .5) * .12); up.position.y = mdl ? .29 : .02; up.add(a); g.add(up);
-      let glowM = null; if (mdl) { glowM = mdl.material = mdl.material.clone(); if (!glowM.emissiveMap && glowM.map) { glowM.emissiveMap = glowM.map; glowM.emissive = new THREE.Color('#ffffff'); } glowM.emissiveIntensity = .3; }
+      let glowM = null; if (mdl) { const dm = mdl.material = mdl.material.clone(); dm.color.multiplyScalar(.62); dm.emissiveIntensity = 0; } else a.material = darkPoint;   // a hazard: dark and unlit, never glowing like a pickup
       const hm = new THREE.MeshBasicMaterial({ map: halo, transparent: true, depthWrite: false, opacity: .4, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, fog: true });
-      const h = new THREE.Mesh(hg, hm); h.position.y = .02; h.renderOrder = 3; g.add(h);
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glint, color: '#fff1d6', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sp.position.set(0, .62, 0); sp.scale.setScalar(.55); g.add(sp);
+      const h = new THREE.Mesh(hg, hm); h.visible = false; g.add(h); shadeUnder(scene, x, y - .03, z, .45);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glint, color: '#fff1d6', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sp.position.set(0, .62, 0); sp.scale.setScalar(.55); sp.visible = false; g.add(sp);
       arrows.push({ x, z, g, sp, halo: hm, glowM, kind, meshy: !!mdl, hit: false, ph: rnd() * 6 }); }
     // a picture of each kind, for the flat-tire strip (the Meshy arrowheads come with their own pictures)
     if (MD.has('props/arrowhead-white')) arrows.pics = ['white', 'red', 'dark'].map(n => new URL('../models/props/arrowhead-' + n + '-icon.png', import.meta.url).href);
@@ -610,11 +654,11 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   // ---------- obstacles: rocks on and beside the road ----------
   const obstacles = [];
   { const rg = boulderGeo(); const rm = M({ color: '#ffffff', roughness: .92 });
-    const n = far ? Math.round(L / 650) : Math.round(L / (110 - 55 * D)); const inst = new THREE.InstancedMesh(rg, rm, n); const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
+    const n = far ? Math.round(L / 650) : Math.round(L / (110 - 55 * D)); let tries = 0; const inst = new THREE.InstancedMesh(rg, rm, n); const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
     for (let k = 0; k < n; k++) { const sAt = (far ? 420 : 200) + rnd() * (L - (far ? 520 : 260)); const i = Math.min(pts.length - 1, i0 + Math.round(sAt / (total / N)));
       const lat = rnd() < .35 ? (rnd() - .5) * (ROAD_W - 2) : (rnd() < .5 ? -1 : 1) * (ROAD_W / 2 - .3 + rnd() * 3); const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat;
-      if (creekAt(x, z) || (cgS !== null && Math.abs(sAt - cgS) < 22)) { k--; continue; } const r = .35 + rnd() * .45; s.set(r, r * .75, r * 1.05); p.set(x, topY(x, z) + r * .2, z); q.setFromEuler(new THREE.Euler(rnd(), rnd() * 6, rnd())); m.compose(p, q, s); inst.setMatrixAt(k, m);
-      c.set(rnd() < .5 ? '#6b4a38' : '#57504a'); inst.setColorAt(k, c); if (far) { m.makeScale(0, 0, 0); inst.setMatrixAt(k, m); continue; } obstacles.push({ x, z, r: r * .95, kind: 'rock' }); }   // the last run: no rocks in the road at all (Michael, Dec 22); the draws stay so nothing else moves
+      if (creekAt(x, z) || (cgS !== null && Math.abs(sAt - cgS) < 22) || (!far && !roomAt(x, z))) { if (++tries > 400) { m.makeScale(0, 0, 0); inst.setMatrixAt(k, m); continue; } k--; continue; } const r = .35 + rnd() * .45; s.set(r, r * .75, r * 1.05); p.set(x, topY(x, z) + r * .2, z); q.setFromEuler(new THREE.Euler(rnd(), rnd() * 6, rnd())); m.compose(p, q, s); inst.setMatrixAt(k, m);
+      c.set(rnd() < .5 ? '#6b4a38' : '#57504a').multiplyScalar(.8); inst.setColorAt(k, c); if (far) { m.makeScale(0, 0, 0); inst.setMatrixAt(k, m); continue; } obstacles.push({ x, z, r: r * .95, kind: 'rock' }); taken.push({ x, z }); shadeUnder(scene, x, topY(x, z), z, r * 1.2); }   // the last run: no rocks in the road at all (Michael, Dec 22); the draws stay so nothing else moves
     inst.castShadow = true; scene.add(inst); }
   // Stockade is a rocky road in real life (Michael, Dec 22, Batch 4): the most rocks in the road on average of any run, but never a wall
   // of them. Extra rocks sit on the road itself, spread out with room to steer past, plus loose cobbles in the dirt that do nothing.
@@ -623,9 +667,9 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     const rg = boulderGeo(), n = 12, inst = new THREE.InstancedMesh(rg, M({ color: '#ffffff', roughness: .92 }), n), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
     const mine = []; let k = 0;
     for (let t = 0; t < 400 && k < n; t++) { const sAt = 230 + (k + sr()) * (L - 330) / n, i = atS(sAt); const lat = (sr() < .5 ? -1 : 1) * (.6 + sr() * (ROAD_W / 2 - 1.3)); const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat;
-      if (creekAt(x, z) || (cgS !== null && Math.abs(sAt - cgS) < 22) || [...obstacles, ...mine].some(o => Math.hypot(o.x - x, o.z - z) < 14)) continue; const r = .3 + sr() * .3;
-      s.set(r, r * .7, r * 1.05); p.set(x, topY(x, z) + r * .18, z); q.setFromEuler(new THREE.Euler(sr(), sr() * 6, sr())); m.compose(p, q, s); inst.setMatrixAt(k, m); c.set(sr() < .5 ? '#6b4a38' : '#57504a'); inst.setColorAt(k, c);
-      mine.push({ x, z, r: r * .95, kind: 'rock' }); k++; }
+      if (creekAt(x, z) || (cgS !== null && Math.abs(sAt - cgS) < 22) || [...obstacles, ...mine].some(o => Math.hypot(o.x - x, o.z - z) < 14) || !roomAt(x, z, 14)) continue; const r = .3 + sr() * .3;
+      s.set(r, r * .7, r * 1.05); p.set(x, topY(x, z) + r * .18, z); q.setFromEuler(new THREE.Euler(sr(), sr() * 6, sr())); m.compose(p, q, s); inst.setMatrixAt(k, m); c.set(sr() < .5 ? '#6b4a38' : '#57504a').multiplyScalar(.8); inst.setColorAt(k, c);
+      mine.push({ x, z, r: r * .95, kind: 'rock' }); taken.push({ x, z }); shadeUnder(scene, x, topY(x, z), z, r * 1.2); k++; }
     inst.count = k; inst.castShadow = true; scene.add(inst); obstacles.push(...mine);
     // loose cobbles bedded in the road: just looks, nothing to hit
     const cg = new THREE.IcosahedronGeometry(1, 0), cn = 1300, ci = new THREE.InstancedMesh(cg, M({ color: '#ffffff', roughness: 1, flatShading: true }), cn); let j = 0;
@@ -635,8 +679,9 @@ export function buildWorld(scene, trail, rnd, env = {}) {
 
   // ---------- pickups: red fuel and white water cans ----------
   const pickups = [];
-  { let sAt = 380, red = true; while (!far && sAt < L - 80) { const i = Math.min(pts.length - 1, i0 + Math.round(sAt / (total / N))); const lat = (rnd() - .5) * (ROAD_W - 2.5);
-      const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat; pickups.push(makeCan(scene, red ? 'fuel' : 'water', x, z, topY(x, z)));
+  { let sAt = 380, red = true; while (!far && sAt < L - 80) { let i = Math.min(pts.length - 1, i0 + Math.round(sAt / (total / N))); const lat = (rnd() - .5) * (ROAD_W - 2.5);
+      let x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat; for (let g = 0; g < 40 && !roomAt(x, z); g++) { sAt += 12; i = Math.min(pts.length - 1, i0 + Math.round(sAt / (total / N))); x = PX[i] + Math.cos(PH[i]) * lat; z = PZ[i] + Math.sin(PH[i]) * lat; }   // never right next to a rock or an arrowhead (Batch 15)
+      if (sAt >= L - 60) break; if (!roomAt(x, z)) { sAt += 12; continue; } pickups.push(makeCan(scene, red ? 'fuel' : 'water', x, z, topY(x, z))); taken.push({ x, z });
       red = !red; sAt += 260 + rnd() * 200; } }
   // Barrett's treats (Michael, Dec 22, Batch 5): small dog-bone treats lying on the road on every run, each a little refill of his bar
   // (his tennis ball stays the big one). Three on the easy runs, up to five on the long ones, and five on rocky Stockade. Own random
@@ -645,11 +690,11 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     const n = far ? 0 : trail.id === 'stockade' ? 5 : 3 + (D >= .5 ? 1 : 0) + (D >= .8 ? 1 : 0);
     const boneM = M({ color: '#efe3c8', roughness: .7, emissive: '#5a4a30', emissiveIntensity: .35 }), shaft = new THREE.CylinderGeometry(.075, .075, .44, 8), knob = new THREE.SphereGeometry(.1, 10, 8);
     for (let k = 0, t = 0; k < n && t < 200; t++) { const sAt = L * (.1 + (k + .2 + tr() * .6) * .82 / n), i = atS(sAt), lat = (tr() - .5) * (ROAD_W - 2.6); const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat;
-      if (creekAt(x, z) || [...obstacles, ...pickups].some(o => Math.hypot(o.x - x, o.z - z) < 7)) continue;
+      if (creekAt(x, z) || [...obstacles, ...pickups].some(o => Math.hypot(o.x - x, o.z - z) < 7) || !roomAt(x, z)) continue; taken.push({ x, z });
       const g = new THREE.Group(); const b = new THREE.Mesh(shaft, boneM); b.rotation.z = Math.PI / 2; b.castShadow = true; g.add(b);
       for (const sx of [-.22, .22]) for (const sz of [-.07, .07]) { const kb = new THREE.Mesh(knob, boneM); kb.position.set(sx, 0, sz); kb.castShadow = true; g.add(kb); }
-      const y0 = topY(x, z) + .38; g.position.set(x, y0, z); g.scale.setScalar(1.35); g.name = 'treat'; scene.add(g); treats.push({ x, z, g, y0, ph: tr() * 6, taken: false }); k++; } }
-  treats.update = time => { for (const q of treats) if (!q.taken) { q.g.rotation.y = time * 1.6 + q.ph; q.g.position.y = q.y0 + Math.sin(time * 2.4 + q.ph) * .08; } };
+      const y0 = topY(x, z) + .38; g.position.set(x, y0, z); g.scale.setScalar(1.35); g.name = 'treat'; glint(g, .3, .45); scene.add(g); treats.push({ x, z, g, y0, ph: tr() * 6, taken: false }); k++; } }
+  treats.update = time => { for (const q of treats) if (!q.taken) { q.g.rotation.y = time * 1.2 + q.ph; q.g.position.y = q.y0 + Math.sin(time * 2.4 + q.ph) * .08; twinkle(q.g, time); } };
   // a red can on the hidden shortcut too, so taking it never strands you without fuel (Michael ran dry on one, Dec 21)
   if (short) { const k = Math.floor(short.SX.length * .55), x = short.SX[k], z = short.SZ[k]; pickups.push(makeCan(scene, 'fuel', x, z, topY(x, z))); }
 
@@ -665,7 +710,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       sAt += (300 - 110 * D) + rnd() * (300 - 120 * D); }
     // rattlesnakes coiled on the road
     let sn = 520 + rnd() * 300; while (sn < L - 100 && D > .1) { const i = Math.min(pts.length - 1, i0 + Math.round(sn / (total / N))); const lat = (rnd() - .5) * (ROAD_W - 2);
-      const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat; animals.push(makeSnake(scene, x, z, ground(x, z), sn)); sn += 600 + rnd() * 500; } }
+      const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat; if (roomAt(x, z)) { animals.push(makeSnake(scene, x, z, topY(x, z), sn)); taken.push({ x, z }); } sn += 600 + rnd() * 500; } }
 
   // geocache: an ammo can tucked beside a boulder, off the road
   let cache = null;
@@ -696,7 +741,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   const solids = buildSolids(scene);
   mergeTown(town.g, new Set(town.winMats));   // after the solids, which read the separate walls
   const trunks = trail.id === 'granite' && aspens ? aspens.list.filter(t => !t.fallen).map(t => ({ x: t.x, z: t.z, r: .3 })) : [];   // aspen trunks are solid (Batch 2)
-  return { farScene, campStop: camp ? { kind: camp.kind, stopS: camp.stopS, sx: camp.sx, sz: camp.sz, fx: camp.fx, fz: camp.fz, rx: camp.rx, rz: camp.rz, fire: campScene?.fire, shack: campScene?.shack } : null, trunks, redDraw: rdr ? { stopS: rdr.stopS, sx: rdr.sx, sz: rdr.sz, fx: rdr.fx, fz: rdr.fz, rx: rdr.rx, rz: rdr.rz, wall: finScene?.wall } : null, clearing: clr ? { stopS: clr.stopS, x: clr.x, z: clr.z, sx: clr.sx, sz: clr.sz, fx: clr.fx, fz: clr.fz, rx: clr.rx, rz: clr.rz, fire: clearing?.fire, creek: clr.ck } : null, clearedOnShort: clearedOnShort.n, clearedList: clearedOnShort.list, solids, crawdad, stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, washAt: i => WB[Math.max(0, Math.min(WB.length - 1, i))] || 0, ground, meshY, surf, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, treats, animals, town, creeks, short, arrows, secrets, fire, trout, waters, roadU, waterU };
+  return { creeks: creeks.map(c => ({ cx: c.cx, cz: c.cz, ux: c.ux, uz: c.uz, nx: c.nx, nz: c.nz })), clrCreek: clr ? { cx: clr.ck.cx, cz: clr.ck.cz, ux: clr.ck.ux, uz: clr.ck.uz, nx: clr.ck.nx, nz: clr.ck.nz } : null, wbFrac: wbAll().frac || 0, farScene, campStop: camp ? { kind: camp.kind, stopS: camp.stopS, sx: camp.sx, sz: camp.sz, fx: camp.fx, fz: camp.fz, rx: camp.rx, rz: camp.rz, fire: campScene?.fire, shack: campScene?.shack } : null, trunks, redDraw: rdr ? { stopS: rdr.stopS, sx: rdr.sx, sz: rdr.sz, fx: rdr.fx, fz: rdr.fz, rx: rdr.rx, rz: rdr.rz, wall: finScene?.wall } : null, clearing: clr ? { stopS: clr.stopS, x: clr.x, z: clr.z, sx: clr.sx, sz: clr.sz, fx: clr.fx, fz: clr.fz, rx: clr.rx, rz: clr.rz, fire: clearing?.fire, creek: clr.ck } : null, clearedOnShort: clearedOnShort.n, clearedList: clearedOnShort.list, solids, crawdad, stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, washAt: i => WB[Math.max(0, Math.min(WB.length - 1, i))] || 0, ground, meshY, surf, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, treats, animals, town, creeks, short, arrows, secrets, fire, trout, waters, roadU, waterU };
 }
 
 // ---------- Gerlach ----------
@@ -840,8 +885,9 @@ function makeCan(scene, type, x, z, y) {
   const b = new THREE.Mesh(new THREE.BoxGeometry(.6, .5, .18), cm); b.castShadow = true; g.add(b);
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .06, 14), M({ color: '#1b1b1b' })); cap.position.set(.17, .28, 0); g.add(cap);
   const ring = new THREE.Mesh(new THREE.RingGeometry(.7, .95, 40), new THREE.MeshBasicMaterial({ color: type === 'fuel' ? '#ff6a3a' : '#bfe6ff', transparent: true, opacity: .6, side: THREE.DoubleSide, depthWrite: false }));
-  ring.rotation.x = -Math.PI / 2; ring.position.set(x, y + .08, z); scene.add(ring);
-  return { type, x, z, g, ring, taken: false };
+  ring.rotation.x = -Math.PI / 2; ring.position.set(x, y + .08, z); ring.visible = false;   // no ring on the ground any more: a glint instead (Batch 14)
+  g.position.y = y + .5; glint(g, .42, .6);
+  return { type, x, z, g, ring, y0: y + .5, taken: false };
 }
 
 // ---------- wildlife: simple, original low-poly animals ----------
@@ -888,8 +934,8 @@ export function makeAnimal(scene, kind, x, z, y, roadHead, dir, sAt, rnd) {
   g.rotation.y = -cross;
   return { kind, g, legs, x, z, y, sAt, dir, cross, speed: s.speed * (.8 + rnd() * .4), r: Math.max(.5, s.L * .45), state: 'wait', t: 0, gone: false, wait: rnd() * .6 };
 }
-function makeSnake(scene, x, z, y, sAt) {
-  if (MD.has('rattlesnake')) { const g = new THREE.Group(); g.position.set(x, y + .02, z); g.rotation.y = Math.random() * 6.28; scene.add(g); g.add(MD.mesh('rattlesnake'));
+function makeSnake(scene, x, z, y, sAt) { shadeUnder(scene, x, y, z, .5);
+  if (MD.has('rattlesnake')) { const g = new THREE.Group(); g.position.set(x, y + .02, z); g.rotation.y = Math.random() * 6.28; scene.add(g); const sm = MD.mesh('rattlesnake', .72); sm.material = sm.material.clone(); sm.material.color.multiplyScalar(.85); g.add(sm);
     return { kind: 'rattlesnake', g, x, z, y, sAt, r: .45, state: 'wait', t: 0, gone: false, legs: [] }; }
   const g = new THREE.Group(); g.position.set(x, y + .05, z); scene.add(g);
   const m = M({ color: '#8c7a5a', roughness: .9 }); const dark = M({ color: '#4a3d2c', roughness: .9 });
@@ -945,7 +991,7 @@ export function makeHexToken(scene, x, z, y) {
   for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283 + Math.PI / 6; const b = new THREE.Mesh(new THREE.SphereGeometry(.035, 8, 6), M({ color: '#fff1b8', metalness: .8 })); b.position.set(Math.cos(a) * .34, Math.sin(a) * .34, .06); g.add(b); }
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(64, 64, c => { const r = c.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(80,255,230,.9)'); r.addColorStop(1, 'rgba(80,255,230,0)'); c.fillStyle = r; c.fillRect(0, 0, 64, 64); }), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   glow.scale.setScalar(2.4); g.add(glow);
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(.08, .3, 6, 8, 1, true), new THREE.MeshBasicMaterial({ color: '#5fffe6', transparent: true, opacity: .18, depthWrite: false, side: THREE.DoubleSide })); beam.position.y = 2.6; g.add(beam);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(.08, .3, 6, 8, 1, true), new THREE.MeshBasicMaterial({ color: '#5fffe6', transparent: true, opacity: .18, depthWrite: false, side: THREE.DoubleSide })); glint(g, .7, .7); beam.position.y = 2.6; g.add(beam);
   return g;
 }
 

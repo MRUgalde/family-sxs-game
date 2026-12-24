@@ -177,6 +177,9 @@ body.sandbox #hud::after{content:'Test drive · not saved';position:fixed;left:5
 .fghost.ahead{color:#7fe08a}.fghost.behind{color:#ff9a8a}
 /* medals */
 .medal{display:block}
+.medal.earned .sheen{animation:sheen 5.5s ease-in-out infinite}.bcell:nth-child(3n+1) .medal.earned .sheen{animation-delay:1.8s}.bcell:nth-child(3n+2) .medal.earned .sheen{animation-delay:3.6s}
+@keyframes sheen{0%,62%{transform:rotate(20deg) translateX(0)}100%{transform:rotate(20deg) translateX(190px)}}
+@media (prefers-reduced-motion:reduce){.medal.earned .sheen{animation:none;display:none}}
 .badgerow{display:flex;align-items:center;gap:2px;width:100%;padding:10px 12px;border-radius:var(--r);border:1px solid var(--line);background:var(--panel);cursor:pointer;color:var(--ink)}
 .badgerow .medal{width:44px;height:50px;margin-right:-6px}
 .badgerow .all{margin-left:auto;font:800 15px var(--hd);letter-spacing:.08em;text-transform:uppercase;color:var(--sand)}

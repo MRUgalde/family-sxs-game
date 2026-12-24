@@ -1,8 +1,8 @@
 // Basque Nevada: stone boys on the skylines, sheepherder carvings in the aspens, sheep bands with their dog,
 // and a sheep wagon camp with bread in the dutch oven. Sheep always move off unharmed.
 import * as THREE from 'three';
-import { M, canvasTex } from './world.js?v=20261224-0802';
-import * as MD from './models.js?v=20261224-0802';
+import { M, canvasTex } from './world.js?v=20261224-2026';
+import * as MD from './models.js?v=20261224-2026';
 
 // ---------- stone boys (harri mutilak): tall stacked-rock cairns on the high ground ----------
 function stoneBoy(rnd) {
@@ -69,7 +69,8 @@ export function buildSheepBand(scene, ground, T, f, rnd) {
       const a = band.prog - 28 + Math.sin(band.t * .6) * 2, b = Math.sin(band.t * 1.3) * 8; const x = cx + ux * a + fx * b, z = cz + uz * a + fz * b;
       const px = d.g.position.x, pz = d.g.position.z; d.g.position.set(x, ground(x, z), z); if (Math.hypot(x - px, z - pz) > .001) d.g.rotation.y = Math.atan2(-(x - px), -(z - pz));
       const sw = Math.sin(band.t * 14) * .6; d.legs.forEach((l, k) => l.rotation.x = k % 2 ? sw : -sw); } };
-  return band;
+  band.update(0, null, ground);   // in their places from the start: before, the sheep and the dog waited at the middle of Gerlach,
+  return band;                    // right in front of the General, until the first frame moved them (Michael, Batch 16)
 }
 
 // ---------- sheep wagon camp: canvas-top wagon, stovepipe, fire ring with a dutch oven of bread ----------
