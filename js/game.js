@@ -1,6 +1,7 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
 import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261225-0905';
+import { BSET, RING_FIELD, RING_NAME, SPOTS } from './badgeset.js?v=20261225-0905';
 import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261225-0905';
 import * as M3 from './models.js?v=20261225-0905';
 import * as FAR from './far.js?v=20261225-0905';
@@ -112,22 +113,99 @@ document.querySelectorAll('#tabbar .tab').forEach(b => b.onclick = () => tab(b.d
 function aurrera() { A.aurrera(); let el = $('aurrera'); if (!el) { el = document.createElement('div'); el.id = 'aurrera'; el.textContent = 'Aurrera!'; document.body.appendChild(el); }   // the boost's word flashes big and gold (Batch 17)
   el.classList.remove('on'); el.offsetHeight; el.classList.add('on'); }
 function toast(a, b) { if (run?.tut) return; const t = $('toast'); $('earnMini').hidden = $('flatMini').hidden = true; $('toT1').textContent = a; $('toT2').textContent = b || ''; t.hidden = false; t.style.animation = 'none'; t.offsetHeight; t.style.animation = ''; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 3000); }
-async function award(id) { const slot = app.driver; if (app.badges[id] || run?.tut) return; app.badges[id] = Date.now(); haptic('success');
-  const b = [...BADGES, FAR.BADGE, FAR.SPOT, FAR.FAITH].find(x => x.id === id); try { await S.addBadge(slot, id); } catch (e) { console.warn(e); }
+async function award(id) { if (BX[id]) return earn(id); const slot = app.driver; if (app.badges[id] || run?.tut) return; app.badges[id] = Date.now(); haptic('success');
+  const b = [...BADGES, FAR.BADGE, FAR.SPOT, FAR.FAITH].find(x => x.id === id); await saveBadges();
   app.allBadges['s' + slot] = app.badges; await brCheckClaim();
   if (b) { badgeToast(b); A.click(); } }
+// ---------- Batch 23: the locked badge set, with bronze, silver and gold ----------
+// Each badge keeps its level beside the badges as lv_<id>, a count as n_<id>, or one mark per trail or kind (fe_granite and so on).
+// Badges earned before Batch 23 carry over: an old single badge that became a level counts as bronze.
+const BX = Object.fromEntries(BSET.filter(b => b.id !== 'crown').map(b => [b.id, b]));
+const LVN = ['', 'Bronze', 'Silver', 'Gold'];
+const CNT = { cans: [25, 100, 250], ghost: [1, 10, 25], snake: [5, 25, 50], devil: [1, 5, 15], aspen: [3, 10, Infinity] };
+const MARKS = { fetch: ['fe_', [1, 6, 12]], storm: ['st_', [1, 3, 4]], dawn: ['dw_', [2, 3, 4]], flags: ['fl_', [1, 6, 12]], fire: ['fr_', [3, 6, 12]] };
+const LEGACY = { fish: 'fishin', horses: 'mustang', aspen: 'carvings', picon: 'picon', sheepdog: 'sheepdog', bread: 'bread' };
+const CRITTERS = ['cattle', 'mule deer', 'pronghorn', 'wild horses', 'burros', 'coyote', 'jackrabbit', 'rattlesnake'];
+const markCount = (mine, p) => Object.keys(mine || {}).filter(k => k.startsWith(p)).length;
+function lvOf(id, mine = app.badges) { const b = BX[id]; mine = mine || {}; if (!b) return mine[id] ? 3 : 0; if (!b.tiered) return mine[id] ? 3 : 0;
+  let v = +mine['lv_' + id] || 0;
+  if (CNT[id]) { const n = +mine['n_' + id] || 0; v = Math.max(v, CNT[id].filter(t => n >= t).length); }
+  if (MARKS[id]) { const [p, th] = MARKS[id]; const n = markCount(mine, p); v = Math.max(v, th.filter(t => n >= t).length); }
+  if (id === 'stoneboys') { const n = markCount(mine, 'sb_'); v = Math.max(v, n >= BASE_TRAILS.length ? 3 : n >= 3 ? 2 : (n >= 1 || (+mine.n_sbspot || 0) >= 5) ? 1 : 0); }
+  if (id === 'flags' && mine.bb_flags) v = Math.max(v, 1);
+  if (LEGACY[id] && mine[LEGACY[id]]) v = Math.max(v, 1);
+  return v; }
+// how far along a level badge is, for the card: [have, need for the next level] or null
+function lvProg(id, mine = app.badges) { const b = BX[id]; mine = mine || {}; if (!b?.tiered) return null; const lv = lvOf(id, mine); if (lv >= 3) return null;
+  if (CNT[id]) return [+mine['n_' + id] || 0, CNT[id][lv]];
+  if (MARKS[id]) return [markCount(mine, MARKS[id][0]), MARKS[id][1][lv]];
+  if (id === 'stoneboys') return lv === 0 ? [Math.min(5, +mine.n_sbspot || 0), 5] : [markCount(mine, 'sb_'), lv === 1 ? 3 : BASE_TRAILS.length];
+  if (id === 'aspen') return lv === 0 ? [Math.min(3, +mine.n_aspen || 0), 3] : lv === 1 ? [Math.min(10, +mine.n_aspen || 0), 10] : null;
+  return null; }
+async function levelUp(id, before) { const now = lvOf(id); if (now <= before) return; const slot = app.driver;
+  if (!app.badges[id]) { app.badges[id] = Date.now(); saveBadges(); }
+  app.allBadges['s' + slot] = app.badges; haptic('success'); A.click();
+  const b = BX[id]; badgeToast({ ...b, lvl: now, name: b.tiered ? `${b.name} · ${LVN[now]}` : b.name }); rewardNote(id, now, before); await brCheckClaim(); }
+// earn a badge, or a level of one
+async function earn(id, lv = 3) { if (run?.tut || !BX[id]) return; const b = BX[id], mine = app.badges, before = lvOf(id);
+  if (b.tiered) { if ((+mine['lv_' + id] || 0) >= lv) return; mine['lv_' + id] = lv; saveBadges(); }
+  else { if (mine[id]) return; }
+  await levelUp(id, before); }
+// add to a count (cans picked up, snakes passed, ghosts beaten, dust devils ridden out)
+async function addCount(id, n = 1) { if (run?.tut) return; const k = 'n_' + id, before = lvOf(id); app.badges[k] = (+app.badges[k] || 0) + n; saveBadges(); await levelUp(id, before); }
+// a mark for a trail or a kind (balls found, flags, storms, times of day, fires): each counts once
+async function addMark(id, key) { if (run?.tut || app.badges[key]) return; const before = lvOf(id); app.badges[key] = Date.now(); saveBadges(); if (id) await levelUp(id, before); }
+// a plain number kept with the badges that is not a badge itself (the clean-run streak)
+function keepVal(k, v) { app.badges[k] = v; saveBadges(); }
+// every badge write goes through one queue and saves the driver's whole set, so two at once can't overwrite each other
+let badgeQ = Promise.resolve();
+function saveBadges() { const slot = app.driver, snap = { ...app.badges }; app.allBadges['s' + slot] = app.badges; badgeQ = badgeQ.then(() => S.putBadges(slot, snap)).catch(e => console.warn(e)); return badgeQ; }
+// the trail target time for a silver trail badge: the run at an average of 20 m/s (about 45 mph)
+const targetTime = tr => Math.round(tr.len / 20);
+// the secrets on the trails, and what each earns now
+function secretFound(id, R) { const wx = R.wx;
+  if (id === 'fishin') return earn('fish', wx === 'morning' ? 3 : 2);   // the only fishing spot so far, so a catch there is every spot; the big one bites at sunrise
+  if (id === 'campfire') return addMark('fire', 'fr_' + R.trail.id);
+  if (id === 'bread') return earn('bread', wx === 'sunset' ? 3 : 1);
+  return award(id); }
+// every kind of wildlife you drive within sight of, once each, for Critter Spotter
+function seeCritter(kind) { if (!CRITTERS.includes(kind)) return; const key = 'cr_' + kind.replace(/ /g, '_'); if (app.badges[key]) return; app.badges[key] = Date.now(); saveBadges();
+  if (CRITTERS.every(k => app.badges['cr_' + k.replace(/ /g, '_')])) earn('critter'); }
+// what a finished run earns, checked once the times are saved
+async function runBadges(R, finished, time, rec, myBest) { if (R.tut || R.replay || R.trail.far) return; const wx = R.wx, W0 = WEATHER[wx], id = R.trail.id, B = R.bk || {};
+  if (!finished) { keepVal('n_clean3', 0); return; }
+  await earn('first');
+  if (!B.barked) await earn('goodboy'); if (R.dmg <= 0) await earn('clean'); if (!B.out) await earn('tank'); if (!B.hot) await earn('cool');
+  if (W0.night && barOn) await earn('night'); if (R.fuel <= 0) await earn('fumes'); if (B.barkT >= 0 && R.t - B.barkT <= 10) await earn('hangon');
+  { const n = R.dmg <= 0 ? (+app.badges.n_clean3 || 0) + 1 : 0; keepVal('n_clean3', n); if (n >= 3) await earn('streak'); }
+  if (['rain', 'snow', 'wind', 'dust'].includes(wx)) await addMark('storm', 'st_' + wx);
+  { const tod = { morning: 'sunrise', midday: 'midday', sunset: 'sunset', dusk: 'sunset', night: 'night' }[wx]; if (tod) await addMark('dawn', 'dw_' + tod); }
+  if (W0.night || wx === 'dusk') await addMark('fire', 'fr_' + id);
+  if (B.devils) await addCount('devil', B.devils);
+  { const nw = B.weaves || 0; if (nw >= 10) await earn('picon', nw >= 40 && R.dmg <= 0 ? 3 : nw >= 25 ? 2 : 1); }
+  if (B.sawBand && !B.sheepHit) await earn('sheep');
+  if (B.dooby && (!myBest || time < myBest)) await earn('dooby');
+  { const tb = R.hearth ? 'cedarville' : id; if (BX[tb]) { const beat = !!(rec && time < rec.t); await earn(tb, beat ? 3 : time <= targetTime(R.trail) ? 2 : 1); if (beat) await addCount('ghost'); } }
+  try { const recs = await S.getRecords(); const n = TRAILS.filter(t => recs[t.id]?.slot === app.driver).length; if (n) await earn('champ', n >= 6 ? 3 : n >= 3 ? 2 : 1); } catch {} }
+// first time a driver opens Batch 23: the levels they already earned on the trails show up without a toast
+async function backfillBadges() { if (!app.badges || app.badges.b23) return; const m = app.badges, slot = app.driver;
+  for (const t of TRAILS) { if (!BX[t.id] || !app.progress?.[t.id]) continue; const best = app.bests[`${t.id}_s${slot}`]?.t; m['lv_' + t.id] = Math.max(+m['lv_' + t.id] || 0, best && best <= targetTime(t) ? 2 : 1); }
+  if (Object.keys(app.progress || {}).length && !m.first) m.first = Date.now();
+  try { const recs = await S.getRecords(); const n = TRAILS.filter(t => recs[t.id]?.slot === slot).length; for (const t of TRAILS) if (recs[t.id]?.slot === slot && BX[t.id]) m['lv_' + t.id] = 3; if (n) { m.lv_champ = Math.max(+m.lv_champ || 0, n >= 6 ? 3 : n >= 3 ? 2 : 1); m.champ = m.champ || Date.now(); } } catch {}
+  for (const id of Object.keys(BX)) if (lvOf(id, m) > 0 && !m[id]) m[id] = Date.now();
+  m.b23 = Date.now(); await saveBadges(); }
 // Michael, Dec 21: a badge mid-run must not cover the road. While driving it shows as a small strip at the top edge,
 // and the full celebration plays on the finish card.
-function badgeToast(b) { if (run && ['go', 'count', 'lost'].includes(run.state)) { (run.newBadges = run.newBadges || []).push(b); return badgeMini(b); } badgeFull(b); }
+function badgeToast(b) { if (run?.bk?.collect) { run.bk.collect.push(b); return; } if (run && ['go', 'count', 'lost'].includes(run.state)) { (run.newBadges = run.newBadges || []).push(b); return badgeMini(b); } badgeFull(b); }
 // Long badge names shrink to fit the strip instead of being cut off with "..." (Batch 21 fix)
 function fitText(el, max, min) { const over = () => el.scrollWidth > el.clientWidth + .5; el.style.whiteSpace = ''; el.style.lineHeight = '';
   let f = max; el.style.fontSize = f + 'px'; while (f > min && over()) el.style.fontSize = (f -= .5) + 'px'; if (!over()) return;
   el.style.whiteSpace = 'normal'; el.style.lineHeight = '1.05'; f = max * .85; el.style.fontSize = f + 'px'; while (f > 8 && (over() || el.scrollHeight > f * 2.3)) el.style.fontSize = (f -= .5) + 'px'; }
-function badgeMini(b) { const e = $('earnMini'); $('toast').hidden = $('flatMini').hidden = true; $('emHex').innerHTML = medal(b, true); $('emName').textContent = b.name;
+function badgeMini(b) { const e = $('earnMini'); $('toast').hidden = $('flatMini').hidden = true; $('emHex').innerHTML = medal(b, b.lvl || true); $('emName').textContent = b.name;
   e.hidden = false; fitText($('emName'), 15, 9); e.style.animation = 'none'; e.offsetHeight; e.style.animation = ''; clearTimeout(badgeMini.h); badgeMini.h = setTimeout(() => e.hidden = true, 2800); }
 // the flat-tire strip: same place and size as a badge strip, with a picture of the arrowhead you ran over (Michael, Dec 21)
 function flatMini(pic) { const e = $('flatMini'); $('toast').hidden = $('earnMini').hidden = true; $('fmPic').src = pic || ''; $('fmPic').hidden = !pic; e.hidden = false; e.style.animation = 'none'; e.offsetHeight; e.style.animation = ''; clearTimeout(flatMini.h); flatMini.h = setTimeout(() => e.hidden = true, 3200); haptic('error'); }
-function badgeFull(b) { const e = $('earn'); $('earnMedal').innerHTML = medal(b, true); $('earnName').textContent = b.name; $('earnName').style.fontSize = ''; $('earnSub').textContent = 'Added to your Trail Badges';
+function badgeFull(b) { const e = $('earn'); $('earnMedal').innerHTML = medal(b, b.lvl || true); $('earnName').textContent = b.name; $('earnName').style.fontSize = ''; $('earnSub').textContent = 'Added to your Trail Badges';
   e.hidden = false; e.style.animation = 'none'; e.offsetHeight; e.style.animation = ''; [...e.querySelectorAll('.medalwrap,.rays')].forEach(x => { x.style.animation = 'none'; x.offsetHeight; x.style.animation = ''; });
   if (run) run.slow = 1.4; clearTimeout(badgeToast.h); badgeToast.h = setTimeout(() => e.hidden = true, 3200); }
 function oldBadgeToast(b) { const t = $('toast'); t.classList.add('badge'); $('toT1').textContent = b.name; $('toT2').textContent = 'Trail Badge earned'; t.querySelector('.hex').style.background = b.color; t.querySelector('.hex').innerHTML = svg(b.icon);
@@ -219,7 +297,7 @@ async function home() {
   document.body.classList.toggle('sandbox', S.sandbox); $('testBanner').hidden = !S.sandbox; $('tbOn').hidden = S.sandbox; $('tbWipe').hidden = S.mode !== 'online' || app.driver !== 1;   // only Michael can clear the family board
   app.progress = await S.getProgress(app.driver).catch(() => ({})); app.realProgress = S.sandbox ? await S.getRealProgress(app.driver).catch(() => ({})) : app.progress;
   app.bests = await S.getBests().catch(() => ({}));
-  app.allBadges = await S.getAllBadges().catch(() => ({})); app.badges = app.allBadges['s' + app.driver] || {}; app.beaten = await S.getBeaten(app.driver).catch(() => []);
+  app.allBadges = await S.getAllBadges().catch(() => ({})); app.badges = app.allBadges['s' + app.driver] || {}; app.beaten = await S.getBeaten(app.driver).catch(() => []); await backfillBadges().catch(() => {});
   app.cup = await S.getCup().catch(() => ({})); app.challenges = await S.getChallenges(app.driver).catch(() => []);
   app.br = await S.getBR().catch(() => ({})); setTowerName(app.br.holder ? nameOf(app.br.holder) : null); await brCheckClaim();
   app.licenses = await S.getLicenses().catch(() => ({})); app.stats = await S.getStats().catch(() => ({}));
@@ -304,19 +382,21 @@ let medalN = 0;
 // Batch 15 (Michael: "an improved refined high end look"): a struck metal medal. A polished bevelled rim with a light catching
 // its top edge, a dark groove, an enamel field with fine engine-turned rings and a soft gloss, the art raised in metal with
 // a shadow under it, and small domed rivets. Earned ones are gold with a slow sheen passing over them; the rest dark steel.
-function medal(b, has) { const id = 'm' + (medalN++); const secret = b.secret && !has;
-  const rim = has ? ['#fff6d2', '#f0c95e', '#b07a22', '#f7dc8a', '#6e4710'] : ['#8a857e', '#4b4742', '#2a2724', '#5e5953', '#161412'];
-  const field = has ? b.field : '#1d1a17'; const art0 = has ? '#fff8e6' : '#6a635c', art1 = has ? '#e6c27a' : '#4a443e';
+// Batch 23: a level of 1, 2 or 3 strikes the medal in bronze, silver or gold (true still means gold)
+const RIMS = { 1: ['#ffe1c2', '#d08a52', '#8a4e22', '#e8a978', '#4a2610'], 2: ['#ffffff', '#d9dde2', '#8c9198', '#eef1f4', '#45494f'], 3: ['#fff6d2', '#f0c95e', '#b07a22', '#f7dc8a', '#6e4710'] };
+function medal(b, has) { const id = 'm' + (medalN++); const lvl = has === true ? 3 : +has || 0; has = lvl > 0; const secret = b.secret && !has;
+  const rim = has ? RIMS[lvl] : ['#8a857e', '#4b4742', '#2a2724', '#5e5953', '#161412'];
+  const field = has ? (b.field || RING_FIELD[b.ring] || '#3a3a40') : '#1d1a17'; const art0 = has ? ['', '#fff0e2', '#ffffff', '#fff8e6'][lvl] : '#6a635c', art1 = has ? ['', '#d99a66', '#bfc5cc', '#e6c27a'][lvl] : '#4a443e';
   const rings = [10, 15, 20, 25, 30, 35].map(r => `<polygon points="${hexPts(r)}" fill="none" stroke="rgba(255,255,255,${has ? .07 : .03})" stroke-width=".7"/>`).join('');
   const icon = secret ? `<text x="50" y="69" text-anchor="middle" font-family="Barlow Condensed,Arial" font-weight="800" font-size="40" fill="#7d7166">?</text>`
-    : `<g filter="url(#${id}s)"><g transform="translate(28 34) scale(1.85)">${(ICON[b.icon] || '').replaceAll('#fff', `url(#${id}a)`)}</g></g>`;
+    : `<g filter="url(#${id}s)"><g transform="translate(28 34) scale(1.85)">${(b.d ? `<path d="${b.d}" fill="#fff" fill-rule="evenodd"/>` : ICON[b.icon] || '').replaceAll('#fff', `url(#${id}a)`)}</g></g>`;
   const rivets = [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 3 * i - Math.PI / 2; return `<circle cx="${(50 + 45.5 * Math.cos(a)).toFixed(1)}" cy="${(56 + 45.5 * Math.sin(a)).toFixed(1)}" r="2.4" fill="url(#${id}v)"/>`; }).join('');
   return `<svg class="medal${has ? ' earned' : ''}" viewBox="0 0 100 112" aria-hidden="true"><defs>
     <linearGradient id="${id}r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${rim[0]}"/><stop offset=".28" stop-color="${rim[1]}"/><stop offset=".55" stop-color="${rim[2]}"/><stop offset=".78" stop-color="${rim[3]}"/><stop offset="1" stop-color="${rim[4]}"/></linearGradient>
     <linearGradient id="${id}b" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${rim[0]}" stop-opacity=".9"/><stop offset=".5" stop-color="${rim[2]}" stop-opacity=".2"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></linearGradient>
     <radialGradient id="${id}f" cx=".42" cy=".3" r=".85"><stop offset="0" stop-color="#fff" stop-opacity="${has ? .22 : .05}"/><stop offset=".35" stop-color="${field}" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".6"/></radialGradient>
     <linearGradient id="${id}a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${art0}"/><stop offset="1" stop-color="${art1}"/></linearGradient>
-    <radialGradient id="${id}v" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="${has ? '#fffbe8' : '#b8b2aa'}"/><stop offset="1" stop-color="${has ? '#8a5c16' : '#2e2b28'}"/></radialGradient>
+    <radialGradient id="${id}v" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="${has ? '#fffbe8' : '#b8b2aa'}"/><stop offset="1" stop-color="${has ? ['', '#6a3412', '#5c6168', '#8a5c16'][lvl] : '#2e2b28'}"/></radialGradient>
     <linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${has ? .3 : .08}"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
     <filter id="${id}s" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="1.6" stdDeviation="1.1" flood-color="#000" flood-opacity=".55"/></filter>
     <clipPath id="${id}c"><polygon points="${hexPts(50)}"/></clipPath></defs>
@@ -325,13 +405,37 @@ function medal(b, has) { const id = 'm' + (medalN++); const secret = b.secret &&
     <polygon points="${hexPts(40.5)}" fill="none" stroke="${has ? 'rgba(255,240,200,.55)' : 'rgba(255,255,255,.08)'}" stroke-width=".9"/>${rivets}${icon}
     <g clip-path="url(#${id}c)"><ellipse cx="50" cy="30" rx="44" ry="26" fill="url(#${id}g)"/>${has ? `<rect class="sheen" x="-60" y="-10" width="26" height="140" fill="rgba(255,255,255,.28)" transform="rotate(20 50 56)"/>` : ''}</g></svg>`; }
 function badgeProgress(b, mine) { if (b.id === 'stoneboys') { const n = Object.keys(mine).filter(k => k.startsWith('sb_')).length; return [Math.min(n, b.goal), b.goal]; } if (b.id === 'caches') { const n = Object.values(app.caches).filter(c => c['s' + app.driver]).length; return [Math.min(n, b.goal), b.goal]; } if (b.id === 'scout') { const n = Object.keys(mine).filter(k => k.startsWith('sc_')).length; return [Math.min(n, b.goal), b.goal]; } return [mine[b.id] ? 1 : 0, 1]; }
-function drawBadges() {
-  const mine = app.badges, BB = BL(); const got = BB.filter(b => mine[b.id]).length;
-  $('badgeSum').textContent = `${nameOf(app.driver)} has ${got} of ${BB.length}. Every badge is open to the whole family. Tap one for its clue.`;
-  $('badgeGrid').innerHTML = brCell() + BB.map(b => { const has = !!mine[b.id]; const [p, g] = badgeProgress(b, mine);
-    return `<button class="bcell ${has ? '' : 'lock'}" data-id="${b.id}">${medal(b, has)}<b>${b.secret && !has ? 'Secret' : esc(b.name)}</b><small>${has ? 'Earned' : (g > 1 ? `${p} of ${g}` : 'Not yet')}</small></button>`; }).join('');
-  document.querySelectorAll('#badgeGrid .bcell').forEach(c => c.onclick = () => c.dataset.br ? brHistory() : badgeDetail(c.dataset.id));
-}
+// Batch 23: the approved honeycomb. 47 badges in rows of 2-3-4-5-6-7-6-5-4-3-2, First Tracks in the middle, the trail basics
+// round it, the 12 trails and The Country Hearth in the next ring, skills and secrets outside that, the family favorites and the
+// Basque badges across the top and bottom. Bragging Rights sits above it once someone claims it. Under it, every badge by group
+// with its level, and the other finds that aren't on the board.
+const XTRA = ['jaquith', 'caches', 'scout', 'creek', 'arrow'];
+const lvLabel = (b, lv) => lv ? (b.tiered ? LVN[lv] : 'Earned') : 'Not yet';
+function drawBadges() { const d = app.driver, L = BSET.filter(b => b.id !== 'crown'); const lv = L.map(b => lvOf(b.id));
+  const got = lv.filter(v => v > 0).length, gold = lv.filter(v => v >= 3).length;
+  $('badgeSum').textContent = `${nameOf(d)} has ${got} of ${L.length}${gold ? `, ${gold} in gold` : ''}. Every badge is open to the whole family. Tap one to see how to earn it.`;
+  const xs = SPOTS.map(p => p[0]), ys = SPOTS.map(p => p[1]), x0 = Math.min(...xs) - 23, x1 = Math.max(...xs) + 23, y0 = Math.min(...ys) - 26.6, y1 = Math.max(...ys) + 26.6, Wd = x1 - x0, Hd = y1 - y0;
+  const cells = L.map((b, k) => { const [x, y] = SPOTS[k]; const v = lv[k]; return `<button class="hcell${v ? '' : ' lock'}" data-id="${b.id}" aria-label="${esc((b.secret && !v ? 'Secret badge' : b.name) + ', ' + lvLabel(b, v))}" style="left:${((x - 26.56 - x0) / Wd * 100).toFixed(3)}%;top:${((y - 29.75 - y0) / Hd * 100).toFixed(3)}%;width:${(53.12 / Wd * 100).toFixed(3)}%">${medal(b, v)}</button>`; }).join('');
+  const crown = brCell();
+  const groups = [0, 1, 2, 3, 5, 6].map(r => { const items = L.map((b, k) => [b, lv[k]]).filter(([b]) => b.ring === r);
+    return `<h3 class="lbl">${esc(RING_NAME[r] === 'Center' ? 'Your first run' : RING_NAME[r])}</h3><div class="blist">${items.map(([b, v]) => { const pg = lvProg(b.id); const sec = b.secret && !v;
+      return `<button class="brow2" data-id="${b.id}">${medal(b, v)}<span><b>${esc(sec ? 'Secret badge' : b.name)}</b><small>${esc(lvLabel(b, v))}${pg && !sec ? ` · ${pg[0]} of ${pg[1]} for ${LVN[v + 1]}` : ''}</small></span></button>`; }).join('')}</div>`; }).join('');
+  const xb = [...BADGES.filter(b => XTRA.includes(b.id)), ...(farOpen() ? [FAR.BADGE, FAR.SPOT, FAR.FAITH] : [])];
+  const extra = `<h3 class="lbl">Other finds</h3><div class="blist">${xb.map(b => { const has = !!app.badges[b.id]; const [p, g] = badgeProgress(b, app.badges);
+    return `<button class="brow2" data-x="${b.id}">${medal(b, has)}<span><b>${esc(b.secret && !has ? 'Secret' : b.name)}</b><small>${has ? 'Earned' : g > 1 ? `${p} of ${g}` : 'Not yet'}</small></span></button>`; }).join('')}</div>`;
+  $('badgeGrid').className = 'bboard'; $('badgeGrid').innerHTML = `${crown ? `<div class="bcrown">${crown}</div>` : ''}<div class="hcomb" style="aspect-ratio:${Wd.toFixed(1)}/${Hd.toFixed(1)}">${cells}</div>${groups}${extra}`;
+  document.querySelectorAll('#badgeGrid [data-id]').forEach(c => c.onclick = () => badgeCard(c.dataset.id));
+  document.querySelectorAll('#badgeGrid [data-x]').forEach(c => c.onclick = () => badgeDetail(c.dataset.x));
+  document.querySelectorAll('#badgeGrid [data-br]').forEach(c => c.onclick = () => brHistory()); }
+// the card for one badge: its level, how to earn it, the levels, its reward, and who in the family has it at which level
+function badgeCard(id) { const b = BX[id]; if (!b) return; const v = lvOf(id), sec = b.secret && !v, pg = lvProg(id);
+  const who = SLOTS.map(sl => { const w = lvOf(id, app.allBadges['s' + sl.slot] || (sl.slot === app.driver ? app.badges : {})); return `<span class="${w ? 'has lv' + w : ''}">${esc(nameOf(sl.slot))}${w && b.tiered ? ' · ' + LVN[w] : ''}</span>`; }).join('');
+  const d = $('badgeDetail'); d.hidden = false;
+  d.innerHTML = `${medal(b, v)}<h3>${esc(sec ? 'Secret badge' : b.name)}</h3><small class="bring">${esc(RING_NAME[b.ring] === 'Center' ? 'Your first run' : RING_NAME[b.ring])} · ${esc(lvLabel(b, v))}</small>
+    <p>${esc(sec ? 'Clue: ' + (b.hint || 'Keep your eyes open.') : b.how)}</p>${b.tiered && !sec ? `<p class="tiers">${esc(b.tiers)}</p>` : ''}
+    ${pg && !sec ? `<div class="prog"><i style="width:${Math.min(100, pg[0] / pg[1] * 100)}%"></i></div><small class="pgt">${pg[0]} of ${pg[1]} for ${LVN[v + 1]}</small>` : ''}
+    ${sec ? '' : `<p class="reward"><b>Reward:</b> ${esc(b.unlock)}</p>`}<div class="who">${who}</div><button class="btn secondary">Close</button>`;
+  d.querySelector('button').onclick = () => d.hidden = true; }
 function badgeDetail(id) { const b = [...BADGES, FAR.BADGE, FAR.SPOT, FAR.FAITH].find(x => x.id === id); const mine = app.badges; const has = !!mine[id]; const [p, g] = badgeProgress(b, mine);
   const who = SLOTS.map(s => `<span class="${app.allBadges['s' + s.slot]?.[id] ? 'has' : ''}">${esc(nameOf(s.slot))}</span>`).join('');
   const d = $('badgeDetail'); d.hidden = false;
@@ -353,11 +457,19 @@ function drawHome() {
     const sw = canSwitch(), par = parentOf(app.me) && !FREE; $('drvSw').hidden = !sw && !par; $('drvSw').textContent = sw ? 'Switch' : 'Phones'; $('drivers').hidden = !sw; ch.disabled = !sw && !par;
     ch.onclick = () => { if (ch.disabled) return; const sh = $('drvSheet'), open = sh.hidden; sh.hidden = !open; ch.setAttribute('aria-expanded', open); if (open) drawPhones(); }; }
   $('drivers').innerHTML = SLOTS.map(s => `<button class="tile" data-slot="${s.slot}" aria-pressed="${s.slot === app.driver}"><span class="face" style="background:${FACE[s.slot]}">${esc(nameOf(s.slot)).charAt(0)}</span>${esc(nameOf(s.slot))}</button>`).join('');
-  { const ik = ikOK(app.driver), bb = bbOK(app.driver), gd = brHolder() === app.driver, hx = heldBy(app.driver).length > 0, pr = $('paintRow'); pr.hidden = !(ik || bb || gd || hx); const cur = paintFor(app.driver); let h = '';
-    if (ik || bb || gd) h += `<div class="xrow"><span>Paint</span><button class="btn sm secondary" data-p="stock" aria-pressed="${cur === 'stock'}">Stock</button>${gd ? `<button class="btn sm gold" data-p="gold" aria-pressed="${cur === 'gold'}">Gold</button>` : ''}${ik ? `<button class="btn sm ik" data-p="ikurrina" aria-pressed="${cur === 'ikurrina'}">Ikurriña</button>` : ''}${bb ? `<button class="btn sm bb" data-p="battleborn" aria-pressed="${cur === 'battleborn'}">Battle Born</button>` : ''}</div>`;
-    if (hx) { const on = powOn(app.driver); h += `<div class="xrow"><span>Loose Hex powers</span><button class="btn sm secondary" data-h="0" aria-pressed="${!on}">Off</button><button class="btn sm secondary" data-h="1" aria-pressed="${on}">On</button></div>`; }
-    pr.innerHTML = h; $('extrasLbl').hidden = pr.hidden; pr.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { localStorage.setItem('sxs-paint-' + app.driver, b.dataset.p); drawHome(); });
-    pr.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { localStorage.setItem('sxs-hexpow-' + app.driver, b.dataset.h); drawHome(); }); G.paint(cur); }
+  // Extras (Batch 23): basic paint colors for everyone, the paints, wheels, lights, horns and Barrett's gear that badges earn.
+  // Everything earned is optional: each driver switches it on here (Michael, Dec 20: things you earn are optional in the menu).
+  { const d = app.driver, hx = heldBy(d).length > 0, pr = $('paintRow'), cur = paintFor(d), P = paintsFor(d), RWS = rewardsFor(d), HN = hornsFor(d), on = rwOn(d), hc = hornFor(d); let h = '';
+    const chip = (attr, val, label, pressed, cls = '') => `<button class="btn sm secondary ${cls}" data-${attr}="${val}" aria-pressed="${pressed}">${esc(label)}</button>`;
+    h += `<div class="xrow wrap"><span>Paint</span>${P.map(([k, l, c]) => chip('p', k, l, cur === k, c ? 'pt ' + c : 'pt')).join('')}</div>`;
+    if (RWS.length) h += `<div class="xrow wrap"><span>Earned</span>${RWS.map(r => chip('r', r.k, r.name, !!on[r.k])).join('')}</div>`;
+    if (HN.length > 1) h += `<div class="xrow wrap"><span>Horn</span>${HN.map(([k, l]) => chip('horn', k, l, hc === k)).join('')}</div>`;
+    if (hx) { const po = powOn(d); h += `<div class="xrow"><span>Loose Hex powers</span>${chip('h', 0, 'Off', !po)}${chip('h', 1, 'On', po)}</div>`; }
+    pr.hidden = false; pr.innerHTML = h; $('extrasLbl').hidden = false;
+    pr.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { localStorage.setItem('sxs-paint-' + d, b.dataset.p); drawHome(); });
+    pr.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const o = rwOn(d); o[b.dataset.r] = !o[b.dataset.r]; localStorage.setItem('sxs-rw-' + d, JSON.stringify(o)); drawHome(); });
+    pr.querySelectorAll('[data-horn]').forEach(b => b.onclick = () => { localStorage.setItem('sxs-horn-' + d, b.dataset.horn); A.unlock?.(); A.horn(b.dataset.horn); drawHome(); });
+    pr.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { localStorage.setItem('sxs-hexpow-' + d, b.dataset.h); drawHome(); }); G.paint(cur); G.setRewards?.(rwLive(d)); }
   document.querySelectorAll('#drivers .tile').forEach(b => b.onclick = async () => { app.driver = +b.dataset.slot; localStorage.setItem('sxs-driver', app.driver); app.progress = await S.getProgress(app.driver).catch(() => ({})); app.realProgress = S.sandbox ? await S.getRealProgress(app.driver).catch(() => ({})) : app.progress; $('tbWipe').hidden = S.mode !== 'online' || app.driver !== 1; app.badges = app.allBadges['s' + app.driver] || {}; app.beaten = await S.getBeaten(app.driver).catch(() => []); app.challenges = await S.getChallenges(app.driver).catch(() => []); G.seat(app.driver); $('drvSheet').hidden = true; $('drvChip').setAttribute('aria-expanded', false); drawHome(); });
   const LS = LIST(), open = LS.length > TRAILS.length ? LS.length : unlockedCount(app.progress);
   { const k = LS.findIndex(t => t.id === app.trail); if (k < 0 || k >= open) app.trail = LS[open - 1].id; }
@@ -438,7 +550,7 @@ async function sendChallenge(to, trail) { const mine = app.bests[`${trail.id}_s$
 // trail; each racer gets 3 runs and the best single time wins; the winner takes or keeps the crown. The holder's name goes on the water tower
 // and they get the gold paint while they hold it. Tapping the crown shows every holder for good.
 const BR_RUNS = 3, BR_FREE_DECLINES = 4;
-const allOther = slot => BADGES.every(b => (app.allBadges['s' + slot] || {})[b.id]);
+const allOther = slot => { const m = slot === app.driver ? app.badges : app.allBadges['s' + slot] || {}; return Object.keys(BX).every(id => lvOf(id, m) > 0); };   // every badge on the board, at any level (Batch 23)
 const brDay = ts => new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const brHolder = () => app.br?.holder || null;
 async function brSave() { await S.setBR(app.br).catch(() => {}); setTowerName(brHolder() ? nameOf(brHolder()) : null); }
@@ -673,7 +785,7 @@ async function startRun(trail, opts = {}) {
   if (w.waterU) w.waterU.skyCol.value.set(WEATHER[wx].night ? '#0e1420' : WEATHER[wx].golden ? WEATHER[wx].mid : WEATHER[wx].hor); if (w.roadU) w.roadU.snowAmt.value = WEATHER[wx].precip === 'snow' ? .22 : 0;
   if (w.lakeDecor) w.lakeDecor.setSky(WEATHER[wx].golden ? WEATHER[wx].mid : WEATHER[wx].hor, WEATHER[wx].night ? .05 : WEATHER[wx].golden ? .16 : .07);
   { const lit = WEATHER[wx].night ? 1 : WEATHER[wx].golden ? .55 : 0; [...(w.town?.winMats || []), ...(w.cedar?.winMats || []), ...(w.finScene?.winMats || []), ...(w.farScene?.winMats || [])].forEach(m => m.emissiveIntensity = .9 * lit); }
-  G.paint(paintFor(opts.replay ? opts.replay.slot : app.driver));
+  G.paint(paintFor(opts.replay ? opts.replay.slot : app.driver)); G.setRewards?.(rwLive(opts.replay ? opts.replay.slot : app.driver));
   G.seat(opts.replay ? opts.replay.slot : app.driver); resetBarrett(); sc.add(G.car); placeCar(w, 0, 2, 0);
   if (opts.replay) { run = { replay: opts.replay.s, info: opts.replay, rt: 0, speedX: 1, trail, wx, w, state: 'replay', x: 0, z: 2, yaw: 0, v: 0, camMode: 0, camT: 0, slow: 0, shake: 0, camPos: null, end: 0, steer: 0 };
     $('rpName').textContent = `${nameOf(opts.replay.slot)} · ${trail.name} · ${fmt(opts.replay.t)}`; $('rpSpeed').textContent = '1x'; $('replayBar').hidden = false; show(null); last = performance.now(); raf = requestAnimationFrame(loop); return; }
@@ -689,6 +801,8 @@ async function startRun(trail, opts = {}) {
   const CP = [.25, .5, .75].map(f => f * w.finish.s); let gcp = [];
   if (ghostRun) { let ms = -1e9, k = 0; ghostRun.gms = new Float32Array(ghostRun.s.length); ghostRun.s.forEach((p, i) => { ms = Math.max(ms, w.info(p[0], p[1]).s); ghostRun.gms[i] = ms; while (k < CP.length && ms >= CP[k]) { gcp[k] = i * .1; k++; } }); }
   if (ghostRun) sc.add(ghost);
+  // Run With the Herd (Batch 23): about one run in four, a rare painted mustang runs with the Red Mountain herd
+  { const mh = w.secrets.find(x => x.id === 'mustang'); if (mh && !opts.replay && Math.random() < .25) { const pm = mh.herd[mh.herd.length - 1]; pm.painted = true; pm.g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set('#efe6d6'); } }); } }
   // Payton loves black horses: when she drives, an all-black horse leads the herds, and sometimes one runs alongside her
   let blackHorse = null;
   if (app.driver === 3) { const paint = a => a.mdl && M3.has('blackhorse') ? (a.mdl.geometry = M3.get('blackhorse').geo, a.mdl.material = M3.get('blackhorse').mat) : a.g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set('#111214'); o.material.roughness = .45; } });
@@ -714,7 +828,7 @@ async function startRun(trail, opts = {}) {
   const bd = BDAYS[app.driver]; const bday = !opts.replay && bd && ((bd[0] === now.getMonth() + 1 && bd[1] === now.getDate()) || ((S.sandbox || TEST) && (params.get('holiday') || localStorage.getItem('sxs-prev-holiday')) === 'bday')) ? buildBirthday(sc, w, nameOf(app.driver)) : null;
   if (bday) G.paint('bday' + app.driver);
   const H = buildHolidays(sc, w, hols); const deco = decorateGeneral(G, hols, H.flagTex || (() => null));
-  run = { ball, flags, jack, bday, school, wish, rabbit, wished: false, wishT: 0, season, hols, H, deco, trail, wx, w, t: 0, x: 0, z: 2, yaw: 0, v: 0, steer: 0, slip: 0, dmg: 0, bar: 100, fuel: 100, water: 100, state: 'count', countT: opts.quick ? 1.7 : 3.6, count0: opts.quick ? 1.7 : 3.6, rec: [], recT: 0, ghostRun, record, devils,
+  run = { bk: { barked: false, barkT: -1, out: false, hot: false, weaves: 0, lastFlip: 0, devils: 0, sheepHit: false, sawBand: false, dooby: false, herdT: 0, collect: null }, ball, flags, jack, bday, school, wish, rabbit, wished: false, wishT: 0, season, hols, H, deco, trail, wx, w, t: 0, x: 0, z: 2, yaw: 0, v: 0, steer: 0, slip: 0, dmg: 0, bar: 100, fuel: 100, water: 100, state: 'count', countT: opts.quick ? 1.7 : 3.6, count0: opts.quick ? 1.7 : 3.6, rec: [], recT: 0, ghostRun, record, devils,
     held, powers: powOn(app.driver), tokens, marks, boost: 0, boostUsed: false, turqUsed: false, featherUsed: false, dropped: false, cacheT: 0, cacheDone: false, cup: opts.cup || null, cps: CP, gcp, cpI: 0, hearthT, hearthDone: false, blackHorse, slow: 0, hitCool: 0, barkCool: 0, flat: 0, inCreek: false, creekClean: true, creekV: 0, shortMin: 1, shortMax: 0, shortDone: false, stopT: 0, secretsDone: {}, mustangT: -1, warned: {}, shake: 0, bob: 0, bobV: 0, s: 0, dist: 0, lost: false, jal: false, camPos: null };
   run.glow = glowFx;
   if (trail.roam && w.farScene) { const F = w.farScene.F, p = F.at(w.length - 130 - F.b0, 0); run.x = p.x; run.z = p.z; run.yaw = run.head = p.head; run.warp = { t: WARP, jumped: true }; run.s = w.length - 130; }
@@ -800,14 +914,14 @@ function setBar(on) { barOn = !!on; const { night, lamps } = barWx, k = night ? 
   const gl = G.glows[2]; if (gl) { gl.visible = barOn; gl.material.opacity = night ? .9 : .5; }
   const b = $('cBar'); if (b) { b.classList.toggle('on', barOn); b.setAttribute('aria-pressed', barOn ? 'true' : 'false'); } }
 $('cBar').addEventListener('pointerdown', e => { e.preventDefault(); setBar(!barOn); A.click(); haptic('light'); });
-function honk() { A.horn(); haptic('light'); if (run?.tut) run.tut.honked = true; if (!run || !W) return;
+function honk() { A.horn(run?.tut ? 'stock' : hornFor(app.driver)); haptic('light'); if (run?.tut) run.tut.honked = true; if (!run || !W) return;
   const cp = G.car.position; const jal = W.town.jal;
   if (!run.jal && Math.hypot(cp.x - jal.x, cp.z - jal.z) < 45) { run.jal = true; jal.set(1); if (app.badges.jalisco) toast("Jalisco's is open", 'You honked out front'); else setTimeout(() => award('jalisco'), 900); }
   const sch = run.school; if (sch && !sch.lit && (WEATHER[run.wx].night || WEATHER[run.wx].lamps) && Math.hypot(cp.x - sch.x, cp.z - sch.z) < 22) { sch.light(true); setTimeout(() => toast('M + I', 'Where it all started'), 900); }
   if (W.farScene?.honk) W.farScene.honk(cp.x, cp.z, run.v);
   if (W.sheep) { const [x, z] = W.sheep.center(); if (Math.hypot(x - cp.x, z - cp.z) < 45) W.sheep.hurry = 6; }
   { const nb = W.animals.filter(a => !a.gone && a.state !== 'flee' && Math.hypot(a.g.position.x - cp.x, a.g.position.z - cp.z) < 35); if (nb.some(a => a.kind === 'cattle')) setTimeout(() => A.moo?.(.8), 250); else if (nb.some(a => a.kind === 'wild horses' || a.kind === 'burros')) setTimeout(() => A.whinny?.(.7), 250); }   // Batch 20
-  for (const a of W.animals) if (a.kind !== 'rattlesnake' && !a.gone && Math.hypot(a.g.position.x - cp.x, a.g.position.z - cp.z) < 35) { a.state = 'flee'; a.fleeDir = Math.atan2(a.g.position.x - cp.x, -(a.g.position.z - cp.z)); }
+  for (const a of W.animals) if (a.kind !== 'rattlesnake' && !a.gone && Math.hypot(a.g.position.x - cp.x, a.g.position.z - cp.z) < 35) { if (a.kind === 'cattle' && run.state === 'go') earn('cattle'); a.state = 'flee'; a.fleeDir = Math.atan2(a.g.position.x - cp.x, -(a.g.position.z - cp.z)); }
 }
 
 // ---------- sunset postcards ----------
@@ -826,7 +940,7 @@ async function snapPostcard() { const R = run; if (!R || R.state === 'replay' ||
   x.font = '600 12px Barlow, Arial'; x.fillStyle = '#7a6a58'; x.fillText(`AURRERA! · ${nameOf(app.driver).toUpperCase()} · ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase()}`, 23, H - 10);
   const img = c.toDataURL('image/jpeg', .74);
   const f = $('flash'); f.hidden = false; f.style.animation = 'none'; f.offsetHeight; f.style.animation = ''; setTimeout(() => f.hidden = true, 460); A.click(); haptic('medium');
-  try { await S.addPostcard(app.driver, R.trail.id, img); toast('Postcard saved', 'Find it in the Family tab'); } catch { toast('Postcard not saved', 'Try again in a moment'); } }
+  try { await S.addPostcard(app.driver, R.trail.id, img); toast('Postcard saved', 'Find it in the Family tab'); earn('postcard'); } catch { toast('Postcard not saved', 'Try again in a moment'); } }
 $('cPhoto').addEventListener('pointerdown', e => { e.preventDefault(); snapPostcard(); });
 let pcList = [], pcCur = null;
 async function drawPostcards() { const all = await S.getPostcards().catch(() => ({})); pcList = Object.entries(all).map(([id, v]) => ({ id, ...v })).filter(p => p.img && (TRAILS.some(t => t.id === p.trail) || farOpen())).sort((a, b) => b.at - a.at).slice(0, 24);   // the last run's picture only for drivers who have unlocked it
@@ -903,7 +1017,7 @@ function step(dt) {
   if (R.trail.fork && go) { /* no hint at the Y: the driver knows the way (Michael, Dec 21); the gate on the wrong arm stays */
     if (inf.onSpur) { if (inf.spurU > .3) alertMsg('Wrong fork! Turn back');
       if (inf.spurU > .9 && R.v > 1) { if (R.v > 6) { A.thump(.5); R.shake = .4; } R.v = Math.min(R.v, 1); } } }
-  const overheat = R.water <= 0, empty = R.fuel <= 0;
+  const overheat = R.water <= 0, empty = R.fuel <= 0; if (R.state === 'go' && !R.tut) { if (empty) R.bk.out = true; if (overheat) R.bk.hot = true; }
   const SURF = gripOn() && w.surfaceAt ? w.surfaceAt(R.x, R.z, inf) : null; R.surf = SURF?.k;
   let maxV = 29.5 * (offroad ? .55 : 1) * (SURF ? SURF.drag : 1) * (1 - R.dmg / 100 * .4) * (overheat ? .6 : 1) * (R.water < 25 && !overheat ? .85 : 1) * (R.fuel < 15 && !empty ? .85 : 1) * (wx.slow || 1);
   if (w.farScene && w.farScene.cap < maxV) maxV = Math.max(0, w.farScene.cap);
@@ -977,7 +1091,7 @@ function step(dt) {
   for (const a of w.animals) animal(a, dt, R);
   // --- pickups ---
   for (const p of w.pickups) { if (p.taken) continue; p.g.rotation.y += dt * 1.2; if (p.y0 != null) p.g.position.y = p.y0 + Math.sin(R.t * 2.4 + p.x) * .08; twinkle(p.g, R.t);   // good things: a gentle bob and a glint (Batch 14)
-    if (Math.hypot(R.x - p.x, R.z - p.z) < 2) { p.taken = true; p.g.visible = false; p.ring.visible = false; A.pickup(p.type);
+    if (Math.hypot(R.x - p.x, R.z - p.z) < 2) { p.taken = true; p.g.visible = false; p.ring.visible = false; A.pickup(p.type); if (!R.tut && !R.trail.far) addCount('cans');
       const amt = hasPow(R, 'dollar') ? 90 : 45; if (p.type === 'fuel') { R.fuel = Math.min(100, R.fuel + amt); toast('Fuel', `+${amt}%`); } else { R.water = Math.min(100, R.water + amt); toast('Water', `Engine cooled +${amt}%`); } } }
   // --- the gold lauburu boosts (Batch 17): spin, bob and glint like every good thing; grab one for four seconds of speed ---
   for (const b of w.boosts || []) { if (b.taken) continue; b.g.rotation.y = R.t * 1.6 + b.ph; b.g.position.y = b.y0 + Math.sin(R.t * 2.2 + b.ph) * .1; twinkle(b.g, R.t);
@@ -1009,8 +1123,8 @@ function step(dt) {
   for (const sc of w.secrets) { if (R.secretsDone[sc.id]) continue; const d = Math.hypot(R.x - sc.x, R.z - sc.z);
     if (sc.need === 'stop') { const ST = R.stopTs || (R.stopTs = {}); if (d < sc.r && Math.abs(R.v) < .8) { ST[sc.id] = (ST[sc.id] || 0) + dt; if (ST[sc.id] > 1.2) { ST[sc.id] = 0;
           if (sc.dark && !(wx.night || wx.golden)) { if (!R.warned[sc.id]) { R.warned[sc.id] = 1; toast(sc.id === 'bread' ? 'The bread is still baking' : 'The campfire is cold', 'Come back around sunset or after dark'); } }
-          else { R.secretsDone[sc.id] = 1; if (sc.id === 'fishin' && w.trout) w.trout.t = 0; award(sc.id); } } } }
-    if (sc.need === 'slow' && d < sc.r + 8) { if (Math.abs(R.v) < 6.5 && d < sc.r) { R.secretsDone[sc.id] = 1; R.mustangT = 0; for (const h of sc.herd) { h.state = 'gallop'; h.t = 0; } toast('The mustangs run with you', 'Keep it easy'); setTimeout(() => award('mustang'), 3500); }
+          else { R.secretsDone[sc.id] = 1; if (sc.id === 'fishin' && w.trout) w.trout.t = 0; secretFound(sc.id, R); } } } }
+    if (sc.need === 'slow' && d < sc.r + 8) { if (Math.abs(R.v) < 6.5 && d < sc.r) { R.secretsDone[sc.id] = 1; R.mustangT = 0; for (const h of sc.herd) { h.state = 'gallop'; h.t = 0; } toast('The mustangs run with you', 'Keep it easy, they stay as long as you do'); R.bk.herd = sc; }
       else if (Math.abs(R.v) > 9 && !R.warned[sc.id]) { R.warned[sc.id] = 1; R.secretsDone[sc.id] = 1; for (const h of sc.herd) { h.state = 'flee'; h.t = 0; h.fleeDir = Math.atan2(h.g.position.x - R.x, -(h.g.position.z - R.z)); } toast('Too fast, the horses spooked', 'Come back slow next time'); } } }
   if (w.fire) { const on = wx.night || wx.golden; w.fire.light.intensity = on ? 9 + Math.sin(R.t * 13) * 2 + Math.sin(R.t * 7.3) * 1.5 : 0; w.fire.flame.visible = w.fire.inner.visible = on;
     w.fire.flame.scale.set(1 + Math.sin(R.t * 11) * .08, 2.1 + Math.sin(R.t * 9) * .25, 1 + Math.cos(R.t * 10) * .08); }
@@ -1019,10 +1133,10 @@ function step(dt) {
   w.town.jal.flicker(R.t); w.finDecor?.flicker(R.t); if (w.aspens) w.aspens.update(R.t + (wx.wind || .3) * R.t * .6); if (w.short?.decor) w.short.decor.update(R.t, wx.wind || .2); if (w.geyser) w.geyser.update(R.t); if (w.lakeDecor) w.lakeDecor.update(R.t); if (w.finScene?.update) w.finScene.update(R.t, !!(wx.night || wx.golden));
   // --- dust devils ---
   for (const d of R.devils) { d.t += dt; const i = d.roadI; d.x += Math.cos(w.PH[i]) * d.dir * 2.2 * dt + Math.sin(d.t * .7) * .5 * dt; d.z += Math.sin(w.PH[i]) * d.dir * 2.2 * dt;
-    const dd = Math.hypot(R.x - d.x, R.z - d.z); if (dd < 9 && go) { const k = (9 - dd) / 9; R.x += (R.x - d.x) / dd * 5 * k * dt + Math.cos(R.t * 9) * 2 * k * dt; R.slip += (Math.random() - .5) * 2 * k * dt; R.bar -= 4 * k * dt; R.shake = Math.max(R.shake, .25 * k); alertMsg('Dust devil!'); } }
+    const dd = Math.hypot(R.x - d.x, R.z - d.z); if (dd < 9 && go) { if (!d.shoved) { d.shoved = 1; R.bk.devils++; } const k = (9 - dd) / 9; R.x += (R.x - d.x) / dd * 5 * k * dt + Math.cos(R.t * 9) * 2 * k * dt; R.slip += (Math.random() - .5) * 2 * k * dt; R.bar -= 4 * k * dt; R.shake = Math.max(R.shake, .25 * k); alertMsg('Dust devil!'); } }
   if (R.trail.far) { R.dmg = 0; R.bar = 100; R.fuel = 100; R.water = 100; R.thrown = false; }
   // Barrett warnings and the hop-out
-  if (go && R.bar < 45 && R.barkCool <= 0) { A.bark('warn'); R.barkCool = 2.4; alertMsg("Ease off, Barrett's slipping"); }
+  if (go && R.bar < 45 && R.barkCool <= 0) { R.bk.barked = true; R.bk.barkT = R.t; A.bark('warn'); R.barkCool = 2.4; alertMsg("Ease off, Barrett's slipping"); }
   $('mBarrett').classList.toggle('warn', R.bar < 45); $('mFuel').classList.toggle('warn', R.fuel < 25); $('mWater').classList.toggle('warn', R.water < 25); $('mDamage').classList.toggle('warn', R.dmg > 70);
   if (R.thrown && !R.tut) R.bar = 0;   // one big hit: nothing settles him back in
   if (go && R.bar <= 0 && !R.tut) { R.bar = 0; R.state = 'lost'; R.lostT = 0; barrettHopsOut(); A.bark('out'); haptic('error'); }
@@ -1142,7 +1256,7 @@ function step(dt) {
   // family Easter eggs
   if (R.bday) { R.bday.update(R.t, dt); const ck = R.bday.cake; if (!ck.taken && Math.hypot(R.x - ck.x, R.z - ck.z) < 2.4) { ck.taken = true; ck.o.visible = false; A.click(); R.boost = Math.max(R.boost, 6); toast(`Happy birthday, ${nameOf(app.driver)}!`, 'Zorionak! Cake makes you faster'); } }
   if (R.school) R.school.update(dt);
-  { const b = R.ball; b.update(R.t); if (!b.taken && R.state === 'go' && Math.hypot(R.x - b.x, R.z - b.z) < 2.3) { b.taken = true; b.g.visible = false; A.bark(); haptic('success'); R.bar = Math.min(100, R.bar + 20); toast('Fetch!', "Barrett's got his tennis ball"); } }
+  { const b = R.ball; b.update(R.t); if (!b.taken && R.state === 'go' && Math.hypot(R.x - b.x, R.z - b.z) < 2.3) { b.taken = true; b.g.visible = false; if (!R.trail.far) addMark('fetch', 'fe_' + R.trail.id); A.bark(); haptic('success'); R.bar = Math.min(100, R.bar + 20); toast('Fetch!', "Barrett's got his tennis ball"); } }
   if (w.farScene && R.state !== 'replay') farSky(w, Math.min(1, Math.max(0, (inf.s - 300) / (R.trail.len - 450))));
   if (w.farScene) { if (go && !R.scoreOn) { R.scoreOn = true; A.score(true); } while (w.farScene.sfx?.length) { const q = w.farScene.sfx.shift(); A[q.kind]?.(q.v); } A.amb?.(w.farScene.amb && !R.paused ? w.farScene.amb : null); { if (!R.warp && (R.state === 'go' || R.state === 'replay') && Math.abs(R.v) > .8) R.pGo = true;   // the dust wall appears only once you start driving (Batch 12)
       const sm = (e0, e1, x) => { const u = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return u * u * (3 - 2 * u); };
@@ -1154,8 +1268,8 @@ function step(dt) {
     w.farScene.update(performance.now() / 1000, dt, R, camera, renderer.domElement.height); if (w.farScene.spotted && !R.spotDone && go) { R.spotDone = true; award(FAR.SPOT.id); } if (w.farScene.faithful && !R.faithDone && go) { R.faithDone = true; setTimeout(() => award(FAR.FAITH.id), 2500); } }
   { const T = w.treats; if (T) { T.update(R.t); if (R.state === 'go' && !R.tut) for (const q of T) if (!q.taken && Math.hypot(R.x - q.x, R.z - q.z) < 2.3) { q.taken = true; q.g.visible = false; A.pickup('treat'); haptic('light'); R.bar = Math.min(100, R.bar + 8); toast('Treat!', 'Barrett +8'); } } }   // Barrett's bone treats (Dec 22)
   { const F = R.flags; F.update(R.t); if (R.state === 'go' && !R.tut) for (const f of F.flags) if (!f.taken && Math.hypot(R.x - f.x, R.z - f.z) < 2.4) { f.taken = true; f.g.visible = false; F.got++; A.click(); haptic('light');
-      if (F.got < 3) toast(`Nevada flag ${F.got} of 3`, 'Battle Born'); else if (bbOK(app.driver)) toast('All three Nevada flags', 'Battle Born'); else { app.badges.bb_flags = Date.now(); S.addBadge(app.driver, 'bb_flags').catch(() => {}); haptic('success'); toast('Battle Born paint unlocked', 'Blue and silver. Pick it under Paint on the home screen'); } } }
-  if (R.jack) R.jack.step(R, dt, { seen: () => { const k = 'sxs-jack-s' + app.driver, n = (+localStorage.getItem(k) || 0) + 1; localStorage.setItem(k, n); haptic('success'); toast('A jackalope!', n > 1 ? `You've seen it ${n} times now` : 'Hardly anybody ever sees one'); } });
+      if (F.got >= 3) addMark('flags', 'fl_' + R.trail.id); if (F.got < 3) toast(`Nevada flag ${F.got} of 3`, 'Battle Born'); else if (bbOK(app.driver)) toast('All three Nevada flags', 'Battle Born'); else { app.badges.bb_flags = Date.now(); saveBadges('bb_flags').catch(() => {}); haptic('success'); toast('Battle Born paint unlocked', 'Blue and silver. Pick it under Paint on the home screen'); } } }
+  if (R.jack) R.jack.step(R, dt, { seen: () => { earn('jack'); const k = 'sxs-jack-s' + app.driver, n = (+localStorage.getItem(k) || 0) + 1; localStorage.setItem(k, n); haptic('success'); toast('A jackalope!', n > 1 ? `You've seen it ${n} times now` : 'Hardly anybody ever sees one'); } });
   if (R.wish) { R.wish.update(dt); if (!R.wished && R.state === 'go' && wx.night && !wx.cloud && !wx.precip && L - R.s < 45 && Math.abs(R.v) < .4) { R.wishT += dt; if (R.wishT > 4) { R.wished = true; R.wish.start(R.x, w.ground(R.x, R.z), R.z, R.yaw); setTimeout(() => toast('Make a wish', 'The whole family is up there tonight'), 1800); } } else if (Math.abs(R.v) >= .4) R.wishT = 0; }
   if (R.rabbit && R.state === 'go') rabbitStep(R, w, dt, () => makeAnimal(scene, 'jackrabbit', R.x, R.z, w.ground(R.x, R.z), 0, 1, 1e9, Math.random), {
     start: () => { A.bark(); alertMsg('Barrett spotted a jackrabbit!'); },
@@ -1173,7 +1287,27 @@ async function signCache(trail) { if (run?.tut) return; const c = await S.signCa
   const who = SLOTS.filter(s => app.caches[trail.id]['s' + s.slot]).map(s => nameOf(s.slot)).join(', '); toast(`Geocache: ${CACHES[trail.id]}`, `Logbook: ${who}`); A.click();
   if (Object.values(app.caches).filter(x => x['s' + app.driver]).length >= 5) award('caches'); }
 const bbOK = slot => !!((slot === app.driver ? app.badges : app.allBadges['s' + slot]) || {}).bb_flags;   // all three Nevada flags in one run
-const paintFor = slot => { const c = localStorage.getItem('sxs-paint-' + slot); return c === 'gold' && brHolder() === slot ? 'gold' : c === 'ikurrina' && ikOK(slot) ? 'ikurrina' : c === 'battleborn' && bbOK(slot) ? 'battleborn' : 'stock'; };
+// Batch 23: the paints a driver can pick. The six basic colors are open to everyone; the rest come with badges.
+const BASIC = [['stock', 'Stock'], ['black', 'Black'], ['white', 'White'], ['red', 'Red'], ['blue', 'Blue'], ['green', 'Green'], ['sand', 'Sand']];
+const EARNED_PAINT = [['ice', 'Ice blue', 'cool', 3], ['ghost', 'Ghost white', 'ghost', 3], ['sunset', 'Sunset orange', 'dawn', 3], ['geyser', 'Geyser teal', 'geyser', 3], ['mustang', 'Mustang', 'horses', 1], ['rust', 'Desert patina', 'fumes', 3]];
+const badgesOf = slot => (slot === app.driver ? app.badges : app.allBadges['s' + slot]) || {};
+function paintsFor(slot) { const m = badgesOf(slot), out = BASIC.slice();
+  if (brHolder() === slot) out.push(['gold', 'Gold', 'gold']); if (ikOK(slot)) out.push(['ikurrina', 'Ikurriña', 'ik']); if (bbOK(slot)) out.push(['battleborn', 'Battle Born', 'bb']);
+  for (const [k, l, b, lv] of EARNED_PAINT) if (lvOf(b, m) >= lv) out.push([k, l]); return out; }
+const paintFor = slot => { const c = localStorage.getItem('sxs-paint-' + slot); return paintsFor(slot).some(p => p[0] === c) ? c : 'stock'; };
+// the gear badges earn, each switched on or off by its driver
+const REWARDS = [{ k: 'wheels', name: 'Black wheels', b: 'clean', lv: 3 }, { k: 'amber', name: 'Amber light bar', b: 'night', lv: 3 }, { k: 'bandana', name: "Barrett's bandana", b: 'goodboy', lv: 3 },
+  { k: 'goggles', name: "Barrett's goggles", b: 'fetch', lv: 3 }, { k: 'whip', name: 'Whip flag', b: 'first', lv: 3 }];
+const rewardsFor = slot => { const m = badgesOf(slot); return REWARDS.filter(r => lvOf(r.b, m) >= r.lv); };
+const rwOn = slot => { try { return JSON.parse(localStorage.getItem('sxs-rw-' + slot) || 'null') || { wheels: 1, amber: 0, bandana: 1, goggles: 1, whip: 1 }; } catch { return {}; } };
+const rwLive = slot => { const o = rwOn(slot), out = {}; for (const r of rewardsFor(slot)) out[r.k] = !!o[r.k]; return out; };
+const HORNS = [['stock', 'Stock'], ['moo', 'Cow moo', 'cattle', 3], ['bell', "Ewe's bell", 'sheep', 3], ['whistle', 'Sheepdog whistle', 'sheepdog', 1]];
+const hornsFor = slot => { const m = badgesOf(slot); return HORNS.filter(h => !h[2] || lvOf(h[2], m) >= h[3]); };
+const hornFor = slot => { const c = localStorage.getItem('sxs-horn-' + slot); return hornsFor(slot).some(h => h[0] === c) ? c : 'stock'; };
+// a toast the first time a badge level brings a reward
+function rewardNote(id, now, before) { const got = [...EARNED_PAINT.filter(p => p[2] === id && now >= p[3] && before < p[3]).map(p => p[1] + ' paint'),
+    ...REWARDS.filter(r => r.b === id && now >= r.lv && before < r.lv).map(r => r.name), ...HORNS.filter(h => h[2] === id && now >= h[3] && before < h[3]).map(h => h[1] + ' horn')];
+  if (got.length) setTimeout(() => toast(`${got.join(', ')} unlocked`, 'Switch it on under Extras on the home screen'), 3400); }
 const ikOK = slot => Object.keys((slot === app.driver ? app.badges : app.allBadges['s' + slot]) || {}).filter(k => k.startsWith('sb_')).length >= BASE_TRAILS.length;
 // earned extras are optional: each driver turns them on in the Extras row on the home screen
 // ground grip (Batch 19): only in Test drive mode for now, behind its own switch, until Michael has driven it and said yes
@@ -1194,28 +1328,28 @@ const isOn = v => v > .55 ? 1 : v < -.55 ? -1 : 0;
 function basqueStep(R, w, dt, go) {
   if (!go || R.tut) return;
   // stone boys: count each one you drive within sight of
-  for (const b of w.stoneBoys || []) if (!b.found && Math.hypot(R.x - b.x, R.z - b.z) < 80) { b.found = true; const n = w.stoneBoys.filter(x => x.found).length;
+  for (const b of w.stoneBoys || []) if (!b.found && Math.hypot(R.x - b.x, R.z - b.z) < 80) { b.found = true; { const b4 = lvOf('stoneboys'); keepVal('n_sbspot', (+app.badges.n_sbspot || 0) + 1); levelUp('stoneboys', b4); } const n = w.stoneBoys.filter(x => x.found).length;
     toast(n === w.stoneBoys.length ? 'All the stone boys!' : `Stone boy ${n} of ${w.stoneBoys.length}`, 'Harri mutilak on the skyline');
     if (n === w.stoneBoys.length) markTrail('sb_', R.trail.id, 'stoneboys', 3); }
   // aspen carvings
-  const cv = w.aspens?.carvings; if (cv) for (const c of cv) if (!c.seen && Math.hypot(R.x - c.x, R.z - c.z) < 11) { c.seen = true; const n = cv.filter(x => x.seen).length; toast(`Aspen carving ${n} of ${cv.length}`, 'A sheepherder was here'); if (n === cv.length) award('carvings'); }
+  const cv = w.aspens?.carvings; if (cv) for (const c of cv) if (!c.seen && Math.hypot(R.x - c.x, R.z - c.z) < 11) { c.seen = true; const n = cv.filter(x => x.seen).length; toast(`Aspen carving ${n} of ${cv.length}`, 'A sheepherder was here'); addCount('aspen'); if (n === cv.length) earn('aspen', 3); }
   // weaving: picon punch at speed, sheepdog behind the band
-  const sgn = isOn(R.steer); if (sgn && sgn !== R.lastSgn) { if (R.lastSgn) (R.weave = R.weave || []).push(R.t); R.lastSgn = sgn; }
+  const sgn = isOn(R.steer); if (sgn && sgn !== R.lastSgn) { if (R.lastSgn) { (R.weave = R.weave || []).push(R.t); if (R.v > 10 && R.t - R.bk.lastFlip < 2.5) R.bk.weaves++; R.bk.lastFlip = R.t; } R.lastSgn = sgn; }
   R.weave = (R.weave || []).filter(t => R.t - t < 14);
-  if (R.v > 10 && R.weave.length >= 14 && !R.picon) { R.picon = true; award('picon'); }
+  
   const band = w.sheep; if (band) { band.update(dt, R, w.ground);
     R.sheepCool = Math.max(0, (R.sheepCool || 0) - dt);
-    if (band.bumped) { band.bumped = 0; if (R.sheepCool <= 0) { R.sheepCool = .8; R.v *= .7; alertMsg('Easy, sheep crossing!'); } }
-    if (band.state === 'cross') { const [cx, cz] = band.center(); const d = Math.hypot(R.x - cx, R.z - cz);
+    if (band.bumped) { band.bumped = 0; R.bk.sheepHit = true; if (R.sheepCool <= 0) { R.sheepCool = .8; R.v *= .7; alertMsg('Easy, sheep crossing!'); } }
+    if (band.state === 'cross') { R.bk.sawBand = true; const [cx, cz] = band.center(); const d = Math.hypot(R.x - cx, R.z - cz);
       if (d < 30 && d > 5 && Math.abs(R.v) < 10) { R.herd = (R.herd || []).filter(t => R.t - t < 10); if (sgn && sgn !== R.herdSgn) { if (R.herdSgn) R.herd.push(R.t); R.herdSgn = sgn; }
-        if (R.herd.length >= 6 && !R.dogged) { R.dogged = true; band.hurry = 8; award('sheepdog'); } } } }
+        if (R.herd.length >= 6 && !R.dogged) { R.dogged = true; band.hurry = 8; earn('sheepdog', R.bk.sheepHit ? 1 : 3); } } } }
   if (w.sheepCamp) w.sheepCamp.update(R.t, !!(WEATHER[R.wx].night || WEATHER[R.wx].golden));
 }
-async function markTrail(prefix, trailId, badge, goal) { if (run?.tut) return; const key = prefix + trailId; if (!app.badges[key]) { app.badges[key] = Date.now(); try { await S.addBadge(app.driver, key); } catch {} }
-  const n = Object.keys(app.badges).filter(k => k.startsWith(prefix)).length; if (n >= goal) award(badge);
+async function markTrail(prefix, trailId, badge, goal) { if (run?.tut) return; const key = prefix + trailId, b4 = BX[badge] ? lvOf(badge) : 0; if (!app.badges[key]) { app.badges[key] = Date.now(); await saveBadges(); }
+  const n = Object.keys(app.badges).filter(k => k.startsWith(prefix)).length; if (BX[badge]) levelUp(badge, b4); else if (n >= goal) award(badge);
   if (prefix === 'sb_' && n === BASE_TRAILS.length) { setTimeout(() => toast('Ikurriña paint unlocked', 'Every stone boy found. Pick it under Paint on the home screen.'), 3600); } }
-async function foundShortcut(trail, short) { if (run?.tut) return; if (short.name === 'Doobie Lane') award('dooby');
-  const key = 'sc_' + trail.id; if (!app.badges[key]) { app.badges[key] = Date.now(); try { await S.addBadge(app.driver, key); } catch {} }
+async function foundShortcut(trail, short) { if (run?.tut) return; if (short.name === 'Doobie Lane' && run) { run.bk.dooby = true; toast('Dooby Lane', 'Beat your best time on this run to earn it'); }
+  const key = 'sc_' + trail.id; if (!app.badges[key]) { app.badges[key] = Date.now(); await saveBadges(); }
   const n = Object.keys(app.badges).filter(k => k.startsWith('sc_')).length; if (n >= 3) award('scout'); }
 let splashPts = null, splashAge = null, splashI = 0;
 function splash(R) { if (!splashPts) return; const pa = splashPts.geometry.attributes.position, sv = splashPts.userData.v || (splashPts.userData.v = new Float32Array(splashAge.length * 3)); const n = Math.min(9, 2 + Math.floor(Math.abs(R.v) / 3)); const y = W.ground(R.x, R.z) + .66;
@@ -1246,16 +1380,19 @@ function unstickAnimals(w) { const free = (g, r) => { if (!solidAt(g.position.x,
   w.solidAt = solidAt; if (w.farScene) w.farScene.solidAt = solidAt; }
 function animal(a, dt, R) {
   if (a.gone) return; const g = a.g;
+  if (!a.seenB && R.state === 'go' && !R.tut && Math.hypot(R.x - g.position.x, R.z - g.position.z) < 45) { a.seenB = 1; seeCritter(a.kind); }   // Critter Spotter (Batch 23)
   if (a.role === 'mustang' && (a.state === 'graze' || a.state === 'gallop')) {
     if (a.state === 'graze') { a.t += dt; a.legs.forEach(l => l.rotation.x = 0); g.children[3] && (g.children[3].position.y += Math.sin(a.t * 2 + a.x) * .0015); return; }
-    a.t += dt; const sp = Math.max(9, Math.abs(R.v) + 2); const dir = R.yaw + (a.x % 1) * .2; g.position.x += Math.sin(dir) * sp * dt; g.position.z += -Math.cos(dir) * sp * dt;
+    a.t += dt; { const H = R.bk?.herd; if (H && a === H.herd[0] && R.state === 'go') { R.bk.herdT += dt; const pm = H.herd.some(h => h.painted); if (R.bk.herdT > 10 && !R.bk.h10) { R.bk.h10 = 1; earn('horses', pm ? 3 : 1); } if (R.bk.herdT > 30 && !R.bk.h30) { R.bk.h30 = 1; earn('horses', pm ? 3 : 2); } } }
+    const sp = Math.max(9, Math.abs(R.v) + 2); const dir = R.yaw + (a.x % 1) * .2; g.position.x += Math.sin(dir) * sp * dt; g.position.z += -Math.cos(dir) * sp * dt;
     g.position.y = W.surf(g.position.x, g.position.z); g.rotation.y = -dir; const sw = Math.sin(performance.now() / 1000 * sp * 1.8 + a.x) * .8; a.legs.forEach((l, i) => l.rotation.x = (i % 2 ? sw : -sw));
-    if (a.t > 10) { a.state = 'flee'; a.t = 0; a.fleeDir = dir + (a.z % 1 > .5 ? .9 : -.9); } return; }
+    if (a.t > 32 || Math.abs(R.v) > 21 || (a.t > 10 && !run?.bk?.herd)) { a.state = 'flee'; a.t = 0; a.fleeDir = dir + (a.z % 1 > .5 ? .9 : -.9); } return; }
   if (a.kind === 'rattlesnake') {
     // as you come close it rattles and rises up out of its coil, so you see it in time (Batch 14)
     if (a.state === 'wait') { const d = Math.hypot(R.x - a.x, R.z - a.z); if (d < 26 && !a.rattled) { a.rattled = true; A.rattle?.(Math.max(.35, 1 - d / 30)); } if (d > 40) a.rattled = false;
       const up = 1 - Math.min(1, Math.max(0, (d - 4) / 22)); a.rise = (a.rise || 0) + (up - (a.rise || 0)) * Math.min(1, dt * 4); g.scale.set(1, 1 + a.rise * .9, 1); g.rotation.x = 0; if (a.rise > .05) { a.rt = (a.rt || 0) + dt; g.rotation.z = Math.sin(a.rt * 2.2) * .04 * a.rise; } }
     if (a.state === 'wait' && Math.hypot(R.x - a.x, R.z - a.z) < 1.6) { a.state = 'flee'; const side = Math.random() < .5 ? -1 : 1; R.slip += side * (1.2 + R.v * .06); if (R.v > 14) R.v *= .8; R.dmg = Math.min(100, R.dmg + 2); R.bar -= 4 + R.v * .4; alertMsg('Rattlesnake!'); A.thump(.6); }
+    if (a.state === 'wait') { const d2 = Math.hypot(R.x - a.x, R.z - a.z); if (d2 < 6) a.near = true; else if (a.near && d2 > 9 && !a.passed) { a.passed = true; if (R.state === 'go' && !R.tut) addCount('snake'); } }   // Snake Dodger (Batch 23)
     if (a.state === 'flee') { a.t += dt; g.position.x += dt * 2; g.scale.setScalar(Math.max(.01, 1 - a.t)); if (a.t > 1) { a.gone = true; g.visible = false; } }
     return; }
   const ahead = a.sAt - R.s;
@@ -1547,7 +1684,7 @@ async function endRun(finished) {
   const R = run; if (R.tut) return;
   if (!R.trail.far) brRun(R, finished);   // a Bragging Rights race run (Batch 21)
   if (!R.trail.far) { if (finished && !R.replay) A.musicSting(); else A.music(null); }   // the finish sting (Batch 17)
-  { const q = R.newBadges || []; R.newBadges = null; $('earnMini').hidden = true; $('flatMini').hidden = true; q.forEach((b, k) => setTimeout(() => { if (run === R) badgeFull(b); }, 1200 + k * 3500)); }
+  { const q = R.newBadges || []; R.newBadges = null; R.newQ = q.length; $('earnMini').hidden = true; $('flatMini').hidden = true; q.forEach((b, k) => setTimeout(() => { if (run === R) badgeFull(b); }, 1200 + k * 3500)); }
   S.addRun(app.driver, R.trail.id, !!finished, (finished ? R.trail.len : Math.max(0, R.s || 0)) / 1609).then(st => { app.stats['s' + app.driver] = st; }).catch(() => {}); A.mute(); $('count').hidden = true;
   const base = R.trail, t = R.hearth ? { id: 'hearth', name: 'The Country Hearth' } : base; const wasAll = allDone(app.progress); const slot = app.driver; const idx = TRAILS.findIndex(x => x.id === t.id);
   $('fAgain').onclick = () => { A.unlock(); startRun(base, { quick: true }); };
@@ -1557,7 +1694,7 @@ async function endRun(finished) {
   $('fUnlock').hidden = true; $('fGhost').hidden = true; $('split').hidden = true;
   if (!finished) {
     $('fKind').textContent = 'RUN OVER'; $('fName').textContent = 'Barrett hopped out!'; $('fTime').textContent = fmt(R.t);
-    $('fNote').textContent = "He's fine and sitting by the trail. Ease off over the rough stuff and he'll ride all the way." + fpsNote(R);
+    $('fNote').textContent = "He's fine and sitting by the trail. Ease off over the rough stuff and he'll ride all the way." + fpsNote(R); runBadges(R, false);
     setTimeout(() => show('card'), 200); return;
   }
   if (base.far) { $('fKind').textContent = FAR.NAMES.e.toUpperCase(); $('fName').textContent = FAR.T.name; $('fTime').textContent = ''; $('fNote').textContent = FAR.NOTE; $('fWatch').hidden = true;
@@ -1585,6 +1722,8 @@ async function endRun(finished) {
   if (won.length) { app.challenges = app.challenges.filter(c => !won.includes(c)); await S.setChallenges(slot, app.challenges).catch(() => {}); note += ` Challenge won against ${won.map(c => nameOf(c.from)).join(' and ')}!`; }
   $('fNote').textContent = (note + fpsNote(R)).trim();
   const fg = $('fGhost'); if (R.ghostRun && !R.hearth) { const d = time - R.ghostRun.t; fg.hidden = false; fg.className = 'fghost ' + (d < 0 ? 'ahead' : 'behind'); fg.textContent = d < 0 ? `You beat ${nameOf(R.ghostRun.slot)}'s ghost by ${(-d).toFixed(2)} s` : `${nameOf(R.ghostRun.slot)}'s ghost was ${d.toFixed(2)} s faster`; } else fg.hidden = true;
+  { R.bk.collect = []; const n0 = (R.newQ || 0); try { await runBadges(R, true, time, rec, myBest); } catch (e) { console.warn(e); } const q = R.bk.collect; R.bk.collect = null;
+    q.forEach((b, k) => setTimeout(() => { if (run === R) badgeFull(b); }, 1200 + (n0 + k) * 3500)); }
   if (base.far && !R.hearth) rollCredits(R, () => { show('card'); award(FAR.BADGE.id); }); else finishReplay(R, () => show('card'));
 }
 
@@ -1596,6 +1735,6 @@ function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, in
   const want = Math.atan2(tx - R.x, -(tz - R.z));
   let d = want - R.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); input.l = d < -.03 ? 1 : 0; input.r = d > .03 ? 1 : 0; input.g = 1; input.b = 0;
   { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of w.animals) { if (a.gone || a.r < .8 || a.kind === 'rattlesnake') continue; const ox = a.g.position.x - R.x, oz = a.g.position.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 30 && Math.abs(lat) < 4) { if (R.v > 9) { input.g = 0; input.b = 1; } if (!R._hk || R.t - R._hk > 2) { R._hk = R.t; honk(); } } } } }   // test autopilot only: brake for big animals
-if (TEST) { window.__game = { audio: A, badgeDemo(n) { app.badges = app.badges || {}; BL().slice(0, n).forEach(b => app.badges[b.id] = 1); drawBadges(); show('badgeScreen'); }, get ghost() { return ghost; }, get rinfo() { return { ...renderer.info.render }; }, toast: (a, b) => toast(a, b), earnMini: id => badgeMini(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), earnFull: id => badgeFull(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, frame(dt = .05) { if (!run) return; if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } render(dt); }, get camera() { return camera; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun([...TRAILS, FAR.T, FAR.RANCH].find(t => t.id === id) || TRAILS[0], o || {}), FAR, input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, medal, fillWall, BADGES, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
+if (TEST) { window.__game = { audio: A, badgeSet(o, slot) { if (slot) app.driver = slot; app.badges = o; app.allBadges['s' + app.driver] = o; drawBadges(); show('badgeScreen'); }, badgeCard: id => badgeCard(id), lvOf: (id, m) => lvOf(id, m), get app() { return app; }, drawHome: () => drawHome(), badgeDemo(n) { app.badges = app.badges || {}; BL().slice(0, n).forEach(b => app.badges[b.id] = 1); drawBadges(); show('badgeScreen'); }, get ghost() { return ghost; }, get rinfo() { return { ...renderer.info.render }; }, toast: (a, b) => toast(a, b), earnMini: id => badgeMini(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), earnFull: id => badgeFull(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, frame(dt = .05) { if (!run) return; if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } render(dt); }, get camera() { return camera; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun([...TRAILS, FAR.T, FAR.RANCH].find(t => t.id === id) || TRAILS[0], o || {}), FAR, input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, medal, fillWall, BADGES, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
 
 boot().catch(e => { console.error(e); $('bootMsg').textContent = 'Something went wrong loading the game. Pull down to reload.'; });

@@ -153,6 +153,10 @@ export function unpackGhost(str) {
 // Trail Badges, per family member: family/badges/s<slot> = { badgeId: time, sc_<trail>: time }
 export async function getBadges(slot) { return (await rget(fam(`badges/s${slot}`))) || {}; }
 export async function getAllBadges() { return (await rget(fam('badges'))) || {}; }
+// Batch 23: a badge's level (lv_<id>), a count (n_<id>) or another number kept beside the badges
+export async function setBadgeVal(slot, key, val) { const b = await getBadges(slot); if (b[key] === val) return; b[key] = val; await rset(fam(`badges/s${slot}`), b); }
+export async function putBadges(slot, obj) { await rset(fam(`badges/s${slot}`), obj); }
+export async function getRecords() { const r = (await rget(fam('record'))) || {}; const o = {}; for (const k of Object.keys(r)) if (r[k] && fresh(k, r[k].at, r[k].lay)) o[k] = r[k]; return o; }
 export async function addBadge(slot, id) { const b = await getBadges(slot); if (b[id]) return false; b[id] = Date.now(); await rset(fam(`badges/s${slot}`), b); return true; }
 
 // "Beaten" notices: when someone beats your best time, you see it on your home screen.

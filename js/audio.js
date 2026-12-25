@@ -191,11 +191,22 @@ export function mute() { tr('mute', []); if (!ctx) return; const t = now(); runB
 function duck(depth = .55, sec = .45) { const t = now(); engBus.gain.cancelScheduledValues(t); engBus.gain.setTargetAtTime(depth, t, .02); engBus.gain.setTargetAtTime(1, t + sec, .15); }
 
 // ---------- one-shots ----------
-export function horn() { tr('horn', []);
-  if (!ctx) return; const t = now(); const g = gain(0, fxBus), f = filt('lowpass', 1800); duck(.6, .6);
+export function horn(kind) { tr('horn', [kind || '']);
+  if (!ctx) return; if (kind === 'moo' || kind === 'bell' || kind === 'whistle') return hornAlt(kind); const t = now(); const g = gain(0, fxBus), f = filt('lowpass', 1800); duck(.6, .6);
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.12, t + .02); g.gain.setValueAtTime(.12, t + .45); g.gain.linearRampToValueAtTime(0, t + .55); f.connect(g);
   for (const fr of [392, 494]) { const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = fr; o.connect(f); o.start(t); o.stop(t + .6); }
 }
+// Batch 23 rewards for the horn: a cow's moo (Cattle Drive), the lead ewe's bell (Sheep Band) and a sheepdog whistle (Sheepdog)
+function hornAlt(kind) { const t = now(); duck(.6, .9);
+  if (kind === 'moo') { const g = gain(0, fxBus), f = filt('lowpass', 900), f2 = filt('bandpass', 520); f2.Q.value = 2.5; f.connect(g); f2.connect(g);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.2, t + .12); g.gain.setValueAtTime(.2, t + .7); g.gain.linearRampToValueAtTime(0, t + 1.05);
+    for (const [fr, to] of [[150, 118], [151.5, 119]]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(fr * .92, t); o.frequency.linearRampToValueAtTime(fr, t + .25); o.frequency.exponentialRampToValueAtTime(to, t + 1); o.connect(f); o.connect(f2); o.start(t); o.stop(t + 1.1); }
+    return; }
+  if (kind === 'bell') { for (const [fr, pk, d] of [[620, .13, 1.6], [1488, .06, 1.1], [2346, .035, .7], [3410, .02, .45]]) for (const k of [0, .42]) { const g = gain(0, fxBus), o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = fr;
+      g.gain.setValueAtTime(0, t + k); g.gain.linearRampToValueAtTime(pk, t + k + .005); g.gain.exponentialRampToValueAtTime(.0005, t + k + d); o.connect(g); o.start(t + k); o.stop(t + k + d + .05); }
+    return; }
+  if (kind === 'whistle') { for (const [a, b, at, d] of [[1650, 2650, 0, .32], [2650, 1900, .42, .5]]) { const g = gain(0, fxBus), o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(a, t + at); o.frequency.exponentialRampToValueAtTime(b, t + at + d * .8);
+      g.gain.setValueAtTime(0, t + at); g.gain.linearRampToValueAtTime(.09, t + at + .03); g.gain.setValueAtTime(.09, t + at + d * .8); g.gain.linearRampToValueAtTime(0, t + at + d); o.connect(g); o.start(t + at); o.stop(t + at + d + .05); } } }
 // Barrett: a big shepherd's woof, a throaty tone and a puff of breath through two mouth shapes. kind: 'happy' (a ball, a rabbit),
 // 'warn' (he's slipping: two sharp woofs and a whine), 'out' (he hopped out). His own barks play instead once they're in REC.
 let barkBufs = null;

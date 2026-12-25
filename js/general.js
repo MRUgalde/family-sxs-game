@@ -187,7 +187,10 @@ let curSlot=1;function seat(driverSlot){curSlot=driverSlot;body.remove(riders);r
  riders.traverse(o=>{if(o.isMesh)o.castShadow=true})}
 seat(1);
 // paint schemes: stock gray/orange, and the Ikurriña (red, green and white) for finding every stone boy
-const PAINTS={stock:['#5a5e64','#e8621c'],ikurrina:['#c8202a','#178a3c'],bday2:['#ece6dc','#1f9aa6'],bday3:['#16171a','#d6336c'],bday4:['#2b4f7a','#f2b632'],battleborn:['#22489a','#c8cdd3'],gold:['#b8902e','#1c1a17']};
+const PAINTS={stock:['#5a5e64','#e8621c'],ikurrina:['#c8202a','#178a3c'],bday2:['#ece6dc','#1f9aa6'],bday3:['#16171a','#d6336c'],bday4:['#2b4f7a','#f2b632'],battleborn:['#22489a','#c8cdd3'],gold:['#b8902e','#1c1a17'],
+ // Batch 23: basic colors anyone can pick (Michael, Dec 20: "customizable with basic colors"), and the paints badges earn
+ black:['#18191b','#e8621c'],white:['#e9e7e1','#e8621c'],red:['#a8201b','#2b2b2d'],blue:['#25508e','#e8621c'],green:['#3c5a32','#e8621c'],sand:['#c4ad86','#5b4a39'],
+ ice:['#5a5e64','#8fd6f2'],ghost:['#e6e8e4','#8c9298'],sunset:['#e8621c','#3b2b25'],geyser:['#1d8584','#9a4a22'],mustang:['#6b3e22','#e6d6b2'],rust:['#8c4a24','#4e3a2a']};
 function paint(n){if(!PAINTS[n])n='stock';const p=PAINTS[n];gray.color.set(p[0]);orange.color.set(p[1]);paintU.uOn.value=n==='stock'?0:1;paintU.uBody.value.set(p[0]);paintU.uAcc.value.set(p[1]);
  for(const [m,right] of sidePanels){const k=n+(right?'R':'L');if(!sideCache[k])sideCache[k]=sideTex(right,p[0],p[1]);if(m.material.map!==sideCache[k]){m.material.map=sideCache[k];m.material.needsUpdate=true}}
  const hk=n+'H';if(!sideCache[hk])sideCache[hk]=hoodTexOf(p[1]);if(hood.material.map!==sideCache[hk]){hood.material.map=sideCache[hk];hood.material.needsUpdate=true}}
@@ -255,6 +258,18 @@ function upgrade(p,dogMesh){if(meshy||!p)return false;
  if(dogMesh){for(const o of [...barrett.children])o.visible=false;dogMesh.scale.multiplyScalar(1.3/1.1/1.12);dogMesh.position.set((-.12-.05)/1.12,(1.27+.12)/1.12,(1.45-1.46)/1.12);dogMesh.rotation.y=Math.PI*.35;barrett.add(dogMesh)}
  return true}
 const setDirt=(d,wet=0,col)=>{dirtU.uDirt.value=d;dirtU.uWet.value=wet;if(col)dirtU.uDustC.value.set(col)};
-const G0={car,body,wheels,steerWheel,glows,spots,tailGlow,barMat,ledMat,headMat,roofMat,barrett,seat,paint,upgrade,setRiders,setDirt,get dirt(){return dirtU.uDirt.value},get meshy(){return meshy},wheelR:()=>meshy?.42:.385};
+// Batch 23 rewards on the General, each switched on by its driver under Extras: black wheels (Clean Run), an amber light bar
+// (Night Owl), Barrett's red bandana (Good Boy) and dog goggles (Fetch! gold), and an orange whip flag on the rack (First Tracks)
+const RW={};const rwMat={red:M({color:'#b3201c',roughness:.85}),gog:M({color:'#1a1c1e',roughness:.25,metalness:.4}),lens:M({color:'#3a7fa0',roughness:.1,metalness:.6,emissive:'#0d2a38'}),pole:M({color:'#202022',roughness:.5}),flag:M({color:'#f26a1b',roughness:.7,side:THREE.DoubleSide})};
+const blackRim=M({color:'#0b0b0c',roughness:.22,metalness:.35});const wheelStock=new Map();
+function setRewards(o={}){
+ for(const w of wheels)w.spin.traverse(m=>{if(!m.isMesh||m.geometry.type==='CylinderGeometry'&&m.geometry.parameters.radiusTop>.3)return;if(!wheelStock.has(m))wheelStock.set(m,m.material);m.material=o.wheels?blackRim:wheelStock.get(m)});
+ const amber=!!o.amber;barMat.emissive.set(amber?'#ffb032':'#ffffff');spots[2].color.set(amber?'#ffc061':'#ffffff');glows[2].material.color.set(amber?'#ffb54a':'#f4f7ff');
+ if(!RW.band){const g=new THREE.Group();const t=new THREE.Mesh(new THREE.ConeGeometry(.1,.15,3),rwMat.red);t.rotation.x=Math.PI;t.scale.z=.35;t.position.set(0,-.08,.1);g.add(t);const k=new THREE.Mesh(new THREE.TorusGeometry(.1,.022,6,18),rwMat.red);k.rotation.x=Math.PI/2;g.add(k);RW.band=g;barrett.add(g)}
+ if(!RW.gog){const g=new THREE.Group();for(const sx of [-1,1]){const r=new THREE.Mesh(new THREE.TorusGeometry(.035,.012,6,14),rwMat.gog);r.position.x=sx*.04;g.add(r);const l=new THREE.Mesh(new THREE.CircleGeometry(.032,14),rwMat.lens);l.position.set(sx*.04,0,.004);g.add(l)}const st=new THREE.Mesh(new THREE.TorusGeometry(.07,.008,5,16,Math.PI),rwMat.gog);st.rotation.x=-Math.PI/2;st.position.z=-.04;g.add(st);RW.gog=g;barrett.add(g)}
+ if(!RW.whip){const g=new THREE.Group();const p=new THREE.Mesh(new THREE.CylinderGeometry(.008,.012,1.6,6),rwMat.pole);p.position.y=.8;g.add(p);const f=new THREE.Mesh(new THREE.PlaneGeometry(.3,.2),rwMat.flag);f.position.set(0,1.48,.15);f.rotation.y=Math.PI/2;g.add(f);RW.whip=g;RW.flag=f;body.add(g)}
+ const D=RW.pose||{band:[-.25,1.49,-.02],gog:[-.39,1.63,.1],whip:[-.66,1.92,1.86],ry:-.785};RW.gog.scale.setScalar(1.35);RW.band.position.set(...D.band);RW.gog.position.set(...D.gog);RW.whip.position.set(...D.whip);RW.band.rotation.y=RW.gog.rotation.y=D.ry;
+ RW.band.visible=!!o.bandana;RW.gog.visible=!!o.goggles;RW.whip.visible=!!o.whip}
+const G0={car,body,wheels,steerWheel,glows,spots,tailGlow,barMat,ledMat,headMat,roofMat,barrett,seat,paint,upgrade,setRiders,setDirt,setRewards,RW,get dirt(){return dirtU.uDirt.value},get meshy(){return meshy},wheelR:()=>meshy?.42:.385};
 return G0;
 }

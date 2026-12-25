@@ -701,3 +701,27 @@ body.tut .alert{top:var(--bandB)}
 @keyframes ftLine{0%{width:0}35%{width:min(62vw,320px)}100%{width:min(62vw,320px)}}
 @media (prefers-reduced-motion:reduce){.ftitle,.ftitle i{animation:none}.ftitle{opacity:1}.ftitle i{width:min(62vw,320px)}}
 
+
+/* Batch 23: Extras rows that wrap (paint colors, earned gear, horns) */
+.paintrow .xrow.wrap{flex-wrap:wrap;gap:6px 6px}.paintrow .xrow.wrap>span{flex:0 0 100%;font:800 12px var(--bd);letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin-top:6px}
+.paintrow .xrow.wrap .btn.sm{flex:0 0 auto;padding:7px 11px}
+
+/* Batch 23: the honeycomb board */
+.bboard{margin-top:10px}
+.bcrown{display:flex;justify-content:center;margin:4px 0 -4px}.bcrown .bcell.brcell{grid-column:auto}
+.hcomb{position:relative;width:min(100%,430px);margin:8px auto 6px}
+.hcell{position:absolute;padding:0;margin:0;border:0;background:none;cursor:pointer;aspect-ratio:100/112}
+.hcell .medal{width:100%;height:100%;display:block;filter:drop-shadow(0 3px 5px rgba(0,0,0,.5))}
+.hcell.lock .medal{opacity:.92}
+.hcell:focus-visible{outline:2px solid #f2b632;outline-offset:2px;border-radius:8px}
+.blist{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin:6px 0 4px}
+.brow2{display:flex;align-items:center;gap:8px;background:none;border:0;padding:4px 2px;color:var(--ink);text-align:left;cursor:pointer;min-width:0}
+.brow2 .medal{flex:0 0 38px;width:38px;height:43px}
+.brow2 span{display:grid;min-width:0}.brow2 b{font:800 13px/1.1 var(--hd);letter-spacing:.03em;text-transform:uppercase;overflow-wrap:anywhere}
+.brow2 small{font:600 12px var(--bd);color:var(--mut)}
+.bdetail .bring{font:700 12px var(--bd);letter-spacing:.12em;text-transform:uppercase;color:#f2b632}
+.bdetail .tiers{font-style:normal;color:var(--ink);font-size:14px}
+.bdetail .reward{font-style:normal;color:var(--mut);font-size:14px}.bdetail .reward b{color:var(--ink)}
+.bdetail .pgt{font:600 12px var(--bd);color:var(--mut)}
+.bdetail .who span.has.lv1{background:rgba(184,115,58,.22);border-color:#b8733a;color:#ffd7b2}
+.bdetail .who span.has.lv2{background:rgba(200,204,210,.18);border-color:#c8ccd2;color:#f2f4f6}
