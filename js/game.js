@@ -45,8 +45,15 @@ stage.appendChild(renderer.domElement);
 const camera = new THREE.PerspectiveCamera(55, 1, .1, 16000);
 let curLift = -1, dashPx = 0;
 let baseFov = 66; const dustScaleU = { value: 400 };
-function resize() { const w = innerWidth, h = innerHeight; curLift = -1; dashPx = 0; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = baseFov = w < h ? 66 : 50; camera.updateProjectionMatrix(); dustScaleU.value = renderer.domElement.height / (2 * Math.tan(baseFov * Math.PI / 360)); }
-addEventListener('resize', resize); resize();
+// iPhone Home Screen app (WebKit bug 313800): the page can come up shorter than the screen, sitting at the top with an unpainted band
+// below it. The home bar is then already outside the page, so the dash, tabs and Start sit flush on the page's own bottom instead of
+// floating a safe-area height above it. Where the page fills the screen (Safari, or phones without the bug) nothing changes.
+let GAP = 0;
+function fillGap() { let g = 0; const sa = navigator.standalone || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
+  if (sa && screen.width && screen.height) { const sh = innerWidth < innerHeight ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height); g = Math.round(sh - innerHeight); if (g < 8 || g > 160) g = 0; }
+  GAP = g; const st = document.documentElement.style; document.documentElement.classList.toggle('shortpage', g > 0); if (g) st.setProperty('--sab', '0px'); else st.removeProperty('--sab'); }
+function resize() { fillGap(); const w = innerWidth, h = innerHeight; curLift = -1; dashPx = 0; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = baseFov = w < h ? 66 : 50; camera.updateProjectionMatrix(); dustScaleU.value = renderer.domElement.height / (2 * Math.tan(baseFov * Math.PI / 360)); }
+addEventListener('resize', resize); addEventListener('pageshow', () => setTimeout(resize, 50)); addEventListener('orientationchange', () => setTimeout(resize, 400)); resize();
 
 // ---------- the parts that live across runs ----------
 const G = buildGeneral();
@@ -178,7 +185,7 @@ async function home() {
   A.music('theme');
   stopRun(); $('hud').hidden = true;
   $('netTag').textContent = S.sandbox ? 'Test drive: not saved' : S.mode === 'online' ? 'Family board online' : 'Offline: times stay on this phone';
-  document.body.classList.toggle('sandbox', S.sandbox); $('testBanner').hidden = !S.sandbox; $('tbOn').hidden = S.sandbox; $('tbWipe').hidden = S.mode !== 'online' || app.driver !== 1;   // only Michael can clear the family board
+  document.body.classList.toggle('sandbox', S.sandbox); $('testBanner').hidden = !S.sandbox; $('tbOn').hidden = S.sandbox; footDots(); $('tbWipe').hidden = S.mode !== 'online' || app.driver !== 1;   // only Michael can clear the family board
   app.progress = await S.getProgress(app.driver).catch(() => ({})); app.realProgress = S.sandbox ? await S.getRealProgress(app.driver).catch(() => ({})) : app.progress;
   app.bests = await S.getBests().catch(() => ({}));
   app.allBadges = await S.getAllBadges().catch(() => ({})); app.badges = app.allBadges['s' + app.driver] || {}; app.beaten = await S.getBeaten(app.driver).catch(() => []);
@@ -411,7 +418,11 @@ $('tbReset').onclick = () => { if (confirm('Erase all test runs, badges and unlo
 $('tbWipe').onclick = async () => { if (app.driver !== 1) return; if (!confirm('Clear ALL times, ghosts, badges and unlocks from the family board? Family names stay. This cannot be undone.')) return;
   $('tbWipe').disabled = true; try { const n = await S.clearFamilyRuns(); toast('Family board cleared', n ? `${n} saved items removed` : 'It was already empty'); } catch (e) { toast('Could not clear the board', 'Check your connection and try again'); } $('tbWipe').disabled = false; };
 // the music switch, on the home screen and the pause screen (Batch 17)
-function drawMusic() { for (const id of ['musOn', 'pMusic']) { const b = $(id); if (!b) continue; b.hidden = !A.MUSIC_LIVE; if (b.previousSibling?.nodeType === 3 && b.previousSibling.textContent.trim() === '·') b.previousSibling.textContent = A.MUSIC_LIVE ? ' · ' : ' '; b.textContent = `Music: ${A.musicOn() ? 'On' : 'Off'}`; b.setAttribute('aria-pressed', A.musicOn()); b.onclick = () => { A.unlock(); A.setMusic(!A.musicOn()); drawMusic(); }; } }
+function drawMusic() { for (const id of ['musOn', 'pMusic']) { const b = $(id); if (!b) continue; b.hidden = !A.MUSIC_LIVE; if (b.previousSibling?.nodeType === 3 && b.previousSibling.textContent.trim() === '·') b.previousSibling.textContent = A.MUSIC_LIVE ? ' · ' : ' '; b.textContent = `Music: ${A.musicOn() ? 'On' : 'Off'}`; b.setAttribute('aria-pressed', A.musicOn()); b.onclick = () => { A.unlock(); A.setMusic(!A.musicOn()); drawMusic(); }; } footDots(); }
+// the dots between the home links: one dot between two shown links, none beside a hidden one
+function footDots() { const f = document.querySelector('#home .foot'); if (!f) return; let seen = false;
+  for (const b of f.querySelectorAll('.linkbtn')) { const t = b.previousSibling; if (b.hidden) { if (t?.nodeType === 3 && t.textContent.trim() === '·') t.textContent = ''; continue; }
+    if (t?.nodeType === 3 && (t.textContent.trim() === '·' || t.textContent === '')) t.textContent = seen ? ' · ' : ''; seen = true; } }
 drawMusic();
 $('goBtn').onclick = () => { A.unlock(); startRun(LIST().find(t => t.id === app.trail) || TRAILS[0]); };
 // the pinned Start: shows on the Drive tab only while the real Start is off screen, so one tap starts a run from anywhere in the list
@@ -518,7 +529,7 @@ const WX_ICON = (() => { const S2 = (d) => `<svg viewBox="0 0 24 24" fill="none"
 const WX_CARD = { morning: ['Morning', 'Clear'], overcast: ['Daytime', 'Overcast'], midday: ['Midday', 'Hot and clear'], sunset: ['Sunset', 'Clear'], dusk: ['Dusk', 'Clear'], night: ['Night', 'Clear'], dust: ['Afternoon', 'Dust storm'], snow: ['Daytime', 'Snow'], rain: ['Daytime', 'Rain'], wind: ['Afternoon', 'High wind'] };
 async function startRun(trail, opts = {}) {
   A.music(trail.far ? null : 'drive'); A.musicDuck(false);   // the last run keeps its own quiet score
-  cancelAnimationFrame(raf); $('hud').hidden = true; $('replayBar').hidden = true; if (opts.quick) { show(null); await new Promise(r => setTimeout(r, 0)); } else await loading(opts.replay ? 'Loading the replay…' : `Heading to ${trail.name}…`); disposeScene(scene);
+  cancelAnimationFrame(raf); clearRunUI(); $('hud').hidden = true; $('replayBar').hidden = true; if (opts.quick) { show(null); await new Promise(r => setTimeout(r, 0)); } else await loading(opts.replay ? 'Loading the replay…' : `Heading to ${trail.name}…`); disposeScene(scene);
   const now = new Date(); const prevS = S.sandbox || TEST ? (params.get('season') || localStorage.getItem('sxs-prev-season') || '') : '', prevH = S.sandbox || TEST ? (params.get('holiday') || localStorage.getItem('sxs-prev-holiday') || '') : '';
   const season = trail.far ? 'summer' : SEASONS[prevS] ? prevS : seasonOf(now); const hols = prevH === 'none' || prevH === 'bday' ? [] : HOLIDAYS.some(h => h.id === prevH) ? [prevH] : holidaysOn(now);
   const yk = 'sxs-yg' + app.driver, firstGlow = !trail.far && !opts.replay && !opts.tutorial && farOpen() && localStorage.getItem(yk) === '1'; if (firstGlow) localStorage.setItem(yk, '2');
@@ -594,7 +605,11 @@ async function startRun(trail, opts = {}) {
   setTimeout(() => tc.hidden = true, 2800); }
   last = performance.now(); raf = requestAnimationFrame(loop);
 }
-function stopRun() { cancelAnimationFrame(raf); A.mute(); A.score(false); A.musicDuck(false); if (run) run = null; }
+function stopRun() { cancelAnimationFrame(raf); A.mute(); A.score(false); A.musicDuck(false); if (run) run = null; clearRunUI(); }
+// every way out of a run (quit, restart, replay exit, training exit, the trailer intro) clears what the run put on screen, so nothing is left on the menu
+function clearRunUI() { for (const id of ['count', 'split', 'gTag', 'flash', 'titleCard', 'flatMini', 'earnMini', 'earn', 'toast', 'coach', 'finRep', 'credits']) { const e = $(id); if (e) e.hidden = true; }
+  $('toast')?.classList.remove('badge'); $('finRep')?.classList.remove('on'); const al = $('alert'); if (al) al.textContent = ''; clearTimeout(alertMsg.h);
+  document.querySelectorAll('.tut-hi').forEach(e => e.classList.remove('tut-hi')); document.body.classList.remove('unloading', 'tut'); }
 
 // ---------- input ----------
 const input = { l: 0, r: 0, g: 0, b: 0, ax: null };
@@ -888,7 +903,7 @@ function step(dt) {
   // what's left. This changes only how the General sits, never how fast it goes, so old times stay comparable.
   const c = G.car; const rgt = { x: -fwd.z, z: fwd.x }; const H = []; let nH = 0, yC = 0;
   for (const wh of G.wheels) { const lz = wh.w.userData.z ?? (wh.w.userData.z = wh.w.position.z), lx = wh.w.userData.x ?? (wh.w.userData.x = wh.w.position.x);
-    const hx = w.surf(R.x - fwd.x * lz + rgt.x * lx, R.z - fwd.z * lz + rgt.z * lx); H.push([lx, lz, hx]); yC += hx; nH++; }
+    const px = R.x - fwd.x * lz + rgt.x * lx, pz = R.z - fwd.z * lz + rgt.z * lx, hx = w.surf(px, pz) - (w.grain ? w.grain(px, pz) : 0); H.push([lx, lz, hx]); yC += hx; nH++; }
   let yF = 0, yB = 0, yR = 0, yL = 0, nF = 0, nB = 0, nR = 0, nL = 0, wb = 0, tw = 0;
   for (const [lx, lz, hx] of H) { if (lz < 0) { yF += hx; nF++; } else { yB += hx; nB++; } if (lx > 0) { yR += hx; nR++; } else { yL += hx; nL++; } wb = Math.max(wb, Math.abs(lz)); tw = Math.max(tw, Math.abs(lx)); }
   yF /= nF; yB /= nB; yR /= nR; yL /= nL; yC /= nH;
@@ -896,9 +911,12 @@ function step(dt) {
   const plane = (lx, lz) => yC + (-lz / wb) * (yF - yB) * .5 + (lx / tw) * (yR - yL) * .5;
   let lift = 0; for (const [lx, lz, hx] of H) lift = Math.max(lift, hx - plane(lx, lz) - .13);   // a tire that would sink past its travel lifts the body instead
   const y = yC + lift;
-  const rough = offroad ? .08 : .025; R.bobV += (-R.bob * 60 - R.bobV * 8) * dt + (Math.random() - .5) * rough * Math.abs(R.v) * dt * 40; R.bob += R.bobV * dt;
+  // body bounce on its springs, worked in fixed small steps so it feels the same at 60, 40 or 30 frames a second (it used to shake harder when frames dropped);
+  // the graded road rides calm, off the road still bounces as before, and washboard, rocks and creeks bring their own jolts
+  { const rough = offroad ? .08 : .01, HS = 1 / 120, kick = rough * Math.abs(R.v) * 40 * Math.sqrt(HS / 60); R.bobAcc = Math.min(.25, (R.bobAcc || 0) + dt);
+    while (R.bobAcc >= HS) { R.bobAcc -= HS; R.bobV += (-R.bob * 60 - R.bobV * 8) * HS + (Math.random() - .5) * kick; R.bob += R.bobV * HS; } }
   if (R.pPitch === undefined || Math.abs(pitch - R.pPitch) + Math.abs(roll - R.pRoll) > .6) { R.pPitch = pitch; R.pRoll = roll; }   // light smoothing only where the ground folds between mesh squares
-  R.pPitch += (pitch - R.pPitch) * Math.min(1, dt * 22); R.pRoll += (roll - R.pRoll) * Math.min(1, dt * 22);
+  { const k = 1 - Math.exp(-dt * 22); R.pPitch += (pitch - R.pPitch) * k; R.pRoll += (roll - R.pRoll) * k; }
   c.position.set(R.x, y + R.bob * .5, R.z);
   c.rotation.set(0, 0, 0); c.rotateY(-R.yaw); c.rotateX(R.pPitch); c.rotateZ(R.pRoll + R.steer * Math.min(1, R.v / 20) * .04);   // tilt with the slope: the sign was flipped, so on a sidehill the General leaned into the hill and the downhill wheels hung in the air (Batch 11)
   // suspension (Michael, Dec 20: "suspension that bounces over bumps"): the body squats on the gas, dives on the brake and leans out in turns,
@@ -908,7 +926,7 @@ function step(dt) {
     G.body.rotation.x = -R.bPitch; G.body.rotation.z = R.bRoll; G.body.position.y = R.bob * .3;
     G.wheels.forEach((wh, k) => { const [lx, lz, hx] = H[k];
       const off = Math.max(-.13, Math.min(.13, hx - plane(lx, lz) - lift + (offroad ? Math.sin(R.t * 31 + lx * 7 + lz * 3) * .02 * Math.min(1, R.v / 10) : 0)));
-      wh.w.position.y = .38 + ((wh.w.position.y - .38) + (off - (wh.w.position.y - .38)) * Math.min(1, dt * 14)); }); }
+      wh.w.position.y = .38 + ((wh.w.position.y - .38) + (off - (wh.w.position.y - .38)) * (1 - Math.exp(-dt * 14))); }); }
   if (G.steerWheel) G.steerWheel.rotation.z = -R.steer * 1.9;   // the cab wheel turns with the slide pad
   for (const [k, wh] of G.wheels.entries()) { wh.spin.rotation.x -= R.v * dt / G.wheelR(); if (wh.front) wh.w.rotation.y = -R.steer * .5; wh.w.scale.y = (R.flat > 0 && k === 1) ? .82 : 1; }
   if (R.flat > 0) c.rotateZ(Math.sin(R.t * 18) * .012);
