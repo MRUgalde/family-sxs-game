@@ -727,3 +727,4 @@ body:has(#card.show) :is(#backArrow,.toast,.earnmini,#aurrera,.flash,#titleCard,
 .calring::before,.calring::after{content:"";position:absolute;left:50%;top:50%;background:#fff}
 .calring::before{width:22px;height:2px;margin:-1px 0 0 -11px}.calring::after{width:2px;height:22px;margin:-11px 0 0 -1px}
 .testbanner .row.tboff{margin-top:18px;padding-top:12px;border-top:1px solid var(--line)}
+.about .wipebox{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);text-align:center}
