@@ -1,9 +1,9 @@
 // Real places along the trails, built from Michael's photos:
 // Cedarville's Main Street with The Country Hearth, and the Gerlach welcome sign at the start.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { M, canvasTex, ROAD_W, foliage, foliageMesh, shrubs, sageGeo, sageMat } from './world.js?v=20261225-0334';
-import * as MD from './models.js?v=20261225-0334';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { M, canvasTex, ROAD_W, foliage, foliageMesh, shrubs, sageGeo, sageMat } from './world.js?v=20261225-0558';
+import * as MD from './models.js?v=20261225-0558';
 
 const box = (w, h, d, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.castShadow = m.receiveShadow = true; return m; };
 const plane = (w, h, mat) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
@@ -1021,17 +1021,28 @@ export function buildCampFinish(scene, o) {
 export function buildJaquith(scene, ground, o) {
   const g = new THREE.Group(); g.name = 'jaquith'; g.userData.solidParts = true; scene.add(g); const { x, z, face, rnd } = o; const y = ground(x, z);
   // the cliff it's on: a tall face of red-brown rock with lighter cracked patches
-  const cg = new THREE.BoxGeometry(1, 1, 1, 4, 6, 2); { const p = cg.attributes.position, cl = [], a = new THREE.Color('#97867a'), b = new THREE.Color('#ad9786'), d = new THREE.Color('#86685a'), cc = new THREE.Color();
-    for (let i = 0; i < p.count; i++) { const front = p.getZ(i) > .45; if (!front) p.setX(i, p.getX(i) * (1 + (rnd() - .5) * .2)); p.setZ(i, p.getZ(i) * (front ? 1 : 1 + (rnd() - .5) * .4)); cc.copy(a).lerp(rnd() < .5 ? b : d, rnd() * .7); cl.push(cc.r, cc.g, cc.b); }
-    cg.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); cg.computeVertexNormals(); }
   const rockT = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#d8d2ca'; c.fillRect(0, 0, w, h);   /* mottled, cracked rock to match the photo's surface */
     for (let k = 0; k < 1800; k++) { const v = 150 + rnd() * 105 | 0; c.fillStyle = `rgba(${v},${v * .95 | 0},${v * .9 | 0},.35)`; c.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 9, 1 + rnd() * 5); }
     c.strokeStyle = 'rgba(70,58,50,.55)'; for (let k = 0; k < 26; k++) { c.lineWidth = .6 + rnd() * 1.6; c.beginPath(); let x = rnd() * w, y = rnd() * h; c.moveTo(x, y); for (let j = 0; j < 6; j++) { x += (rnd() - .5) * 40; y += (rnd() - .3) * 34; c.lineTo(x, y); } c.stroke(); } });
   rockT.wrapS = rockT.wrapT = THREE.RepeatWrapping; rockT.repeat.set(3, 4);
-  const cliff = new THREE.Mesh(cg, M({ map: rockT, vertexColors: true, roughness: 1, flatShading: true, emissive: '#97867a', emissiveIntensity: .22 }));   /* same fill light as the photo panel, so the two match in shade */ cliff.scale.set(12, 18, 5); cliff.position.set(x, y + 9 - 1.5, z); cliff.rotation.y = face; cliff.castShadow = cliff.receiveShadow = true; cliff.translateZ(-2.5); g.add(cliff);
+  // Batch 19: the rock right around the carving keeps the photo's shade, and fades out into the canyon's dark red-brown basalt, with a
+  // broken outline, so the cliff reads as part of the canyon wall and not a pale slab standing against it. The carving itself is untouched.
+  const nearC = [new THREE.Color('#97867a'), new THREE.Color('#ad9786'), new THREE.Color('#86685a')], farC = [new THREE.Color('#6e5244'), new THREE.Color('#84644e'), new THREE.Color('#5c463c')];
+  const far = (lx, hy) => { const nd = Math.hypot(lx / 2.7, (hy - 2.35) / 2.3); return nd < 1.15 ? 0 : nd > 2.7 ? 1 : (t => t * t * (3 - 2 * t))((nd - 1.15) / 1.55); };
+  const rockGeo = (sx, sy, sz, ox, oy, segs) => { const geo = new THREE.BoxGeometry(1, 1, 1, ...segs); const p = geo.attributes.position, cl = [], gl = [], cc = new THREE.Color(), c2 = new THREE.Color();
+    for (let i = 0; i < p.count; i++) { const lx = ox + p.getX(i) * sx, hy = oy + (p.getY(i) + .5) * sy, t = far(lx, hy), front = p.getZ(i) > .45;
+      const j = t * (front ? 1 : .6); p.setX(i, p.getX(i) * (1 + (rnd() - .5) * .22 * j) - (p.getY(i) + .5) * p.getX(i) * .25 * t); p.setY(i, p.getY(i) + (p.getY(i) > .45 ? (rnd() - .5) * .16 * t : 0));
+      p.setZ(i, p.getZ(i) * (front ? 1 + (rnd() - .5) * .5 * j : 1 + (rnd() - .5) * .4));
+      const k = rnd() < .5 ? 1 : 2, m = rnd() * .7; cc.copy(nearC[0]).lerp(nearC[k], m); c2.copy(farC[0]).lerp(farC[k], m); cc.lerp(c2, t); cl.push(cc.r, cc.g, cc.b); gl.push(1 - t); }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); geo.setAttribute('glow', new THREE.Float32BufferAttribute(gl, 1)); geo.computeVertexNormals(); return geo; };
+  const cliffM = M({ map: rockT, vertexColors: true, roughness: 1, flatShading: true, emissive: '#97867a', emissiveIntensity: .22 });   /* same fill light as the photo panel near it, so the two match in shade */
+  cliffM.onBeforeCompile = sh => { sh.vertexShader = 'attribute float glow;\nvarying float vGlow;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;');
+    sh.fragmentShader = 'varying float vGlow;\n' + sh.fragmentShader.replace('#include <map_fragment>', 'vec4 sampledDiffuseColor = texture2D( map, vMapUv );\ndiffuseColor *= mix( vec4( .86 ), sampledDiffuseColor, .35 + .65 * vGlow );')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vGlow;'); };   /* away from the carving: no fill light and no pale speckle, like the canyon walls */
+  const cliff = new THREE.Mesh(rockGeo(12, 18, 5, 0, -1.5, [12, 16, 2]), cliffM); cliff.scale.set(12, 18, 5); cliff.position.set(x, y + 9 - 1.5, z); cliff.rotation.y = face; cliff.castShadow = cliff.receiveShadow = true; cliff.translateZ(-2.5); g.add(cliff);
   // broken blocks standing out of the face around the panel, so the wall reads as fractured rock and not a slab
   for (const [lx, ly, w, h, dz] of [[-4.2, 2.4, 2.6, 4.8, .6], [4.3, 2, 2.4, 4, .5], [-1.2, 5.6, 4.2, 2.4, .45], [2.6, 5.2, 3, 2.8, .7], [-5.4, 7.5, 3.2, 5, .9], [5.2, 7, 2.8, 6, .8], [0, 9.5, 5, 4, .6], [-2.6, .4, 1.6, 1.2, .35], [2.8, .3, 1.8, 1, .3]]) {
-    const b = new THREE.Mesh(cg, cliff.material); b.scale.set(w, h, 1.2 + dz); b.position.set(x, y + ly, z); b.rotation.y = face + (rnd() - .5) * .25; b.translateX(lx); b.translateZ(dz - (1.2 + dz) / 2); b.rotation.z = (rnd() - .5) * .12; b.castShadow = b.receiveShadow = true; g.add(b); }
+    const b = new THREE.Mesh(rockGeo(w, h, 1.2 + dz, lx, ly - h / 2, [4, 6, 2]), cliffM); b.scale.set(w, h, 1.2 + dz); b.position.set(x, y + ly, z); b.rotation.y = face + (rnd() - .5) * .25; b.translateX(lx); b.translateZ(dz - (1.2 + dz) / 2); b.rotation.z = (rnd() - .5) * .12; b.castShadow = b.receiveShadow = true; g.add(b); }
   // the panel: his photo on the cliff face, its edges fading into the rock
   const tex = new THREE.TextureLoader().load(new URL('../models/props/jaquith.jpg', import.meta.url).href); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const am = canvasTex(256, 198, (c, w, h) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.filter = 'blur(13px)'; c.fillStyle = '#fff';   /* an uneven, wide feather: the photo's rock fades into the cliff with no straight edge */
@@ -1041,8 +1052,13 @@ export function buildJaquith(scene, ground, o) {
   const pm = M({ map: tex, alphaMap: am, transparent: true, roughness: .95, polygonOffset: true, polygonOffsetFactor: -2, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: .22 });   /* readable when the wall is in shade */
   const panel = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 3.24), pm); panel.position.set(x, y + 2.35, z); panel.rotation.y = face; panel.translateZ(.04); panel.userData.soft = true; g.add(panel);
   // the squared boulder beside it
-  const sb = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.4, 2, 2, 2, 2), M({ color: '#6a4c40', roughness: 1, flatShading: true })); { const p = sb.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * (1 + (rnd() - .5) * .12), p.getY(i), p.getZ(i) * (1 + (rnd() - .5) * .12)); sb.geometry.computeVertexNormals(); }
-  sb.position.set(x, y + 1.1, z); sb.rotation.y = face + .2; sb.translateX(-5.4); sb.translateZ(1); sb.castShadow = sb.receiveShadow = true; g.add(sb);
+  // Batch 20: it was a plain dark cube; now a fallen block of the same basalt as the walls, broken on its corners and lit like them
+  const sg = (() => { const g0 = new THREE.IcosahedronGeometry(1, 1); g0.deleteAttribute('uv'); g0.deleteAttribute('normal'); return mergeVertices(g0); })(); { const p = sg.attributes.position, cl = [], cc = new THREE.Color(); for (let i = 0; i < p.count; i++) { const k = .82 + rnd() * .3;
+      p.setXYZ(i, p.getX(i) * k, Math.max(-.7, p.getY(i)) * k, p.getZ(i) * k);
+      cc.copy(farC[0]).lerp(rnd() < .5 ? farC[1] : farC[2], rnd() * .7); cl.push(cc.r, cc.g, cc.b); }
+    sg.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); sg.computeVertexNormals(); }
+  const sb = new THREE.Mesh(sg, M({ vertexColors: true, roughness: 1, flatShading: true })); sb.scale.set(1.2, 1.15, 1.05);
+  sb.position.set(x, y + .95, z); sb.rotation.set(.12, face + .5, -.08); sb.translateX(-5.4); sb.translateZ(1); sb.castShadow = true; g.add(sb);
   return { x, z };
 }
 

@@ -68,7 +68,7 @@ const TONES = {
   b20: { pitch: 1, half: .38, rasp: 0, chest: 0, body: 7, floor: 260, lope: .2, bark: 0, burble: 0, belt: 1, top: 1, lv: 1 },
   a:   { pitch: .8, half: .55, rasp: .08, chest: 6, body: 2.5, floor: 360, lope: .3, bark: .5, burble: .6, belt: .4, top: .7, lv: .93 },
   b:   { pitch: .66, half: .72, rasp: .13, chest: 9, body: 0, floor: 430, lope: .38, bark: .8, burble: 1, belt: .25, top: .55, lv: 1 } };
-let TONE = TONES.a;
+let TONE = TONES.b;   // Michael's pick, Dec 25: engine B, until his own recordings of the General replace it
 function buildEngine() {
   const T = TONE, N = 24, re = new Float32Array(N), im = new Float32Array(N); for (let n = 1; n < N; n++) im[n] = (n === 2 ? 1.25 : n === 3 ? .9 + T.chest * .03 : 1) / Math.pow(n, .95 + (1 - T.top) * .5) * (n % 4 === 0 ? .6 : 1);
   const wave = ctx.createPeriodicWave(re, im);

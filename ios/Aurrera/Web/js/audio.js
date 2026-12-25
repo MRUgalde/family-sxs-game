@@ -1,79 +1,267 @@
-// Sound: engine and dirt (no racing music), plus the horn, Barrett's bark and a pickup click.
-// The audio session is set to "ambient" where Safari supports it, so the family's own
-// music app can keep playing underneath.
-let ctx = null, master, eng, engF, engG, dirtG, dirtF, windG, skidG, rumble, rumbleG;
+// Sound (Batch 20): everything is made here from scratch with Web Audio, with no recordings and no paid sounds, and it stays light so
+// the drive stays smooth. The audio session is set to "ambient" where Safari supports it, so the family's own music app can keep playing.
+// Michael's own recordings (the General idling and revving, Barrett, the family yelling "Aurrera!") drop in through REC below: list a
+// file there and it takes over from the made-up sound for that part; with nothing listed, nothing extra is downloaded.
+const REC = { idle: null, rev: null, barks: [], aurrera: [] };   // e.g. idle: { f: 'general-idle.m4a', rpm: 1250 }, barks: ['barrett-1.m4a']
+let ctx = null, master, comp, runBus, fxBus, worldBus, engBus;
+let E = null, G = null, W = null;   // engine, ground and weather voices, built once on the first tap
+let last = { surf: 'graded', creek: false, v: 0, vy: 0 }, jit = 0, jitT = 0, rumbleT = 0, thT = 0, critT = 0, wxNow = {};
 
+// ---------- small helpers ----------
+// tools/test can record what the game asks of the sound during a drive and play it back offline to make clips
+const tr = (n, a) => { const T = globalThis.__sndTrace; if (T) T.push([globalThis.__sndT || 0, n, a]); };
+const now = () => ctx.currentTime;
+const set = (p, v, tc = .1) => p.setTargetAtTime(v, now(), tc);
+function noiseBuf(sec, fill) { const sr = ctx.sampleRate, b = ctx.createBuffer(1, Math.floor(sr * sec), sr), d = b.getChannelData(0); fill(d, sr); return b; }
+function loop(buf, rate = 1, to) { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = rate; if (to) s.connect(to); s.start(); return s; }
+function filt(type, f, q = .7, gain = 0) { const x = ctx.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = q; x.gain.value = gain; return x; }
+function gain(v = 0, to) { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; }
+function chain(...n) { for (let i = 0; i + 1 < n.length; i++) n[i].connect(n[i + 1]); return n[n.length - 1]; }
+// white noise, and a smoothed random wobble that never repeats in a way you can hear (an odd length, played at changing speeds)
+let WHITE = null, WOB = null, GRIT = null, DROPS = null;
+function bufs() {
+  WHITE = noiseBuf(2.7, d => { for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; });
+  WOB = noiseBuf(7.3, (d, sr) => { let v = 0, tgt = 0; for (let i = 0; i < d.length; i++) { if (i % Math.floor(sr / 23) === 0) tgt = Math.random() * 2 - 1; v += (tgt - v) * .0025; d[i] = v; } });
+  // gravel: thousands of tiny stone clicks, each a short decaying tick at a random time and loudness
+  GRIT = noiseBuf(3.1, (d, sr) => { for (let k = 0; k < 3.1 * 520; k++) { const i0 = Math.floor(Math.random() * d.length), a = Math.pow(Math.random(), 2.2), len = 40 + Math.random() * 220; for (let j = 0; j < len && i0 + j < d.length; j++) d[i0 + j] += (Math.random() * 2 - 1) * a * Math.exp(-j / (len * .25)); } });
+  // rain: drops on the roof and the dirt, sparse and uneven
+  DROPS = noiseBuf(2.9, (d, sr) => { for (let k = 0; k < 2.9 * 260; k++) { const i0 = Math.floor(Math.random() * d.length), a = .2 + Math.random() * .8, f = 900 + Math.random() * 2600; for (let j = 0; j < 300 && i0 + j < d.length; j++) d[i0 + j] += Math.sin(j / sr * f * 6.283) * a * Math.exp(-j / 45); } });
+}
+function shot(buf, to, { rate = 1, at = 0, gain: gv = 1 } = {}) { const s = ctx.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate; const g = gain(gv, to); s.connect(g); s.start(now() + at); return { s, g }; }
+function tone(type, f, at, dur, peak, to, f2) { const o = ctx.createOscillator(), g = gain(0, to), t = now() + at; o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + Math.min(.015, dur * .2)); g.gain.exponentialRampToValueAtTime(.0008, t + dur); o.connect(g); o.start(t); o.stop(t + dur + .05); return o; }
+function burst(dur, f, q, peak, to, at = 0, type = 'bandpass') { const t = now() + at, s = ctx.createBufferSource(); s.buffer = WHITE; const bp = filt(type, f, q), g = gain(0, to);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + .006); g.gain.exponentialRampToValueAtTime(.0008, t + dur); chain(s, bp, g); s.start(t, Math.random() * 2); s.stop(t + dur + .05); return bp; }
+
+// ---------- the first tap ----------
 export function unlock() {
-  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+  if (ctx) { if (ctx.state !== 'running') ctx.resume().catch(() => {}); return; }
   queueMicrotask(() => { if (ctx) { musicWarm(); const k = musWant; musWant = null; music(k); } });   // music asked for before the first tap starts now
   try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch {}
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-  ctx = new AC(); master = ctx.createGain(); master.gain.value = .9; master.connect(ctx.destination);
-  // engine: two detuned saws through a low-pass
-  engF = ctx.createBiquadFilter(); engF.type = 'lowpass'; engF.frequency.value = 500; engG = ctx.createGain(); engG.gain.value = 0;
-  engF.connect(engG); engG.connect(master);
-  eng = [ctx.createOscillator(), ctx.createOscillator()]; eng[0].type = 'sawtooth'; eng[1].type = 'square'; eng[1].detune.value = -1200;
-  eng.forEach(o => { o.frequency.value = 40; o.connect(engF); o.start(); });
-  // dirt and wind: filtered noise
-  const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  const n1 = ctx.createBufferSource(); n1.buffer = buf; n1.loop = true; dirtF = ctx.createBiquadFilter(); dirtF.type = 'bandpass'; dirtF.frequency.value = 900; dirtF.Q.value = .6; dirtG = ctx.createGain(); dirtG.gain.value = 0;
-  n1.connect(dirtF); dirtF.connect(dirtG); dirtG.connect(master); n1.start();
-  const n2 = ctx.createBufferSource(); n2.buffer = buf; n2.loop = true; n2.playbackRate.value = .5; const wf = ctx.createBiquadFilter(); wf.type = 'lowpass'; wf.frequency.value = 400; windG = ctx.createGain(); windG.gain.value = 0;
-  n2.connect(wf); wf.connect(windG); windG.connect(master); n2.start();
-  // tires scrubbing in the dirt when the General slides
-  const n3 = ctx.createBufferSource(); n3.buffer = buf; n3.loop = true; n3.playbackRate.value = .8; const sf = ctx.createBiquadFilter(); sf.type = 'bandpass'; sf.frequency.value = 1700; sf.Q.value = .9; skidG = ctx.createGain(); skidG.gain.value = 0;
-  n3.connect(sf); sf.connect(skidG); skidG.connect(master); n3.start();
-  // the engine's lumpy idle: a slow tremolo on the engine level, faster as the revs climb
-  rumble = ctx.createOscillator(); rumble.frequency.value = 9; rumbleG = ctx.createGain(); rumbleG.gain.value = 0; rumble.connect(rumbleG); rumbleG.connect(engG.gain); rumble.start();
+  build(new AC());
+  // iPhone Safari can suspend or "interrupt" the sound (a call, the lock screen, another app): wake it again on the next touch or when the page comes back
+  const wake = () => { if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); };
+  addEventListener('touchend', wake, { passive: true }); addEventListener('pointerup', wake, { passive: true });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
+}
+// tools/test can build the same sound on an offline context to record clips (Batch 20 pictures page)
+export function build(c) {
+  ctx = c; bufs();
+  // the mix: a soft ceiling, so nothing ever clips however much stacks up (a curve that's straight up to 0.6, then bends smoothly under 1).
+  // No compressor: Safari and Chrome add their own make-up loudness to one, and the family's music has to sit comfortably under the drive.
+  const ceil = ctx.createWaveShaper(); { const k = new Float32Array(2048); for (let i = 0; i < k.length; i++) { const x = i / 1023.5 - 1, a = Math.abs(x); k[i] = Math.sign(x) * (a < .6 ? a : .6 + .38 * Math.tanh((a - .6) / .38)); } ceil.curve = k; }
+  comp = ceil; master = gain(.9); chain(master, ceil, ctx.destination);
+  runBus = gain(0, master); fxBus = gain(1, master); worldBus = gain(0, master); engBus = gain(1, runBus);
+  buildEngine(); buildGround(); buildWeather();
+  if (REC.idle || REC.rev) recEngine();
+  return ctx;
 }
 
-export function update(speed, throttle, offroad, wind, on, slide = 0) {
-  if (!ctx) return; const t = ctx.currentTime;
-  // CVT: the revs jump up when you press the gas, then the belt carries the speed, like the real General
-  const rpm = 34 + Math.min(1, speed / 26) * 62 + throttle * (34 + Math.min(1, speed / 26) * 18);
-  rumble.frequency.setTargetAtTime(rpm / 4.5, t, .1); rumbleG.gain.setTargetAtTime(on ? .018 * (1 - throttle * .6) : 0, t, .1);
-  skidG.gain.setTargetAtTime(on ? Math.min(.13, Math.max(0, slide - .05) * .9 * Math.min(1, speed / 12)) : 0, t, .06);
-  eng.forEach(o => o.frequency.setTargetAtTime(rpm, t, .08));
-  engF.frequency.setTargetAtTime(380 + throttle * 900 + speed * 20, t, .1);
-  engG.gain.setTargetAtTime(on ? .05 + throttle * .06 : 0, t, .1);
-  dirtG.gain.setTargetAtTime(on ? Math.min(.16, speed * .006) * (offroad ? 1.8 : 1) : 0, t, .1);
-  dirtF.frequency.setTargetAtTime(offroad ? 500 : 900, t, .2);
-  windG.gain.setTargetAtTime(on ? wind * .12 : 0, t, .4);
+// ---------- the General's engine (a ProStar twin through a CVT) ----------
+// Two layers on the same firing note: a round, lumpy idle and a brighter, rougher pull on the gas, with an intake breath on top and a faint belt
+// whine underneath. The note follows the revs; a slow random wobble on pitch and loudness keeps it alive, so nothing sounds like a loop.
+// Engine tone (Michael, Dec 25: "Make the new sound even lower and throatier!"). b20 is the first Batch 20 engine; a is lower and throatier;
+// b goes as far as it can while still sounding like the General. Each: firing note, half-order lope, exhaust rasp, chest (low mids, which
+// a phone speaker can play), idle lope, bark on the gas, burble when you let off, belt whine, top-end cut, level.
+const TONES = {
+  b20: { pitch: 1, half: .38, rasp: 0, chest: 0, body: 7, floor: 260, lope: .2, bark: 0, burble: 0, belt: 1, top: 1, lv: 1 },
+  a:   { pitch: .8, half: .55, rasp: .08, chest: 6, body: 2.5, floor: 360, lope: .3, bark: .5, burble: .6, belt: .4, top: .7, lv: .93 },
+  b:   { pitch: .66, half: .72, rasp: .13, chest: 9, body: 0, floor: 430, lope: .38, bark: .8, burble: 1, belt: .25, top: .55, lv: 1 } };
+let TONE = TONES.b;   // Michael's pick, Dec 25: engine B, until his own recordings of the General replace it
+function buildEngine() {
+  const T = TONE, N = 24, re = new Float32Array(N), im = new Float32Array(N); for (let n = 1; n < N; n++) im[n] = (n === 2 ? 1.25 : n === 3 ? .9 + T.chest * .03 : 1) / Math.pow(n, .95 + (1 - T.top) * .5) * (n % 4 === 0 ? .6 : 1);
+  const wave = ctx.createPeriodicWave(re, im);
+  const shape = ctx.createWaveShaper(); { const k = new Float32Array(1024); for (let i = 0; i < k.length; i++) { const x = i / 511.5 - 1; k[i] = Math.tanh(x * 2.2) / Math.tanh(2.2); } shape.curve = k; shape.oversample = '2x'; }
+  const drive = gain(.6), lp = filt('lowpass', 400, .8), body = filt('peaking', 105, 1.1, T.body), chest = filt('peaking', 320, .8, T.chest), out = gain(0, engBus);
+  const lump = gain(1);   // the lumpy idle and the combustion wobble ride on this
+  chain(drive, shape, lp, body, chest, lump, out);
+  const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), g1 = gain(.75, drive), g2 = gain(T.half, drive);
+  o1.setPeriodicWave(wave); o2.setPeriodicWave(wave); o1.frequency.value = 22; o2.frequency.value = 11; o1.connect(g1); o2.connect(g2); o1.start(); o2.start();
+  const wob = loop(WOB, 1), wobD = gain(.22); wob.connect(wobD); wobD.connect(lump.gain);
+  const wobP = loop(WOB, .37), wobPD = gain(0); wobP.connect(wobPD); wobPD.connect(o1.frequency); wobPD.connect(o2.frequency);
+  // exhaust rasp: grit in the low mids that pulses with every firing, so it rides on the note instead of hissing over it
+  const rN = loop(WHITE, .6), rBP = filt('bandpass', 380, 1.1), rAM = gain(0), rG = gain(0, out); chain(rN, rBP, rAM, rG); const rD = gain(1); o2.connect(rD); rD.connect(rAM.gain);
+  // intake and exhaust breath on the gas
+  const inN = loop(WHITE, .7), inBP = filt('bandpass', 700, 1.1), inG = gain(0, engBus); chain(inN, inBP, inG);
+  // the belt: a thin whine that rises with road speed
+  const belt = ctx.createOscillator(), beltG = gain(0, engBus); belt.type = 'sine'; belt.frequency.value = 300; belt.connect(beltG); belt.start();
+  E = { o1, o2, drive, lp, out, wobD, wobPD, inBP, inG, belt, beltG, rBP, rG, rpm: 1250, thr: 0, barkT: 0, popT: 0, offT: -9 };
 }
-export function mute() { if (!ctx) return; const t = ctx.currentTime; if (amb0) for (const k of ['grass', 'river', 'steam']) amb0[k].gain.setTargetAtTime(0, t, .05); engG.gain.setTargetAtTime(0, t, .05); skidG.gain.setTargetAtTime(0, t, .05); rumbleG.gain.setTargetAtTime(0, t, .05); dirtG.gain.setTargetAtTime(0, t, .05); windG.gain.setTargetAtTime(0, t, .05); }
+// letting off from high revs: a few low pops and gurgles in the exhaust, fading out
+function burble(n) { for (let k = 0; k < n; k++) { const at = .06 + k * (.09 + Math.random() * .12) + Math.random() * .05, lv = (.05 + Math.random() * .05) * TONE.burble * (1 - k / (n + 1));
+  burst(.05 + Math.random() * .05, 260 + Math.random() * 260, 1.4, lv, engBus, at); tone('sine', 70 + Math.random() * 40, at, .07, lv * .7, engBus, 45); } }
+// Michael's recordings, when listed: the idle and the rev loop pitch with the revs and fade into each other; the made-up engine steps back
+async function recEngine() {
+  const get = async f => { try { const r = await fetch(new URL('../sounds/' + f, import.meta.url)); return r.ok ? await ctx.decodeAudioData(await r.arrayBuffer()) : null; } catch { return null; } };
+  const mk = async (rc) => { if (!rc) return null; const b = await get(rc.f); if (!b) return null; const s = loop(b), g = gain(0, engBus); s.connect(g); return { s, g, rpm: rc.rpm || 1250 }; };
+  const idle = await mk(REC.idle), rev = await mk(REC.rev); if (!idle && !rev) return; E.rec = { idle, rev }; E.recMix = .85;
+}
 
-export function horn() {
-  if (!ctx) return; const t = ctx.currentTime; const g = ctx.createGain(), f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800;
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.12, t + .02); g.gain.setValueAtTime(.12, t + .45); g.gain.linearRampToValueAtTime(0, t + .55); f.connect(g); g.connect(master);
+// ---------- tires and ground ----------
+// One rolling rumble whose color changes with the ground, plus the crunch of loose stones, the hiss of sand, the slop of mud, the drum of
+// washboard, brush on the skid plate off the road, and creek water. Each fades in and out with what's under the tires.
+const SURF = {   // rumble level and brightness, stone crunch, fine hiss, sand, mud
+  graded: [.65, 520, .25, .55, 0, 0], ruts: [.8, 420, .35, .4, 0, 0], two: [.8, 400, .3, .35, 0, 0], gravel: [.75, 600, .9, .6, 0, 0],
+  dirt: [1, 330, .4, .3, 0, 0], sand: [.45, 260, .08, .1, 1, 0], mud: [.55, 230, 0, 0, 0, 1] };
+function buildGround() {
+  const gBus = gain(1, runBus);
+  const rN = loop(WHITE, .45), rLP = filt('lowpass', 400, .5), rG = gain(0), rAM = gain(1, gBus); chain(rN, rLP, rG, rAM);
+  const cN = loop(GRIT, 1), cBP = filt('bandpass', 2300, .8), cG = gain(0, gBus); chain(cN, cBP, cG);
+  const hN = loop(WHITE, 1.1), hHP = filt('highpass', 3200, .5), hG = gain(0, gBus); chain(hN, hHP, hG);
+  const sN = loop(WHITE, .8), sBP = filt('bandpass', 620, .45), sG = gain(0, gBus); chain(sN, sBP, sG);
+  const mN = loop(WHITE, .5), mLP = filt('lowpass', 420, 1.6), mAM = gain(.5), mG = gain(0, gBus); chain(mN, mLP, mAM, mG); { const w = loop(WOB, 3.4), d = gain(.6); w.connect(d); d.connect(mAM.gain); }
+  // washboard: the whole rumble pulses at the rate the tires hit the ripples, with a low drum under it
+  const wb = ctx.createOscillator(), wbD = gain(0), wbLP = filt('lowpass', 140, .7), wbG = gain(0, gBus); wb.type = 'triangle'; wb.frequency.value = 18; wb.connect(wbD); wbD.connect(rAM.gain); wb.connect(wbLP); wbLP.connect(wbG); wb.start();
+  // sagebrush and grass brushing the skid plate when you're off the road
+  const bN = loop(WHITE, 1.3), bBP = filt('bandpass', 1500, .6), bAM = gain(0), bG = gain(0, gBus); chain(bN, bBP, bAM, bG); { const w = loop(WOB, 6.1), d = gain(1.4); w.connect(d); d.connect(bAM.gain); }
+  // creek water around the tires
+  const wN = loop(WHITE, .9), wBP = filt('bandpass', 1700, .6), wLP = filt('lowpass', 500, .7), wG = gain(0, gBus); wN.connect(wBP); wN.connect(wLP); wBP.connect(wG); wLP.connect(wG); { const w = loop(WOB, 4.7), d = gain(500); w.connect(d); d.connect(wBP.frequency); }
+  // tires sliding: a scrub whose pitch depends on the ground
+  const kN = loop(WHITE, .8), kBP = filt('bandpass', 1600, .9), kG = gain(0, gBus); chain(kN, kBP, kG);
+  G = { rLP, rG, cN, cBP, cG, hG, sG, mG, wb, wbD, wbG, bG, wG, kBP, kG };
+}
+
+// ---------- weather and the world around you ----------
+function buildWeather() {
+  // wind: a low push and a higher whistle, both breathing with slow random gusts
+  const n1 = loop(WHITE, .35), lp = filt('lowpass', 320, .6), gst = gain(.7), g1 = gain(0, worldBus); chain(n1, lp, gst, g1);
+  const n2 = loop(WHITE, .6), bp = filt('bandpass', 900, 2.2), g2 = gain(0, worldBus); chain(n2, bp, gst); gst.connect(g2);
+  { const w = loop(WOB, .9), d = gain(.55); w.connect(d); d.connect(gst.gain); const w2 = loop(WOB, .23), d2 = gain(350); w2.connect(d2); d2.connect(bp.frequency); }
+  // dust storm grit, rain drops and their hiss, and the hush of snow
+  const dN = loop(GRIT, .6), dHP = filt('highpass', 2500, .5), dG = gain(0, worldBus); chain(dN, dHP, dG);
+  const rN = loop(DROPS, 1), rG = gain(0, worldBus); rN.connect(rG); const rhN = loop(WHITE, 1.2), rhHP = filt('highpass', 5000, .5), rhG = gain(0, worldBus); chain(rhN, rhHP, rhG);
+  const air = loop(WHITE, .5), aBP = filt('bandpass', 500, .4), aG = gain(0, worldBus); chain(air, aBP, aG);   // air rushing past at speed
+  W = { g1, g2, dG, rG, rhG, aG };
+}
+
+// ---------- every frame of a run ----------
+// speed m/s, throttle 0-1, off the road, wind 0-1, sound on, slide amount, and what's under the tires:
+// x = { surf: ground kind, wash: 0-1 washboard, creek: in a creek, vy: up-down speed of the General, wx: { rain, snow, dust, night } }
+export function update(speed, throttle, offroad, wind, on, slide = 0, x = {}) { tr('update', [speed, throttle, offroad, wind, on, slide, x]);
+  if (!ctx) return; const t = now(), v = Math.abs(speed), sv = Math.min(1, v / 26);
+  set(runBus.gain, on ? 1 : 0, .05); set(worldBus.gain, on ? 1 : 0, .3);
+  // revs: the CVT jumps the revs up when you press the gas, then the belt carries the speed, like the real General
+  const rpm = 1250 + sv * 3900 + throttle * (2100 + sv * 1500); E.rpm += (rpm - E.rpm) * .35;
+  if (t > jitT) { jitT = t + .3 + Math.random() * .5; jit = (Math.random() - .5) * .018; }
+  const T = TONE, f = E.rpm / 60 * T.pitch * (1 + jit), idle = 1 - Math.min(1, (E.rpm - 1250) / 2500);
+  // a stab of the gas barks: the note jumps up a little and opens for a quarter second; letting off from high revs burbles
+  if (throttle - E.thr > .35 && t > E.barkT) E.barkT = t + .28; const barking = t < E.barkT ? T.bark : 0;
+  if (E.thr > .5 && throttle < .08 && E.rpm > 3000 && t > E.popT && T.burble) { E.popT = t + 1.5; burble(3 + Math.floor(Math.random() * 3 + T.burble * 2)); }
+  E.thr = throttle;
+  set(E.o1.frequency, f, .06); set(E.o2.frequency, f / 2, .06); set(E.wobPD.gain, f * .012, .2);
+  set(E.drive.gain, .45 + throttle * .55 + barking * .4, .05); set(E.lp.frequency, T.floor + (f * 5 + throttle * 1500) * T.top + barking * 500, .07);
+  set(E.wobD.gain, .1 + idle * T.lope - throttle * .05, .2);
+  set(E.rBP.frequency, 260 + f * 3.2, .1); set(E.rG.gain, T.rasp * (.6 + idle * 1.1 + throttle * 1.4 + barking), .08);
+  const coast = throttle < .05 && v > 6;   // off the gas at speed: quieter and darker, the engine braking against the belt
+  const engLv = (.1 + throttle * .045 + sv * .02 + barking * .03) * T.lv * (coast ? .7 : 1) * (E.rec ? 1 - E.recMix : 1);
+  set(E.out.gain, engLv, .06);
+  set(E.inBP.frequency, (500 + f * 9) * (.6 + .4 * T.top), .1); set(E.inG.gain, throttle * (.018 + sv * .02), .08);
+  set(E.belt.frequency, 220 + v * 38, .15); set(E.beltG.gain, (.0035 * sv + (coast ? .003 * sv : 0)) * T.belt, .2);
+  if (E.rec) { const { idle: ri, rev: rr } = E.rec, mix = Math.min(1, Math.max(0, (E.rpm - 2200) / 2600));
+    if (ri) { set(ri.s.playbackRate, Math.min(2.5, E.rpm / ri.rpm), .06); set(ri.g.gain, (rr ? 1 - mix : 1) * .3 * E.recMix, .1); }
+    if (rr) { set(rr.s.playbackRate, Math.min(2.5, E.rpm / rr.rpm), .06); set(rr.g.gain, (ri ? mix : 1) * (.2 + throttle * .15) * E.recMix, .1); } }
+  // ground
+  const k = x.creek ? 'mud' : (x.surf || (offroad ? 'dirt' : 'graded')), P = SURF[k] || SURF.dirt, roll = Math.min(1, v / 18), wet = x.wx?.rain ? .6 : 1;
+  set(G.rG.gain, P[0] * roll * .16, .15); set(G.rLP.frequency, P[1] + v * 14, .15);
+  set(G.cN.playbackRate, .55 + v / 22, .1); set(G.cG.gain, P[2] * roll * .1 * wet, .15); set(G.hG.gain, P[3] * roll * .022 * wet * (x.wx?.snow ? .4 : 1), .15);
+  set(G.sG.gain, P[4] * roll * .07, .2); set(G.mG.gain, (P[5] + (x.wx?.rain && offroad ? .3 : 0)) * roll * .09, .2);
+  const wash = (x.wash || 0) * Math.min(1, v / 6);
+  set(G.wb.frequency, Math.max(4, v / .72), .05); set(G.wbD.gain, wash * .7, .1); set(G.wbG.gain, wash * .1, .1);
+  set(G.bG.gain, offroad && k !== 'sand' ? roll * .05 : 0, .15);
+  set(G.wG.gain, x.creek ? Math.min(1, v / 8) * .15 + .02 : 0, .12);
+  if (x.creek && !last.creek && v > 2) splash(Math.min(1.4, v / 8));
+  const kf = { gravel: 2300, graded: 1900, ruts: 1700, two: 1700, dirt: 1400, sand: 900, mud: 600 }[k] || 1500; set(G.kBP.frequency, kf, .1);
+  set(G.kG.gain, Math.min(.12, Math.max(0, slide - .05) * .9 * Math.min(1, v / 12)), .06);
+  // a landing: the General was coming down fast and the ground stopped it
+  const vy = x.vy || 0; if (on && last.vy < -2.2 && vy > last.vy + 2 && t > rumbleT) { land(Math.min(1.5, -last.vy / 4)); rumbleT = t + .35; }
+  // weather
+  const wxx = x.wx || {}; wxNow = wxx;
+  set(W.g1.gain, wind * .13 + (wxx.dust ? .05 : 0), .5); set(W.g2.gain, wind * .035, .5); set(W.dG.gain, wxx.dust ? .035 * (.5 + wind) : 0, .6);
+  set(W.rG.gain, wxx.rain ? .09 : 0, .8); set(W.rhG.gain, wxx.rain ? .02 : wxx.snow ? .006 : 0, .8); set(W.aG.gain, sv * sv * .05, .3);
+  if (wxx.rain && Math.random() < .0006 && t > thT) { thunder(); thT = t + 25; }
+  // now and then, far off: coyotes at night, a meadowlark in the daytime
+  if (on && t > critT) { critT = t + 35 + Math.random() * 50; if (critT > 0 && t > 8) { if (wxx.night) coyote(.6); else if (!wxx.rain && !wxx.dust && !wxx.snow) meadowlark(.5); } }
+  last = { surf: k, creek: !!x.creek, v, vy };
+}
+// silence the drive (pause, the end of a run): the engine, the tires and the weather fade out quickly; one-shots already playing finish
+export function mute() { tr('mute', []); if (!ctx) return; const t = now(); runBus.gain.cancelScheduledValues(t); runBus.gain.setTargetAtTime(0, t, .04); worldBus.gain.setTargetAtTime(0, t, .08);
+  if (amb0) for (const k of ['grass', 'river', 'steam']) amb0[k].gain.setTargetAtTime(0, t, .05); }
+// a bark, Barrett's warning or anything loud pulls the engine down for a moment so it's heard
+function duck(depth = .55, sec = .45) { const t = now(); engBus.gain.cancelScheduledValues(t); engBus.gain.setTargetAtTime(depth, t, .02); engBus.gain.setTargetAtTime(1, t + sec, .15); }
+
+// ---------- one-shots ----------
+export function horn() { tr('horn', []);
+  if (!ctx) return; const t = now(); const g = gain(0, fxBus), f = filt('lowpass', 1800); duck(.6, .6);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.12, t + .02); g.gain.setValueAtTime(.12, t + .45); g.gain.linearRampToValueAtTime(0, t + .55); f.connect(g);
   for (const fr of [392, 494]) { const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = fr; o.connect(f); o.start(t); o.stop(t + .6); }
 }
-export function bark() {
-  if (!ctx) return; const t = ctx.currentTime;
-  for (const off of [0, .22]) { const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter(); o.type = 'sawtooth'; f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 1.5;
-    o.frequency.setValueAtTime(420, t + off); o.frequency.exponentialRampToValueAtTime(230, t + off + .13);
-    g.gain.setValueAtTime(0, t + off); g.gain.linearRampToValueAtTime(.22, t + off + .015); g.gain.exponentialRampToValueAtTime(.001, t + off + .16);
-    o.connect(f); f.connect(g); g.connect(master); o.start(t + off); o.stop(t + off + .2); }
+// Barrett: a big shepherd's woof, a throaty tone and a puff of breath through two mouth shapes. kind: 'happy' (a ball, a rabbit),
+// 'warn' (he's slipping: two sharp woofs and a whine), 'out' (he hopped out). His own barks play instead once they're in REC.
+let barkBufs = null;
+export function bark(kind = 'happy') { tr('bark', [kind]);
+  if (!ctx) return; duck(.45, kind === 'warn' ? .9 : .55);
+  if (REC.barks.length) { if (!barkBufs) { barkBufs = []; REC.barks.forEach(async f => { try { const r = await fetch(new URL('../sounds/' + f, import.meta.url)); if (r.ok) barkBufs.push(await ctx.decodeAudioData(await r.arrayBuffer())); } catch {} }); }
+    if (barkBufs.length) { const b = barkBufs[Math.floor(Math.random() * barkBufs.length)]; shot(b, fxBus, { gain: .5 }); if (kind === 'warn') shot(b, fxBus, { gain: .45, at: .3, rate: 1.05 }); return; } }
+  const woof = (at, p, lv) => { const t = now() + at, o = ctx.createOscillator(), f1 = filt('bandpass', 520 * p, 4), f2 = filt('bandpass', 1350 * p, 5), g = gain(0, fxBus);
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(330 * p, t); o.frequency.linearRampToValueAtTime(410 * p, t + .03); o.frequency.exponentialRampToValueAtTime(190 * p, t + .16);
+    o.connect(f1); o.connect(f2); f1.connect(g); f2.connect(g); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(lv, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + .19); o.start(t); o.stop(t + .22);
+    burst(.09, 1100 * p, 1.2, lv * .45, fxBus, at); };
+  const p = .95 + Math.random() * .1;
+  if (kind === 'warn') { woof(0, p, .55); woof(.24, p * 1.04, .6); const t = now() + .55, o = ctx.createOscillator(), f = filt('bandpass', 900, 3), g = gain(0, fxBus); o.type = 'triangle';
+    o.frequency.setValueAtTime(700, t); o.frequency.linearRampToValueAtTime(1050, t + .25); o.frequency.linearRampToValueAtTime(620, t + .6); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.12, t + .08); g.gain.linearRampToValueAtTime(0, t + .6); o.connect(f); f.connect(g); o.start(t); o.stop(t + .65); }
+  else if (kind === 'out') { woof(0, p * .95, .6); woof(.3, p * .92, .5); woof(.62, p * .9, .45); }
+  else { woof(0, p * 1.05, .5); woof(.21, p * 1.1, .45); }
 }
-export function thump(power = 1) {
-  if (!ctx) return; const t = ctx.currentTime; const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(40, t + .2);
-  g.gain.setValueAtTime(Math.min(.5, .15 * power), t); g.gain.exponentialRampToValueAtTime(.001, t + .25); o.connect(g); g.connect(master); o.start(t); o.stop(t + .3);
+// a hit: a deep thud, the frame and skid plate banging, and grit, all scaled to how hard it was
+export function thump(power = 1) { tr('thump', [power]);
+  if (!ctx) return; const p = Math.min(2, Math.max(.2, power)); duck(.7, .3);
+  tone('sine', 95, 0, .28, Math.min(.5, .2 * p), fxBus, 38);
+  tone('triangle', 180 + Math.random() * 40, 0, .22, .05 * p, fxBus, 120);
+  if (p > .5) { tone('square', 523 + Math.random() * 60, 0, .12, .018 * p, fxBus, 470); tone('square', 731 + Math.random() * 60, .01, .1, .014 * p, fxBus, 700); }
+  burst(.18, 900, .7, .08 * p, fxBus); burst(.35, 2600, .6, .03 * p, fxBus, .03);
 }
-export function click() {
-  if (!ctx) return; const t = ctx.currentTime; const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(880, t); o.frequency.setValueAtTime(1320, t + .06);
-  g.gain.setValueAtTime(.08, t); g.gain.exponentialRampToValueAtTime(.001, t + .18); o.connect(g); g.connect(master); o.start(t); o.stop(t + .2);
+// coming down off a bump: the suspension takes it with a soft, low thud
+export function land(power = 1) { tr('land', [power]); if (!ctx) return; tone('sine', 70, 0, .24, .16 * power, fxBus, 34); burst(.14, 380, .8, .05 * power, fxBus); tone('triangle', 240, .02, .08, .012 * power, fxBus, 200); }
+// a tire going flat on an arrowhead: a hiss that fades
+export function flat() { tr('flat', []); if (!ctx) return; const bp = burst(1.3, 5200, 1.5, .07, fxBus); bp.frequency.setTargetAtTime(3400, now(), .5); }
+// splashing into a creek
+export function splash(power = 1) { if (!ctx) return; burst(.6, 1300, .5, .14 * power, fxBus); burst(.9, 500, .6, .1 * power, fxBus, .04, 'lowpass'); for (let k = 0; k < 6; k++) tone('sine', 700 + Math.random() * 900, .05 + Math.random() * .4, .08, .02 * power, fxBus, 1400 + Math.random() * 800); }
+// buttons and small rewards
+export function click() { tr('click', []);
+  if (!ctx) return; tone('triangle', 880, 0, .12, .07, fxBus); tone('triangle', 1320, .06, .14, .06, fxBus);
 }
+// good things picked up off the trail, each with its own sound: fuel glugs, water sloshes cool, a treat sparkles, anything else chimes
+export function pickup(kind = 'other') { tr('pickup', [kind]);
+  if (!ctx) return;
+  if (kind === 'fuel') { [523.3, 659.3, 784].forEach((f, k) => tone('triangle', f, k * .07, .3, .07, fxBus)); for (let k = 0; k < 4; k++) tone('sine', 180 + k * 30, .05 + k * .07, .09, .05, fxBus, 120 + k * 20); }
+  else if (kind === 'water') { [587.3, 784, 987.8].forEach((f, k) => tone('sine', f, k * .07, .32, .075, fxBus)); burst(.35, 1800, .6, .03, fxBus, .05); }
+  else if (kind === 'treat') { [1046.5, 1318.5, 1568, 2093].forEach((f, k) => tone('sine', f, k * .045, .22, .045, fxBus)); }
+  else { tone('triangle', 784, 0, .2, .07, fxBus); tone('triangle', 1174.7, .08, .3, .07, fxBus); }
+}
+// far-off life: coyotes yipping at night, a meadowlark's falling song in the day, a cow lowing when the horn moves cattle
+export function coyote(v = .6) { if (!ctx) return; const out = far(.12 * v); for (let k = 0; k < 4 + Math.floor(Math.random() * 3); k++) { const at = k * .23 + Math.random() * .1, b = 700 + Math.random() * 300; tone('triangle', b, at, .2, .5, out, b * 1.35); }
+  tone('sine', 900, 1.3, 1.1, .4, out, 620); }
+export function meadowlark(v = .5) { if (!ctx) return; const out = far(.08 * v); [[2600, .12], [3300, .1], [2900, .09], [2300, .14], [1900, .2]].reduce((at, [f, d]) => { tone('sine', f, at, d, .6, out, f * .85); return at + d * .9; }, 0); }
+export function moo(v = .6) { tr('moo', [v]); if (!ctx) return; const t = now(), o = ctx.createOscillator(), f = filt('lowpass', 600, 4), g = gain(0, worldBus); o.type = 'sawtooth'; o.frequency.setValueAtTime(130, t); o.frequency.linearRampToValueAtTime(155, t + .4); o.frequency.linearRampToValueAtTime(110, t + 1.2);
+  f.frequency.setValueAtTime(350, t); f.frequency.linearRampToValueAtTime(800, t + .4); f.frequency.linearRampToValueAtTime(300, t + 1.2); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.09 * v, t + .2); g.gain.linearRampToValueAtTime(0, t + 1.25); o.connect(f); f.connect(g); o.start(t); o.stop(t + 1.3); }
+export function whinny(v = .6) { tr('whinny', [v]); if (!ctx) return; const t = now(), o = ctx.createOscillator(), f = filt('bandpass', 1200, 2), g = gain(0, worldBus), lfo = ctx.createOscillator(), lg = gain(60); lfo.frequency.value = 14; lfo.connect(lg); lg.connect(o.frequency);
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(900, t); o.frequency.linearRampToValueAtTime(1300, t + .25); o.frequency.exponentialRampToValueAtTime(420, t + 1.1); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.05 * v, t + .1); g.gain.linearRampToValueAtTime(0, t + 1.15);
+  o.connect(f); f.connect(g); o.start(t); lfo.start(t); o.stop(t + 1.2); lfo.stop(t + 1.2); }
+function thunder() { const out = far(.25); burst(3.5, 90, .5, .6, out, 0, 'lowpass'); burst(2.5, 200, .5, .3, out, .3, 'lowpass'); }
+// the family's "Aurrera!" on the boost, once their recording is in REC
+let aurBufs = null;
+export function aurrera() { tr('aurrera', []); if (!ctx || !REC.aurrera.length) return; if (!aurBufs) { aurBufs = []; REC.aurrera.forEach(async f => { try { const r = await fetch(new URL('../sounds/' + f, import.meta.url)); if (r.ok) aurBufs.push(await ctx.decodeAudioData(await r.arrayBuffer())); } catch {} }); return; }
+  if (aurBufs.length) { duck(.5, 1); shot(aurBufs[Math.floor(Math.random() * aurBufs.length)], fxBus, { gain: .6 }); } }
 
-export function split(ahead) {   // a short two-note chime at each checkpoint: rising when you're ahead of the ghost, falling when behind
-  if (!ctx) return; const t = ctx.currentTime; const notes = ahead ? [660, 990] : [620, 410];
-  notes.forEach((f, k) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f, t + k * .11);
-    g.gain.setValueAtTime(0, t + k * .11); g.gain.linearRampToValueAtTime(.11, t + k * .11 + .01); g.gain.exponentialRampToValueAtTime(.001, t + k * .11 + .2); o.connect(g); g.connect(master); o.start(t + k * .11); o.stop(t + k * .11 + .24); });
+export function split(ahead) { tr('split', [ahead]);   // a short two-note chime at each checkpoint: rising when you're ahead of the ghost, falling when behind
+  if (!ctx) return; const notes = ahead ? [660, 990] : [620, 410]; notes.forEach((f, k) => tone('triangle', f, k * .11, .2, .11, fxBus));
 }
-export function whoosh() {   // a long rush of air that rises and fades, for the ride through at the Y
-  if (!ctx) return; const t = ctx.currentTime; const buf = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  const n = ctx.createBufferSource(); n.buffer = buf; const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(220, t); f.frequency.exponentialRampToValueAtTime(1800, t + 1.6); f.frequency.exponentialRampToValueAtTime(500, t + 3.4);
-  const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.2, t + .5); g.gain.setValueAtTime(.2, t + 2.2); g.gain.linearRampToValueAtTime(0, t + 3.5);
-  n.connect(f); f.connect(g); g.connect(master); n.start(t); n.stop(t + 3.6);
-  const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(140, t + 2.6); og.gain.setValueAtTime(0, t); og.gain.linearRampToValueAtTime(.08, t + .6); og.gain.linearRampToValueAtTime(0, t + 3.4); o.connect(og); og.connect(master); o.start(t); o.stop(t + 3.5);
+export function whoosh() { tr('whoosh', []);   // a long rush of air that rises and fades, for the ride through at the Y
+  if (!ctx) return; const t = now(); const n = ctx.createBufferSource(); n.buffer = WHITE; n.loop = true; const f = filt('bandpass', 220, 1.2); f.frequency.setValueAtTime(220, t); f.frequency.exponentialRampToValueAtTime(1800, t + 1.6); f.frequency.exponentialRampToValueAtTime(500, t + 3.4);
+  const g = gain(0, fxBus); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.2, t + .5); g.gain.setValueAtTime(.2, t + 2.2); g.gain.linearRampToValueAtTime(0, t + 3.5);
+  n.connect(f); f.connect(g); n.start(t); n.stop(t + 3.6);
+  const o = ctx.createOscillator(), og = gain(0, fxBus); o.type = 'sine'; o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(140, t + 2.6); og.gain.setValueAtTime(0, t); og.gain.linearRampToValueAtTime(.08, t + .6); og.gain.linearRampToValueAtTime(0, t + 3.4); o.connect(og); o.start(t); o.stop(t + 3.5);
 }
 
 // a quiet score for the long drive home: slow open chords that swell and fade, a few soft high notes over them
@@ -140,7 +328,7 @@ export function rattle(v = .7) { if (!ctx) return; const t = ctx.currentTime, du
   const n = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), bp = ctx.createBiquadFilter(), g = ctx.createGain(); n.buffer = buf; hp.type = 'highpass'; hp.frequency.value = 2400; bp.type = 'peaking'; bp.frequency.value = 6000; bp.gain.value = 5; g.gain.value = .32 * v;
   n.connect(hp); hp.connect(bp); bp.connect(g); g.connect(master); n.start(t); }
 // the lauburu boost (Batch 17): a bright two-note chime for grabbing it, a rush of air, and the engine roaring up for four seconds
-export function boost() { if (!ctx) return; const t = ctx.currentTime;
+export function boost() { tr('boost', []); if (!ctx) return; const t = ctx.currentTime;
   [[880, 0], [1318.5, .09]].forEach(([f, d]) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.12, t + d + .01); g.gain.exponentialRampToValueAtTime(.001, t + d + .5); o.connect(g); g.connect(master); o.start(t + d); o.stop(t + d + .55); });
   const sr = ctx.sampleRate, buf = ctx.createBuffer(1, sr * 1.4, sr), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const n = ctx.createBufferSource(); n.buffer = buf; const nf = ctx.createBiquadFilter(); nf.type = 'bandpass'; nf.Q.value = 1.4; nf.frequency.setValueAtTime(400, t); nf.frequency.exponentialRampToValueAtTime(2600, t + 1.1);

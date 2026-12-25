@@ -1,6 +1,6 @@
 // The last run: built only when it is opened. Everything here is placed along the road the world builder lays out.
 import * as THREE from 'three';
-import * as MD from './models.js?v=20261225-0334';
+import * as MD from './models.js?v=20261225-0558';
 
 const C = h => new THREE.Color(h), M = o => new THREE.MeshStandardMaterial(o);
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -141,7 +141,7 @@ const add = (par, mesh, x = 0, y = 0, z = 0, cast = true) => { mesh.position.set
 
 // Old Faithful's water (Michael, Batch 15: "isn't erupting water. Only steam. The eruption needs to look more natural"): a column of
 // white water that surges up in pulses, ragged at the edges, with spray falling back around it and the steam rolling off the top.
-function buildJet(scene, x, y, z) { const g = new THREE.Group(); g.position.set(x, y + 3.4, z); g.visible = false; scene.add(g); const U = { t: { value: 0 }, h: { value: 0 }, a: { value: 0 } };
+function buildJet(scene, x, y, z) { const g = new THREE.Group(); g.position.set(x, y - .3, z);  g.visible = false; /* y is the real ground at the vent, the top of the cone: the narrow end sits in the vent */ scene.add(g); const U = { t: { value: 0 }, h: { value: 0 }, a: { value: 0 } };
   const mk = (r0, r1, op, sp) => { const geo = new THREE.CylinderGeometry(r1, r0, 1, 28, 16, true); geo.translate(0, .5, 0);
     const m = new THREE.ShaderMaterial({ uniforms: { ...U, op: { value: op }, sp: { value: sp } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: `uniform float t, h; varying vec2 vU; varying float vY;
@@ -151,7 +151,7 @@ function buildJet(scene, x, y, z) { const g = new THREE.Group(); g.position.set(
         float hs(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
         float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hs(i),hs(i+vec2(1,0)),f.x), mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x), f.y); }
         void main(){ vec2 q = vec2(vU.x * 14., vY * 6. - t * sp); float s = n(q) * .6 + n(q * 2.3 + 7.) * .4; float streak = smoothstep(.35, .8, s);
-          vec3 col = mix(vec3(.80,.86,.9), vec3(1.), streak); float al = op * a * (.45 + .55 * s) * smoothstep(0., .06, vY) * (1. - smoothstep(.62, 1., vY + (s - .5) * .25));
+          vec3 col = mix(vec3(.80,.86,.9), vec3(1.), streak); float al = op * a * (.45 + .55 * s) * smoothstep(0., .012, vY) * (1. - smoothstep(.62, 1., vY + (s - .5) * .25));
           gl_FragColor = vec4(col, al); }` }); const o = new THREE.Mesh(geo, m); o.renderOrder = 6; o.frustumCulled = false; g.add(o); return o; };
   mk(.55, 1.5, .95, 9); mk(.9, 2.6, .5, 6.5); mk(1.4, 3.8, .22, 4.5);
   // spray: drops thrown off the column that arc out and fall back
@@ -161,7 +161,7 @@ function buildJet(scene, x, y, z) { const g = new THREE.Group(); g.position.set(
   return { g, update(t, k, dt) { g.visible = k > .01; if (!g.visible) return; const H = k * (27 + 7 * Math.sin(t * 1.6) + 3.5 * Math.sin(t * 4.1 + 1) + 2 * Math.sin(t * 9.3)); U.t.value = t; U.h.value = Math.max(.5, H); U.a.value = Math.min(1, k * 1.4);
       acc += dt * 260 * k; while (acc > 1) { acc -= 1; const j = i0++ % N, yy = H * (.35 + Math.random() * .6), a = Math.random() * 6.28, r = .6 + Math.random() * 1.2; pos[j * 3] = Math.cos(a) * r; pos[j * 3 + 1] = yy; pos[j * 3 + 2] = Math.sin(a) * r;
         const out = 2 + Math.random() * 4; vel[j * 3] = Math.cos(a) * out; vel[j * 3 + 1] = 2 + Math.random() * 6; vel[j * 3 + 2] = Math.sin(a) * out; age[j] = 0; }
-      for (let j = 0; j < N; j++) { if (age[j] > 6) continue; age[j] += dt; vel[j * 3 + 1] -= 9.8 * dt; pos[j * 3] += vel[j * 3] * dt; pos[j * 3 + 1] += vel[j * 3 + 1] * dt; pos[j * 3 + 2] += vel[j * 3 + 2] * dt; if (pos[j * 3 + 1] < -3) { age[j] = 99; pos[j * 3 + 1] = -9999; } }
+      for (let j = 0; j < N; j++) { if (age[j] > 6) continue; age[j] += dt; vel[j * 3 + 1] -= 9.8 * dt; pos[j * 3] += vel[j * 3] * dt; pos[j * 3 + 1] += vel[j * 3 + 1] * dt; pos[j * 3 + 2] += vel[j * 3 + 2] * dt; if (pos[j * 3 + 1] < -Math.min(3.8, Math.hypot(pos[j * 3], pos[j * 3 + 2]) * .3)) { age[j] = 99; pos[j * 3 + 1] = -9999; } }
       geo.attributes.position.needsUpdate = true; } }; }
 // steam: one cloud of soft puffs for the whole stretch (one draw call), fed by vents, pools and the geyser
 function steamSystem(scene) { const NP = 2400, pos = new Float32Array(NP * 3).fill(-9999), size = new Float32Array(NP), alpha = new Float32Array(NP), vel = new Float32Array(NP * 3), age = new Float32Array(NP).fill(99), life = new Float32Array(NP).fill(1), grow = new Float32Array(NP);
@@ -795,7 +795,7 @@ function build(scene, api, F, P) {
   out.vents = []; for (const p of F.pools) out.vents.push({ x: p.x, y: api.ground(p.x, p.z) + .2, z: p.z, r: p.r * .6, rate: p.rs ? .9 : 1.4, sz: p.rs ? 2.4 : 3, a: p.rs ? .34 : undefined });
   for (let k = 0; k < 14; k++) { const b = 420 + R() * 940, lat = (R() < .5 ? -1 : 1) * (18 + R() * 120); const p = F.at(b, lat); out.vents.push({ x: p.x, y: api.ground(p.x, p.z) + .1, z: p.z, r: .6, rate: .7, sz: 2.2 }); }
   out.vents.push({ x: F.prism.x, y: F.prism.y, z: F.prism.z, r: F.prism.r * .7, rate: 7, sz: 9, a: .32 }); for (const t of out.terraces) if (R() < .5) out.vents.push({ x: t.x, y: t.y, z: t.z, r: 2, rate: .5, sz: 3 });
-  out.vents.push({ x: F.cone.x, y: out.geyser.y + 3.8, z: F.cone.z, r: .4, rate: 1.2, sz: 2.5 });
+  out.vents.push({ x: F.cone.x, y: out.geyser.y + .15, z: F.cone.z, r: .4, rate: 1.2, sz: 2.5 });
   extras(scene, api, F, P, out);
   out.F = F; out.update = (t, dt, R0, cam, pxH) => update(out, t, dt, R0, cam, pxH, api); out.jump = { dx: XB, dz: -2 };
   return out; }
@@ -811,7 +811,7 @@ function update(o, t, dt, R, cam, pxH, api) { o.t += dt; const F = o.F;
   // the big geyser plays for half a minute once you pull over beside her and honk (Michael, Dec 22)
   const G = o.geyser;
   if (G.on) { G.t += dt; const k = G.t < 4 ? G.t / 4 : G.t < 26 ? 1 : Math.max(0, 1 - (G.t - 26) / 6); if (G.t > 32) G.on = 0; G.jet?.update(G.t, k, dt);
-    G.acc = (G.acc || 0) + dt * 70 * k; while (G.acc > 1) { G.acc -= 1; const v = 22 + Math.random() * 14 * k; S.emit(G.x + (Math.random() - .5) * .8, G.y + 3.6, G.z + (Math.random() - .5) * .8, (Math.random() - .5) * 1.6, v, (Math.random() - .5) * 1.6, 2.2 + Math.random() * 2, 3.2 + Math.random() * 2, 2.4, .62); } }
+    G.acc = (G.acc || 0) + dt * 70 * k; while (G.acc > 1) { G.acc -= 1; const v = 22 + Math.random() * 14 * k; S.emit(G.x + (Math.random() - .5) * .8, G.y + .3, G.z + (Math.random() - .5) * .8, (Math.random() - .5) * 1.6, v, (Math.random() - .5) * 1.6, 2.2 + Math.random() * 2, 3.2 + Math.random() * 2, 2.4, .62); } }
   else if (G.jet?.g.visible) G.jet.update(0, 0, dt);
   S.update(dt);
   // the falls far ahead stay straight ahead
