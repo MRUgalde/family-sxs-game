@@ -149,7 +149,7 @@ async function levelUp(id, before) { const now = lvOf(id); if (now <= before) re
 // earn a badge, or a level of one
 async function earn(id, lv = 3) { if (run?.tut || !BX[id]) return; const b = BX[id], mine = app.badges, before = lvOf(id);
   if (b.tiered) { if ((+mine['lv_' + id] || 0) >= lv) return; mine['lv_' + id] = lv; saveBadges(); }
-  else { if (mine[id]) return; }
+  else { if (mine[id]) return; mine[id] = Date.now(); saveBadges(); }
   await levelUp(id, before); }
 // add to a count (cans picked up, snakes passed, ghosts beaten, dust devils ridden out)
 async function addCount(id, n = 1) { if (run?.tut) return; const k = 'n_' + id, before = lvOf(id); app.badges[k] = (+app.badges[k] || 0) + n; saveBadges(); await levelUp(id, before); }
