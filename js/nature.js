@@ -215,10 +215,10 @@ export function buildLake(scene, ground, L, rnd) {
 // Squaw approach: a steep dark rock canyon with green willows down its floor (Michael's photo, Dec 20)
 export function buildRockCanyon(scene, ground, place, s0, s1, avoid, rnd) {
   const g = new THREE.Group(); scene.add(g);
-  const cg = new THREE.BoxGeometry(1, 1, 1, 3, 5, 3); { const p = cg.attributes.position, cl = [], a = new THREE.Color('#7a736a'), b = new THREE.Color('#8f8a6c'), c2 = new THREE.Color('#86706a'), cc = new THREE.Color();
+  const cg = new THREE.BoxGeometry(1, 1, 1, 3, 5, 3); { const p = cg.attributes.position, cl = [], a = new THREE.Color('#6e5244'), b = new THREE.Color('#84644e'), c2 = new THREE.Color('#5c463c'), cc = new THREE.Color();   /* Batch 19: dark red-brown basalt, as in Michael's High Rock photos */
     for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setXYZ(i, p.getX(i) * (1 + (rnd() - .5) * .35), y + (rnd() - .5) * .08, p.getZ(i) * (1 + (rnd() - .5) * .45) - (y + .5) * .18);
       const r = rnd(); cc.copy(a).lerp(r < .5 ? b : c2, rnd() * .7); cl.push(cc.r, cc.g, cc.b); } cg.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); cg.computeVertexNormals(); }
-  const rockM = M({ vertexColors: true, roughness: 1, flatShading: true }), screeM = M({ color: '#9a948a', roughness: 1, flatShading: true });
+  const rockM = M({ vertexColors: true, roughness: 1, flatShading: true }), screeM = M({ color: '#7a6656', roughness: 1, flatShading: true }); const screeG = new THREE.ConeGeometry(1, 1, 9, 2); { const sp = screeG.attributes.position; for (let i = 0; i < sp.count; i++) { const k = .85 + rnd() * .3; sp.setXYZ(i, sp.getX(i) * k, sp.getY(i) + .5, sp.getZ(i) * k); } screeG.computeVertexNormals(); }
   const cwl = [];
   let q2 = 5151;
   for (let sb = s0; sb > s1; sb -= 8) for (const sd of [-1, 1]) {
@@ -229,7 +229,7 @@ export function buildRockCanyon(scene, ground, place, s0, s1, avoid, rnd) {
       const b = place(sb + (r2() - .5) * 4, sd, off + 7 + r2() * 5), hb = h * (.9 + r2() * .7); const bk = new THREE.Mesh(cg, rockM); bk.scale.set(10 + r2() * 8, hb, 8 + r2() * 6); bk.position.set(b.x, ground(b.x, b.z) + hb / 2 - 2, b.z); bk.rotation.set((r2() - .5) * .1, p.face + (r2() - .5) * .5, (r2() - .5) * .12); bk.castShadow = true; g.add(bk);
       if (r2() < .55) { const hs = 8 + r2() * 14, sp = new THREE.Mesh(cg, rockM); sp.scale.set(3 + r2() * 4, hs, 3 + r2() * 4); sp.position.set(m.position.x + (r2() - .5) * 5, m.position.y + h / 2 + hs / 2 - 1.5, m.position.z + (r2() - .5) * 5); sp.rotation.set((r2() - .5) * .25, r2() * 6, (r2() - .5) * .25); sp.castShadow = true; g.add(sp); }
       if (r2() < .4) { const lg = new THREE.Mesh(cg, rockM); const hl = 5 + r2() * 6; lg.scale.set(5 + r2() * 4, hl, 3 + r2() * 3); const lp = place(sb + (r2() - .5) * 6, sd, off - 3.5 - r2() * 2); lg.position.set(lp.x, ground(lp.x, lp.z) + hl / 2 - 1.2, lp.z); lg.rotation.set((r2() - .5) * .3, p.face + (r2() - .5) * .8, (r2() - .5) * .35); lg.castShadow = lg.receiveShadow = true; lg.userData.ledge = 1; g.add(lg); } }
-    if (rnd() < .25) { const q = place(sb, sd, off - 5); const sc = new THREE.Mesh(new THREE.ConeGeometry(5 + rnd() * 3, 6 + rnd() * 4, 7), screeM); sc.position.set(q.x, ground(q.x, q.z) + 1.5, q.z); sc.scale.z = .6; sc.rotation.y = p.face; g.add(sc); }
+    if (rnd() < .7) { const q = place(sb, sd, off - 6); const sc = new THREE.Mesh(screeG, screeM); const rr = 6 + rnd() * 5; sc.scale.set(rr, 5 + rnd() * 5, rr * .8); sc.position.set(q.x, ground(q.x, q.z) - .5, q.z); sc.rotation.y = p.face + (rnd() - .5) * .5; g.add(sc); }   /* Batch 19: talus slopes at the foot of nearly every wall */
     for (let k = 0; k < 3; k++) { const wo = 5.5 + rnd() * 7, w = place(sb + (rnd() - .5) * 8, sd, wo); if (avoid(w.x, w.z)) continue; const s = 1 + rnd() * 1.4;
       for (let j = 0; j < 2; j++) { const x = w.x + (rnd() - .5) * s * 1.5, z = w.z + (rnd() - .5) * s * 1.5; cwl.push([x, ground(x, z), z, s * (1.3 + rnd() * .6), ['#c0caa4', '#d0d6b8', '#b0b898'][Math.floor(rnd() * 3)]]); } } }
   g.add(shrubs('willow', cwl, rnd));   // Batch 19: stemmed willows down the canyon floor

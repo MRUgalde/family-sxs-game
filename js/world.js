@@ -441,7 +441,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   for (const r of [short, spur]) if (r) for (let k = 0; k < r.SX.length; k += 4) { CX.push(r.SX[k]); CZ.push(r.SZ[k]); }
   { const geo = new THREE.PlaneGeometry(16000, 16000, 140, 140); geo.rotateX(-Math.PI / 2);
     const cx = (PX[0] + PX[finishI]) / 2, cz = (PZ[0] + PZ[finishI]) / 2; geo.translate(cx, 0, cz);
-    const p = geo.attributes.position, cols = [], lows = []; const snow = C('#d9d6d0'), far = C('#5f5248'), farB = C('#8e7d64'), rockD = C('#4a4038'), sageF = C('#7c7d66');   // darker, rockier ranges like Michael's photos (Batch 19)
+    const p = geo.attributes.position, cols = [], lows = []; const RG = { highrock: ['#6a4a3e', '#8e6e58'], red: ['#6a4e44', '#8e7660'], cedarville: ['#4f5248', '#7a7c62'], alturas: ['#55524a', '#82806a'], empire: ['#655850', '#9a8a70'], hole: ['#625448', '#968470'], stockade: ['#565448', '#828064'] }[trail.id] || ['#5f5248', '#8e7d64'];   /* Batch 19: each run's ranges in the colours of its own country */ const snow = C('#d9d6d0'), far = C(RG[0]), farB = C(RG[1]), rockD = C('#4a4038'), sageF = C('#7c7d66');   // darker, rockier ranges like Michael's photos (Batch 19)
     for (let v = 0; v < p.count; v++) { const X = p.getX(v), Z = p.getZ(v);
       let dmin = 1e9; for (let i = 0; i < CX.length; i++) { const d = (CX[i] - X) ** 2 + (CZ[i] - Z) ** 2; if (d < dmin) dmin = d; } dmin = Math.sqrt(dmin);
       const ridge = 1 - Math.abs(fbm(X * .0012 + off, Z * .0012, 5) * 2 - 1);
@@ -745,6 +745,12 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   prof('before 4');
   // ---------- sagebrush & decorative rocks ----------
   const sageAll = [];
+  // Batch 19: each run's middle has its own look from the real country: how much yellow rabbitbrush grows among the sage,
+  // how green or grey the sage reads, and the colour of the ranges around it
+  const MID = Object.assign({ rb: .05, rbc: '#d2b85a', st: [1, 1, 1] }, { empire: { rb: .12, st: [1.04, 1.02, .96] }, granite: { rb: .02, st: [.95, 1.03, .95] }, red: { rb: .06, st: [1.03, .98, .94] },
+    squaw: { rb: .05 }, stockade: { rb: .02, st: [.92, 1.04, .92] }, fox: { rb: .04, st: [.97, .99, .97] }, hole: { rb: .14, st: [1.05, 1.02, .95] }, boulder: { rb: .1, st: [1.02, 1, .96] },
+    highrock: { rb: .16, st: [1.03, .99, .93] }, vya: { rb: .06, st: [.98, 1.01, .96] }, cedarville: { rb: .03, st: [.93, 1.05, .93] }, alturas: { rb: .07, st: [.98, 1.01, .97] } }[trail.id] || {});
+  MID.st = new THREE.Color(...MID.st);
   if (!far) { const geo = sageGeo(), sm = sageMat();
     // first pass draws from the trail's own random sequence exactly as before, so every rock, animal and pickup stays where it was;
     // a second pass with its own seed fills in more sage
@@ -756,7 +762,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
         const nn = nearest(x, z); if (nn && nn.d < ROAD_W * .5 + 2) continue; if (townFlat(x, z) > .5 && R2() < .7) continue;
         const a = R2(), b = R2(), e = R2(), r = R2(), cp = R2(), br = R2();   // same six draws as the old bushes
         const sc = .7 + a * .9; s.set(sc * (1 + b * .35), sc * (.8 + ((a * 7.31 + b * 3.7) % 1) * .4), sc * (1 + e * .35)); p.set(x, ground(x, z) - .05, z); if (inClear(x, z) || (finCreek(x, z)?.dd ?? 9) < 4 || inDraw(x, z) || inCamp(x, z)) s.set(0, 0, 0); q.setFromAxisAngle(up, r * 6); m.compose(p, q, s); inst.setMatrixAt(k, m);
-        c.set(cp < .5 ? '#c9cdb8' : cp < .8 ? '#b8bd9c' : '#d8d2b4').multiplyScalar(.82 + br * .22); inst.setColorAt(k, c); k++; made++; } };
+        c.set(cp < .5 ? '#c9cdb8' : cp < .8 ? '#b8bd9c' : '#d8d2b4').multiplyScalar(.82 + br * .22); if (((br * 9.17 + cp * 3.3) % 1) < MID.rb) c.set(MID.rbc).multiplyScalar(.85 + br * .2); else c.multiply(MID.st); inst.setColorAt(k, c); k++; made++; } };
     place(rnd, count);
     { let sd = (trail.seed * 7919 + 13) % 2147483647 || 1; place(() => (sd = (sd * 16807) % 2147483647) / 2147483647, extra); }
     inst.count = k; inst.castShadow = true; inst.receiveShadow = true; scene.add(inst); sageAll.push(inst); }
@@ -771,7 +777,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
         const nn = nearest(x, z); if (!nn || nn.d < ROAD_W * .5 + 1.4 || townFlat(x, z) > .3 || creekAt(x, z) || inClear(x, z) || (finCreek(x, z)?.dd ?? 9) < 4 || inDraw(x, z) || inCamp(x, z)) continue;
         { const ns = nearSpur(x, z), nc = nearShort(x, z); if ((ns && ns.d < 5) || (nc && nc.d < 3.5)) continue; }   // keep the Y and any shortcut open
         const a = sr(), sc = (.42 + a * .6) * (1 - .25 * ss(30, 0, d)); s3.set(sc * (1 + sr() * .35), sc * (.75 + sr() * .4), sc * (1 + sr() * .35)); p3.set(x, ground(x, z) - .04, z); q.setFromAxisAngle(up, sr() * 6.28);
-        m.compose(p3, q, s3); inst.setMatrixAt(k, m); const cp = sr(); c.set(cp < .45 ? '#c3c8b0' : cp < .75 ? '#b2b896' : cp < .9 ? '#a7ad8a' : '#d4cfae').multiplyScalar(.8 + sr() * .25); inst.setColorAt(k, c); k++; }
+        m.compose(p3, q, s3); inst.setMatrixAt(k, m); const cp = sr(); c.set(cp < .45 ? '#c3c8b0' : cp < .75 ? '#b2b896' : cp < .9 ? '#a7ad8a' : '#d4cfae').multiplyScalar(.8 + sr() * .25); if (sr() < MID.rb) c.set(MID.rbc).multiplyScalar(.85 + sr() * .2); else c.multiply(MID.st); inst.setColorAt(k, c); k++; }
       if (!k) continue; inst.count = k; inst.castShadow = true; inst.receiveShadow = true; inst.computeBoundingSphere(); inst.userData.cull = true; inst.userData.cullD = 330; scene.add(inst); sageAll.push(inst); } }
   // flatten: an index of every bush by where it stands, so the General can press down the ones under its wheels
   const sageIdx = new Map(), sk = (x, z) => Math.floor(x / 6) * 73856093 ^ Math.floor(z / 6) * 19349663;

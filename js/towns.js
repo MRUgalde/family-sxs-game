@@ -453,7 +453,9 @@ export function buildVyaRanch(scene, ground, place, makeHorse) {
   // the paint horse in a blue blanket, at the fence
   if (makeHorse) { const p = place(40, -1, 9); const h = makeHorse(p.x, p.z, ground(p.x, p.z), p.face); }
   // big sage-and-juniper hill behind the house
-  const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), M({ color: '#a08a5a', roughness: 1, flatShading: true })); put(hill, -10, -1, 180); hill.scale.set(170, 55, 120); hill.position.y -= 18;
+  // Batch 19: a tan sage-and-juniper slope with gullies and a soft foot (Michael's Vya photos) in place of a smooth yellow dome
+  const vg = new THREE.SphereGeometry(1, 44, 16, 0, Math.PI * 2, 0, Math.PI / 2); { const vc = []; for (let i = 0; i < vg.attributes.position.count; i++) vc.push(1, 1, 1); vg.setAttribute('color', new THREE.Float32BufferAttribute(vc, 3)); } shapeHill(vg, 11, '#cdbd96');
+  const hill = new THREE.Mesh(vg, M({ color: '#968866', vertexColors: true, map: sageSlopeTex(70, 8), roughness: 1 })); hill.receiveShadow = true; put(hill, -10, -1, 180); hill.scale.set(170, 55, 120); hill.position.y -= 6; hill.parent.add(hillClumps(hill, 300, rnd0, ['#7a7a5c', '#8a866a', '#646a4c'], 1.2, 2.6));
   for (let k = 0; k < 40; k++) { const j = juniper(5 + rnd0() * 3); put(j, -60 + rnd0() * 140, -1, 90 + rnd0() * 120); }
   return { winMats };
 }
