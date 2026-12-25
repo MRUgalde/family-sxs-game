@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261224-2354';
+export const VERSION = '20261225-0334';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -25,18 +25,18 @@ export const TRAILS = [
   // Michael's order, easiest to hardest (Dec 20). Lengths set Dec 22 (Batch 5) so run times step up evenly in this order:
   // Empire about 1:00, each run about 14 s longer, Alturas the longest at about 3:30 in a clean test drive, so a real drive stays under 4:00.
   { id: 'empire',    name: 'Empire',            len: 1500, seed: 37, side: -1, hills: .5, shortcut: true },
-  { id: 'granite',   name: 'Granite Mountain',  len: 1650, seed: 11, side: -1, hills: .6, creeks: [.32, .68], shortcut: 'Doobie Lane', secrets: ['fishin', 'campfire'], fork: 'R' },
-  { id: 'red',       name: 'Red Mountain',      len: 1970, seed: 23, side: 1,  hills: .8, creeks: [.5], secrets: ['mustang'], fork: 'R' },
-  { id: 'squaw',     name: 'Squaw Reservoir',   len: 2600, seed: 53, side: -1, hills: .7, creeks: [.45], shortcut: true, lake: 'lava', fork: 'L', overcast: .35 },
-  { id: 'stockade',  name: 'Stockade',          len: 2680, seed: 83, side: 1,  hills: .8, fork: 'L' },
-  { id: 'fox',       name: 'Fox Mountain',      len: 3080, seed: 41, side: 1,  hills: .9, fork: 'L' },
-  { id: 'hole',      name: 'Hole in the Ground',len: 3690, seed: 71, side: -1, hills: 1, shortcut: true, creeks: [.975], fork: 'L' },
-  { id: 'boulder',   name: 'Boulder Reservoir', len: 3570, seed: 67, side: 1,  hills: .7, lake: 'pond', golden: .5, fork: 'R' },
+  { id: 'granite',   name: 'Granite Mountain',  len: 1715, relaid: true, seed: 11, side: -1, hills: .6, creeks: [.32, .68], shortcut: 'Doobie Lane', secrets: ['fishin', 'campfire'], fork: 'R' },
+  { id: 'red',       name: 'Red Mountain',      len: 2285, relaid: true, seed: 23, side: 1,  hills: .8, creeks: [.5], secrets: ['mustang'], fork: 'R' },
+  { id: 'squaw',     name: 'Squaw Reservoir',   len: 2635, relaid: true, seed: 53, side: -1, hills: .7, creeks: [.45], shortcut: true, lake: 'lava', fork: 'L', overcast: .35 },
+  { id: 'stockade',  name: 'Stockade',          len: 2565, relaid: true, seed: 83, side: 1,  hills: .8, fork: 'L' },
+  { id: 'fox',       name: 'Fox Mountain',      len: 3315, relaid: true, seed: 41, side: 1,  hills: .9, fork: 'L' },
+  { id: 'hole',      name: 'Hole in the Ground',len: 3580, relaid: true, seed: 71, side: -1, hills: 1, shortcut: true, creeks: [.975], fork: 'L' },
+  { id: 'boulder',   name: 'Boulder Reservoir', len: 3745, relaid: true, seed: 67, side: 1,  hills: .7, lake: 'pond', golden: .5, fork: 'R' },
   // High Rock Canyon (Michael, Dec 21, Batch 3): the canyon that used to sit near the end of the Squaw run, as its own run, ending just past the
   // canyon at the Little High Rock Hilton. Michael, Dec 22 (Batch 5): it unlocks after Boulder Reservoir and before Vya, and finishing it opens Vya.
-  { id: 'highrock',  name: 'High Rock Canyon',  len: 4150, seed: 53, side: -1, hills: .7, creeks: [.569], secrets: ['jaquith'], fork: 'L', overcast: .35, added: true, after: 'boulder', gate: true },
-  { id: 'vya',       name: 'Vya',               len: 4380, seed: 97, side: -1, hills: .9, creeks: [.6], shortcut: true, secrets: ['geyser'], fork: 'R' },
-  { id: 'cedarville',name: 'Cedarville',        len: 4615, seed: 101,side: 1,  hills: 1, fork: 'L' },
+  { id: 'highrock',  name: 'High Rock Canyon',  len: 3965, relaid: true, seed: 53, side: -1, hills: .7, creeks: [.569], secrets: ['jaquith'], fork: 'L', overcast: .35, added: true, after: 'boulder', gate: true },
+  { id: 'vya',       name: 'Vya',               len: 4425, relaid: true, seed: 97, side: -1, hills: .9, creeks: [.6], shortcut: true, secrets: ['geyser'], fork: 'R' },
+  { id: 'cedarville',name: 'Cedarville',        len: 4990, relaid: true, seed: 101,side: 1,  hills: 1, fork: 'L' },
   { id: 'alturas',   name: 'Alturas',           len: 4760, seed: 113,side: -1, hills: .8, creeks: [.3], shortcut: true, fork: 'L' }
 ];
 
@@ -107,6 +107,10 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'Run times step up evenly again. Granite Mountain, Red Mountain, Squaw Reservoir, Stockade, Fox Mountain, Hole in the Ground, Boulder Reservoir, High Rock Canyon, Vya and Cedarville changed length, so best times and ghosts on those ten start fresh. Badges and unlocked trails stay as they are.',
+    'Spare fuel and water cans now sit along the long empty stretches, so missing one can no longer leaves you crawling to the finish.',
+    'High Rock Canyon: rocks at the foot of the wall no longer hide the George N. Jaquith carving.',
+    'All 12 Nevada runs have a new look: a pale graded road out of Gerlach, then two-track through thick sagebrush that flattens under your tires, real-looking willows, rocky brown mountains, and darker canyon walls at High Rock.',
     'Empire: fixed an invisible wall by the store that could stop the General just before the finish line.',
     'Run times now step up from one finish line to the next: Empire is the shortest at about a minute, each run is a little longer than the one before, and Alturas is the longest.',
     'High Rock Canyon now opens after Boulder Reservoir, and finishing it opens Vya. If you already reached Vya, you keep it.',

@@ -2,11 +2,11 @@
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as MD from './models.js?v=20261224-2354';
-import * as FAR from './far.js?v=20261224-2354';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261224-2354';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261224-2354';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261224-2354';
+import * as MD from './models.js?v=20261225-0334';
+import * as FAR from './far.js?v=20261225-0334';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261225-0334';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261225-0334';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261225-0334';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -836,6 +836,13 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   treats.update = time => { for (const q of treats) if (!q.taken) { q.g.rotation.y = time * 1.2 + q.ph; q.g.position.y = q.y0 + Math.sin(time * 2.4 + q.ph) * .08; twinkle(q.g, time); } };
   // a red can on the hidden shortcut too, so taking it never strands you without fuel (Michael ran dry on one, Dec 21)
   if (short) { const k = Math.floor(short.SX.length * .55), x = short.SX[k], z = short.SZ[k]; pickups.push(makeCan(scene, 'fuel', x, z, topY(x, z))); }
+  // Batch 19: a spare can halfway along any long stretch without one of its kind, so a driver who misses one can in three still finishes
+  // without crawling, even on the longest runs in the midday heat. Own random stream, placed after everything else, so nothing else on the trail moves.
+  if (!far) { let q = 7919 + (trail.seed || 1) * 31; const r3 = () => (q = q * 16807 % 2147483647) / 2147483647; const base = pickups.slice();
+    for (const type of ['fuel', 'water']) { const ss = base.filter(p => p.type === type).map(p => info(p.x, p.z).s).filter(v => v > 0).sort((a, b) => a - b); const gs = [...ss, L - 60];
+      for (let k = 0; k + 1 < gs.length; k++) { if (gs[k + 1] - gs[k] <= 800) continue; const mid = (gs[k] + gs[k + 1]) / 2, span = (gs[k + 1] - gs[k]) / 2 - 150;
+        for (let g = 0; g < 40; g++) { const sAt = mid + (g % 2 ? -1 : 1) * Math.min(span, 6 * (g + 1)), lat = (r3() - .5) * (ROAD_W - 2.5); const i = Math.min(PX.length - 1, atS(sAt)), x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat;
+          if (roomAt(x, z)) { pickups.push(makeCan(scene, type, x, z, topY(x, z))); break; } } } } }
 
   prof('before 5');
   // ---------- wildlife ----------

@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { M, canvasTex } from './world.js?v=20261224-2354';
-import * as MD from './models.js?v=20261224-2354';
+import { M, canvasTex, shrubs } from './world.js?v=20261225-0334';
+import * as MD from './models.js?v=20261225-0334';
 
 const barkTex = () => canvasTex(128, 512, g => {
   g.fillStyle = '#e9e6dc'; g.fillRect(0, 0, 128, 512);
@@ -80,16 +80,15 @@ export function buildAspens(scene, ground, spots, rnd, offRoad, nearRoad = null)
   const bg = new THREE.IcosahedronGeometry(1, 1); const bush = new THREE.InstancedMesh(bg, M({ color: '#ffffff', roughness: 1, flatShading: true }), spots.length * 26); let bi = 0;
   const gg = new THREE.ConeGeometry(.35, .7, 5); gg.translate(0, .3, 0); const grass = new THREE.InstancedMesh(gg, M({ color: '#ffffff', roughness: 1, flatShading: true }), spots.length * 140); let gi = 0;
   const fg = new THREE.SphereGeometry(.09, 6, 4); const flowers = new THREE.InstancedMesh(fg, M({ color: '#f2cf2a', emissive: '#4a3a00', roughness: .7 }), spots.length * 60); let fl = 0;
+  const under = [];
   for (const sp of spots) { if (sp.lean) continue;
     for (let k = 0; k < 26; k++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * (sp.r + 3), x = sp.x + Math.cos(a) * d, z = sp.z + Math.sin(a) * d; if (!offRoad(x, z, false)) continue;
-      const s = .5 + rnd() * .9; tmp.position.set(x, ground(x, z) + s * .2, z); tmp.rotation.set(0, rnd() * 6, 0); tmp.scale.set(s, s * .6, s); tmp.updateMatrix(); bush.setMatrixAt(bi, tmp.matrix);
-      col.set(rnd() < .5 ? '#5f8f3a' : '#7da64a'); bush.setColorAt(bi++, col); }
-    for (let k = 0; k < 140; k++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * (sp.r + 5), x = sp.x + Math.cos(a) * d, z = sp.z + Math.sin(a) * d; if (!offRoad(x, z, false)) continue;
-      tmp.position.set(x, ground(x, z) - .05, z); tmp.rotation.set((rnd() - .5) * .3, rnd() * 6, (rnd() - .5) * .3); tmp.scale.set(1.2 + rnd(), .35 + rnd() * .4, 1.2 + rnd()); tmp.updateMatrix(); grass.setMatrixAt(gi, tmp.matrix);
-      col.set(rnd() < .6 ? '#8aa848' : '#a7b35a'); col.offsetHSL(0, 0, (rnd() - .5) * .08); grass.setColorAt(gi++, col); }
+      under.push([x, ground(x, z), z, .6 + rnd() * .7, rnd() < .5 ? '#d6e6c0' : '#eef4dc']); }   // Batch 19: leafy undergrowth on stems in place of the green mounds
+    for (let k = 0; k < 140; k++) { if (k % 5) continue; const a = rnd() * 6.283, d = Math.sqrt(rnd()) * (sp.r + 5), x = sp.x + Math.cos(a) * d, z = sp.z + Math.sin(a) * d; if (!offRoad(x, z, false)) continue;
+      under.push([x, ground(x, z), z, .35 + rnd() * .3, rnd() < .6 ? '#f2f6e2' : '#ffffe8']); }
     for (let k = 0; k < 60; k++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * (sp.r + 2), x = sp.x + Math.cos(a) * d, z = sp.z + Math.sin(a) * d; if (!offRoad(x, z, false)) continue;
       tmp.position.set(x, ground(x, z) + .3 + rnd() * .3, z); tmp.rotation.set(0, 0, 0); tmp.scale.setScalar(1); tmp.updateMatrix(); flowers.setMatrixAt(fl++, tmp.matrix); } }
-  bush.count = bi; flowers.count = fl; grass.count = gi; grass.receiveShadow = true; group.add(bush, flowers, grass);
+  bush.count = bi; flowers.count = fl; grass.count = gi; grass.receiveShadow = true; group.add(flowers, shrubs('under', under, rnd));
   return { group, leaves, setSeason, trees: trees.length, list: trees, update(t) { uT.value = t; } };
 }
 
@@ -159,14 +158,23 @@ export function buildLake(scene, ground, L, rnd) {
     col.set(rnd() < .7 ? '#7f9442' : '#a49a52'); col.offsetHSL(0, 0, (rnd() - .5) * .06); reeds.setColorAt(ri++, col); }
   reeds.count = ri; g.add(reeds);
   const bushM = M({ color: '#6f8f3c', roughness: 1, flatShading: true }); const bg = new THREE.IcosahedronGeometry(1, 1);
-  const willow = (p, s, m = bushM) => { for (let k = 0; k < 4; k++) { const b = new THREE.Mesh(bg, m); b.position.set(p.x + (rnd() - .5) * s, ground(p.x, p.z) + s * .5 + rnd() * s * .4, p.z + (rnd() - .5) * s); b.scale.set(s * .7, s * .9, s * .7); b.castShadow = true; g.add(b); } };
+  const lw = [], willow = (p, s, m = bushM) => { for (let k = 0; k < 2; k++) { const x = p.x + (rnd() - .5) * s, z = p.z + (rnd() - .5) * s; lw.push([x, ground(x, z), z, s * (1.4 + rnd() * .5), m === bushM ? '#c8d0b0' : '#f2b488']); } };   // Batch 19: stemmed willows with leaf sprays
   if (lava) {
     // red-brown lava cliffs on the far shore, a green algae line where they meet the water
     const cg = new THREE.BoxGeometry(1, 1, 1, 4, 3, 2); { const p = cg.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setXYZ(i, p.getX(i) * (1 + (rnd() - .5) * .18), y + (y > .4 ? (rnd() - .5) * .08 : 0), p.getZ(i) * (1 + (rnd() - .5) * .35)); } cg.computeVertexNormals(); }
     const cm = M({ color: '#6a3f33', roughness: 1, flatShading: true }), am = M({ color: '#5d7a3a', roughness: .9 });
+    const rockM = ['#6e4334', '#7d5040', '#87604a', '#5f3d31', '#946e56'].map(c => M({ color: c, roughness: 1, flatShading: true }));
+    const rockG = [0, 1, 2].map(() => { const r0 = new THREE.IcosahedronGeometry(1, 1), pp = r0.attributes.position; const seen = new Map();
+      for (let i = 0; i < pp.count; i++) { const key = pp.getX(i).toFixed(3) + ',' + pp.getY(i).toFixed(3) + ',' + pp.getZ(i).toFixed(3); if (!seen.has(key)) seen.set(key, .72 + rnd() * .5); const k = seen.get(key);
+        pp.setXYZ(i, pp.getX(i) * k, Math.max(-.6, pp.getY(i) * k * (pp.getY(i) > .3 ? .8 + rnd() * .1 : 1)), pp.getZ(i) * k); } r0.computeVertexNormals(); return r0; });
     // a lava rim wall along the far shore: blocky columns stepping up from the waterline
     for (let k = 0; k < 64; k++) { const a = (k / 64) * 6.283; if (Math.sin(a) * L.sd < .05) continue; const p = at(Math.cos(a), Math.sin(a), 1.03 + rnd() * .05), q = at(Math.cos(a + .1), Math.sin(a + .1), 1.03);
-      const h = 4 + rnd() * 6; const m = new THREE.Mesh(cg, cm); m.position.set(p.x, L.y + h / 2 - .4, p.z); m.scale.set(Math.hypot(q.x - p.x, q.z - p.z) + 3, h, 5 + rnd() * 4); m.rotation.y = Math.atan2(q.x - p.x, q.z - p.z) - Math.PI / 2; m.castShadow = m.receiveShadow = true; g.add(m);
+      // Batch 19: broken, faceted rock in mixed red-browns stepping back up the bank (Michael's Squaw photos), not a row of boxes
+      const h = 4 + rnd() * 6, seg = Math.hypot(q.x - p.x, q.z - p.z) + 3, ry = Math.atan2(q.x - p.x, q.z - p.z) - Math.PI / 2;
+      const m = new THREE.Group(); m.position.set(p.x, L.y - .4, p.z); m.rotation.y = ry; m.scale.set(seg, h, 5 + rnd() * 4); g.add(m);
+      for (let j = 0; j < 3; j++) { const r = new THREE.Mesh(rockG[Math.floor(rnd() * rockG.length)], rockM[Math.floor(rnd() * rockM.length)]);
+        r.position.set((rnd() - .5) * .5, j === 0 ? .35 : .55 + rnd() * .35, j === 0 ? 0 : .2 + rnd() * .35); const k2 = j === 0 ? 1 : .55 + rnd() * .35;
+        r.scale.set(.42 * k2 * (1 + rnd() * .3), .5 * k2 * (.7 + rnd() * .5), .55 * k2); r.rotation.set((rnd() - .5) * .3, rnd() * 6, (rnd() - .5) * .3); r.castShadow = r.receiveShadow = true; m.add(r); }
       const al = new THREE.Mesh(cg, am); al.position.set(p.x, L.y + .2, p.z); al.scale.set(m.scale.x, .35, m.scale.z + .4); al.rotation.y = m.rotation.y; g.add(al); }
     for (let k = 0; k < 9; k++) { const a = rnd() * 6.283; if (Math.sin(a) * L.sd > .3) continue; willow(at(Math.cos(a), Math.sin(a), 1.04), 1.4 + rnd()); }
     // the fishing ledge on the near shore, with a pole propped on a rock
@@ -181,9 +189,20 @@ export function buildLake(scene, ground, L, rnd) {
       for (const s of [-1, 1]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(.07, .08, 1.9, 6), fm); leg.position.set(p0.x, y0 + .8, p0.z); leg.rotation.set(0, Math.atan2(p1.x - p0.x, p1.z - p0.z), s * .5); g.add(leg); }
       const len = Math.hypot(p1.x - p0.x, p1.z - p0.z); for (const hh of [.75, 1.15]) { const rail = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, len, 6), fm); rail.position.set((p0.x + p1.x) / 2, (y0 + y1) / 2 + hh, (p0.z + p1.z) / 2); rail.rotation.set(Math.PI / 2, 0, 0); rail.lookAt(p1.x, (y0 + y1) / 2 + hh, p1.z); rail.rotateX(Math.PI / 2); g.add(rail); }
       if (k % 2) { const t = new THREE.Mesh(new THREE.BoxGeometry(.06, 1.3, .06), tp); t.position.set((p0.x + p1.x) / 2, y0 + .6, (p0.z + p1.z) / 2); g.add(t); } }
-    const mm = M({ color: '#8a7a68', roughness: 1, flatShading: true });
-    for (const [c, w, h] of [[-2, 520, 55], [3, 420, 45]]) { const p = at(c, 16 * L.sd, 1); const m = new THREE.Mesh(new THREE.CylinderGeometry(w * .4, w * .5, h, 10), mm); m.position.set(p.x, L.y + h / 2 - 6, p.z); m.scale.z = .3; m.rotation.y = Math.atan2(L.fx, L.fz); g.add(m); }
+    // Batch 19: the mesas were straight-sided grey blocks; now each has a talus slope cut by gullies, a dark rimrock cliff band
+    // and a ragged cap, like the flat-topped ranges in Michael's Boulder Reservoir photos
+    const mm = M({ vertexColors: true, roughness: 1, flatShading: true });
+    const mesaGeo = (rt, rb, h) => { const g2 = new THREE.CylinderGeometry(1, 1, 1, 44, 9), pa = g2.attributes.position, cl = [], cT = new THREE.Color('#8f7f68'), cC = new THREE.Color('#62564a'), cP = new THREE.Color('#867660'), cc = new THREE.Color();
+      for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), z = pa.getZ(i), f = pa.getY(i) + .5, th = Math.atan2(z, x), rr = Math.hypot(x, z);
+        const gul = Math.pow(Math.abs(Math.sin(th * 13 + Math.sin(th * 5) * 1.4)), 4);
+        let r = f < .55 ? 1 - .5 * Math.pow(f / .55, .7) * .56 : f < .86 ? .72 - (f - .55) * .2 : .66; r *= 1 - (f < .55 ? .07 : .03) * gul; r *= 1 + Math.sin(th * 3 + 1) * .04;
+        const y = (f > .97 ? 1 + (Math.sin(th * 7) * .02 + Math.sin(th * 17) * .015) * (rr > .5 ? 1 : 0) : f) - .5;
+        pa.setXYZ(i, Math.cos(th) * r * rr * (rt + (rb - rt) * (1 - Math.min(f, .86) / .86)), y * h, Math.sin(th) * r * rr * (rt + (rb - rt) * (1 - Math.min(f, .86) / .86)));
+        cc.copy(f < .55 ? cT : f < .9 ? cC : cP).multiplyScalar(.92 + .16 * ((Math.sin(th * 23) + 1) / 2)); if (f < .55) cc.lerp(cC, gul * .3); cl.push(cc.r, cc.g, cc.b); }
+      g2.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g2.computeVertexNormals(); return g2; };
+    for (const [c, w, h] of [[-2, 520, 55], [3, 420, 45]]) { const p = at(c, 16 * L.sd, 1); const m = new THREE.Mesh(mesaGeo(w * .4, w * .5, h), mm); m.position.set(p.x, L.y + h / 2 - 6, p.z); m.scale.z = .3; m.rotation.y = Math.atan2(L.fx, L.fz); g.add(m); }
   }
+  g.add(shrubs('willow', lw, rnd));
   // a white pelican drifting on Squaw
   let pel = null; if (lava) { pel = new THREE.Group(); const wm = M({ color: '#f4f2ec', roughness: .7 });
     const body = new THREE.Mesh(new THREE.SphereGeometry(.45, 12, 8), wm); body.scale.set(1, .6, 1.6); pel.add(body);
@@ -196,12 +215,13 @@ export function buildLake(scene, ground, L, rnd) {
 // Squaw approach: a steep dark rock canyon with green willows down its floor (Michael's photo, Dec 20)
 export function buildRockCanyon(scene, ground, place, s0, s1, avoid, rnd) {
   const g = new THREE.Group(); scene.add(g);
-  const cg = new THREE.BoxGeometry(1, 1, 1, 3, 5, 3); { const p = cg.attributes.position, cl = [], a = new THREE.Color('#7a736a'), b = new THREE.Color('#8f8a6c'), c2 = new THREE.Color('#86706a'), cc = new THREE.Color();
+  const cg = new THREE.BoxGeometry(1, 1, 1, 3, 5, 3); { const p = cg.attributes.position, cl = [], a = new THREE.Color('#6e5244'), b = new THREE.Color('#84644e'), c2 = new THREE.Color('#5c463c'), cc = new THREE.Color();   /* Batch 19: dark red-brown basalt, as in Michael's High Rock photos */
     for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setXYZ(i, p.getX(i) * (1 + (rnd() - .5) * .35), y + (rnd() - .5) * .08, p.getZ(i) * (1 + (rnd() - .5) * .45) - (y + .5) * .18);
       const r = rnd(); cc.copy(a).lerp(r < .5 ? b : c2, rnd() * .7); cl.push(cc.r, cc.g, cc.b); } cg.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); cg.computeVertexNormals(); }
-  const rockM = M({ vertexColors: true, roughness: 1, flatShading: true }), screeM = M({ color: '#9a948a', roughness: 1, flatShading: true });
-  const wil = [M({ color: '#5a6e40', roughness: 1, flatShading: true }), M({ color: '#6c7c4e', roughness: 1, flatShading: true }), M({ color: '#8c9480', roughness: 1, flatShading: true })]; const bg = new THREE.IcosahedronGeometry(1, 1);
+  const rockM = M({ vertexColors: true, roughness: 1, flatShading: true }), screeM = M({ color: '#7a6656', roughness: 1, flatShading: true }); const screeG = new THREE.ConeGeometry(1, 1, 9, 2); { const sp = screeG.attributes.position; for (let i = 0; i < sp.count; i++) { const k = .85 + rnd() * .3; sp.setXYZ(i, sp.getX(i) * k, sp.getY(i) + .5, sp.getZ(i) * k); } screeG.computeVertexNormals(); }
+  const cwl = [];
   let q2 = 5151;
+  const jq = [place(200, 1, 9.5), place(200, -1, 9.5)], byJaquith = (x, z) => jq.some(j => Math.hypot(x - j.x, z - j.z) < 15);   /* Batch 19: nothing at the foot of the wall may hide the 1852 carving (200 m before the finish) */
   for (let sb = s0; sb > s1; sb -= 8) for (const sd of [-1, 1]) {
     const off = 15 + rnd() * 7, p = place(sb, sd, off); if (avoid(p.x, p.z)) continue;
     const h = (16 + rnd() * 22 + Math.sin(sb * .02) * 6) * 1.55; const m = new THREE.Mesh(cg, rockM); m.scale.set(11 + rnd() * 6, h, 9 + rnd() * 6);   // taller walls (Michael, Dec 22)
@@ -209,10 +229,11 @@ export function buildRockCanyon(scene, ground, place, s0, s1, avoid, rnd) {
     { const r2 = () => (q2 = q2 * 16807 % 2147483647) / 2147483647;   // more life in the walls: a taller broken row behind, spires and leaning slabs on top, ledges at the foot
       const b = place(sb + (r2() - .5) * 4, sd, off + 7 + r2() * 5), hb = h * (.9 + r2() * .7); const bk = new THREE.Mesh(cg, rockM); bk.scale.set(10 + r2() * 8, hb, 8 + r2() * 6); bk.position.set(b.x, ground(b.x, b.z) + hb / 2 - 2, b.z); bk.rotation.set((r2() - .5) * .1, p.face + (r2() - .5) * .5, (r2() - .5) * .12); bk.castShadow = true; g.add(bk);
       if (r2() < .55) { const hs = 8 + r2() * 14, sp = new THREE.Mesh(cg, rockM); sp.scale.set(3 + r2() * 4, hs, 3 + r2() * 4); sp.position.set(m.position.x + (r2() - .5) * 5, m.position.y + h / 2 + hs / 2 - 1.5, m.position.z + (r2() - .5) * 5); sp.rotation.set((r2() - .5) * .25, r2() * 6, (r2() - .5) * .25); sp.castShadow = true; g.add(sp); }
-      if (r2() < .4) { const lg = new THREE.Mesh(cg, rockM); const hl = 5 + r2() * 6; lg.scale.set(5 + r2() * 4, hl, 3 + r2() * 3); const lp = place(sb + (r2() - .5) * 6, sd, off - 3.5 - r2() * 2); lg.position.set(lp.x, ground(lp.x, lp.z) + hl / 2 - 1.2, lp.z); lg.rotation.set((r2() - .5) * .3, p.face + (r2() - .5) * .8, (r2() - .5) * .35); lg.castShadow = lg.receiveShadow = true; lg.userData.ledge = 1; g.add(lg); } }
-    if (rnd() < .25) { const q = place(sb, sd, off - 5); const sc = new THREE.Mesh(new THREE.ConeGeometry(5 + rnd() * 3, 6 + rnd() * 4, 7), screeM); sc.position.set(q.x, ground(q.x, q.z) + 1.5, q.z); sc.scale.z = .6; sc.rotation.y = p.face; g.add(sc); }
-    for (let k = 0; k < 3; k++) { const wo = 5.5 + rnd() * 7, w = place(sb + (rnd() - .5) * 8, sd, wo); if (avoid(w.x, w.z)) continue; const s = 1 + rnd() * 1.4;
-      const b = new THREE.Mesh(bg, wil[Math.floor(rnd() * 3)]); b.position.set(w.x, ground(w.x, w.z) + s * .55, w.z); b.scale.set(s * 1.3, s * .9, s * 1.1); b.castShadow = true; g.add(b); } }
+      if (r2() < .4) { const lg = new THREE.Mesh(cg, rockM); const hl = 5 + r2() * 6; lg.scale.set(5 + r2() * 4, hl, 3 + r2() * 3); const lp = place(sb + (r2() - .5) * 6, sd, off - 3.5 - r2() * 2); lg.position.set(lp.x, ground(lp.x, lp.z) + hl / 2 - 1.2, lp.z); lg.rotation.set((r2() - .5) * .3, p.face + (r2() - .5) * .8, (r2() - .5) * .35); lg.castShadow = lg.receiveShadow = true; lg.userData.ledge = 1; if (!byJaquith(lp.x, lp.z)) g.add(lg); } }
+    if (rnd() < .7) { const q = place(sb, sd, off - 6); if (byJaquith(q.x, q.z)) continue; const sc = new THREE.Mesh(screeG, screeM); const rr = 6 + rnd() * 5; sc.scale.set(rr, 5 + rnd() * 5, rr * .8); sc.position.set(q.x, ground(q.x, q.z) - .5, q.z); sc.rotation.y = p.face + (rnd() - .5) * .5; g.add(sc); }   /* Batch 19: talus slopes at the foot of nearly every wall */
+    for (let k = 0; k < 3; k++) { const wo = 5.5 + rnd() * 7, w = place(sb + (rnd() - .5) * 8, sd, wo); if (avoid(w.x, w.z) || byJaquith(w.x, w.z)) continue; const s = 1 + rnd() * 1.4;
+      for (let j = 0; j < 2; j++) { const x = w.x + (rnd() - .5) * s * 1.5, z = w.z + (rnd() - .5) * s * 1.5; cwl.push([x, ground(x, z), z, s * (1.3 + rnd() * .6), ['#c0caa4', '#d0d6b8', '#b0b898'][Math.floor(rnd() * 3)]]); } } }
+  g.add(shrubs('willow', cwl, rnd));   // Batch 19: stemmed willows down the canyon floor
   return g;
 }
 
@@ -272,14 +293,23 @@ export function buildGraniteClearing(scene, o) {
       if (n) { const a = (n - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } n++; }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
     const wm = new THREE.Mesh(geo, waterMat); wm.position.set(c.cx, 0, c.cz); wm.renderOrder = 2; g.add(wm);   /* built around the creek's own middle, so the far-scenery culling sees where it is */
-    const wil = [M({ color: '#5f7a3e', roughness: 1, flatShading: true }), M({ color: '#748a4c', roughness: 1, flatShading: true }), M({ color: '#4f6a36', roughness: 1, flatShading: true })], bg = new THREE.IcosahedronGeometry(1, 1);
+    // Batch 19: dark wet banks fading into the dirt on both sides, so the creek sits in a bed instead of reading as a pale line
+    { const bp = [], bc = [], bi = []; const nn = pos.length / 6;
+      for (let k = 0; k < nn; k++) { const ax = pos[k * 6] + c.cx, az = pos[k * 6 + 2] + c.cz, bx2 = pos[k * 6 + 3] + c.cx, bz2 = pos[k * 6 + 5] + c.cz, mx = (ax + bx2) / 2, mz = (az + bz2) / 2;
+        let dx = ax - mx, dz = az - mz; const hl = Math.hypot(dx, dz) || 1; dx /= hl; dz /= hl;
+        for (const sd of [1, -1]) for (const [w, al] of [[hl - .3, .9], [hl + 2.8, 0]]) { const x = mx + dx * sd * w, z = mz + dz * sd * w; bp.push(x - c.cx, ground(x, z) + .08, z - c.cz); bc.push(.27, .22, .15, al); }
+        if (k) { const a = (k - 1) * 4, b = k * 4; bi.push(a, a + 1, b, a + 1, b + 1, b, a + 2, b + 2, a + 3, a + 3, b + 2, b + 3); } }
+      const bgm = new THREE.BufferGeometry(); bgm.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3)); bgm.setAttribute('color', new THREE.Float32BufferAttribute(bc, 4)); bgm.setIndex(bi); bgm.computeVertexNormals();
+      const bank = new THREE.Mesh(bgm, M({ vertexColors: true, transparent: true, depthWrite: false, roughness: .7, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); bank.position.set(c.cx, 0, c.cz); bank.renderOrder = 1; bank.receiveShadow = true; g.add(bank); }
+    const cw = [], wcl = ['#c8d0b0', '#d8dcc0', '#b8c2a0'];   // Batch 19: creek willows are stems with leaf sprays, one draw per piece, in place of a green ball each
     for (let k = 0; k < (c.wil ?? 34); k++) { const t = -c.len + 30 + rnd() * (2 * c.len - 60), sd = rnd() < .5 ? -1 : 1, m = Math.sin(t * .05 + c.ph) * c.amp, off = sd * ((c.hw ?? 2.3) + .7 + rnd() * 2.2);
       const x = c.cx + c.ux * t + c.nx * (m + off), z = c.cz + c.uz * t + c.nz * (m + off); const s = .7 + rnd() * .9;
-      const b = new THREE.Mesh(bg, wil[k % 3]); b.position.set(x, ground(x, z) + s * .5, z); b.scale.set(s * (1 + rnd() * .5), s * (1.1 + rnd() * .6), s * (1 + rnd() * .5)); b.castShadow = true; g.add(b); }
+      cw.push([x, ground(x, z), z, s * (1.6 + rnd() * .7), wcl[k % 3]]); }
     // each end of the creek rises out of a thicket of willows (Michael, Batch 16: creeks shouldn't start from nowhere)
     for (const end of [-1, 1]) { const t0 = end * (c.len - 12), m0 = Math.sin(t0 * .05 + c.ph) * c.amp;
       for (let k = 0; k < 14; k++) { const a = rnd() * Math.PI * 2, r = 1.5 + rnd() * 5, along = t0 + end * (Math.cos(a) * r * .7 + 2), x = c.cx + c.ux * along + c.nx * (m0 + Math.sin(a) * r), z = c.cz + c.uz * along + c.nz * (m0 + Math.sin(a) * r), s = .8 + rnd() * 1;
-        const b = new THREE.Mesh(bg, wil[k % 3]); b.position.set(x, ground(x, z) + s * .5, z); b.scale.set(s * (1 + rnd() * .5), s * (1.1 + rnd() * .6), s * (1 + rnd() * .5)); b.castShadow = true; g.add(b); } }
+        cw.push([x, ground(x, z), z, s * (1.7 + rnd() * .8), wcl[k % 3]]); } }
+    g.add(shrubs('willow', cw, rnd));
     const st = M({ color: '#8f887c', roughness: .95, flatShading: true }); const sg = new THREE.IcosahedronGeometry(1, 0);
     for (let k = 0; k < 40; k++) { const t = -c.len + 28 + rnd() * (2 * c.len - 56), m = Math.sin(t * .05 + c.ph) * c.amp, off = (rnd() - .5) * 5; const x = c.cx + c.ux * t + c.nx * (m + off), z = c.cz + c.uz * t + c.nz * (m + off), s = .12 + rnd() * .22;
       const r = new THREE.Mesh(sg, st); r.position.set(x, ground(x, z) + (c.wy ?? .56) - .11 + s * .2, z); r.scale.set(s * 1.3, s * .7, s); r.rotation.y = rnd() * 6; g.add(r); } }

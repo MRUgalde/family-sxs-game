@@ -1,6 +1,6 @@
 // Family data: Firebase Realtime Database behind the family code, with a local
 // fallback so the game still plays if the phone is offline.
-import { firebaseConfig, LAYOUT_AT } from './config.js?v=20261224-2354';
+import { firebaseConfig, LAYOUT_AT, TRAILS } from './config.js?v=20261225-0334';
 
 const V = '10.12.2';
 let fb = null, db = null, auth = null, uid = null;
@@ -118,13 +118,16 @@ export async function getProgress(slot) { return (await rget(fam(`progress/s${sl
 export async function markDone(slot, trailId) { const p = await getProgress(slot); p[trailId] = true; await rset(fam(`progress/s${slot}`), p); }
 
 // runs from before the Y went in were driven on other roads (Empire is unchanged)
-const fresh = (trail, at) => String(trail).startsWith('empire') || (at || 0) >= LAYOUT_AT;
-export async function getBests() { const b = (await rget(fam('best'))) || {}; for (const k of Object.keys(b)) if (!fresh(k, b[k]?.at)) delete b[k]; return b; }
-export async function setBest(trailId, slot, t, hex = []) { await rset(fam(`best/${trailId}_s${slot}`), { t, at: Date.now(), trail: trailId, slot, hex }); }
-export async function getRecord(trailId) { const r = await rget(fam(`record/${trailId}`)); return r && fresh(trailId, r.at) ? r : undefined; }
-export async function setRecord(trailId, slot, t) { await rset(fam(`record/${trailId}`), { t, slot, at: Date.now() }); }
-export async function getGhost(trailId) { const g = await rget(fam(`ghost/${trailId}`)); return g && fresh(trailId, g.at) ? g : undefined; }
-export async function setGhost(trailId, slot, t, data, wx = '') { await rset(fam(`ghost/${trailId}`), { t, slot, d: data, wx, at: Date.now() }); }
+// Batch 19 (Michael, Dec 24: "Yes, start them over"): ten runs changed length, so best times, records, ghosts and challenges saved on
+// their old layout no longer count there. Nothing is deleted: entries saved from now on carry lay: 19, and older ones on those runs are skipped.
+const LAY = 19, relaid = new Set(TRAILS.filter(t => t.relaid).map(t => t.id));
+const fresh = (trail, at, lay) => { const id = String(trail).split('_')[0]; if (relaid.has(id)) return (lay || 0) >= LAY; return id === 'empire' || (at || 0) >= LAYOUT_AT; };
+export async function getBests() { const b = (await rget(fam('best'))) || {}; for (const k of Object.keys(b)) if (!fresh(k, b[k]?.at, b[k]?.lay)) delete b[k]; return b; }
+export async function setBest(trailId, slot, t, hex = []) { await rset(fam(`best/${trailId}_s${slot}`), { t, at: Date.now(), trail: trailId, slot, hex, lay: LAY }); }
+export async function getRecord(trailId) { const r = await rget(fam(`record/${trailId}`)); return r && fresh(trailId, r.at, r.lay) ? r : undefined; }
+export async function setRecord(trailId, slot, t) { await rset(fam(`record/${trailId}`), { t, slot, at: Date.now(), lay: LAY }); }
+export async function getGhost(trailId) { const g = await rget(fam(`ghost/${trailId}`)); return g && fresh(trailId, g.at, g.lay) ? g : undefined; }
+export async function setGhost(trailId, slot, t, data, wx = '') { await rset(fam(`ghost/${trailId}`), { t, slot, d: data, wx, at: Date.now(), lay: LAY }); }
 
 // Ghost runs: x, z, heading every 0.1 s, packed as 16-bit numbers.
 export function packGhost(samples) {
@@ -156,8 +159,8 @@ export async function getHexLocks() { return (await rget(fam('hexlock'))) || {};
 export async function setHexLock(key, n) { await rset(fam(`hexlock/${key}`), n); }
 
 // Challenges: family/challenges/s<slot> = [{ from, trail, t, at }]
-export async function getChallenges(slot) { return ((await rget(fam(`challenges/s${slot}`))) || []).filter(c => fresh(c.trail, c.at)); }
-export async function setChallenges(slot, list) { await rset(fam(`challenges/s${slot}`), list.slice(-8)); }
+export async function getChallenges(slot) { return ((await rget(fam(`challenges/s${slot}`))) || []).filter(c => fresh(c.trail, c.at, c.lay)); }
+export async function setChallenges(slot, list) { await rset(fam(`challenges/s${slot}`), list.slice(-8).map(c => ({ ...c, lay: c.lay || LAY }))); }
 // Weekly Family Cup: family/cup/<weekKey>_s<slot> = { t, at }
 // ---------- sunset postcards ----------
 export async function addPostcard(slot, trail, img) { const at = Date.now(); await rset(fam(`postcards/${at}_s${slot}`), { slot, trail, at, img }); return at; }

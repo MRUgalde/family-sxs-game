@@ -1,16 +1,16 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261224-2354';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261224-2354';
-import * as M3 from './models.js?v=20261224-2354';
-import * as FAR from './far.js?v=20261224-2354';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle } from './world.js?v=20261224-2354';
-import * as S from './store.js?v=20261224-2354';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261224-2354';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261224-2354';
-import * as A from './audio.js?v=20261224-2354';
-import { licenseFront, licenseBack } from './license.js?v=20261224-2354';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261224-2354';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261225-0334';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261225-0334';
+import * as M3 from './models.js?v=20261225-0334';
+import * as FAR from './far.js?v=20261225-0334';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle } from './world.js?v=20261225-0334';
+import * as S from './store.js?v=20261225-0334';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261225-0334';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261225-0334';
+import * as A from './audio.js?v=20261225-0334';
+import { licenseFront, licenseBack } from './license.js?v=20261225-0334';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261225-0334';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -558,7 +558,7 @@ async function startRun(trail, opts = {}) {
   // Loose Hexes lying on this trail, and the ones this driver holds
   const held = new Set(heldBy(app.driver)); const tokens = [];
   for (const h of HEXES) { const r = app.hexes[h.id]; if (r?.holder) continue; const onTrail = (r?.trail || h.trail) === trail.id; const lock = app.hexLocks[`${h.id}_s${app.driver}`] || 0;
-    if (onTrail && lock <= 0) { const x = r?.x ?? w.hexSpot.x, z = r?.z ?? w.hexSpot.z; tokens.push({ id: h.id, x, z, g: makeHexToken(sc, x, z, w.ground(x, z)) }); } }
+    if (onTrail && lock <= 0) { let x = r?.x ?? w.hexSpot.x, z = r?.z ?? w.hexSpot.z; { const hi = w.info(x, z); if (hi.s > w.length - 8 || hi.d > 40) { x = w.hexSpot.x; z = w.hexSpot.z; } }   /* a hex dropped on a run that got shorter goes back on the road */ tokens.push({ id: h.id, x, z, g: makeHexToken(sc, x, z, w.ground(x, z)) }); } }
   $('heldHex').innerHTML = [...held].map(id => `<span title="${HEXES.find(h => h.id === id).name}">${HEXES.find(h => h.id === id).name.charAt(0)}</span>`).join('');
   $('cBoost').hidden = !(powOn(app.driver) && held.has('spark'));
   if (powOn(app.driver) && held.has('lantern') && WEATHER[wx].night) G.spots.forEach((s, i) => s.intensity *= 1.6);

@@ -1,16 +1,16 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261224-2354';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261224-2354';
-import * as M3 from './models.js?v=20261224-2354';
-import * as FAR from './far.js?v=20261224-2354';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle } from './world.js?v=20261224-2354';
-import * as S from './store.js?v=20261224-2354';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261224-2354';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261224-2354';
-import * as A from './audio.js?v=20261224-2354';
-import { licenseFront, licenseBack } from './license.js?v=20261224-2354';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261224-2354';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261225-0334';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261225-0334';
+import * as M3 from './models.js?v=20261225-0334';
+import * as FAR from './far.js?v=20261225-0334';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle } from './world.js?v=20261225-0334';
+import * as S from './store.js?v=20261225-0334';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261225-0334';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261225-0334';
+import * as A from './audio.js?v=20261225-0334';
+import { licenseFront, licenseBack } from './license.js?v=20261225-0334';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261225-0334';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -398,6 +398,7 @@ $('famBtn').onclick = () => { buildFamilyForm(); show('family'); };
   ph.innerHTML = `<option value="">By date (${hn})</option><option value="none">No holiday</option>` + HOLIDAYS.map(h => `<option value="${h.id}">${h.name}</option>`).join('') + '<option value="bday">Birthday surprise (preview for the driver)</option>';
   ps.value = localStorage.getItem('sxs-prev-season') || ''; ph.value = localStorage.getItem('sxs-prev-holiday') || '';
   ps.onchange = () => localStorage.setItem('sxs-prev-season', ps.value); ph.onchange = () => localStorage.setItem('sxs-prev-holiday', ph.value); }
+{ const g = $('pvGrip'); if (g) { g.value = localStorage.getItem('sxs-grip') === 'new' ? 'new' : 'old'; g.onchange = () => localStorage.setItem('sxs-grip', g.value); } }
 $('tbOn').onclick = () => { if (confirm('Turn on test drive mode? Your runs on this phone will stay in a test box and never reach the family board. Every trail opens for testing.')) { S.setSandbox(true); home(); } };
 $('tbOff').onclick = () => { S.setSandbox(false); home(); };
 $('tbReset').onclick = () => { if (confirm('Erase all test runs, badges and unlocks on this phone?')) { S.resetSandbox(); home(); } };
@@ -557,7 +558,7 @@ async function startRun(trail, opts = {}) {
   // Loose Hexes lying on this trail, and the ones this driver holds
   const held = new Set(heldBy(app.driver)); const tokens = [];
   for (const h of HEXES) { const r = app.hexes[h.id]; if (r?.holder) continue; const onTrail = (r?.trail || h.trail) === trail.id; const lock = app.hexLocks[`${h.id}_s${app.driver}`] || 0;
-    if (onTrail && lock <= 0) { const x = r?.x ?? w.hexSpot.x, z = r?.z ?? w.hexSpot.z; tokens.push({ id: h.id, x, z, g: makeHexToken(sc, x, z, w.ground(x, z)) }); } }
+    if (onTrail && lock <= 0) { let x = r?.x ?? w.hexSpot.x, z = r?.z ?? w.hexSpot.z; { const hi = w.info(x, z); if (hi.s > w.length - 8 || hi.d > 40) { x = w.hexSpot.x; z = w.hexSpot.z; } }   /* a hex dropped on a run that got shorter goes back on the road */ tokens.push({ id: h.id, x, z, g: makeHexToken(sc, x, z, w.ground(x, z)) }); } }
   $('heldHex').innerHTML = [...held].map(id => `<span title="${HEXES.find(h => h.id === id).name}">${HEXES.find(h => h.id === id).name.charAt(0)}</span>`).join('');
   $('cBoost').hidden = !(powOn(app.driver) && held.has('spark'));
   if (powOn(app.driver) && held.has('lantern') && WEATHER[wx].night) G.spots.forEach((s, i) => s.intensity *= 1.6);
@@ -757,13 +758,15 @@ function step(dt) {
     if (inf.onSpur) { if (inf.spurU > .3) alertMsg('Wrong fork! Turn back');
       if (inf.spurU > .9 && R.v > 1) { if (R.v > 6) { A.thump(.5); R.shake = .4; } R.v = Math.min(R.v, 1); } } }
   const overheat = R.water <= 0, empty = R.fuel <= 0;
-  let maxV = 29.5 * (offroad ? .55 : 1) * (1 - R.dmg / 100 * .4) * (overheat ? .6 : 1) * (R.water < 25 && !overheat ? .85 : 1) * (R.fuel < 15 && !empty ? .85 : 1) * (wx.slow || 1);
+  const SURF = gripOn() && w.surfaceAt ? w.surfaceAt(R.x, R.z, inf) : null; R.surf = SURF?.k;
+  let maxV = 29.5 * (offroad ? .55 : 1) * (SURF ? SURF.drag : 1) * (1 - R.dmg / 100 * .4) * (overheat ? .6 : 1) * (R.water < 25 && !overheat ? .85 : 1) * (R.fuel < 15 && !empty ? .85 : 1) * (wx.slow || 1);
   if (w.farScene && w.farScene.cap < maxV) maxV = Math.max(0, w.farScene.cap);
   if (R.flat > 0) { maxV *= .68; R.flat -= go ? dt : 0; if (R.flat <= 0) toast('Tire plugged', 'Back up to speed'); }
   if (R.boost > 0) R.boost -= go ? dt : 0; if (R.lau > 0) R.lau -= go ? dt : 0;
   maxV *= Math.max(R.lau > 0 ? 1.25 : 1, R.boost > 0 ? 1.15 : 1);   // the lauburu boost and the Spark Plug never stack: the stronger one counts (Michael, Batch 17)
   if (inf.inCreek) maxV = Math.min(maxV, 11);
   dirtStep(R, inf, wx, offroad, dt, go);
+  if (go && w.flattenAt && Math.abs(R.v) > .8 && inf.d > ROAD_W / 2 - .2 && !inf.onShort) { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of [-1.2, 1.2]) w.flattenAt(R.x + fx * a, R.z + fz * a, 1.15); }   // bushes go down under the General (Batch 19, looks only)
   if (empty) maxV = Math.min(maxV, 3.2);
   if (TEST && autoDrive && go) autopilot(R, inf);
   const thr = go ? input.g : 0, brk = go ? input.b : 0;
@@ -780,7 +783,7 @@ function step(dt) {
   R.yaw = Math.atan2(Math.sin(R.yaw), Math.cos(R.yaw));
   // at speed the direction of travel lags where the nose points, so the General slides a little sideways in turns
   if (R.head === undefined) R.head = R.yaw;
-  const slideK = Math.min(1, Math.max(0, (R.v - 14) / 14)), grip = (R.v > 0 ? 14 - 8.5 * slideK * (offroad ? 1.15 : 1) : 30) * (wx.grip || 1);
+  const slideK = Math.min(1, Math.max(0, (R.v - 14) / 14)), grip = (R.v > 0 ? 14 - 8.5 * slideK * (offroad ? 1.15 : 1) : 30) * (wx.grip || 1) * (SURF ? SURF.grip : 1);
   let dh = R.yaw - R.head; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); R.head += dh * Math.min(1, grip * dt);
   R.drift = dh;
   fwd.set(Math.sin(R.head), 0, -Math.cos(R.head));
@@ -1010,6 +1013,8 @@ const bbOK = slot => !!((slot === app.driver ? app.badges : app.allBadges['s' + 
 const paintFor = slot => { const c = localStorage.getItem('sxs-paint-' + slot); return c === 'ikurrina' && ikOK(slot) ? 'ikurrina' : c === 'battleborn' && bbOK(slot) ? 'battleborn' : 'stock'; };
 const ikOK = slot => Object.keys((slot === app.driver ? app.badges : app.allBadges['s' + slot]) || {}).filter(k => k.startsWith('sb_')).length >= BASE_TRAILS.length;
 // earned extras are optional: each driver turns them on in the Extras row on the home screen
+// ground grip (Batch 19): only in Test drive mode for now, behind its own switch, until Michael has driven it and said yes
+const gripOn = () => (S.sandbox && localStorage.getItem('sxs-grip') === 'new') || (TEST && params.has('grip'));
 const powOn = slot => localStorage.getItem('sxs-hexpow-' + slot) === '1';
 const hasPow = (R, id) => !!(R && R.powers && R.held && R.held.has(id));
 function paceHorse(R, w, dt, go) { const B = R.blackHorse; if (!B || !go) return;
@@ -1121,7 +1126,7 @@ function ghostTag(R) { const el = $('gTag'); if (!R.ghostRun || R.state !== 'go'
 const _cv = new THREE.Vector3();
 function buildCull(sc) { const list = [], skip = new Set([sky, stars, puffs, dust, precip, splashPts].filter(Boolean));
   sc.traverse(o => { if (!(o.isMesh || o.isSprite || o.isLine || o.isPoints) || (o.isInstancedMesh && !o.userData.cull) || skip.has(o) || o.userData.noCull) return; for (let p = o; p; p = p.parent) if (p === G.car || p === ghost) return;
-    if (o.geometry && !o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); o.updateWorldMatrix(true, false); const r = ((o.isInstancedMesh ? o.boundingSphere?.radius : 0) || o.geometry?.boundingSphere?.radius || 1) * o.matrixWorld.getMaxScaleOnAxis(); if (r > 45) return; list.push({ o, d: 260 + r * 32, c: o.isInstancedMesh ? o.boundingSphere.center.clone().applyMatrix4(o.matrixWorld) : null }); });
+    if (o.geometry && !o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); o.updateWorldMatrix(true, false); const r = ((o.isInstancedMesh ? o.boundingSphere?.radius : 0) || o.geometry?.boundingSphere?.radius || 1) * o.matrixWorld.getMaxScaleOnAxis(); if (r > 45) return; list.push({ o, d: o.userData.cullD || 260 + r * 32, c: o.isInstancedMesh ? o.boundingSphere.center.clone().applyMatrix4(o.matrixWorld) : null }); });
   return { list, k: 0 }; }
 function cullStep(R) { if (!R.cull) R.cull = buildCull(scene); const C = R.cull, far = scene.fog?.far || 3000, cp = camera.position; const n = C.list.length, per = Math.ceil(n / 6);
   for (let j = 0; j < per; j++) { const e = C.list[C.k]; C.k = (C.k + 1) % n; if (e.c) _cv.copy(e.c); else _cv.setFromMatrixPosition(e.o.matrixWorld); const dd = Math.hypot(_cv.x - cp.x, _cv.z - cp.z); const on = dd < Math.min(far * 1.02, e.d); if (on) e.o.layers.enable(0); else e.o.layers.disable(0); } }
@@ -1418,6 +1423,6 @@ function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, in
   const want = Math.atan2(tx - R.x, -(tz - R.z));
   let d = want - R.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); input.l = d < -.03 ? 1 : 0; input.r = d > .03 ? 1 : 0; input.g = 1; input.b = 0;
   { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of w.animals) { if (a.gone || a.r < .8 || a.kind === 'rattlesnake') continue; const ox = a.g.position.x - R.x, oz = a.g.position.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 30 && Math.abs(lat) < 4) { if (R.v > 9) { input.g = 0; input.b = 1; } if (!R._hk || R.t - R._hk > 2) { R._hk = R.t; honk(); } } } } }   // test autopilot only: brake for big animals
-if (TEST) { window.__game = { badgeDemo(n) { app.badges = app.badges || {}; BL().slice(0, n).forEach(b => app.badges[b.id] = 1); drawBadges(); show('badgeScreen'); }, get ghost() { return ghost; }, get rinfo() { return { ...renderer.info.render }; }, toast: (a, b) => toast(a, b), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, frame(dt = .05) { if (!run) return; if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } render(dt); }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun([...TRAILS, FAR.T, FAR.RANCH].find(t => t.id === id) || TRAILS[0], o || {}), FAR, input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, medal, fillWall, BADGES, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
+if (TEST) { window.__game = { badgeDemo(n) { app.badges = app.badges || {}; BL().slice(0, n).forEach(b => app.badges[b.id] = 1); drawBadges(); show('badgeScreen'); }, get ghost() { return ghost; }, get rinfo() { return { ...renderer.info.render }; }, toast: (a, b) => toast(a, b), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, frame(dt = .05) { if (!run) return; if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } render(dt); }, get camera() { return camera; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun([...TRAILS, FAR.T, FAR.RANCH].find(t => t.id === id) || TRAILS[0], o || {}), FAR, input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, medal, fillWall, BADGES, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
 
 boot().catch(e => { console.error(e); $('bootMsg').textContent = 'Something went wrong loading the game. Pull down to reload.'; });

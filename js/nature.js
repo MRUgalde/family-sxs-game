@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { M, canvasTex, shrubs } from './world.js?v=20261224-2151';
-import * as MD from './models.js?v=20261224-2151';
+import { M, canvasTex, shrubs } from './world.js?v=20261225-0334';
+import * as MD from './models.js?v=20261225-0334';
 
 const barkTex = () => canvasTex(128, 512, g => {
   g.fillStyle = '#e9e6dc'; g.fillRect(0, 0, 128, 512);
@@ -221,6 +221,7 @@ export function buildRockCanyon(scene, ground, place, s0, s1, avoid, rnd) {
   const rockM = M({ vertexColors: true, roughness: 1, flatShading: true }), screeM = M({ color: '#7a6656', roughness: 1, flatShading: true }); const screeG = new THREE.ConeGeometry(1, 1, 9, 2); { const sp = screeG.attributes.position; for (let i = 0; i < sp.count; i++) { const k = .85 + rnd() * .3; sp.setXYZ(i, sp.getX(i) * k, sp.getY(i) + .5, sp.getZ(i) * k); } screeG.computeVertexNormals(); }
   const cwl = [];
   let q2 = 5151;
+  const jq = [place(200, 1, 9.5), place(200, -1, 9.5)], byJaquith = (x, z) => jq.some(j => Math.hypot(x - j.x, z - j.z) < 15);   /* Batch 19: nothing at the foot of the wall may hide the 1852 carving (200 m before the finish) */
   for (let sb = s0; sb > s1; sb -= 8) for (const sd of [-1, 1]) {
     const off = 15 + rnd() * 7, p = place(sb, sd, off); if (avoid(p.x, p.z)) continue;
     const h = (16 + rnd() * 22 + Math.sin(sb * .02) * 6) * 1.55; const m = new THREE.Mesh(cg, rockM); m.scale.set(11 + rnd() * 6, h, 9 + rnd() * 6);   // taller walls (Michael, Dec 22)
@@ -228,9 +229,9 @@ export function buildRockCanyon(scene, ground, place, s0, s1, avoid, rnd) {
     { const r2 = () => (q2 = q2 * 16807 % 2147483647) / 2147483647;   // more life in the walls: a taller broken row behind, spires and leaning slabs on top, ledges at the foot
       const b = place(sb + (r2() - .5) * 4, sd, off + 7 + r2() * 5), hb = h * (.9 + r2() * .7); const bk = new THREE.Mesh(cg, rockM); bk.scale.set(10 + r2() * 8, hb, 8 + r2() * 6); bk.position.set(b.x, ground(b.x, b.z) + hb / 2 - 2, b.z); bk.rotation.set((r2() - .5) * .1, p.face + (r2() - .5) * .5, (r2() - .5) * .12); bk.castShadow = true; g.add(bk);
       if (r2() < .55) { const hs = 8 + r2() * 14, sp = new THREE.Mesh(cg, rockM); sp.scale.set(3 + r2() * 4, hs, 3 + r2() * 4); sp.position.set(m.position.x + (r2() - .5) * 5, m.position.y + h / 2 + hs / 2 - 1.5, m.position.z + (r2() - .5) * 5); sp.rotation.set((r2() - .5) * .25, r2() * 6, (r2() - .5) * .25); sp.castShadow = true; g.add(sp); }
-      if (r2() < .4) { const lg = new THREE.Mesh(cg, rockM); const hl = 5 + r2() * 6; lg.scale.set(5 + r2() * 4, hl, 3 + r2() * 3); const lp = place(sb + (r2() - .5) * 6, sd, off - 3.5 - r2() * 2); lg.position.set(lp.x, ground(lp.x, lp.z) + hl / 2 - 1.2, lp.z); lg.rotation.set((r2() - .5) * .3, p.face + (r2() - .5) * .8, (r2() - .5) * .35); lg.castShadow = lg.receiveShadow = true; lg.userData.ledge = 1; g.add(lg); } }
-    if (rnd() < .7) { const q = place(sb, sd, off - 6); const sc = new THREE.Mesh(screeG, screeM); const rr = 6 + rnd() * 5; sc.scale.set(rr, 5 + rnd() * 5, rr * .8); sc.position.set(q.x, ground(q.x, q.z) - .5, q.z); sc.rotation.y = p.face + (rnd() - .5) * .5; g.add(sc); }   /* Batch 19: talus slopes at the foot of nearly every wall */
-    for (let k = 0; k < 3; k++) { const wo = 5.5 + rnd() * 7, w = place(sb + (rnd() - .5) * 8, sd, wo); if (avoid(w.x, w.z)) continue; const s = 1 + rnd() * 1.4;
+      if (r2() < .4) { const lg = new THREE.Mesh(cg, rockM); const hl = 5 + r2() * 6; lg.scale.set(5 + r2() * 4, hl, 3 + r2() * 3); const lp = place(sb + (r2() - .5) * 6, sd, off - 3.5 - r2() * 2); lg.position.set(lp.x, ground(lp.x, lp.z) + hl / 2 - 1.2, lp.z); lg.rotation.set((r2() - .5) * .3, p.face + (r2() - .5) * .8, (r2() - .5) * .35); lg.castShadow = lg.receiveShadow = true; lg.userData.ledge = 1; if (!byJaquith(lp.x, lp.z)) g.add(lg); } }
+    if (rnd() < .7) { const q = place(sb, sd, off - 6); if (byJaquith(q.x, q.z)) continue; const sc = new THREE.Mesh(screeG, screeM); const rr = 6 + rnd() * 5; sc.scale.set(rr, 5 + rnd() * 5, rr * .8); sc.position.set(q.x, ground(q.x, q.z) - .5, q.z); sc.rotation.y = p.face + (rnd() - .5) * .5; g.add(sc); }   /* Batch 19: talus slopes at the foot of nearly every wall */
+    for (let k = 0; k < 3; k++) { const wo = 5.5 + rnd() * 7, w = place(sb + (rnd() - .5) * 8, sd, wo); if (avoid(w.x, w.z) || byJaquith(w.x, w.z)) continue; const s = 1 + rnd() * 1.4;
       for (let j = 0; j < 2; j++) { const x = w.x + (rnd() - .5) * s * 1.5, z = w.z + (rnd() - .5) * s * 1.5; cwl.push([x, ground(x, z), z, s * (1.3 + rnd() * .6), ['#c0caa4', '#d0d6b8', '#b0b898'][Math.floor(rnd() * 3)]]); } } }
   g.add(shrubs('willow', cwl, rnd));   // Batch 19: stemmed willows down the canyon floor
   return g;
