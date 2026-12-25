@@ -1051,13 +1051,10 @@ function step(dt) {
   R.drift = dh;
   fwd.set(Math.sin(R.head), 0, -Math.cos(R.head));
   // wind gusts push the General sideways
-  if (wx.wind > .5 && go) { const gust = wx.wind * (.5 + .5 * Math.sin(R.t * .8) * Math.sin(R.t * .23 + 1));
-    if (Math.abs(R.v) >= 1.5) { R.x += gust * 1.1 * dt; R.wsl = (R.wsl || 0) * Math.max(0, 1 - dt * 6); }   // driving: as before
-    else { // Batch 22: stopped, the General holds in steady wind, and a strong gust scoots it sideways on its tires for a moment,
-      // most when the wind hits it broadside; the body leans away and the tires kick up a little dust
-      const broad = Math.abs(Math.cos(R.yaw)), tgt = gust > .7 ? (gust - .7) * 2.2 * (.25 + .75 * broad) : 0, cur = R.wsl || 0;
-      R.wsl = cur + (tgt - cur) * Math.min(1, dt * (tgt > cur ? 2.2 : 3.5)); R.x += R.wsl * dt; }
-    if (gust > .75) alertMsg('Gusts!'); } else R.wsl = 0;
+  // (Michael, Dec 25: "The General should be stationary in the wind while not moving": stopped, wind never moves it. The push fades in
+  // over the first few miles an hour, so it never jumps; at driving speed it is exactly the push it had live.)
+  if (wx.wind > .5 && go) { const gust = wx.wind * (.5 + .5 * Math.sin(R.t * .8) * Math.sin(R.t * .23 + 1)), mv = Math.min(1, Math.max(0, (Math.abs(R.v) - .3) / 2.5));
+    R.x += gust * 1.1 * dt * mv; if (gust > .75) alertMsg('Gusts!'); }
   const moved = R.v * dt; R.x += fwd.x * moved; R.z += fwd.z * moved; if (go && moved > 0) R.dist += moved;
   fwd.set(Math.sin(R.yaw), 0, -Math.cos(R.yaw));
   // fuel and water
@@ -1136,7 +1133,7 @@ function step(dt) {
   w.town.jal.flicker(R.t); w.finDecor?.flicker(R.t); if (w.aspens) w.aspens.update(R.t + (wx.wind || .3) * R.t * .6); if (w.short?.decor) w.short.decor.update(R.t, wx.wind || .2); if (w.geyser) w.geyser.update(R.t); if (w.lakeDecor) w.lakeDecor.update(R.t); if (w.finScene?.update) w.finScene.update(R.t, !!(wx.night || wx.golden));
   // --- dust devils ---
   for (const d of R.devils) { d.t += dt; const i = d.roadI; d.x += Math.cos(w.PH[i]) * d.dir * 2.2 * dt + Math.sin(d.t * .7) * .5 * dt; d.z += Math.sin(w.PH[i]) * d.dir * 2.2 * dt;
-    const dd = Math.hypot(R.x - d.x, R.z - d.z); if (dd < 9 && go) { if (!d.shoved) { d.shoved = 1; R.bk.devils++; } const k = (9 - dd) / 9; R.x += (R.x - d.x) / dd * 5 * k * dt + Math.cos(R.t * 9) * 2 * k * dt; R.slip += (Math.random() - .5) * 2 * k * dt; R.bar -= 4 * k * dt; R.shake = Math.max(R.shake, .25 * k); alertMsg('Dust devil!'); } }
+    const dd = Math.hypot(R.x - d.x, R.z - d.z); if (dd < 9 && go) { if (!d.shoved) { d.shoved = 1; R.bk.devils++; } const k = (9 - dd) / 9, mv = Math.min(1, Math.max(0, (Math.abs(R.v) - .3) / 2.5)); R.x += ((R.x - d.x) / dd * 5 * k * dt + Math.cos(R.t * 9) * 2 * k * dt) * mv; R.slip += (Math.random() - .5) * 2 * k * dt * mv;   /* stopped, a dust devil never moves the General (Michael, Dec 25) */ R.bar -= 4 * k * dt; R.shake = Math.max(R.shake, .25 * k); alertMsg('Dust devil!'); } }
   if (R.trail.far) { R.dmg = 0; R.bar = 100; R.fuel = 100; R.water = 100; R.thrown = false; }
   // Barrett warnings and the hop-out
   if (go && R.bar < 45 && R.barkCool <= 0) { R.bk.barked = true; R.bk.barkT = R.t; A.bark('warn'); R.barkCool = 2.4; alertMsg("Ease off, Barrett's slipping"); }
@@ -1166,7 +1163,7 @@ function step(dt) {
   // suspension (Michael, Dec 20: "suspension that bounces over bumps"): the body squats on the gas, dives on the brake and leans out in turns,
   // and each wheel follows the ground under it, so the General works over ruts and rocks
   { const tp = brk && R.v > 1 ? .055 : thr ? -.03 : 0; R.bPitch = (R.bPitch || 0) + (tp - (R.bPitch || 0)) * Math.min(1, dt * 6);
-    const tr = -R.steer * Math.min(1, Math.abs(R.v) / 22) * .045 - (R.wsl || 0) * .06 * Math.cos(R.yaw); R.bRoll = (R.bRoll || 0) + (tr - (R.bRoll || 0)) * Math.min(1, dt * 5);
+    const tr = -R.steer * Math.min(1, Math.abs(R.v) / 22) * .045 ; R.bRoll = (R.bRoll || 0) + (tr - (R.bRoll || 0)) * Math.min(1, dt * 5);
     G.body.rotation.x = -R.bPitch; G.body.rotation.z = R.bRoll; G.body.position.y = R.bob * .3;
     G.wheels.forEach((wh, k) => { const [lx, lz, hx] = H[k];
       const off = Math.max(-.13, Math.min(.13, hx - plane(lx, lz) - lift + (offroad ? Math.sin(R.t * 31 + lx * 7 + lz * 3) * .02 * Math.min(1, R.v / 10) : 0)));
@@ -1175,7 +1172,7 @@ function step(dt) {
   for (const [k, wh] of G.wheels.entries()) { wh.spin.rotation.x -= R.v * dt / G.wheelR(); if (wh.front) wh.w.rotation.y = -R.steer * .5; wh.w.scale.y = (R.flat > 0 && k === 1) ? .82 : 1; }
   if (R.flat > 0) c.rotateZ(Math.sin(R.t * 18) * .012);
   // dust puffs
-  if (Math.abs(R.v) > 3 || (R.wsl || 0) > .25) { R.dustAcc = (R.dustAcc || 0) + dt * (Math.abs(R.v) * 2.4 + (R.lau > 0 ? 45 : 0) + (offroad ? 30 : 0) + (Math.abs(R.drift || 0) > .06 ? 40 : 0) + ((R.wsl || 0) > .25 ? R.wsl * 40 : 0)); const pa = puffs.geometry.attributes.position, ag = puffs.geometry.attributes.age;
+  if (Math.abs(R.v) > 3) { R.dustAcc = (R.dustAcc || 0) + dt * (Math.abs(R.v) * 2.4 + (R.lau > 0 ? 45 : 0) + (offroad ? 30 : 0) + (Math.abs(R.drift || 0) > .06 ? 40 : 0)); const pa = puffs.geometry.attributes.position, ag = puffs.geometry.attributes.age;
     const pv = puffs.userData.v || (puffs.userData.v = new Float32Array(puffAge.length * 2));
     while (R.dustAcc >= 1) { R.dustAcc -= 1; const s = (puffI % 2 ? 1 : -1) * .72, sp = (Math.random() - .5) * 2.2, carry = R.v * (.3 + Math.random() * .18);   // the General's wake drags the dust along behind it for a moment
       pa.setXYZ(puffI, R.x - fwd.x * 1.55 - fwd.z * s + (Math.random() - .5) * .35, y + .25, R.z - fwd.z * 1.55 + fwd.x * s + (Math.random() - .5) * .35); pv[puffI * 2] = fwd.x * carry - fwd.z * (s + sp); pv[puffI * 2 + 1] = fwd.z * carry + fwd.x * (s + sp);
@@ -1235,7 +1232,7 @@ function step(dt) {
   setM('mDamage', R.dmg); setM('mBarrett', R.bar); setM('mFuel', R.fuel); setM('mWater', R.water);
   { const yN = G.car.position.y; let vy = dt > 0 && R.sndY != null ? (yN - R.sndY) / dt : 0; if (Math.abs(vy) > 12) vy = 0;   /* a jump back to the trail isn't a landing */ R.sndY = yN; R.sndVy = (R.sndVy || 0) + (vy - (R.sndVy || 0)) * Math.min(1, dt * 20);   // Batch 20: what's under the tires and how the General moves, for the sound
     const sk = R.surf || (w.surfaceAt && !R.trail.far ? w.surfaceAt(R.x, R.z, inf).k : null), onRd = inf.d != null && inf.d <= 4.1, wash = onRd && w.washAt && inf.i != null ? w.washAt(inf.i) : 0;
-    A.update(Math.abs(R.v), thr, offroad, Math.max(wx.wind, woK * .9), R.state !== 'lost' || R.lostT < 1, Math.abs(R.drift || 0) + (offroad ? .04 : 0) + (R.wsl || 0) * .1,
+    A.update(Math.abs(R.v), thr, offroad, Math.max(wx.wind, woK * .9), R.state !== 'lost' || R.lostT < 1, Math.abs(R.drift || 0) + (offroad ? .04 : 0),
       { surf: sk, wash, creek: !!inf.inCreek, vy: R.sndVy, wx: { rain: wx.precip === 'rain' || !!wx.wet, snow: wx.precip === 'snow', dust: !!wx.dust, night: !!wx.night } }); }
   // the world dust follows the camera
   // the dust in the air blows across the ground the same way the wind pushes the General (+x in the world), whatever way you face (Batch 22 fix:
