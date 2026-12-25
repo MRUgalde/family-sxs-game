@@ -558,7 +558,7 @@ async function startRun(trail, opts = {}) {
   // Loose Hexes lying on this trail, and the ones this driver holds
   const held = new Set(heldBy(app.driver)); const tokens = [];
   for (const h of HEXES) { const r = app.hexes[h.id]; if (r?.holder) continue; const onTrail = (r?.trail || h.trail) === trail.id; const lock = app.hexLocks[`${h.id}_s${app.driver}`] || 0;
-    if (onTrail && lock <= 0) { const x = r?.x ?? w.hexSpot.x, z = r?.z ?? w.hexSpot.z; tokens.push({ id: h.id, x, z, g: makeHexToken(sc, x, z, w.ground(x, z)) }); } }
+    if (onTrail && lock <= 0) { let x = r?.x ?? w.hexSpot.x, z = r?.z ?? w.hexSpot.z; { const hi = w.info(x, z); if (hi.s > w.length - 8 || hi.d > 40) { x = w.hexSpot.x; z = w.hexSpot.z; } } tokens.push({ id: h.id, x, z, g: makeHexToken(sc, x, z, w.ground(x, z)) }); } }
   $('heldHex').innerHTML = [...held].map(id => `<span title="${HEXES.find(h => h.id === id).name}">${HEXES.find(h => h.id === id).name.charAt(0)}</span>`).join('');
   $('cBoost').hidden = !(powOn(app.driver) && held.has('spark'));
   if (powOn(app.driver) && held.has('lantern') && WEATHER[wx].night) G.spots.forEach((s, i) => s.intensity *= 1.6);

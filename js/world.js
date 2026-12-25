@@ -821,6 +821,13 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       let x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat; for (let g = 0; g < 40 && !roomAt(x, z); g++) { sAt += 12; i = Math.min(pts.length - 1, i0 + Math.round(sAt / (total / N))); x = PX[i] + Math.cos(PH[i]) * lat; z = PZ[i] + Math.sin(PH[i]) * lat; }   // never right next to a rock or an arrowhead (Batch 15)
       if (sAt >= L - 60) break; if (!roomAt(x, z)) { sAt += 12; continue; } pickups.push(makeCan(scene, red ? 'fuel' : 'water', x, z, topY(x, z))); taken.push({ x, z });
       red = !red; sAt += 260 + rnd() * 200; } }
+  // Batch 19: a spare can halfway along any long stretch without one of its kind, so a driver who misses one can in three still finishes
+  // without crawling, even on the longest runs in the midday heat. Own random stream, so nothing else on the trail moves.
+  if (!far) { let q = 7919 + (trail.seed || 1) * 31; const r3 = () => (q = q * 16807 % 2147483647) / 2147483647; const base = pickups.slice();
+    for (const type of ['fuel', 'water']) { const ss = base.filter(p => p.type === type).map(p => info(p.x, p.z).s).filter(v => v > 0).sort((a, b) => a - b); const gs = [...ss, L - 60];
+      for (let k = 0; k + 1 < gs.length; k++) { if (gs[k + 1] - gs[k] <= 800) continue; const mid = (gs[k] + gs[k + 1]) / 2, span = (gs[k + 1] - gs[k]) / 2 - 150;
+        for (let g = 0; g < 40; g++) { const sAt = mid + (g % 2 ? -1 : 1) * Math.min(span, 6 * (g + 1)), lat = (r3() - .5) * (ROAD_W - 2.5); const i = Math.min(PX.length - 1, atS(sAt)), x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat;
+          if (roomAt(x, z)) { pickups.push(makeCan(scene, type, x, z, topY(x, z))); taken.push({ x, z }); break; } } } } }
   // Barrett's treats (Michael, Dec 22, Batch 5): small dog-bone treats lying on the road on every run, each a little refill of his bar
   // (his tennis ball stays the big one). Three on the easy runs, up to five on the long ones, and five on rocky Stockade. Own random
   // stream, so nothing else on the trail moves.

@@ -1,6 +1,6 @@
 // Family data: Firebase Realtime Database behind the family code, with a local
 // fallback so the game still plays if the phone is offline.
-import { firebaseConfig, LAYOUT_AT } from './config.js?v=20261224-2151';
+import { firebaseConfig, LAYOUT_AT, RELAID_AT, TRAILS } from './config.js?v=20261224-2151';
 
 const V = '10.12.2';
 let fb = null, db = null, auth = null, uid = null;
@@ -118,7 +118,8 @@ export async function getProgress(slot) { return (await rget(fam(`progress/s${sl
 export async function markDone(slot, trailId) { const p = await getProgress(slot); p[trailId] = true; await rset(fam(`progress/s${slot}`), p); }
 
 // runs from before the Y went in were driven on other roads (Empire is unchanged)
-const fresh = (trail, at) => String(trail).startsWith('empire') || (at || 0) >= LAYOUT_AT;
+const relaid = new Set(TRAILS.filter(t => t.relaid).map(t => t.id));
+const fresh = (trail, at) => { const id = String(trail).split('_')[0]; if (relaid.has(id) && (at || 0) < RELAID_AT) return false; return id === 'empire' || (at || 0) >= LAYOUT_AT; };   // Batch 19: re-spaced runs start fresh
 export async function getBests() { const b = (await rget(fam('best'))) || {}; for (const k of Object.keys(b)) if (!fresh(k, b[k]?.at)) delete b[k]; return b; }
 export async function setBest(trailId, slot, t, hex = []) { await rset(fam(`best/${trailId}_s${slot}`), { t, at: Date.now(), trail: trailId, slot, hex }); }
 export async function getRecord(trailId) { const r = await rget(fam(`record/${trailId}`)); return r && fresh(trailId, r.at) ? r : undefined; }
