@@ -1,16 +1,16 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261225-1716';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261225-1716';
-import * as M3 from './models.js?v=20261225-1716';
-import * as FAR from './far.js?v=20261225-1716';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle } from './world.js?v=20261225-1716';
-import * as S from './store.js?v=20261225-1716';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261225-1716';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261225-1716';
-import * as A from './audio.js?v=20261225-1716';
-import { licenseFront, licenseBack } from './license.js?v=20261225-1716';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261225-1716';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261225-1822';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261225-1822';
+import * as M3 from './models.js?v=20261225-1822';
+import * as FAR from './far.js?v=20261225-1822';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle } from './world.js?v=20261225-1822';
+import * as S from './store.js?v=20261225-1822';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261225-1822';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261225-1822';
+import * as A from './audio.js?v=20261225-1822';
+import { licenseFront, licenseBack } from './license.js?v=20261225-1822';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261225-1822';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -404,7 +404,6 @@ $('famBtn').onclick = () => { buildFamilyForm(); show('family'); };
   ph.innerHTML = `<option value="">By date (${hn})</option><option value="none">No holiday</option>` + HOLIDAYS.map(h => `<option value="${h.id}">${h.name}</option>`).join('') + '<option value="bday">Birthday surprise (preview for the driver)</option>';
   ps.value = localStorage.getItem('sxs-prev-season') || ''; ph.value = localStorage.getItem('sxs-prev-holiday') || '';
   ps.onchange = () => localStorage.setItem('sxs-prev-season', ps.value); ph.onchange = () => localStorage.setItem('sxs-prev-holiday', ph.value); }
-{ const g = $('pvGrip'); if (g) { g.value = localStorage.getItem('sxs-grip') === 'new' ? 'new' : 'old'; g.onchange = () => localStorage.setItem('sxs-grip', g.value); } }
 $('tbOn').onclick = () => { if (confirm('Turn on test drive mode? Your runs on this phone will stay in a test box and never reach the family board. Every trail opens for testing.')) { S.setSandbox(true); home(); } };
 $('tbOff').onclick = () => { S.setSandbox(false); home(); };
 $('tbReset').onclick = () => { if (confirm('Erase all test runs, badges and unlocks on this phone?')) { S.resetSandbox(); home(); } };
@@ -1028,7 +1027,9 @@ const paintFor = slot => { const c = localStorage.getItem('sxs-paint-' + slot); 
 const ikOK = slot => Object.keys((slot === app.driver ? app.badges : app.allBadges['s' + slot]) || {}).filter(k => k.startsWith('sb_')).length >= BASE_TRAILS.length;
 // earned extras are optional: each driver turns them on in the Extras row on the home screen
 // ground grip (Batch 19): only in Test drive mode for now, behind its own switch, until Michael has driven it and said yes
-const gripOn = () => (S.sandbox && localStorage.getItem('sxs-grip') === 'new') || (TEST && params.has('grip'));
+// ground feel on every run (Michael: "I want it on real runs."); set GROUND_FEEL to false to turn it off
+const GROUND_FEEL = true;
+const gripOn = () => GROUND_FEEL;
 const powOn = slot => localStorage.getItem('sxs-hexpow-' + slot) === '1';
 const hasPow = (R, id) => !!(R && R.powers && R.held && R.held.has(id));
 function paceHorse(R, w, dt, go) { const B = R.blackHorse; if (!B || !go) return;

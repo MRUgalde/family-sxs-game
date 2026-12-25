@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261225-1716';
+export const VERSION = '20261225-1822';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -107,6 +107,7 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'Different ground now drives differently on every run: the ruts hold your line, loose gravel on the shoulders lets the back end drift, washboard shakes the General, and wet clay by the creeks slides.',
     "Music: an original soundtrack of Western guitar with Basque touches, with a menu theme, driving music and a short tune at the finish. It plays under the engine, steps aside for your own music app, and you can turn it off with the Music switch.",
     'The gold lauburu boost now shines like polished gold.',
     'Aspens now change with the real seasons: fresh light green in spring, full green in summer, gold through fall as the leaves thin and drop, and bare white trunks in winter.',
