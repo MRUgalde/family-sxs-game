@@ -14,7 +14,7 @@
 <title>Aurrera!</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261225-2216">
+<link rel="stylesheet" href="style.css?v=20261225-2233">
 </head>
 <body>
 <div id="stage"></div>
@@ -250,7 +250,25 @@
     <button id="pMusic" class="linkbtn">Music: On</button></div>
 </section>
 
+<!-- start-up safety net: if the game stops while starting (an error, or nothing after 45 s), show a plain way out.
+     Start fresh turns off only the test switches (Touch check, the Button check result, Test drive previews) and reloads;
+     the driver, times, badges and Test drive data stay (Dec 25: the game once stopped on the loading screen) -->
+<div id="bootFail" hidden style="position:fixed;inset:0;z-index:20000;display:grid;place-items:center;padding:24px;background:rgba(12,10,8,.94);color:#f3ead9;font:16px/1.45 -apple-system,system-ui,sans-serif;text-align:center">
+  <div style="max-width:340px"><b style="display:block;font-size:22px;margin-bottom:8px">The game didn't start</b><p id="bootFailMsg" style="margin:0 0 18px;color:#cfc2ad">Something stopped it while loading.</p>
+  <button id="bootFresh" style="display:block;width:100%;min-height:52px;border:0;border-radius:14px;background:#e8621c;color:#fff;font:700 16px -apple-system,system-ui,sans-serif;margin-bottom:10px">Start fresh</button>
+  <button id="bootWait" style="display:block;width:100%;min-height:48px;border:1px solid rgba(255,255,255,.25);border-radius:14px;background:none;color:#f3ead9;font:600 15px -apple-system,system-ui,sans-serif">Keep waiting</button>
+  <small style="display:block;margin-top:14px;color:#9d917e">Start fresh keeps your driver, times and badges.</small></div></div>
+<script>
+(function () { var shown = false, t;
+  function fail(msg) { if (window.__booted || shown) return; shown = true; var b = document.getElementById('bootFail'); if (!b) return; if (msg) document.getElementById('bootFailMsg').textContent = msg; b.hidden = false; b.style.display = 'grid'; }
+  addEventListener('error', function () { fail(); }); addEventListener('unhandledrejection', function () { fail(); });
+  t = setTimeout(function () { fail('It is taking much longer than usual to start.'); }, 45000);
+  addEventListener('DOMContentLoaded', function () {
+    document.getElementById('bootFresh').onclick = function () { try { ['sxs-touchchk', 'sxs-touchfix', 'sxs-prev-season', 'sxs-prev-holiday', 'sxs-grip'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {} location.reload(); };
+    document.getElementById('bootWait').onclick = function () { var b = document.getElementById('bootFail'); b.hidden = true; b.style.display = 'none'; shown = false; clearTimeout(t); t = setTimeout(function () { fail('It is taking much longer than usual to start.'); }, 45000); }; });
+})();
+</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="js/game.js?v=20261225-2216"></script>
+<script type="module" src="js/game.js?v=20261225-2233"></script>
 </body>
 </html>

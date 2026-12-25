@@ -1,17 +1,17 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261225-2216';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261225-2216';
-import * as M3 from './models.js?v=20261225-2216';
-import * as FAR from './far.js?v=20261225-2216';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle } from './world.js?v=20261225-2216';
-import * as S from './store.js?v=20261225-2216';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261225-2216';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261225-2216';
-import * as A from './audio.js?v=20261225-2216';
-import { licenseFront, licenseBack } from './license.js?v=20261225-2216';
-import * as BR from './brand.js?v=20261225-2216';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261225-2216';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261225-2233';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261225-2233';
+import * as M3 from './models.js?v=20261225-2233';
+import * as FAR from './far.js?v=20261225-2233';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle } from './world.js?v=20261225-2233';
+import * as S from './store.js?v=20261225-2233';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261225-2233';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261225-2233';
+import * as A from './audio.js?v=20261225-2233';
+import { licenseFront, licenseBack } from './license.js?v=20261225-2233';
+import * as BR from './brand.js?v=20261225-2233';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261225-2233';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -126,7 +126,8 @@ const WARP = 3.4;
 const app = { cup: {}, challenges: [], caches: {}, hexes: {}, hexLocks: {}, ghostPick: localStorage.getItem('sxs-ghost') || 'record', beaten: [], badges: {}, allBadges: {}, players: {}, driver: +localStorage.getItem('sxs-driver') || 1, trail: localStorage.getItem('sxs-trail') || TRAILS[0].id, progress: {}, bests: {}, lastWx: '', nextWx: {} };
 
 // ---------- screens ----------
-function show(id) { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('show', s.id === id); document.body.classList.toggle('on-home', id === 'home'); }
+function show(id) { if (id === 'home' || id === 'family' || id === 'code') { window.__booted = true; const bf = document.getElementById('bootFail'); if (bf) { bf.hidden = true; bf.style.display = 'none'; } }   // the start-up safety net in index.html stands down
+  for (const s of document.querySelectorAll('.screen')) s.classList.toggle('show', s.id === id); document.body.classList.toggle('on-home', id === 'home'); }
 function tab(name) { document.querySelectorAll('#tabbar .tab').forEach(b => { b.classList.toggle('on', b.dataset.tab === name); b.setAttribute('aria-selected', b.dataset.tab === name); });
   document.querySelectorAll('#home .tabpane').forEach(p => p.hidden = p.dataset.pane !== name); $('home').scrollTop = 0; if (name === 'family') drawPostcards(); }
 document.querySelectorAll('#tabbar .tab').forEach(b => b.onclick = () => tab(b.dataset.tab));
@@ -135,7 +136,7 @@ function aurrera() { A.aurrera(); let el = $('aurrera'); if (!el) { el = documen
 function toast(a, b) { if (run?.tut) return; const t = $('toast'); $('earnMini').hidden = $('flatMini').hidden = true; $('toT1').textContent = a; $('toT2').textContent = b || ''; $('toHex').innerHTML = BR.bannerPic(a, b, ICON) || BR.mark(); $('toHex').classList.toggle('pic', !$('toHex').querySelector('.bmark')); t.hidden = false; t.style.animation = 'none'; t.offsetHeight; t.style.animation = ''; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 3000); }
 async function award(id) { const slot = app.driver; if (app.badges[id] || run?.tut) return; app.badges[id] = Date.now(); haptic('success');
   const b = [...BADGES, FAR.BADGE, FAR.SPOT, FAR.FAITH].find(x => x.id === id); try { await S.addBadge(slot, id); } catch (e) { console.warn(e); }
-  if (b) { badgeToast(b); A.click(); } }
+  if (b) { badgeToast(b); A.badge(); } }
 // Michael, Dec 21: a badge mid-run must not cover the road. While driving it shows as a small strip at the top edge,
 // and the full celebration plays on the finish card.
 function badgeToast(b) { if (run && ['go', 'count', 'lost'].includes(run.state)) { (run.newBadges = run.newBadges || []).push(b); return badgeMini(b); } badgeFull(b); }
@@ -226,7 +227,7 @@ function openLicense(slot, fresh = false) { const lic = app.licenses['s' + slot]
   $('lsTour').hidden = !fresh; $('lsCard').classList.remove('flipped'); lsHint(); const inn = $('lsCard').firstElementChild; inn.classList.remove('issue'); if (fresh) { inn.offsetHeight; inn.classList.add('issue'); }
   show('licScreen'); $('licScreen').scrollTop = 0; }
 const lsHint = () => { const h = $('lsHint'); if (h) h.textContent = $('lsCard').classList.contains('flipped') ? 'Tap the card to flip it back.' : 'Tap the card to flip it and see the driving record.'; };
-$('lsCard').onclick = () => { $('lsCard').classList.toggle('flipped'); lsHint(); A.click(); };
+$('lsCard').onclick = () => { A.unlock(); $('lsCard').classList.toggle('flipped'); lsHint(); A.flip(); };
 $('lsBack').onclick = () => { home().then(() => tab($('lsTour').hidden ? 'family' : 'drive')); };
 function drawLicenses() {
   $('licenses').innerHTML = SLOTS.map(s => { const lic = app.licenses?.['s' + s.slot];
@@ -755,7 +756,7 @@ function setBar(on) { barOn = !!on; const { night, lamps } = barWx, k = night ? 
   G.spots[2].intensity = barOn ? 820 * k : 0; G.barMat.emissiveIntensity = barOn ? 3 : 0;
   const gl = G.glows[2]; if (gl) { gl.visible = barOn; gl.material.opacity = night ? .9 : .5; }
   const b = $('cBar'); if (b) { b.classList.toggle('on', barOn); b.setAttribute('aria-pressed', barOn ? 'true' : 'false'); } }
-$('cBar').addEventListener('pointerdown', e => { e.preventDefault(); setBar(!barOn); A.click(); haptic('light'); });
+$('cBar').addEventListener('pointerdown', e => { e.preventDefault(); setBar(!barOn); A.lightSwitch(barOn); haptic('light'); });
 function honk() { A.horn(); haptic('light'); if (run?.tut) run.tut.honked = true; if (!run || !W) return;
   const cp = G.car.position; const jal = W.town.jal;
   if (!run.jal && Math.hypot(cp.x - jal.x, cp.z - jal.z) < 45) { run.jal = true; jal.set(1); if (app.badges.jalisco) toast("Jalisco's is open", 'You honked out front'); else setTimeout(() => award('jalisco'), 900); }
@@ -783,7 +784,7 @@ async function snapPostcard() { const R = run; if (!R || R.state === 'replay' ||
   x.font = '600 12px Barlow, Arial'; x.fillStyle = '#7a6a58'; x.fillText(`AURRERA! · ${nameOf(app.driver).toUpperCase()} · ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase()}`, 23, H - 10);
   const mk = await BR.markImg(); if (mk) x.drawImage(mk, W - 64, H - 54, 42, 46);   // the A! hex, like a stamp
   const img = c.toDataURL('image/jpeg', .74);
-  const f = $('flash'); f.hidden = false; f.style.animation = 'none'; f.offsetHeight; f.style.animation = ''; setTimeout(() => f.hidden = true, 460); A.click(); haptic('medium');
+  const f = $('flash'); f.hidden = false; f.style.animation = 'none'; f.offsetHeight; f.style.animation = ''; setTimeout(() => f.hidden = true, 460); A.shutter(); haptic('medium');
   try { await S.addPostcard(app.driver, R.trail.id, img); toast('Postcard saved', 'Find it in the Family tab'); } catch { toast('Postcard not saved', 'Try again in a moment'); } }
 $('cPhoto').addEventListener('pointerdown', e => { e.preventDefault(); snapPostcard(); });
 let pcList = [], pcCur = null;
@@ -1028,7 +1029,7 @@ function step(dt) {
   // --- Basque Nevada ---
   basqueStep(R, w, dt, go); paceHorse(R, w, dt, go);
   if (w.cedar && go && !R.hearthDone && Math.hypot(R.x - w.cedar.lot.x, R.z - w.cedar.lot.z) < 6) { R.hearthDone = true;
-    if (R.hearthT === null || R.t < R.hearthT) { w.cedar.hearth.setOpen(true); award('hearth'); A.click(); R.hearth = true; R.state = 'done'; R.finClk = R.clk; endRun(true); return; }
+    if (R.hearthT === null || R.t < R.hearthT) { w.cedar.hearth.setOpen(true); if (app.badges.hearth) A.click(); else award('hearth'); R.hearth = true; R.state = 'done'; R.finClk = R.clk; endRun(true); return; }
     toast("Sorry, we're closed", 'Beat the family record to the porch and they open up'); }
   R.s = Math.max(R.s, inf.s); const L = w.finish.s;
   $('pBar').style.width = Math.min(100, Math.max(0, R.s / L * 100)) + '%';

@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261225-2216';
+export const VERSION = '20261225-2233';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -107,6 +107,10 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'New sounds for earning a badge, the light bar switch, the postcard camera and flipping your license.',
+    'Barrett barks with his real voice now.',
+    'If the game ever stops while starting up, a Start fresh button gets you going again and keeps your driver, times and badges.' ] },
+  { v: '20261225-2216', items: [
     'Fixed: with Test drive and Touch check both on, the game could stop on the loading screen.' ] },
   { v: '20261225-2148', items: [
     'A new logo and loading screen with the sundown General, and the postcards show the whole sunset again.',
