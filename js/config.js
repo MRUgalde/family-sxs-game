@@ -25,7 +25,7 @@ export const TRAILS = [
   // Michael's order, easiest to hardest (Dec 20). Lengths set Dec 22 (Batch 5) so run times step up evenly in this order:
   // Empire about 1:00, each run about 14 s longer, Alturas the longest at about 3:30 in a clean test drive, so a real drive stays under 4:00.
   { id: 'empire',    name: 'Empire',            len: 1500, seed: 37, side: -1, hills: .5, shortcut: true },
-  { id: 'granite',   name: 'Granite Mountain',  len: 1715, relaid: true, seed: 11, side: -1, hills: .6, creeks: [.32, .68], shortcut: 'Doobie Lane', secrets: ['fishin', 'campfire'], fork: 'R' },
+  { id: 'granite',   name: 'Granite Mountain',  len: 1715, relaid: true, seed: 11, side: -1, hills: .6, climb: .045, creeks: [.32, .68], shortcut: 'Doobie Lane', secrets: ['fishin', 'campfire'], fork: 'R' },
   { id: 'red',       name: 'Red Mountain',      len: 2285, relaid: true, seed: 23, side: 1,  hills: .8, creeks: [.5], secrets: ['mustang'], fork: 'R' },
   { id: 'squaw',     name: 'Squaw Reservoir',   len: 2635, relaid: true, seed: 53, side: -1, hills: .7, creeks: [.45], shortcut: true, lake: 'lava', fork: 'L', overcast: .35 },
   { id: 'stockade',  name: 'Stockade',          len: 2565, relaid: true, seed: 83, side: 1,  hills: .8, fork: 'L' },

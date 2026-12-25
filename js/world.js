@@ -232,8 +232,13 @@ export function buildWorld(scene, trail, rnd, env = {}) {
 
   // ---------- height ----------
   const sideM = trail.side;
+  // Batch 22: Granite Mountain climbs. Past the Y the whole country tilts gently up toward the finish (trail.climb is the grade),
+  // so the road keeps gaining height and the land falls away behind you. It eases in over about 120 m, so Gerlach and the Y stay as they are.
+  const CL = trail.climb ? (() => { const a = Math.min(pts.length - 1, i0 + Math.round(320 / (total / N))), b = finishI; const dx = PX[b] - PX[a], dz = PZ[b] - PZ[a], n = Math.hypot(dx, dz) || 1;
+    return { x: PX[a], z: PZ[a], ux: dx / n, uz: dz / n, g: trail.climb }; })() : null;
+  const tilt = (x, z) => { if (!CL) return 0; const t = (x - CL.x) * CL.ux + (z - CL.z) * CL.uz; return CL.g * (t <= -60 ? 0 : t >= 60 ? t : (t + 60) * (t + 60) / 240); };
   function raw(x, z) {
-    let h = (fbm(x * .012 + off, z * .012, 4) - .5) * 26 * trail.hills * (.7 + D * .6);
+    let h = tilt(x, z) + (fbm(x * .012 + off, z * .012, 4) - .5) * 26 * trail.hills * (.7 + D * .6);
     h += (fbm(x * .05 + off, z * .05, 3) - .5) * 3;
     return h;
   }
