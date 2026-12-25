@@ -2,11 +2,11 @@
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as MD from './models.js?v=20261225-1716';
-import * as FAR from './far.js?v=20261225-1716';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp, stoneBoy } from './basque.js?v=20261225-1716';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261225-1716';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261225-1716';
+import * as MD from './models.js?v=20261225-2009';
+import * as FAR from './far.js?v=20261225-2009';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp, stoneBoy } from './basque.js?v=20261225-2009';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261225-2009';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261225-2009';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -394,6 +394,9 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     if (u + v <= 1) { const h00 = vY(X0, Z0); return h00 + u * (h10 - h00) + v * (h01 - h00); }
     const h11 = vY(X1, Z1); return h11 + (1 - u) * (h01 - h11) + (1 - v) * (h10 - h11); }
   // what the eye sees: the road ribbon on the road (it follows the exact ground), the terrain mesh away from it
+  // the fine grain in the road surface (a centimetre or two, every metre): drawn on the road, but the springs soak it up,
+  // so the ride follows the road's shape and its washboard, not its grain (Michael, Dec 25: "the ride feels rougher even though I'm driving on a smooth road")
+  function grain(x, z) { if (far) return 0; const n = nearest(x, z, 2); return n && n.d < ROAD_W * .5 + .5 ? (fbm(x * .9, z * .9, 2) - .5) * .035 : 0; }
   function surf(x, z) { const n = nearest(x, z, 2); const g = ground(x, z); if (n && n.d < ROAD_W * .5 + .6) return g;
     const sc = nearShort(x, z); if (sc && sc.d < 2.2) return g; const sp = nearSpur(x, z); if (sp && sp.d < ROAD_W * .5 + .4) return g;
     const m = meshY(x, z), w = n ? ss(ROAD_W * .5 + .6, ROAD_W * .5 + 3, n.d) : 1; return g * (1 - w) + m * w; }
@@ -955,7 +958,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     if (env.wet && (creekAt(x, z)?.dd ?? 99) < 12) return { k: 'mud', grip: .86, drag: .95 };
     if (sandy && fbm(x * .018 + 31, z * .018 - 7, 2) > .6) return { k: 'sand', grip: .9, drag: .97 };
     return { k: 'dirt', grip: .97, drag: 1 }; }
-  return { finDecor, surfaceAt, flattenAt, boosts, creeks: creeks.map(c => ({ cx: c.cx, cz: c.cz, ux: c.ux, uz: c.uz, nx: c.nx, nz: c.nz })), clrCreek: clr ? { cx: clr.ck.cx, cz: clr.ck.cz, ux: clr.ck.ux, uz: clr.ck.uz, nx: clr.ck.nx, nz: clr.ck.nz } : null, wbFrac: wbAll().frac || 0, farScene, campStop: camp ? { kind: camp.kind, stopS: camp.stopS, sx: camp.sx, sz: camp.sz, fx: camp.fx, fz: camp.fz, rx: camp.rx, rz: camp.rz, fire: campScene?.fire, shack: campScene?.shack } : null, trunks, redDraw: rdr ? { stopS: rdr.stopS, sx: rdr.sx, sz: rdr.sz, fx: rdr.fx, fz: rdr.fz, rx: rdr.rx, rz: rdr.rz, wall: finScene?.wall } : null, clearing: clr ? { stopS: clr.stopS, x: clr.x, z: clr.z, sx: clr.sx, sz: clr.sz, fx: clr.fx, fz: clr.fz, rx: clr.rx, rz: clr.rz, fire: clearing?.fire, creek: clr.ck } : null, clearedOnShort: clearedOnShort.n, clearedList: clearedOnShort.list, solids, crawdad, stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, washAt: i => WB[Math.max(0, Math.min(WB.length - 1, i))] || 0, ground, meshY, surf, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, treats, animals, town, creeks, short, arrows, secrets, fire, trout, waters, roadU, waterU };
+  return { finDecor, surfaceAt, flattenAt, grain, boosts, creeks: creeks.map(c => ({ cx: c.cx, cz: c.cz, ux: c.ux, uz: c.uz, nx: c.nx, nz: c.nz })), clrCreek: clr ? { cx: clr.ck.cx, cz: clr.ck.cz, ux: clr.ck.ux, uz: clr.ck.uz, nx: clr.ck.nx, nz: clr.ck.nz } : null, wbFrac: wbAll().frac || 0, farScene, campStop: camp ? { kind: camp.kind, stopS: camp.stopS, sx: camp.sx, sz: camp.sz, fx: camp.fx, fz: camp.fz, rx: camp.rx, rz: camp.rz, fire: campScene?.fire, shack: campScene?.shack } : null, trunks, redDraw: rdr ? { stopS: rdr.stopS, sx: rdr.sx, sz: rdr.sz, fx: rdr.fx, fz: rdr.fz, rx: rdr.rx, rz: rdr.rz, wall: finScene?.wall } : null, clearing: clr ? { stopS: clr.stopS, x: clr.x, z: clr.z, sx: clr.sx, sz: clr.sz, fx: clr.fx, fz: clr.fz, rx: clr.rx, rz: clr.rz, fire: clearing?.fire, creek: clr.ck } : null, clearedOnShort: clearedOnShort.n, clearedList: clearedOnShort.list, solids, crawdad, stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, washAt: i => WB[Math.max(0, Math.min(WB.length - 1, i))] || 0, ground, meshY, surf, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, treats, animals, town, creeks, short, arrows, secrets, fire, trout, waters, roadU, waterU };
 }
 
 // ---------- Gerlach ----------
