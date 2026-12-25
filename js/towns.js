@@ -1,7 +1,7 @@
 // Real places along the trails, built from Michael's photos:
 // Cedarville's Main Street with The Country Hearth, and the Gerlach welcome sign at the start.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { M, canvasTex, ROAD_W, foliage, foliageMesh, shrubs, sageGeo, sageMat } from './world.js?v=20261225-0334';
 import * as MD from './models.js?v=20261225-0334';
 
@@ -1052,8 +1052,13 @@ export function buildJaquith(scene, ground, o) {
   const pm = M({ map: tex, alphaMap: am, transparent: true, roughness: .95, polygonOffset: true, polygonOffsetFactor: -2, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: .22 });   /* readable when the wall is in shade */
   const panel = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 3.24), pm); panel.position.set(x, y + 2.35, z); panel.rotation.y = face; panel.translateZ(.04); panel.userData.soft = true; g.add(panel);
   // the squared boulder beside it
-  const sb = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.4, 2, 2, 2, 2), M({ color: '#6a4c40', roughness: 1, flatShading: true })); { const p = sb.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * (1 + (rnd() - .5) * .12), p.getY(i), p.getZ(i) * (1 + (rnd() - .5) * .12)); sb.geometry.computeVertexNormals(); }
-  sb.position.set(x, y + 1.1, z); sb.rotation.y = face + .2; sb.translateX(-5.4); sb.translateZ(1); sb.castShadow = sb.receiveShadow = true; g.add(sb);
+  // Batch 20: it was a plain dark cube; now a fallen block of the same basalt as the walls, broken on its corners and lit like them
+  const sg = (() => { const g0 = new THREE.IcosahedronGeometry(1, 1); g0.deleteAttribute('uv'); g0.deleteAttribute('normal'); return mergeVertices(g0); })(); { const p = sg.attributes.position, cl = [], cc = new THREE.Color(); for (let i = 0; i < p.count; i++) { const k = .82 + rnd() * .3;
+      p.setXYZ(i, p.getX(i) * k, Math.max(-.7, p.getY(i)) * k, p.getZ(i) * k);
+      cc.copy(farC[0]).lerp(rnd() < .5 ? farC[1] : farC[2], rnd() * .7); cl.push(cc.r, cc.g, cc.b); }
+    sg.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); sg.computeVertexNormals(); }
+  const sb = new THREE.Mesh(sg, M({ vertexColors: true, roughness: 1, flatShading: true })); sb.scale.set(1.2, 1.15, 1.05);
+  sb.position.set(x, y + .95, z); sb.rotation.set(.12, face + .5, -.08); sb.translateX(-5.4); sb.translateZ(1); sb.castShadow = true; g.add(sb);
   return { x, z };
 }
 
