@@ -43,6 +43,8 @@ export function init(P) {
   F.signB = 125;
   // the geyser basin: flat white sinter ground, the big geyser on the left, the big rainbow hot spring on the right
   F.basin = [460, 700, 930, 1160, 1330].map(b => ({ ...at(b, 0), r: 175 }));
+  // Batch 22: the steam clears onto the white basin right where you come out, hot springs on both sides by the park sign
+  F.basin.unshift(...[30, 190, 330].map(b => ({ ...at(b, 0), r: 165 })));
   F.cone = at(760, -46); F.pull = at(762, -8.5); F.prism = { ...at(1150, 82), r: 44 };
   { const pr = lcg(901); F.pools = []; for (let k = 0; k < 9; k++) { const b = 420 + pr() * 940, sd = pr() < .5 ? -1 : 1, lat = sd * (26 + pr() * 90); const p = at(b, lat);
       if (Math.hypot(p.x - F.cone.x, p.z - F.cone.z) < 30 || Math.hypot(p.x - F.prism.x, p.z - F.prism.z) < F.prism.r + 20) continue; F.pools.push({ ...p, r: 2.6 + pr() * 3.6, hue: pr() }); } }
@@ -51,6 +53,9 @@ export function init(P) {
   { const pr = lcg(5507); let b = 360, sd = pr() < .5 ? -1 : 1; while (b < 1360) { const r = 3 + pr() * 3.4, lat = sd * (3.5 + r * 1.35 + 1.5 + pr() * 5), p = at(b, lat);
       if (Math.hypot(p.x - F.cone.x, p.z - F.cone.z) > 26 && Math.hypot(p.x - F.prism.x, p.z - F.prism.z) > F.prism.r + 12) F.pools.push({ ...p, y: P.PY[p.i], r, hue: pr(), rs: true, kind: pr() < .58 ? 'blue' : 'green', side: sd, run: pr() < .65, seed: Math.floor(pr() * 1e6) });
       b += 36 + pr() * 28; sd = pr() < .72 ? -sd : sd; } }
+  // the springs the steam comes from, right at the way out: steaming pools close on both sides, clear of the park sign
+  { const pr = lcg(2212), sg = at(F.signB, 11.5); for (const [b, sd] of [[18, -1], [34, 1], [62, -1], [78, 1], [104, -1], [150, 1], [172, -1], [205, 1], [228, -1], [262, 1], [290, -1], [322, 1]]) { const r = 3 + pr() * 3, lat = sd * (3.5 + r * 1.35 + 1.5 + pr() * 4), p = at(b, lat);
+      if (Math.hypot(p.x - sg.x, p.z - sg.z) < r * 2.5 + 9) continue; F.pools.push({ ...p, y: P.PY[p.i], r, hue: pr(), rs: true, kind: pr() < .55 ? 'blue' : 'green', side: sd, run: pr() < .6, seed: Math.floor(pr() * 1e6), ex: 1 }); } }
   // the river valley, then the meadows, then the wide valley
   F.river = line(P, S(1420), S(2380), s => -(50 + 20 * Math.sin((s - b0) * .006)));
   // the meadows (Michael, Dec 22, his four photos): rolling bright green grass, dark pine groves at the edges, rail and wire fences,
@@ -195,7 +200,7 @@ function dustWallMat(seed) { return new THREE.ShaderMaterial({ uniforms: { t: { 
       float top = .5 + .38 * fb(vec2(p.x * 3.4 + sd + t * .02, sd + t * .03));
       float body = smoothstep(top + .02, top - .2, p.y + (b2 - .5) * .14);
       float ends = smoothstep(0., .16, p.x) * smoothstep(1., .84, p.x);
-      float al = body * ends * (.72 + .28 * b1) * a;
+      float al = body * ends * (.72 + .28 * b1) * a * smoothstep(0., .2, p.y);   // soft foot, no hard line where it meets the ground
       float sunlit = smoothstep(.25, .95, p.y / max(top, .2)) * (.55 + .45 * b2);
       vec3 col = mix(shade, base, b1 * 1.2); col = mix(col, lit, sunlit * .65);
       gl_FragColor = vec4(col, al); }` }); }
@@ -779,7 +784,7 @@ function build(scene, api, F, P) {
   // pull over beside the big geyser and honk: she wakes up (any time she is resting), and the first time earns her badge
   out.honk = (x, z, v) => { const G = out.geyser; if (G.on || Math.abs(v) > 3.5 || Math.hypot(x - G.x, z - G.z) > 75) return false; G.on = 1; G.t = 0; G.acc = 0; out.faithful = true; return true; };
   // vents: little steam sources around the basin, the spring and the terraces
-  out.vents = []; for (const p of F.pools) out.vents.push({ x: p.x, y: api.ground(p.x, p.z) + .2, z: p.z, r: p.r * .6, rate: p.rs ? .9 : 1.4, sz: p.rs ? 2.4 : 3, a: p.rs ? .34 : undefined });
+  out.vents = []; for (const p of F.pools) out.vents.push({ x: p.x, y: api.ground(p.x, p.z) + .2, z: p.z, r: p.r * .6, rate: p.ex ? 2.6 : p.rs ? .9 : 1.4, sz: p.ex ? 3.4 : p.rs ? 2.4 : 3, a: p.rs ? .34 : undefined });
   for (let k = 0; k < 14; k++) { const b = 420 + R() * 940, lat = (R() < .5 ? -1 : 1) * (18 + R() * 120); const p = F.at(b, lat); out.vents.push({ x: p.x, y: api.ground(p.x, p.z) + .1, z: p.z, r: .6, rate: .7, sz: 2.2 }); }
   out.vents.push({ x: F.prism.x, y: F.prism.y, z: F.prism.z, r: F.prism.r * .7, rate: 7, sz: 9, a: .32 }); for (const t of out.terraces) if (R() < .5) out.vents.push({ x: t.x, y: t.y, z: t.z, r: 2, rate: .5, sz: 3 });
   out.vents.push({ x: F.cone.x, y: out.geyser.y + .15, z: F.cone.z, r: .4, rate: 1.2, sz: 2.5 });
@@ -834,20 +839,27 @@ function update(o, t, dt, R, cam, pxH, api) { o.t += dt; const F = o.F;
 
 // the whiteout drawn over the view: thickest across the sky and the edges, thinner low in the middle where the General is,
 // with billows of dust drifting across (tan), which turn to rising hot spring steam (white)
-export function makeWhiteout() { const U = { t: { value: 0 }, k: { value: 0 }, col: { value: new THREE.Color() }, steam: { value: 0 }, asp: { value: 1 } };
+export function makeWhiteout() { const U = { t: { value: 0 }, k: { value: 0 }, thin: { value: 0 }, col: { value: new THREE.Color() }, steam: { value: 0 }, asp: { value: 1 }, car: { value: new THREE.Vector2(.5, .4) } };
   const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthTest: false, depthWrite: false,
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
-    fragmentShader: `varying vec2 vUv; uniform float t, k, steam, asp; uniform vec3 col;
+    fragmentShader: `varying vec2 vUv; uniform float t, k, thin, steam, asp; uniform vec3 col; uniform vec2 car;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
       float fb(vec2 p){ float s = 0., q = .5; for (int i = 0; i < 4; i++){ s += q * n(p); p *= 2.02; q *= .5; } return s; }
       void main(){ vec2 p = vUv; vec2 q = vec2((p.x - .5) * asp, p.y);
         vec2 drift = mix(vec2(t * .09, t * .015), vec2(t * .02, -t * .07), steam);   // dust blows across, steam rises
         float b = fb(q * 2.6 + drift) * .65 + fb(q * 6.5 + drift * 1.7 + 3.1) * .35;
+        // while it rolls in: thickest across the sky and the edges first
         float sky = smoothstep(.42, .9, p.y), edge = smoothstep(.25, .62, abs(p.x - .5) * 1.25 + abs(p.y - .3) * .55);
-        float a = clamp(.30 + .62 * sky + .28 * edge + (b - .5) * .55 + .5 * k * k * k * smoothstep(.32, .0, p.y), 0., 1.);
-        vec3 c = col * (.86 + .28 * b);
-        gl_FragColor = vec4(c, a * k); }` });
+        float a0 = clamp(.30 + .62 * sky + .28 * edge + (b - .5) * .55, 0., 1.) * k;
+        // fully in: one even sheet over the whole view; only a faint shape of the General and its lamps right where it sits
+        float full = smoothstep(.55, .9, k), win = 1. - .16 * smoothstep(.2, .0, length(vec2((p.x - car.x) * asp * .9, (p.y - car.y) * 1.4)));
+        float a = mix(a0, win, full);
+        // thinning: the steam clears from near (the bottom of the view) to far (the sky), in soft billows
+        float front = thin * 1.5 - .25 + (b - .5) * .22;
+        a *= smoothstep(front - .05, front + .28, p.y);
+        vec3 c = col * (.9 + .2 * b);
+        gl_FragColor = vec4(c, clamp(a, 0., 1.)); }` });
   const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); q.frustumCulled = false; const sc = new THREE.Scene(); sc.add(q);
   return { scene: sc, cam: new THREE.Camera(), U }; }
 // ---------- over the Y once the last trail is done: the same glowing dust wall standing far off on the northern horizon, no words ----------

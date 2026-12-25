@@ -1045,11 +1045,11 @@ function step(dt) {
   if (w.farScene && R.state !== 'replay') farSky(w, Math.min(1, Math.max(0, (inf.s - 300) / (R.trail.len - 450))));
   if (w.farScene) { if (go && !R.scoreOn) { R.scoreOn = true; A.score(true); } while (w.farScene.sfx?.length) { const q = w.farScene.sfx.shift(); A[q.kind]?.(q.v); } A.amb?.(w.farScene.amb && !R.paused ? w.farScene.amb : null); { if (!R.warp && (R.state === 'go' || R.state === 'replay') && Math.abs(R.v) > .8) R.pGo = true;   // the dust wall appears only once you start driving (Batch 12)
       const sm = (e0, e1, x) => { const u = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return u * u * (3 - 2 * u); };
-      let Wk = 0, tint = 0, wa = 0, wz = FAR.PORTAL_Z - 330; const jumped = R.x > FAR.XB * .5;
+      let Wk = 0, WT = 0, tint = 0, wa = 0, wz = FAR.PORTAL_Z - 330; const jumped = R.x > FAR.XB * .5;
       if (!jumped) { if (R.pGo) R.pT = (R.pT || 0) + dt; const zc = FAR.PORTAL_Z + 45, k = Math.min(1, Math.max(0, (2 - R.z) / (2 - zc))), D = 640 * Math.pow(1 - k, 1.6);
         wz = R.z - D; wa = Math.min(1, (R.pT || 0) * .3) * sm(4, 26, D); Wk = R.pGo ? 1 - sm(0, 60, D) : 0; tint = .55 * sm(zc, FAR.PORTAL_Z, R.z); }
-      else { const sNow = w.info(R.x, R.z).s; if (R.sJ == null) R.sJ = sNow; const db = sNow - R.sJ; Wk = R.sJ != null && R.cred == null ? 1 - sm(24, 125, db) : 0; tint = .55 + .45 * sm(0, 14, db); }
-      w.farScene.wall = { a: wa, x: R.x, z: wz, y: w.ground(R.x, R.z) - 3 }; whiteout(Wk, tint); }
+      else { const sNow = w.info(R.x, R.z).s; if (R.sJ == null) R.sJ = sNow; const db = sNow - R.sJ; WT = R.cred == null ? sm(20, 120, db) : 1; Wk = WT < 1 ? 1 : 0; tint = .55 + .45 * sm(0, 14, db); }
+      w.farScene.wall = { a: wa, x: R.x, z: wz, y: w.ground(R.x, R.z) - 3 }; whiteout(Wk, tint, WT); }
     w.farScene.update(performance.now() / 1000, dt, R, camera, renderer.domElement.height); if (w.farScene.spotted && !R.spotDone && go) { R.spotDone = true; award(FAR.SPOT.id); } if (w.farScene.faithful && !R.faithDone && go) { R.faithDone = true; setTimeout(() => award(FAR.FAITH.id), 2500); } }
   { const T = w.treats; if (T) { T.update(R.t); if (R.state === 'go' && !R.tut) for (const q of T) if (!q.taken && Math.hypot(R.x - q.x, R.z - q.z) < 2.3) { q.taken = true; q.g.visible = false; A.pickup('treat'); haptic('light'); R.bar = Math.min(100, R.bar + 8); toast('Treat!', 'Barrett +8'); } } }   // Barrett's bone treats (Dec 22)
   { const F = R.flags; F.update(R.t); if (R.state === 'go' && !R.tut) for (const f of F.flags) if (!f.taken && Math.hypot(R.x - f.x, R.z - f.z) < 2.4) { f.taken = true; f.g.visible = false; F.got++; A.click(); haptic('light');
@@ -1243,13 +1243,14 @@ function render(dt) {
   const look = c.position.clone().addScaledVector(fwd, (portrait ? 13 : 12) * k); look.y += 1.5; camera.lookAt(look); ghostTag(R);
   sun.position.copy(c.position).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(c.position);
   renderer.render(scene, camera);
-  if (woK > .004) { if (!woFx) woFx = FAR.makeWhiteout(); const U = woFx.U; U.k.value = Math.min(1, woK * 1.05); U.col.value.copy(_woC); U.steam.value = Math.max(0, (woTint - .55) / .45); U.t.value = performance.now() / 1000; U.asp.value = innerWidth / innerHeight;
+  if (woK > .004) { if (!woFx) woFx = FAR.makeWhiteout(); const U = woFx.U; U.k.value = Math.min(1, woOv * 1.05); U.thin.value = woThin; { const v = G.car.position.clone(); v.y += 1; v.project(camera); U.car.value.set(v.x * .5 + .5, v.y * .5 + .5); } U.col.value.copy(_woC); U.steam.value = Math.max(0, (woTint - .55) / .45); U.t.value = performance.now() / 1000; U.asp.value = innerWidth / innerHeight;
     renderer.autoClear = false; renderer.render(woFx.scene, woFx.cam); renderer.autoClear = true; }
 }
 // Batch 22: the whiteout over the screen and in the air. k = how thick (0 to 1), tint from playa tan (0) to hot spring steam white (1)
 const _woA = new THREE.Color('#c9a77c'), _woB = new THREE.Color('#eeece6'), _woC = new THREE.Color(); let woK = 0;
-let woFx = null, woTint = 0;
-function whiteout(k, tint) { if (k < .004) { if (woK) { woK = 0; A.soften?.(0); G.spots.forEach(sp => { if (sp.userData.wo) { sp.intensity = sp.userData.wo0; sp.userData.wo = 0; } }); } return; }
+let woFx = null, woTint = 0, woThin = 0, woOv = 0;
+// thin: after the move, how far the steam has cleared, from near to far (0 = still full)
+function whiteout(k, tint, thin = 0) { woThin = thin; woOv = k; k = k * (1 - thin * thin * .6); if (k < .004) { if (woK) { woK = 0; A.soften?.(0); G.spots.forEach(sp => { if (sp.userData.wo) { sp.intensity = sp.userData.wo0; sp.userData.wo = 0; } }); } return; }
   woK = k; woTint = tint; _woC.copy(_woA).lerp(_woB, tint); A.soften?.(k * .9);
   if (scene?.fog) { scene.fog.near += (1.5 - scene.fog.near) * k; scene.fog.far += (19 - scene.fog.far) * k; scene.fog.color.lerp(_woC, k); }
   // the General's lamps come up in the murk, so the only things you see are the General, a little road and your lights

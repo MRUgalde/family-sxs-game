@@ -1053,13 +1053,18 @@ function buildJaliscos(ground) {
   // the old false-front parapet behind the sign boards
   const par = new THREE.Mesh(new THREE.BoxGeometry(.3, 1.8, W), red); par.position.set(-.16, H + .9, 0); par.castShadow = true; g.add(par);
   // the Meshy building (Dec 21) behind the painted false front and its neon
-  { const mj = MD.mesh('jaliscos', D + .4); if (mj) { body.visible = roof.visible = par.visible = false; const sz = MD.dims('jaliscos', D + .4); mj.rotation.y = Math.PI / 2; mj.scale.x *= Math.min(1.25, (W + .6) / sz.x); mj.position.set(-sz.z / 2 - .25, -.05, 0); g.add(mj); } }
+  { const mj = MD.mesh('jaliscos', D + .4); if (mj) { body.visible = roof.visible = par.visible = false; const sz = MD.dims('jaliscos', D + .4); mj.rotation.y = Math.PI / 2; mj.scale.x *= Math.min(1.25, (W + .6) / sz.x); mj.position.set(-sz.z / 2 - .25, -.05, 0); mj.userData.oldJal = true; g.add(mj); } }
   // Batch 22: by day it's the approved building as it stands today, plain, with no red wall and no signs. The old neon front
   // only stands in front of it at night. A daytime honk turns the lights on inside and lights a small OPEN sign in the left window.
   const day = new THREE.Group(); g.add(day); let night = false, bld = null;
   { const sc = MD.scene('jaliscos3'); if (sc) { const bb = new THREE.Box3().setFromObject(sc), sz = bb.getSize(new THREE.Vector3()), k = 14 / Math.max(sz.x, sz.z);
-      bld = new THREE.Group(); sc.scale.setScalar(k); sc.position.set(-(bb.min.x + bb.max.x) / 2 * k, -bb.min.y * k, -(bb.min.z + bb.max.z) / 2 * k); bld.add(sc);
-      bld.rotation.y = Math.PI / 2; bld.position.set(-sz.z * k / 2 - .12, -.05, 0); g.add(bld); body.visible = roof.visible = par.visible = false; g.children.forEach(o => { if (o.isMesh && o.geometry?.type !== 'PlaneGeometry' && o !== body && o !== roof && o !== par && o.parent === g && o !== bld) o.visible = false; });
+      bld = new THREE.Group(); sc.scale.setScalar(k);
+      // the approved light tan front and pale yellow sides (clean-corner.png): no metal sheen, softer grain, and lifted in shade so
+      // the colors read the same in game light as in the approved picture
+      sc.traverse(o => { if (!o.isMesh) return; const m = o.material = o.material.clone(), side = /side/i.test(m.name || '');
+        m.metalness = 0; m.metalnessMap = null; m.roughness = 1; if (m.normalScale) m.normalScale.setScalar(.35); m.emissiveMap = m.map; m.emissive = new THREE.Color(side ? '#6e6440' : '#5a4632'); m.emissiveIntensity = 1;
+        if (side) m.color = new THREE.Color('#fff6d0'); m.needsUpdate = true; }); sc.position.set(-(bb.min.x + bb.max.x) / 2 * k, -bb.min.y * k, -(bb.min.z + bb.max.z) / 2 * k); bld.add(sc);
+      bld.rotation.y = Math.PI / 2; bld.position.set(-sz.z * k / 2 - .12, -.05, 0); g.add(bld); g.children.forEach(o => { if (o.userData?.oldJal) o.visible = false; }); body.visible = roof.visible = par.visible = false; g.children.forEach(o => { if (o.isMesh && o.geometry?.type !== 'PlaneGeometry' && o !== body && o !== roof && o !== par && o.parent === g && o !== bld) o.visible = false; });
       const fw = sz.x * k; g.userData.frontW = fw;
       const warm = new THREE.MeshBasicMaterial({ color: '#ffb46a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
       for (const cx of [-fw * .251, fw * .252]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(fw * .29, fw * .14), warm); p.rotation.y = Math.PI / 2; p.position.set(-1.0, fw * .2, cx); day.add(p); }
