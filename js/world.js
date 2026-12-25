@@ -166,12 +166,12 @@ function groundDetail() { if (_gd) return _gd;
 
 // ---------- big sagebrush: three crossed cards with a painted, twiggy silver-gray clump ----------
 let _sg = null, _sm = null;
-function sageGeo() { if (_sg) return _sg; const parts = [];
+export function sageGeo() { if (_sg) return _sg; const parts = [];
   for (let k = 0; k < 3; k++) { const q = new THREE.PlaneGeometry(1.7, 1.15); q.translate(0, .575, 0); q.rotateY(k * Math.PI / 3); parts.push(q); }
   const pos = [], nor = [], uv = [], idx = []; let base = 0;
   for (const q of parts) { const p = q.attributes.position, u = q.attributes.uv; for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(0, 1, 0); uv.push(u.getX(i), u.getY(i)); } const ix = [...q.index.array]; for (const i of ix) idx.push(base + i); for (let t = 0; t < ix.length; t += 3) idx.push(base + ix[t], base + ix[t + 2], base + ix[t + 1]); base += p.count; }   // both faces, both lit from above
   _sg = new THREE.BufferGeometry(); _sg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); _sg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); _sg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); _sg.setIndex(idx); return _sg; }
-function sageMat() { if (_sm) return _sm;
+export function sageMat() { if (_sm) return _sm;
   const tex = canvasTex(256, 192, (g, W, H) => { g.clearRect(0, 0, W, H); const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
     // woody stems from a short trunk, branching up and out
     const stem = (x, y, a, len, w, depth) => { const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len; g.strokeStyle = `rgb(${92 + depth * 8},${80 + depth * 6},${64 + depth * 4})`; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
@@ -538,6 +538,21 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
     const { wt, rn, mat } = newWaterMat();
     const wm = new THREE.Mesh(geo, mat); wm.renderOrder = 2; scene.add(wm); waters.push(wt); if (!creekMat0) creekMat0 = mat; if (!waters.includes(rn)) waters.push(rn);
+    // Batch 19: a dark band of wet mud and stones along both banks, fading out into the dirt, so from a distance the creek reads
+    // as water sitting in a bed instead of a thin pale line drawn across the ground
+    { const bp = [], bc = [], bi = []; let bn = 0;
+      for (let k = 0; k < n; k++) { const ax = pos[k * 6], az = pos[k * 6 + 2], bxx = pos[k * 6 + 3], bzz = pos[k * 6 + 5], mx = (ax + bxx) / 2, mz = (az + bzz) / 2;
+        let dx = ax - mx, dz = az - mz; const hl = Math.hypot(dx, dz) || 1; dx /= hl; dz /= hl;
+        for (const [sd, w0, w1] of [[1, hl - .3, hl + 4.5], [-1, hl - .3, hl + 4.5]]) { for (const [w, al] of [[w0, .9], [w1, 0]]) { const x = mx + dx * sd * w, z = mz + dz * sd * w; bp.push(x, meshY(x, z) + .05, z); bc.push(.21, .22, .12, al); } }
+        if (k) { const a = (k - 1) * 4, b = k * 4; bi.push(a, a + 1, b, a + 1, b + 1, b, a + 2, b + 2, a + 3, a + 3, b + 2, b + 3); } }
+      const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3)); bg.setAttribute('color', new THREE.Float32BufferAttribute(bc, 4)); bg.setIndex(bi); bg.computeVertexNormals();
+      const bank = new THREE.Mesh(bg, M({ vertexColors: true, transparent: true, depthWrite: false, roughness: .7, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); bank.renderOrder = 1; bank.receiveShadow = true; bank.userData.noCull = 1; scene.add(bank); }
+    // and willows and green brush scattered along both banks, kept back from the road, so the creek's line is broken up the way real creeks are
+    { const wl = [], ul = []; let qq = Math.abs(Math.floor(c.cx * 13 + c.cz * 7)) % 2147483647 || 3; const R2 = () => (qq = qq * 16807 % 2147483647) / 2147483647;
+      for (let k = 1; k < n - 1; k++) for (const j of [0, 1]) { if (R2() < .15) continue; const ex = pos[k * 6 + j * 3], ez = pos[k * 6 + j * 3 + 2], ox = pos[k * 6 + (1 - j) * 3], oz = pos[k * 6 + (1 - j) * 3 + 2];
+        let dx = ex - ox, dz = ez - oz; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl; const off = .4 + R2() * 2.4, x = ex + dx * off + (R2() - .5) * 3, z = ez + dz * off + (R2() - .5) * 3;
+        const nn = nearest(x, z); if (nn && nn.d < ROAD_W * .5 + 4) continue; (R2() < .55 ? wl : ul).push([x, meshY(x, z), z, R2() < .55 ? 1.4 + R2() * 1.6 : .7 + R2() * .7, R2() < .5 ? '#9aa874' : '#aeba86']); }
+      scene.add(shrubs('willow', wl, R2), shrubs('under', ul, R2)); }
     // where each end of the creek comes up out of the ground: a spring in a thicket of low willows and a few mossy rocks,
     // so the water rises out of brush instead of starting from nothing (Michael, Batch 16)
     { const rockM = M({ color: '#6f6a5c', roughness: 1, flatShading: true }), moss = M({ color: '#56633e', roughness: 1, flatShading: true });

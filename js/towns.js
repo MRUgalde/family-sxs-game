@@ -2,7 +2,7 @@
 // Cedarville's Main Street with The Country Hearth, and the Gerlach welcome sign at the start.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { M, canvasTex, ROAD_W, foliage, foliageMesh, shrubs } from './world.js?v=20261224-2151';
+import { M, canvasTex, ROAD_W, foliage, foliageMesh, shrubs, sageGeo, sageMat } from './world.js?v=20261224-2151';
 import * as MD from './models.js?v=20261224-2151';
 
 const box = (w, h, d, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.castShadow = m.receiveShadow = true; return m; };
@@ -599,11 +599,26 @@ function gypsumPlant() { const g = new THREE.Group(); const ct = corrTex('#cdbb8
   for (const dx of [-1.3, 0, 1.3]) for (let k = 0; k < pts.length - 1; k++) { const a = pts[k], b = pts[k + 1]; const w = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, b - a, 4), M({ color: '#222' })); w.rotation.z = Math.PI / 2; add(w, (a + b) / 2, 10.1, 30 + dx); }
   return g; }
 
+// Batch 19: a hill shaped like real ground: gullies running down its sides, a lumpy crown, and a long low foot that
+// eases into the flat instead of meeting it in a line. base: the ground colour the foot fades into.
+function shapeHill(geo, seed, base) { const p = geo.attributes.position, ph = seed * 1.7, cl = geo.attributes.color, bc = new THREE.Color(base), cc = new THREE.Color();
+  for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const th = Math.atan2(z, x);
+    const gul = Math.pow(Math.abs(Math.sin(th * 9 + ph + Math.sin(th * 4 + ph) * 1.6)), 5) * ss3(.05, .5, 1 - y);   // gullies, deepest low on the slope
+    const bump = Math.sin(x * 17 + ph) * Math.sin(z * 13 - ph) * .025 + Math.sin(x * 41 + z * 29) * .008;
+    y = y * (1 - .16 * gul) + bump * y; const k = 1 - .05 * gul; x *= k; z *= k;
+    const foot = ss3(0, .22, .22 - y) ; const fl = 1 + foot * .45; x *= fl; z *= fl; y -= foot * .04;   // the long foot
+    p.setXYZ(i, x, y, z); if (cl) { cc.setRGB(cl.getX(i), cl.getY(i), cl.getZ(i)).multiplyScalar(1 - .18 * gul).lerp(bc, ss3(.12, 0, y)); cl.setXYZ(i, cc.r, cc.g, cc.b); } }
+  geo.computeVertexNormals(); return geo; }
+const ss3 = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+// separate dark sage and juniper clumps standing on a hill's surface
+function hillClumps(mesh, n, rnd, cols, h0, h1) { mesh.updateMatrixWorld(true); const p = mesh.geometry.attributes.position, list = [], v = new THREE.Vector3();
+  for (let k = 0; k < n; k++) { const i = Math.floor(rnd() * p.count); if (p.getY(i) < .05) continue; v.set(p.getX(i), p.getY(i), p.getZ(i)); mesh.localToWorld(v); list.push([v.x + (rnd() - .5) * 3, v.y - .3, v.z + (rnd() - .5) * 3, h0 + rnd() * (h1 - h0), cols[Math.floor(rnd() * cols.length)]]); }
+  return shrubs('under', list, rnd); }
 // Batch 19: a sage-covered slope seen from the road: dusty ground with dark juniper and sage clumps, drawn so the tiles meet without seams
 let _sst = null;
 function sageSlopeTex(rx, ry) { if (!_sst) { _sst = (() => {
   const t0 = canvasTex(256, 256, (c, W, H) => { let q = 5309; const R = () => (q = q * 16807 % 2147483647) / 2147483647; c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H);
-    for (let k = 0; k < 900; k++) { const x = R() * W, y = R() * H, r = 2.5 + R() * 6; c.fillStyle = R() < .35 ? 'rgba(52,62,40,.55)' : R() < .7 ? 'rgba(118,124,98,.5)' : 'rgba(150,138,112,.4)'; for (const [ox, oy] of [[0, 0], [W, 0], [-W, 0], [0, H], [0, -H]]) { c.beginPath(); c.ellipse(x + ox, y + oy, r * 1.2, r, 0, 0, 6.283); c.fill(); } } });   // drawn wrapped, so the tiles meet without seams
+    for (let k = 0; k < 900; k++) { const x = R() * W, y = R() * H, r = 2.5 + R() * 6; c.fillStyle = R() < .35 ? 'rgba(60,68,46,.32)' : R() < .7 ? 'rgba(118,124,98,.3)' : 'rgba(150,138,112,.28)'; for (const [ox, oy] of [[0, 0], [W, 0], [-W, 0], [0, H], [0, -H]]) { c.beginPath(); c.ellipse(x + ox, y + oy, r * 1.2, r, 0, 0, 6.283); c.fill(); } } });   // drawn wrapped, so the tiles meet without seams
   t0.wrapS = t0.wrapT = THREE.RepeatWrapping; return t0;
   })(); } const t = _sst.clone(); t.needsUpdate = true; t.repeat.set(rx, ry); return t; }
 export function buildEmpire(scene, ground, place) {
@@ -752,11 +767,11 @@ export function buildStockade(scene, ground, place, clr = null) {
   const hg = new THREE.SphereGeometry(1, 48, 18, 0, Math.PI * 2, 0, Math.PI / 2); { const p = hg.attributes.position, cl = [], c1 = new THREE.Color('#7a7658'), c2 = new THREE.Color('#5e6844'), c3 = new THREE.Color('#857860'), cc = new THREE.Color();
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const n = Math.sin(x * 9 + z * 4) * .02 + Math.sin(z * 13 - x * 5) * .015; p.setY(i, y * (1 + n) * (1 - .12 * Math.max(0, y - .85) / .15));
       const v = (Math.sin(x * 40) * Math.sin(z * 37) + 1) / 2; cc.copy(c1).lerp(c2, v * .6).lerp(c3, Math.max(0, .4 - y) * .8); cl.push(cc.r, cc.g, cc.b); }
-    hg.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); hg.computeVertexNormals(); }
+    hg.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); shapeHill(hg, 3, '#7e8656'); }
   // Batch 19: the slope read as a smooth lime mound; now it is dusty sage with dark juniper and sage clumps all over it (Michael's juniper hill photo)
   const hillT = sageSlopeTex(90, 9);
   const hill = new THREE.Mesh(hg, M({ vertexColors: true, map: hillT, roughness: 1 })); hill.receiveShadow = true;
-  put(hill, -250, -1, 70); hill.scale.set(210, 62, 130); hill.position.y -= 6;
+  put(hill, -250, -1, 70); hill.scale.set(210, 62, 130); hill.position.y -= 6; t.add(hillClumps(hill, 420, rnd0, ['#5c6646', '#6e7656', '#4a5238', '#7c7a60'], 1.4, 3.2));
   const up = new THREE.Vector3(0, 1, 0);
   for (let k = 0; k < 240; k++) { const a = rnd0() * Math.PI * 2, r = .25 + rnd0() * .7; const lx = Math.cos(a) * r, lz = Math.sin(a) * r; const ly = Math.sqrt(Math.max(0, 1 - lx * lx - lz * lz));
     const v = new THREE.Vector3(lx * 210, ly * 62 - .6, lz * 130).applyAxisAngle(up, hill.rotation.y).add(hill.position);
@@ -1052,17 +1067,18 @@ export function buildFoxMountain(scene, ground, place, rnd = rnd0) {
   const camps = [campSite(rnd, true), campSite(rnd, false), campSite(rnd, false)];
   put(camps[0].group, 34, 1, 11); put(camps[1].group, 76, -1, 12); put(camps[2].group, 6, -1, 15);
   // tall sage crowding the two-track near the finish
-  const sg = new THREE.IcosahedronGeometry(1, 1); const sage = new THREE.InstancedMesh(sg, M({ color: '#ffffff', roughness: 1, flatShading: true }), 700); const o = new THREE.Object3D(), c = new THREE.Color(); let gi = 0;
-  for (let k = 0; k < 700; k++) { const p = place(-30 + rnd() * 260, rnd() < .5 ? -1 : 1, 3.4 + rnd() * 30); o.position.set(p.x, ground(p.x, p.z) + .3, p.z); const s = .4 + rnd() * .55; o.scale.set(s * 1.2, s * .85, s * 1.2); o.rotation.y = rnd() * 6; o.updateMatrix(); sage.setMatrixAt(gi, o.matrix); c.set(['#8a9a6e', '#9aa67c', '#7e8c64', '#a4a888'][Math.floor(rnd() * 4)]); sage.setColorAt(gi++, c); }
-  sage.count = gi; t.add(sage);
+  // Batch 19: the same sage bushes as along every road, in place of green egg shapes
+  const sgm = sageMat(); const sage = new THREE.InstancedMesh(sageGeo(), sgm, 700); sage.customDepthMaterial = sgm.userData.depth; const o = new THREE.Object3D(), c = new THREE.Color(); let gi = 0;
+  for (let k = 0; k < 700; k++) { const p = place(-30 + rnd() * 260, rnd() < .5 ? -1 : 1, 3.4 + rnd() * 30); o.position.set(p.x, ground(p.x, p.z) - .05, p.z); const s = .6 + rnd() * .8; o.scale.set(s * 1.15, s * (.85 + rnd() * .3), s * 1.15); o.rotation.y = rnd() * 6; o.updateMatrix(); sage.setMatrixAt(gi, o.matrix); c.set(['#c9cdb8', '#b8bd9c', '#d8d2b4', '#c0c4a8'][Math.floor(rnd() * 4)]); sage.setColorAt(gi++, c); }
+  sage.count = gi; sage.castShadow = sage.receiveShadow = true; t.add(sage);
   // a low ridge ahead capped with dark rimrock
-  const hg = new THREE.SphereGeometry(1, 40, 12, 0, Math.PI * 2, 0, Math.PI / 2); { const p = hg.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setY(i, Math.min(y, .78) * (1 + Math.sin(p.getX(i) * 11) * .02)); } hg.computeVertexNormals(); }
-  const ridge = new THREE.Mesh(hg, M({ color: '#9a9474', map: sageSlopeTex(80, 8), roughness: 1 })); ridge.receiveShadow = true; put(ridge, -260, 1, 40); ridge.scale.set(240, 45, 120); ridge.position.y -= 4;
+  const hg = new THREE.SphereGeometry(1, 40, 12, 0, Math.PI * 2, 0, Math.PI / 2); { const p = hg.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setY(i, Math.min(y, .78) * (1 + Math.sin(p.getX(i) * 11) * .02)); } { const fc = []; for (let i = 0; i < p.count; i++) fc.push(1, 1, 1); hg.setAttribute('color', new THREE.Float32BufferAttribute(fc, 3)); } shapeHill(hg, 7, '#c9bc98'); hg.computeVertexNormals(); }
+  const ridge = new THREE.Mesh(hg, M({ color: '#9a9474', vertexColors: true, map: sageSlopeTex(80, 8), roughness: 1 })); ridge.receiveShadow = true; put(ridge, -260, 1, 40); ridge.scale.set(240, 45, 120); ridge.position.y -= 4; t.add(hillClumps(ridge, 380, rnd, ['#6a7052', '#7c7e62', '#565c42'], 1.2, 2.6));
   // Batch 19: weathered grey-brown basalt in place of near-black boxes
   const rimM = M({ color: '#5e544c', roughness: 1, flatShading: true }); const up = new THREE.Vector3(0, 1, 0);
   const rims = []; for (let k = 0; k < 130; k++) { const a = rnd() * 6.283; const r = .6 + rnd() * .05; const v = new THREE.Vector3(Math.cos(a) * r * 240, .78 * 45 - 1.5, Math.sin(a) * r * 120).applyAxisAngle(up, ridge.rotation.y).add(ridge.position);
-    const rr = 3 + rnd() * 3; const b = rock(rr, '#3a3532'); b.material = rimM; b.position.copy(v); b.scale.y = 1.2 + rnd(); b.rotation.y = rnd() * 6;
-    b.position.y -= rr * .35; b.scale.x = 1.2 + rnd() * .8; b.scale.y = .7 + rnd() * .6; b.updateMatrix(); const gq = b.geometry.clone().applyMatrix4(b.matrix); rims.push(gq.index ? gq.toNonIndexed() : gq); b.geometry.dispose(); }
+    const rr = 2 + rnd() * 2.2; const b = rock(rr, '#3a3532'); b.material = rimM; b.position.copy(v); b.scale.y = 1.2 + rnd(); b.rotation.y = rnd() * 6;
+    b.position.y -= rr * .55; b.scale.x = 1 + rnd() * .9; b.scale.y = .7 + rnd() * .6; b.updateMatrix(); const gq = b.geometry.clone().applyMatrix4(b.matrix); rims.push(gq.index ? gq.toNonIndexed() : gq); b.geometry.dispose(); }
   { const rm = new THREE.Mesh(mergeGeometries(rims.map(q => { if (q.attributes.uv) q.deleteAttribute('uv'); return q; }), false), rimM); rm.castShadow = rm.receiveShadow = true; rm.name = 'foxRim'; t.add(rm); }
   return { update(time, lit) { camps[0].fire.set(lit, time); camps[1].fire.set(false, time); camps[2].fire.set(false, time); } };
 }
