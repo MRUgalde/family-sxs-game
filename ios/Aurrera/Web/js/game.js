@@ -1,17 +1,17 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261225-2148';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261225-2148';
-import * as M3 from './models.js?v=20261225-2148';
-import * as FAR from './far.js?v=20261225-2148';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle } from './world.js?v=20261225-2148';
-import * as S from './store.js?v=20261225-2148';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261225-2148';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261225-2148';
-import * as A from './audio.js?v=20261225-2148';
-import { licenseFront, licenseBack } from './license.js?v=20261225-2148';
-import * as BR from './brand.js?v=20261225-2148';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261225-2148';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261225-2216';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261225-2216';
+import * as M3 from './models.js?v=20261225-2216';
+import * as FAR from './far.js?v=20261225-2216';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle } from './world.js?v=20261225-2216';
+import * as S from './store.js?v=20261225-2216';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261225-2216';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261225-2216';
+import * as A from './audio.js?v=20261225-2216';
+import { licenseFront, licenseBack } from './license.js?v=20261225-2216';
+import * as BR from './brand.js?v=20261225-2216';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261225-2216';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -460,7 +460,7 @@ $('tbOff').onclick = async () => { if (await BR.ask(BR.ASK.testOff)) { S.setSand
     draw(); };
   for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) addEventListener(ev, e => setTimeout(() => touch(e), 0), { capture: true, passive: true });
   if (btn) btn.onclick = () => { localStorage.setItem('sxs-touchchk', want() ? '0' : '1'); draw(); };
-  window.touchCheck = draw; draw(); }
+  window.touchCheck = draw; label(); setTimeout(draw, 0); }   // not during start-up: the panel reads things set up further down this file, and drawing it now stopped the game from loading (Michael, Dec 25)
 // browser taps (menus, horn, light bar, pause): while a correction is on, a tap goes to the button drawn under the finger.
 // The game's own copies of the event are not real taps, so a tap is never moved twice; the dash pedals and steering use the corrected touches above
 { const calibOpen = () => !$('calib').hidden;
