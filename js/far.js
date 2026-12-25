@@ -40,7 +40,7 @@ export function init(P) {
   const b0 = P.PS[P.JB], S = b => b0 + b, L = P.L;
   const at = (b, lat) => { const i = P.atS(S(b)), a = P.PH[i]; return { x: P.PX[i] + Math.cos(a) * lat, z: P.PZ[i] + Math.sin(a) * lat, y: P.PY[i], head: a, i }; };
   const F = { b0, S, at };
-  F.signB = 125;
+  F.signB = 290;   // ahead of you as the steam thins (review, Dec 25)
   // the geyser basin: flat white sinter ground, the big geyser on the left, the big rainbow hot spring on the right
   F.basin = [460, 700, 930, 1160, 1330].map(b => ({ ...at(b, 0), r: 175 }));
   // Batch 22: the steam clears onto the white basin right where you come out, hot springs on both sides by the park sign
@@ -208,7 +208,7 @@ function buildDustWall(scene, api, layers = [[0, 95, 1, .95], [-35, 125, 2, .8],
   const parts = layers.map(([dz, hgt, seed, op], k) => { const m = dustWallMat(seed); const p = new THREE.Mesh(new THREE.PlaneGeometry(1100, hgt), m); p.position.set(0, hgt / 2 - 8, dz); p.renderOrder = 6 - k; p.frustumCulled = false; g.add(p); return { p, m, op }; });
   // a warm haze along its foot where it meets the ground
   const foot = new THREE.Mesh(new THREE.PlaneGeometry(1100, 40), new THREE.MeshBasicMaterial({ map: softTex(), color: '#e8c08a', transparent: true, opacity: 0, depthWrite: false, fog: false })); foot.position.set(0, 6, 8); foot.renderOrder = 7; g.add(foot);
-  return { g, update(t, a, x, z, y) { g.visible = a > .003; if (!g.visible) return; g.position.set(x, y, z); for (const q of parts) { q.m.uniforms.t.value = t; q.m.uniforms.a.value = a * q.op; } foot.material.opacity = .35 * a; } }; }
+  return { g, update(t, a, x, z, y) { g.visible = a > .003; if (!g.visible) return; g.position.set(x, y, z); for (const q of parts) { q.m.uniforms.t.value = t; q.m.uniforms.a.value = a * q.op; } foot.material.opacity = .14 * a; } }; }
 
 
 // ---------- signs ----------

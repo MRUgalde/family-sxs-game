@@ -236,7 +236,9 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   // so the road keeps gaining height and the land falls away behind you. It eases in over about 120 m, so Gerlach and the Y stay as they are.
   const CL = trail.climb ? (() => { const a = Math.min(pts.length - 1, i0 + Math.round(320 / (total / N))), b = finishI; const dx = PX[b] - PX[a], dz = PZ[b] - PZ[a], n = Math.hypot(dx, dz) || 1;
     return { x: PX[a], z: PZ[a], ux: dx / n, uz: dz / n, g: trail.climb }; })() : null;
-  const tilt = (x, z) => { if (!CL) return 0; const t = (x - CL.x) * CL.ux + (z - CL.z) * CL.uz; return CL.g * (t <= -60 ? 0 : t >= 60 ? t : (t + 60) * (t + 60) / 240); };
+  // review, Dec 25: in pitches, steeper climbs of about 9% with easier, nearly flat benches between them, every 150 m or so
+  const tilt = (x, z) => { if (!CL) return 0; const t = (x - CL.x) * CL.ux + (z - CL.z) * CL.uz; const base = t <= -60 ? 0 : t >= 60 ? t : (t + 60) * (t + 60) / 240;
+    const w = t <= 0 ? 0 : t >= 160 ? 1 : (t / 160) * (t / 160) * (3 - 2 * t / 160); return CL.g * (base - w * .78 * 150 / 6.2832 * Math.sin(t * 6.2832 / 150)); };
   function raw(x, z) {
     let h = tilt(x, z) + (fbm(x * .012 + off, z * .012, 4) - .5) * 26 * trail.hills * (.7 + D * .6);
     h += (fbm(x * .05 + off, z * .05, 3) - .5) * 3;
@@ -737,14 +739,16 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   if (!far) { const SBN = finStoneBoys(trail.id), off0 = ROAD_W / 2 + .35;
     const fh = fin.head, ax = Math.cos(fh), az = Math.sin(fh);   // across the road, to the driver's right
     const sbs = [], rr = (() => { let q = 977 + trail.seed * 31; return () => (q = q * 16807 % 2147483647) / 2147483647; })();
-    [-1, 1].forEach((sd, k) => { const nm = 'stoneboys2/stoneboy-' + SBN[k], H = SB_H[SBN[k]]; let m = MD.mesh(nm, H), half = .7;
-      if (m) { const d = MD.dims(nm, H); half = Math.min(d.x, d.z) / 2 + .1; m.rotation.y = rr() * Math.PI * 2; } else { m = stoneBoy(rr); m.scale.setScalar(.8); }
+    [-1, 1].forEach((sd, k) => { const nm = 'stoneboys2/stoneboy-' + SBN[k], H = SB_H[SBN[k]] * 2; let m = MD.mesh(nm, H), half = 1.1;   // big enough to read from well back (review, Dec 25)
+      if (m) { const d = MD.dims(nm, H); half = Math.min(d.x, d.z) / 2 + .1; m.rotation.y = rr() * Math.PI * 2; } else { m = stoneBoy(rr); m.scale.setScalar(1.3); }
       const off = off0 + half, x = fin.x + ax * sd * off, z = fin.z + az * sd * off, gy = Math.min(ground(x, z), ground(x - ax * sd * half, z - az * sd * half));
       const holder = new THREE.Group(); holder.position.set(x, gy - .08, z); holder.add(m); holder.userData.solidBox = [Math.max(.45, half * .8), Math.max(.45, half * .8)]; holder.rotation.y = -fh; scene.add(holder);
-      m.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } }); sbs.push({ x, z, y: gy, sd, half, h: H }); });
+      m.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.material && !o.material.userData?.lift) { o.material = o.material.clone(); o.material.userData.lift = 1; o.material.emissiveMap = o.material.map; o.material.emissive = new THREE.Color('#4a4642'); } } }); sbs.push({ x, z, y: gy, sd, half, h: H }); });
     // the lantern: a shepherd's hook of dark iron, the lantern hanging from it, outboard of the right stone boy
-    const R = sbs[1], lx = fin.x + ax * (R.half * 2 + off0 + 1.05), lz = fin.z + az * (R.half * 2 + off0 + 1.05), ly = ground(lx, lz);
-    const lan = new THREE.Group(); lan.position.set(lx, ly, lz); lan.rotation.y = -fh; scene.add(lan); const iron = M({ color: '#1d1c1b', roughness: .55, metalness: .6 });
+    // it stands just before the right stone boy on the approach side, so it shows from down the road (review, Dec 25)
+    const fi0 = Math.max(0, finishI - 2), fi1 = Math.min(PX.length - 1, finishI + 2), fwl = Math.hypot(PX[fi1] - PX[fi0], PZ[fi1] - PZ[fi0]) || 1, fwx = (PX[fi1] - PX[fi0]) / fwl, fwz = (PZ[fi1] - PZ[fi0]) / fwl;
+    const R = sbs[1], lo = off0 + R.half * .9 + .3, lx = fin.x + ax * lo - fwx * (R.half + 1.6), lz = fin.z + az * lo - fwz * (R.half + 1.6), ly = ground(lx, lz);
+    const lan = new THREE.Group(); lan.position.set(lx, ly, lz); lan.scale.setScalar(1.6); lan.userData.solidBox = [.14, .14]; lan.rotation.y = -fh; scene.add(lan); const iron = M({ color: '#1d1c1b', roughness: .55, metalness: .6 });
     { const pole = new THREE.Mesh(new THREE.CylinderGeometry(.03, .035, 2.1, 8), iron); pole.position.y = 1.05; lan.add(pole);
       const hook = new THREE.Mesh(new THREE.TorusGeometry(.22, .022, 6, 18, Math.PI), iron); hook.position.set(-.22, 2.1, 0); lan.add(hook); }
     const glassM = new THREE.MeshStandardMaterial({ color: '#f3dfb0', emissive: '#ffb347', emissiveIntensity: 0, transparent: true, opacity: .85, roughness: .2 });
@@ -754,10 +758,12 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       const glass = new THREE.Mesh(new THREE.BoxGeometry(.17, .26, .17), glassM); glass.position.y = .03; cage.add(glass);
       for (const [cx, cz] of [[.09, .09], [-.09, .09], [.09, -.09], [-.09, -.09]]) { const bar = new THREE.Mesh(new THREE.BoxGeometry(.015, .3, .015), iron); bar.position.set(cx, .03, cz); cage.add(bar); }
       const ring = new THREE.Mesh(new THREE.TorusGeometry(.04, .01, 5, 10), iron); ring.position.y = .34; cage.add(ring); }
-    const flame = new THREE.PointLight(0xffb05a, 0, 14, 1.6); flame.position.set(-.44, 1.75, 0); lan.add(flame);
+    const flame = new THREE.PointLight(0xffb05a, 0, 22, 1.4); flame.position.set(-.44, 1.75, 0); lan.add(flame);
+    // a soft halo round the lantern at dusk and night, so it reads from far down the road
+    const haloM = new THREE.SpriteMaterial({ map: canvasTex(64, 64, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); }), color: '#ffb35a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }); const halo = new THREE.Sprite(haloM); halo.scale.setScalar(2.8); halo.position.set(-.44, 1.75, 0); lan.add(halo);
     // the sign: weathered planks on two stakes, outboard of the left stone boy, facing the road
     const Lsb = sbs[0], sx = fin.x - ax * (Lsb.half * 2 + off0 + 1.2), sz = fin.z - az * (Lsb.half * 2 + off0 + 1.2), sy = ground(sx, sz);
-    const sign = new THREE.Group(); sign.position.set(sx, sy, sz); sign.rotation.y = -fh; scene.add(sign); const wood = M({ color: '#6b5640', roughness: 1 });
+    const sign = new THREE.Group(); sign.position.set(sx, sy, sz); sign.scale.setScalar(1.35); sign.rotation.y = -fh; scene.add(sign); const wood = M({ color: '#6b5640', roughness: 1 });
     for (const px of [-.62, .62]) { const st = new THREE.Mesh(new THREE.BoxGeometry(.09, 1.55, .09), wood); st.position.set(px, .77, 0); sign.add(st); }
     const signT = canvasTex(512, 220, (c, w, h) => { const gr = c.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#7a6249'); gr.addColorStop(.5, '#8a7055'); gr.addColorStop(1, '#6f5842'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
       for (let k = 0; k < 3; k++) { c.fillStyle = 'rgba(30,20,12,.55)'; c.fillRect(0, (k + 1) * h / 3 - 2, w, 3); }
@@ -767,7 +773,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       for (const [nx, ny] of [[22, 22], [w - 22, 22], [22, h - 22], [w - 22, h - 22]]) { c.fillStyle = '#2a2420'; c.beginPath(); c.arc(nx, ny, 6, 0, 7); c.fill(); } });
     const faceM = M({ map: signT, roughness: .95 }), edgeM = M({ color: '#5f4b37', roughness: 1 });
     const board = new THREE.Mesh(new THREE.BoxGeometry(1.45, .62, .06), [edgeM, edgeM, edgeM, edgeM, faceM, faceM]); board.position.y = 1.18; board.castShadow = true; sign.add(board);
-    finDecor = { sbs, sign: { x: sx, y: sy, z: sz, rot: -fh }, lantern: lan, setDark(d) { glassM.emissiveIntensity = d ? 2.4 : 0; flame.intensity = d ? 7 : 0; }, flicker(t) { if (flame.intensity) { const f = 1 + Math.sin(t * 23) * .06 + Math.sin(t * 7.1) * .05; flame.intensity = 7 * f; glassM.emissiveIntensity = 2.4 * f; } } }; }
+    finDecor = { sbs, sign: { x: sx, y: sy, z: sz, rot: -fh }, lantern: lan, setDark(d) { glassM.emissiveIntensity = d ? 2.4 : 0; flame.intensity = d ? 12 : 0; haloM.opacity = d ? .7 : 0; }, flicker(t) { if (flame.intensity) { const f = 1 + Math.sin(t * 23) * .06 + Math.sin(t * 7.1) * .05; flame.intensity = 12 * f; haloM.opacity = .7 * f; glassM.emissiveIntensity = 2.4 * f; } } }; }
   const lakeDecor = lake ? buildLake(scene, ground, lake, rnd) : null;
   // Cedarville's Main Street lines the last stretch of its trail, with The Country Hearth's hidden finish
   let cedar = null;
@@ -1029,7 +1035,11 @@ function buildJaliscos(ground) {
     } else { // warm light in the windows and door glass
       c.fillStyle = 'rgba(255,170,120,.5)'; c.fillRect(X(-4.3), Y(2.4), 3.1 * k, 1.5 * k); c.fillRect(X(1.2), Y(2.4), 3.1 * k, 1.5 * k);
       // the right window has no bulb, only the warm light (Michael, Dec 21)
-      c.fillStyle = 'rgba(255,240,220,.9)'; for (const [cx, cy] of [[-3.4, 1.7]]) { c.beginPath(); c.arc(X(cx), Y(cy), .28 * k, 0, 7); c.fill(); }
+      // the left window's hanging lamp, as in the old night photo: a cord, a small shade and a soft glow around the bulb, not a flat disc
+      for (const [cx, cy] of [[-3.4, 1.7]]) { const x0 = X(cx), y0 = Y(cy), r = .28 * k; const gl = c.createRadialGradient(x0, y0 + r * .3, 0, x0, y0 + r * .3, r * 2.6);
+        gl.addColorStop(0, 'rgba(255,236,200,.95)'); gl.addColorStop(.25, 'rgba(255,214,160,.7)'); gl.addColorStop(1, 'rgba(255,170,120,0)'); c.fillStyle = gl; c.fillRect(x0 - r * 2.6, y0 - r * 2.3, r * 5.2, r * 5.2);
+        c.strokeStyle = 'rgba(60,30,20,.8)'; c.lineWidth = Math.max(1, k * .03); c.beginPath(); c.moveTo(x0, Y(2.4)); c.lineTo(x0, y0 - r * .45); c.stroke();
+        c.fillStyle = 'rgba(120,60,30,.9)'; c.beginPath(); c.moveTo(x0 - r * .25, y0 - r * .5); c.lineTo(x0 + r * .25, y0 - r * .5); c.lineTo(x0 + r * .75, y0 + r * .05); c.lineTo(x0 - r * .75, y0 + r * .05); c.closePath(); c.fill(); }
       c.fillStyle = 'rgba(255,170,120,.5)'; c.fillRect(X(-.4), Y(2.1), .8 * k, 1.9 * k); }
     // neon: the big gable outline, double tube, red with a yellow inner line
     tube([[-W / 2 + .1, 2.65], [0, 5.25], [W / 2 - .1, 2.65], [-W / 2 + .1, 2.65]], '#ff2a1a', .1, true);
@@ -1062,7 +1072,7 @@ function buildJaliscos(ground) {
       // the approved light tan front and pale yellow sides (clean-corner.png): no metal sheen, softer grain, and lifted in shade so
       // the colors read the same in game light as in the approved picture
       sc.traverse(o => { if (!o.isMesh) return; const m = o.material = o.material.clone(), side = /side/i.test(m.name || '');
-        m.metalness = 0; m.metalnessMap = null; m.roughness = 1; if (m.normalScale) m.normalScale.setScalar(.35); m.emissiveMap = m.map; m.emissive = new THREE.Color(side ? '#6e6440' : '#5a4632'); m.emissiveIntensity = 1;
+        m.metalness = 0; m.metalnessMap = null; m.roughness = 1; if (m.normalScale) m.normalScale.setScalar(.35); m.emissiveMap = m.map; m.emissive = new THREE.Color(side ? '#6e6440' : '#7e6446'); m.emissiveIntensity = 1;
         if (side) m.color = new THREE.Color('#fff6d0'); m.needsUpdate = true; }); sc.position.set(-(bb.min.x + bb.max.x) / 2 * k, -bb.min.y * k, -(bb.min.z + bb.max.z) / 2 * k); bld.add(sc);
       bld.rotation.y = Math.PI / 2; bld.position.set(-sz.z * k / 2 - .12, -.05, 0); g.add(bld); g.children.forEach(o => { if (o.userData?.oldJal) o.visible = false; }); body.visible = roof.visible = par.visible = false; g.children.forEach(o => { if (o.isMesh && o.geometry?.type !== 'PlaneGeometry' && o !== body && o !== roof && o !== par && o.parent === g && o !== bld) o.visible = false; });
       const fw = sz.x * k; g.userData.frontW = fw;
