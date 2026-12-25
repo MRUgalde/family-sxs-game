@@ -34,6 +34,8 @@ const CFG = {
   // still props for the ranch (Michael's own Meshy downloads, Dec 24, Batch 14), cut down to about 20k triangles for the phones
   'scenery/hen': { head: [0, 1], fit: 'h', size: .42, lazy: true }, 'scenery/horse-standing': { head: [0, 1], fit: 'len', size: 2.3, lazy: true },
   fence: { fit: 'len', size: 6 }, cattleguard: { fit: 'len', size: 5 }, sheepwagon: { fit: 'len', size: 4 }, stoneboys: { fit: 'h', size: 2 },
+  // the five approved stone boys (Dec 21, ledger B10): two stand either side of every Nevada finish (Batch 22). Fetched per run.
+  ...Object.fromEntries(['capped', 'lumpy', 'squat', 'tall', 'tapered'].map(k => ['stoneboys2/stoneboy-' + k, { fit: 'h', size: 1, metal: 0, lazy: 'fin' }])),
 };
 const store = {};
 const params = new URLSearchParams(location.search);
@@ -77,7 +79,7 @@ export const ready = OFF ? Promise.resolve() : loadOne('general').then(() => loa
 let done = false; ready.then(() => { done = true; });
 export const isReady = () => done;
 // the models only one drive needs, fetched when it starts (never longer than ms)
-export function loadLazy(ms = 20000) { const p = Promise.all(Object.keys(CFG).filter(n => CFG[n].lazy && !store[n]).map(loadOne)); return Promise.race([p, new Promise(r => setTimeout(r, ms))]); }
+export function loadLazy(ms = 20000) { const p = Promise.all(Object.keys(CFG).filter(n => CFG[n].lazy === true && !store[n]).map(loadOne)); return Promise.race([p, new Promise(r => setTimeout(r, ms))]); }
 // wait for the models, but never longer than ms
 export function waitReady(ms = 8000) { return Promise.race([ready, new Promise(r => setTimeout(r, ms))]); }
 export const has = n => !!store[n];

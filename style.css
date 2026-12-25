@@ -679,3 +679,12 @@ body.tut .alert{top:var(--bandB)}
 .phonelist{margin-top:12px;display:grid;gap:8px}.phonelist .kick{display:block}
 .phrow{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r2);padding:8px 10px}
 .phrow .face{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:800 14px var(--hd);color:#fff;flex:none}.phrow b{flex:1;font:700 16px var(--hd);letter-spacing:.03em}
+
+/* Batch 22: the movie-style title as you roll in past the stone boys */
+.ftitle{position:fixed;left:0;right:0;top:24%;display:grid;justify-items:center;gap:10px;text-align:center;pointer-events:none;z-index:40;animation:ftIn 4.2s ease forwards}
+.ftitle small{font:600 12px var(--bd);letter-spacing:.62em;color:#efe2c8;padding-left:.62em;text-shadow:0 2px 10px rgba(0,0,0,.8)}
+.ftitle b{font:400 clamp(34px,10.5vw,64px)/1 Georgia,"Times New Roman",serif;letter-spacing:.16em;padding-left:.16em;text-transform:uppercase;color:#fff;text-shadow:0 3px 24px rgba(0,0,0,.75)}
+.ftitle i{display:block;height:1px;width:0;background:linear-gradient(90deg,transparent,#d9b45a,transparent);animation:ftLine 4.2s ease forwards}
+@keyframes ftIn{0%{opacity:0;transform:translateY(6px)}22%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
+@keyframes ftLine{0%{width:0}35%{width:min(62vw,320px)}100%{width:min(62vw,320px)}}
+@media (prefers-reduced-motion:reduce){.ftitle,.ftitle i{animation:none}.ftitle{opacity:1}.ftitle i{width:min(62vw,320px)}}

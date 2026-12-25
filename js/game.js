@@ -4,7 +4,7 @@ import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES
 import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261225-0905';
 import * as M3 from './models.js?v=20261225-0905';
 import * as FAR from './far.js?v=20261225-0905';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle } from './world.js?v=20261225-0905';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys } from './world.js?v=20261225-0905';
 import * as S from './store.js?v=20261225-0905';
 import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261225-0905';
 import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261225-0905';
@@ -563,7 +563,7 @@ async function startRun(trail, opts = {}) {
   // the trail card already showed this run's weather and time of day (Batch 10): use that forecast, then roll a new one for next time
   const fc = !opts.replay && !opts.wx && !params.get('wx') && !trail.far && !firstGlow && !opts.cup ? app.nextWx[trail.id] : null; delete app.nextWx[trail.id];
   const wx = opts.replay?.wx || opts.wx || params.get('wx') || (trail.far ? 'sunset' : null) || (firstGlow ? 'dusk' : null) || (fc && fc.season === season ? fc.wx : rollWx(trail, season)); if (!opts.replay) app.lastWx = wx;
-  await M3.waitReady(9000); if (trail.far) await Promise.all([M3.loadLazy(20000), M3.need('aspen2/single-fall')]); useModels();
+  await M3.waitReady(9000); if (trail.far) await Promise.all([M3.loadLazy(20000), M3.need('aspen2/single-fall')]); else await Promise.race([Promise.all(finStoneBoys(trail.id).map(k => M3.need('stoneboys2/stoneboy-' + k))), new Promise(r => setTimeout(r, 9000))]); useModels();
   const sc = new THREE.Scene(); const w = buildWorld(sc, trail, seeded(trail.seed * 7919), { snow: WEATHER[wx].precip === 'snow', wet: !!WEATHER[wx].wet });
   if (w.aspens?.setSeason) w.aspens.setSeason(season); else if (w.aspens?.leaves) { if (season === 'winter') w.aspens.leaves.visible = false; else if (season === 'fall') { const c = new THREE.Color(), gold = ['#f2c21b', '#e8a21a', '#f4d03a', '#d8741a', '#f2b632']; for (let i = 0; i < w.aspens.leaves.count; i++) { c.set(gold[i % 5]); w.aspens.leaves.setColorAt(i, c); } w.aspens.leaves.instanceColor.needsUpdate = true; } }
   lightScene(sc, wx); scene = sc; W = w; if (trail.far && !opts.replay) farSky(w, trail.roam ? .55 : 0); A.score(false); A.amb?.(null); $('hud').classList.toggle('far', !!trail.far);
@@ -596,7 +596,7 @@ async function startRun(trail, opts = {}) {
     if (Math.random() < .6) blackHorse = { at: trail.len * (.25 + Math.random() * .45), a: null, t: 0, paint }; }
   // The Country Hearth opens only for someone ahead of the family record when they pull into the lot
   let hearthT = null;
-  w.town?.jal?.setNight?.(!!WEATHER[wx].night); w.town?.jal?.set?.(0);
+  w.town?.jal?.setNight?.(!!WEATHER[wx].night); w.town?.jal?.set?.(0); w.finDecor?.setDark(!!(WEATHER[wx].night || WEATHER[wx].golden));
   if (w.cedar) { w.cedar.hearth.setOpen(false); w.cedar.hearth.setNight(!!(WEATHER[wx].night || WEATHER[wx].golden)); let rg = app.ghostPick === 'record' ? ghostRun : null;
     if (!rg) { try { const g = await S.getGhost(trail.id); if (g?.d) rg = { t: g.t, s: S.unpackGhost(g.d) }; } catch {} }
     if (rg) { const i = rg.s.findIndex(p => w.info(p[0], p[1]).s >= w.cedar.lotS - 8); hearthT = i >= 0 ? i * .1 : rg.t; } }
@@ -910,7 +910,7 @@ function step(dt) {
     w.fire.flame.scale.set(1 + Math.sin(R.t * 11) * .08, 2.1 + Math.sin(R.t * 9) * .25, 1 + Math.cos(R.t * 10) * .08); }
   if (w.trout) { const tr = w.trout; tr.t += dt; const p = tr.t % 5; tr.g.visible = p < .9; if (p < .9) { const u = p / .9; tr.g.position.set(tr.base.x, tr.base.y + Math.sin(u * Math.PI) * 1.1, tr.base.z - u * 1.2); tr.g.rotation.x = (u - .5) * 2.2; } }
   for (const wt of w.waters) wt.offset.y -= dt * .35;
-  w.town.jal.flicker(R.t); if (w.aspens) w.aspens.update(R.t + (wx.wind || .3) * R.t * .6); if (w.short?.decor) w.short.decor.update(R.t, wx.wind || .2); if (w.geyser) w.geyser.update(R.t); if (w.lakeDecor) w.lakeDecor.update(R.t); if (w.finScene?.update) w.finScene.update(R.t, !!(wx.night || wx.golden));
+  w.town.jal.flicker(R.t); w.finDecor?.flicker(R.t); if (w.aspens) w.aspens.update(R.t + (wx.wind || .3) * R.t * .6); if (w.short?.decor) w.short.decor.update(R.t, wx.wind || .2); if (w.geyser) w.geyser.update(R.t); if (w.lakeDecor) w.lakeDecor.update(R.t); if (w.finScene?.update) w.finScene.update(R.t, !!(wx.night || wx.golden));
   // --- dust devils ---
   for (const d of R.devils) { d.t += dt; const i = d.roadI; d.x += Math.cos(w.PH[i]) * d.dir * 2.2 * dt + Math.sin(d.t * .7) * .5 * dt; d.z += Math.sin(w.PH[i]) * d.dir * 2.2 * dt;
     const dd = Math.hypot(R.x - d.x, R.z - d.z); if (dd < 9 && go) { const k = (9 - dd) / 9; R.x += (R.x - d.x) / dd * 5 * k * dt + Math.cos(R.t * 9) * 2 * k * dt; R.slip += (Math.random() - .5) * 2 * k * dt; R.bar -= 4 * k * dt; R.shake = Math.max(R.shake, .25 * k); alertMsg('Dust devil!'); } }
@@ -1379,7 +1379,10 @@ function finRec(R, dt) { R.clk = (R.clk || 0) + dt; if (R.state !== 'go' && R.st
   B.push([R.clk, c.position.x, c.position.y, c.position.z, c.quaternion.x, c.quaternion.y, c.quaternion.z, c.quaternion.w, G.body.rotation.x, G.body.rotation.z, G.body.position.y, Math.abs(R.v), ...G.wheels.flatMap(wh => [wh.spin.rotation.x, wh.w.position.y, wh.w.rotation.y])]);
   while (B.length > 2 && B[0][0] < R.clk - 7) B.shift();
   const F = R.frp; if (F && F.phase === 'wait' && R.clk >= R.finClk + .8) finRepStart(R); }
-function finishReplay(R, cb) { if (R.tut || R.finClk == null || !R.fbuf || R.fbuf.length < 20 || params.get('norep')) { setTimeout(cb, 600); return; }
+// Batch 22: a movie-style title, the place name with Ongi etorri, while the General rolls in past the stone boys
+function finTitle(R) { const el = $('finTitle'); if (TEST) window.__ftWhy = [!!R.tut, !!R.trail?.far, !!W?.finDecor, R.state]; if (R.tut || R.trail?.far || !W?.finDecor) return () => {}; $('ftName').textContent = R.hearth ? 'The Country Hearth' : R.trail.name; el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+  el.querySelectorAll('i').forEach(i => { i.style.animation = 'none'; void i.offsetWidth; i.style.animation = ''; }); const t = setTimeout(() => el.hidden = true, 4300); const off = () => { clearTimeout(t); el.hidden = true; }; off.on = true; return off; }
+function finishReplay(R, cb) { const off = finTitle(R), cb0 = cb; cb = () => { off(); cb0(); }; if (R.tut || R.finClk == null || !R.fbuf || R.fbuf.length < 20 || params.get('norep')) { setTimeout(cb, off.on ? 2800 : 600); return; }
   R.frp = { phase: 'wait', cb }; if (R.clk >= R.finClk + .8) finRepStart(R); }
 const _fq = new THREE.Quaternion(), _fq2 = new THREE.Quaternion();
 function finRepStart(R) { const F = R.frp, B = R.fbuf, w = W; F.t0 = Math.max(B[0][0], R.finClk - 1.5); F.t1 = Math.min(B.at(-1)[0], R.finClk + .3); F.pt = F.t0; F.live = B.at(-1);
@@ -1397,7 +1400,7 @@ function finRepStart(R) { const F = R.frp, B = R.fbuf, w = W; F.t0 = Math.max(B[
   for (const sd of [1, -1]) for (const dist of [4.4, 6, 8, 10]) for (const ah of [-3, 1, 5, 9, 13]) { const cx = car.x + r.x * sd * dist + f.x * ah, cz = car.z + r.z * sd * dist + f.z * ah; let cy = w.ground(cx, cz) + 1, bad = 0;
     for (const q of samp) for (let k = 1; k < 8; k++) { const u = k / 8, x = cx + (q.x - cx) * u, z = cz + (q.z - cz) * u, ly = cy + (q.y - cy) * u; const g = w.ground(x, z); if (g > ly - .25) cy += g - ly + .35; }
     _o.set(cx, cy, cz); for (const q of samp) { if (blocked(_o, q)) bad += 2; if (blocked(q, _o)) bad += 2; }
-    { const fh = w.finish.head; for (const pq of [-5.4, 5.4]) { const px = w.finish.x + Math.cos(fh) * pq, pz = w.finish.z + Math.sin(fh) * pq; if (Math.hypot(cx - px, cz - pz) < 3.2) bad += 3;   // not beside a finish post,
+    { const fh = w.finish.head; for (const pq of (w.finDecor ? w.finDecor.sbs.map(b => b.sd * Math.hypot(b.x - w.finish.x, b.z - w.finish.z)) : [-5.4, 5.4])) { const px = w.finish.x + Math.cos(fh) * pq, pz = w.finish.z + Math.sin(fh) * pq; if (Math.hypot(cx - px, cz - pz) < 3.2) bad += 3;   // not beside a finish post,
       for (const q of samp) { const ex = q.x - cx, ez = q.z - cz, L2 = ex * ex + ez * ez || 1, u = Math.max(0, Math.min(1, ((px - cx) * ex + (pz - cz) * ez) / L2)); if (Math.hypot(cx + ex * u - px, cz + ez * u - pz) < 1.3) bad += 1; } } }   // nor with one standing in the shot
     const sc = bad + Math.max(0, cy - w.ground(cx, cz) - 1) * 1.5 + Math.abs(dist - 7) * .12 + Math.abs(ah - 5) * .06; if (!best || sc < best.sc) best = { sc, pos: new THREE.Vector3(cx, cy, cz), f, sd, dist, ah, bad }; }
   F.cam = best; F.phase = 'play'; $('hud').hidden = true; $('finRep').hidden = false; requestAnimationFrame(() => $('finRep').classList.add('on'));

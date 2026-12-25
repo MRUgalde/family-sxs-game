@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as MD from './models.js?v=20261225-0905';
 import * as FAR from './far.js?v=20261225-0905';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261225-0905';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp, stoneBoy } from './basque.js?v=20261225-0905';
 import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261225-0905';
 import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261225-0905';
 
@@ -31,6 +31,11 @@ const vnoise = (x, z) => { const xi = Math.floor(x), zi = Math.floor(z), xf = x 
 export const fbm = (x, z, o = 4) => { let s = 0, a = .5, f = 1, n = 0; for (let i = 0; i < o; i++) { s += a * vnoise(x * f, z * f); n += a; a *= .5; f *= 2.03; } return s / n; };
 
 export const ROAD_W = 7;
+// Batch 22 finish: which two of the five approved stone boys stand at each Nevada finish, and their heights in meters
+export const SB_H = { tall: 2.6, capped: 2.25, lumpy: 2.0, tapered: 2.2, squat: 1.7 };
+const SB_PAIRS = { red: ['tall', 'capped'], empire: ['lumpy', 'tapered'], granite: ['capped', 'tall'], squaw: ['tapered', 'squat'], stockade: ['lumpy', 'tall'], fox: ['capped', 'lumpy'],
+  hole: ['squat', 'tall'], boulder: ['tapered', 'capped'], highrock: ['tall', 'lumpy'], vya: ['capped', 'squat'], cedarville: ['tall', 'tapered'], alturas: ['lumpy', 'capped'] };
+export const finStoneBoys = id => SB_PAIRS[id] || ['tall', 'capped'];
 const _bg = {};
 // ---------- creekside plants: crossed cards with painted willow, cottonwood and rush foliage (Michael, Dec 21: "improve the green trees by the water") ----------
 const _fol = {};
@@ -720,13 +725,44 @@ export function buildWorld(scene, trail, rnd, env = {}) {
 
   // ---------- finish line ----------
   const fin = { x: PX[finishI], z: PZ[finishI], head: PH[finishI], s: PS[finishI] };
-  if (!far) { const flagTex = canvasTex(1024, 160, (g, w, h) => { for (let x = 0; x < 32; x++) for (let y = 0; y < 5; y++) { g.fillStyle = (x + y) % 2 ? '#111' : '#f2f2ee'; g.fillRect(x * 32, y * 32, 32, 32); }
-      g.fillStyle = 'rgba(232,98,28,.96)'; g.fillRect(150, 22, 724, 116); g.fillStyle = '#fff'; g.font = '900 60px Arial Black,Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(trail.name.toUpperCase(), 512, 92); g.font = '800 24px Arial'; g.fillText('ONGI ETORRI', 512, 42); });
-    const gfin = new THREE.Group(); gfin.position.set(fin.x, ground(fin.x, fin.z), fin.z); gfin.rotation.y = -fin.head; scene.add(gfin);
-    const pm = M({ color: '#5a4634', roughness: 1 }); for (const x of [-5.4, 5.4]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.14, .16, 5.6, 8), pm); p.position.set(x, 2.8, 0); p.castShadow = true; gfin.add(p); }
-    const ban = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.6), M({ map: flagTex, side: THREE.DoubleSide, roughness: .9, emissive: '#ffffff', emissiveMap: flagTex, emissiveIntensity: .15 })); ban.position.set(0, 4.7, 0); gfin.add(ban);
-    const line = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W, 1.2), new THREE.MeshBasicMaterial({ map: canvasTex(256, 32, (g) => { for (let x = 0; x < 16; x++) for (let y = 0; y < 2; y++) { g.fillStyle = (x + y) % 2 ? '#111' : '#eee'; g.fillRect(x * 16, y * 16, 16, 16); } }), polygonOffset: true, polygonOffsetFactor: -4 }));
-    line.rotation.x = -Math.PI / 2; line.position.y = .12; gfin.add(line); }
+  // Batch 22: no banner and no checkered strip. Two of the five approved stone boys stand either side of the road and you drive
+  // between them; a lantern on a shepherd's hook beside the right one (lit at dusk and night), and a small wooden sign on the left
+  // with Ongi etorri and the place name. Holiday lights wind around the stone boys (holidays.js). The ranch keeps its gate.
+  let finDecor = null;
+  if (!far) { const SBN = finStoneBoys(trail.id), off0 = ROAD_W / 2 + .35;
+    const fh = fin.head, ax = Math.cos(fh), az = Math.sin(fh);   // across the road, to the driver's right
+    const sbs = [], rr = (() => { let q = 977 + trail.seed * 31; return () => (q = q * 16807 % 2147483647) / 2147483647; })();
+    [-1, 1].forEach((sd, k) => { const nm = 'stoneboys2/stoneboy-' + SBN[k], H = SB_H[SBN[k]]; let m = MD.mesh(nm, H), half = .7;
+      if (m) { const d = MD.dims(nm, H); half = Math.min(d.x, d.z) / 2 + .1; m.rotation.y = rr() * Math.PI * 2; } else { m = stoneBoy(rr); m.scale.setScalar(.8); }
+      const off = off0 + half, x = fin.x + ax * sd * off, z = fin.z + az * sd * off, gy = Math.min(ground(x, z), ground(x - ax * sd * half, z - az * sd * half));
+      const holder = new THREE.Group(); holder.position.set(x, gy - .08, z); holder.add(m); holder.userData.solidBox = [Math.max(.45, half * .8), Math.max(.45, half * .8)]; holder.rotation.y = -fh; scene.add(holder);
+      m.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } }); sbs.push({ x, z, y: gy, sd, half, h: H }); });
+    // the lantern: a shepherd's hook of dark iron, the lantern hanging from it, outboard of the right stone boy
+    const R = sbs[1], lx = fin.x + ax * (R.half * 2 + off0 + 1.05), lz = fin.z + az * (R.half * 2 + off0 + 1.05), ly = ground(lx, lz);
+    const lan = new THREE.Group(); lan.position.set(lx, ly, lz); lan.rotation.y = -fh; scene.add(lan); const iron = M({ color: '#1d1c1b', roughness: .55, metalness: .6 });
+    { const pole = new THREE.Mesh(new THREE.CylinderGeometry(.03, .035, 2.1, 8), iron); pole.position.y = 1.05; lan.add(pole);
+      const hook = new THREE.Mesh(new THREE.TorusGeometry(.22, .022, 6, 18, Math.PI), iron); hook.position.set(-.22, 2.1, 0); lan.add(hook); }
+    const glassM = new THREE.MeshStandardMaterial({ color: '#f3dfb0', emissive: '#ffb347', emissiveIntensity: 0, transparent: true, opacity: .85, roughness: .2 });
+    const cage = new THREE.Group(); cage.position.set(-.44, 1.72, 0); lan.add(cage);
+    { const top = new THREE.Mesh(new THREE.ConeGeometry(.15, .14, 4), iron); top.position.y = .24; top.rotation.y = Math.PI / 4; cage.add(top);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(.2, .04, .2), iron); base.position.y = -.14; cage.add(base);
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(.17, .26, .17), glassM); glass.position.y = .03; cage.add(glass);
+      for (const [cx, cz] of [[.09, .09], [-.09, .09], [.09, -.09], [-.09, -.09]]) { const bar = new THREE.Mesh(new THREE.BoxGeometry(.015, .3, .015), iron); bar.position.set(cx, .03, cz); cage.add(bar); }
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(.04, .01, 5, 10), iron); ring.position.y = .34; cage.add(ring); }
+    const flame = new THREE.PointLight(0xffb05a, 0, 14, 1.6); flame.position.set(-.44, 1.75, 0); lan.add(flame);
+    // the sign: weathered planks on two stakes, outboard of the left stone boy, facing the road
+    const Lsb = sbs[0], sx = fin.x - ax * (Lsb.half * 2 + off0 + 1.2), sz = fin.z - az * (Lsb.half * 2 + off0 + 1.2), sy = ground(sx, sz);
+    const sign = new THREE.Group(); sign.position.set(sx, sy, sz); sign.rotation.y = -fh; scene.add(sign); const wood = M({ color: '#6b5640', roughness: 1 });
+    for (const px of [-.62, .62]) { const st = new THREE.Mesh(new THREE.BoxGeometry(.09, 1.55, .09), wood); st.position.set(px, .77, 0); sign.add(st); }
+    const signT = canvasTex(512, 220, (c, w, h) => { const gr = c.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#7a6249'); gr.addColorStop(.5, '#8a7055'); gr.addColorStop(1, '#6f5842'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+      for (let k = 0; k < 3; k++) { c.fillStyle = 'rgba(30,20,12,.55)'; c.fillRect(0, (k + 1) * h / 3 - 2, w, 3); }
+      for (let k = 0; k < 90; k++) { c.strokeStyle = `rgba(40,28,18,${.05 + Math.random() * .12})`; c.lineWidth = 1 + Math.random() * 2; c.beginPath(); const y = Math.random() * h; c.moveTo(0, y); c.bezierCurveTo(w * .3, y + (Math.random() - .5) * 8, w * .7, y + (Math.random() - .5) * 8, w, y + (Math.random() - .5) * 6); c.stroke(); }
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#f1e6d2'; c.font = 'italic 700 40px Georgia,serif'; c.fillText('Ongi etorri', w / 2, 62);
+      let fs = 62; do { c.font = `800 ${fs}px Georgia,serif`; } while (c.measureText(trail.name.toUpperCase()).width > w - 60 && --fs > 24); c.fillText(trail.name.toUpperCase(), w / 2, 150);
+      for (const [nx, ny] of [[22, 22], [w - 22, 22], [22, h - 22], [w - 22, h - 22]]) { c.fillStyle = '#2a2420'; c.beginPath(); c.arc(nx, ny, 6, 0, 7); c.fill(); } });
+    const faceM = M({ map: signT, roughness: .95 }), edgeM = M({ color: '#5f4b37', roughness: 1 });
+    const board = new THREE.Mesh(new THREE.BoxGeometry(1.45, .62, .06), [edgeM, edgeM, edgeM, edgeM, faceM, faceM]); board.position.y = 1.18; board.castShadow = true; sign.add(board);
+    finDecor = { sbs, sign: { x: sx, y: sy, z: sz, rot: -fh }, lantern: lan, setDark(d) { glassM.emissiveIntensity = d ? 2.4 : 0; flame.intensity = d ? 7 : 0; }, flicker(t) { if (flame.intensity) { const f = 1 + Math.sin(t * 23) * .06 + Math.sin(t * 7.1) * .05; flame.intensity = 7 * f; glassM.emissiveIntensity = 2.4 * f; } } }; }
   const lakeDecor = lake ? buildLake(scene, ground, lake, rnd) : null;
   // Cedarville's Main Street lines the last stretch of its trail, with The Country Hearth's hidden finish
   let cedar = null;
@@ -908,7 +944,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     if (env.wet && (creekAt(x, z)?.dd ?? 99) < 12) return { k: 'mud', grip: .86, drag: .95 };
     if (sandy && fbm(x * .018 + 31, z * .018 - 7, 2) > .6) return { k: 'sand', grip: .9, drag: .97 };
     return { k: 'dirt', grip: .97, drag: 1 }; }
-  return { surfaceAt, flattenAt, boosts, creeks: creeks.map(c => ({ cx: c.cx, cz: c.cz, ux: c.ux, uz: c.uz, nx: c.nx, nz: c.nz })), clrCreek: clr ? { cx: clr.ck.cx, cz: clr.ck.cz, ux: clr.ck.ux, uz: clr.ck.uz, nx: clr.ck.nx, nz: clr.ck.nz } : null, wbFrac: wbAll().frac || 0, farScene, campStop: camp ? { kind: camp.kind, stopS: camp.stopS, sx: camp.sx, sz: camp.sz, fx: camp.fx, fz: camp.fz, rx: camp.rx, rz: camp.rz, fire: campScene?.fire, shack: campScene?.shack } : null, trunks, redDraw: rdr ? { stopS: rdr.stopS, sx: rdr.sx, sz: rdr.sz, fx: rdr.fx, fz: rdr.fz, rx: rdr.rx, rz: rdr.rz, wall: finScene?.wall } : null, clearing: clr ? { stopS: clr.stopS, x: clr.x, z: clr.z, sx: clr.sx, sz: clr.sz, fx: clr.fx, fz: clr.fz, rx: clr.rx, rz: clr.rz, fire: clearing?.fire, creek: clr.ck } : null, clearedOnShort: clearedOnShort.n, clearedList: clearedOnShort.list, solids, crawdad, stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, washAt: i => WB[Math.max(0, Math.min(WB.length - 1, i))] || 0, ground, meshY, surf, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, treats, animals, town, creeks, short, arrows, secrets, fire, trout, waters, roadU, waterU };
+  return { finDecor, surfaceAt, flattenAt, boosts, creeks: creeks.map(c => ({ cx: c.cx, cz: c.cz, ux: c.ux, uz: c.uz, nx: c.nx, nz: c.nz })), clrCreek: clr ? { cx: clr.ck.cx, cz: clr.ck.cz, ux: clr.ck.ux, uz: clr.ck.uz, nx: clr.ck.nx, nz: clr.ck.nz } : null, wbFrac: wbAll().frac || 0, farScene, campStop: camp ? { kind: camp.kind, stopS: camp.stopS, sx: camp.sx, sz: camp.sz, fx: camp.fx, fz: camp.fz, rx: camp.rx, rz: camp.rz, fire: campScene?.fire, shack: campScene?.shack } : null, trunks, redDraw: rdr ? { stopS: rdr.stopS, sx: rdr.sx, sz: rdr.sz, fx: rdr.fx, fz: rdr.fz, rx: rdr.rx, rz: rdr.rz, wall: finScene?.wall } : null, clearing: clr ? { stopS: clr.stopS, x: clr.x, z: clr.z, sx: clr.sx, sz: clr.sz, fx: clr.fx, fz: clr.fz, rx: clr.rx, rz: clr.rz, fire: clearing?.fire, creek: clr.ck } : null, clearedOnShort: clearedOnShort.n, clearedList: clearedOnShort.list, solids, crawdad, stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, washAt: i => WB[Math.max(0, Math.min(WB.length - 1, i))] || 0, ground, meshY, surf, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, treats, animals, town, creeks, short, arrows, secrets, fire, trout, waters, roadU, waterU };
 }
 
 // ---------- Gerlach ----------
