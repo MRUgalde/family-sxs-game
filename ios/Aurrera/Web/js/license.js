@@ -10,10 +10,11 @@ const LOOK = {
   3: { hair: 'Long and dark', shirt: '#8a2e3b', long: true, hairC: '#1a1412' },
   4: { hair: 'Brown', shirt: '#556070', hairC: '#6a4426' } };
 
-// the family's own portraits (Meshy, from their photos; Michael okayed them Dec 21); the drawn ones stay as a fallback
-const PHOTO = { 1: 'michael', 2: 'irene', 3: 'payton', 4: 'landon' };
+// the family's own portraits in a comic look on a desert sunset (Michael's pick, Dec 25: "3 Comic + desert"); new file names so phones
+// don't keep the old photo-like ones in their cache; the drawn ones stay as a fallback
+const PHOTO = { 1: 'michael-comic', 2: 'irene-comic', 3: 'payton-comic', 4: 'landon-comic' };
 export function portrait(slot, ghost = false) {
-  if (PHOTO[slot]) return `<svg class="portrait${ghost ? ' ghost' : ''}" viewBox="0 0 100 120" aria-hidden="true"><rect width="100" height="120" fill="#b7c6d2"/><image href="models/licenses/${PHOTO[slot]}.jpg" width="100" height="120" preserveAspectRatio="xMidYMid slice"/></svg>`;
+  if (PHOTO[slot]) return `<svg class="portrait${ghost ? ' ghost' : ''}" viewBox="0 0 100 120" aria-hidden="true"><rect width="100" height="120" fill="#c98a52"/><image href="models/licenses/${PHOTO[slot]}.jpg" width="100" height="120" preserveAspectRatio="xMidYMid slice"/></svg>`;
   const L = LOOK[slot] || LOOK[1]; const id = 'pt' + slot + (ghost ? 'g' : '');
   const longHair = L.long ? `<path d="M26 44c-2 18 0 34 4 46h40c4-12 6-28 4-46-4-16-44-16-48 0z" fill="${L.hairC}"/>` : '';
   const top = L.cap
@@ -41,7 +42,7 @@ const BG = `<svg class="licbg" viewBox="0 0 320 202" preserveAspectRatio="none" 
 
 export function licenseFront(slot, name, issued, nick = '') {
   const L = LOOK[slot] || LOOK[1];
-  return `<div class="lic front">${BG}
+  return `<div class="lic front${nick ? ' nick' : ''}">${BG}
     <header><b>AURRERA!</b><span>TRAIL LICENSE</span></header>
     <div class="licbody">
       <div class="pcol">${portrait(slot)}<small>DRIVER ${slot} OF 4</small></div>
@@ -62,7 +63,7 @@ export function licenseBack(slot, name, d) {
   const st = d.stats || {}; const runs = st.runs || 0, fin = st.fin || 0;
   const fav = Object.entries(st.tr || {}).sort((a, b) => b[1] - a[1])[0];
   const bests = d.trails.map(t => ({ t, v: d.bests[`${t.id}_s${slot}`]?.t })).filter(x => x.v);
-  return `<div class="lic back">${BG}
+  return `<div class="lic back${bests.length > 8 ? ' full' : ''}">${BG}
     <header><b>DRIVING RECORD</b><span>${esc(name).toUpperCase()}</span></header>
     <div class="recgrid">
       <div><small>RUNS</small><b>${runs}</b></div><div><small>MILES</small><b>${(st.miles || 0).toFixed(1)}</b></div><div><small>BADGES</small><b>${d.badges} <em>of ${d.badgeTotal}</em></b></div>
