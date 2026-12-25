@@ -2,8 +2,8 @@
 // Cedarville's Main Street with The Country Hearth, and the Gerlach welcome sign at the start.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { M, canvasTex, ROAD_W, foliage, foliageMesh, shrubs, sageGeo, sageMat } from './world.js?v=20261225-0721';
-import * as MD from './models.js?v=20261225-0721';
+import { M, canvasTex, ROAD_W, foliage, foliageMesh, shrubs, sageGeo, sageMat } from './world.js?v=20261225-0905';
+import * as MD from './models.js?v=20261225-0905';
 
 const box = (w, h, d, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.castShadow = m.receiveShadow = true; return m; };
 const plane = (w, h, mat) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
@@ -210,6 +210,7 @@ export function buildWaterTower() {
   const sign = new THREE.Group(); sign.position.set(-7.5, 0, 9); sign.rotation.y = -.7; g.add(sign);
   const base = box(3.4, .5, .7, M({ color: '#a8775a', roughness: .9 })); base.position.y = .25; sign.add(base);
   const face = box(3, 1.5, .25, M({ color: '#5b4232' })); face.position.y = 1.25; sign.add(face); const fp = plane(2.95, 1.45, M({ map: signT, roughness: .8 })); fp.position.set(0, 1.25, .13); sign.add(fp);
+  // Bragging Rights (Batch 21): the holder's name painted big on the tank, on the side facing the road, for as long as they hold it
   return g;
 }
 
@@ -506,7 +507,7 @@ function shed(w, h, d, wallMat, roofMat, pitch = .35) { const g = new THREE.Grou
   const r = gable(w + .4, w * pitch, d + .4, wallMat); r.position.y = h; g.add(r);
   for (const sd of [-1, 1]) { const len = Math.hypot(w / 2, w * pitch) + .3; const p = box(len, .18, d + .6, roofMat); p.position.set(sd * w / 4, h + w * pitch / 2 + .08, 0); p.rotation.z = -sd * Math.atan2(w * pitch, w / 2); g.add(p); } return g; }
 
-function empireStore() { const g = new THREE.Group(); const W = 30, D = 12;
+function empireStore(walk = 0) { const g = new THREE.Group(); const W = 30, D = 12; const walkMats = [];
   const st = stuccoTex('#e6d2aa'); st.repeat.set(6, 2); const sm = M({ map: st, roughness: .95, emissive: '#6a5638', emissiveIntensity: .55 }); const trim = M({ color: '#6e655b', roughness: .8 });
   const body = box(W, 4.9, D, sm); body.position.set(0, 2.45, -D / 2); g.add(body);
   const bt = buffBrickTex(); bt.repeat.set(9, 1.4); const brick = box(W - .2, 3.5, .3, M({ map: bt, roughness: .95, emissive: '#6a5638', emissiveIntensity: .45 })); brick.position.set(0, 1.75, .1); g.add(brick);
@@ -525,8 +526,8 @@ function empireStore() { const g = new THREE.Group(); const W = 30, D = 12;
   // recessed entry with glass double doors and the old screen grilles beside them
   const rec = box(7.2, 3.3, .2, M({ color: '#5e5a56', roughness: .9 })); rec.position.set(0, 1.65, .28); g.add(rec);
   const dm = M({ color: '#2a3134', roughness: .15, metalness: .3, emissive: '#ffd59a', emissiveIntensity: 0 }); wins.push(dm);
-  for (const x of [-.62, .62]) { const fr = box(1.2, 2.6, .08, M({ color: '#d9d4c8' })); fr.position.set(x, 1.3, .4); g.add(fr); const gl = plane(1, 2.35, dm); gl.position.set(x, 1.35, .45); g.add(gl); }
-  const openT = canvasTex(64, 24, c => { c.fillStyle = '#111'; c.fillRect(0, 0, 64, 24); text(c, 'OPEN', 32, 13, 18, '#ff3a2a', '900', 'Arial'); }); const open = plane(.5, .19, M({ map: openT, emissive: '#ff3a2a', emissiveIntensity: .6, emissiveMap: openT })); open.position.set(-.62, 2.2, .47); g.add(open);
+  for (const x of [-.62, .62]) { const fr = box(1.2, 2.6, .08, M({ color: '#d9d4c8' })); fr.position.set(x, 1.3 + walk, .4); g.add(fr); const gl = plane(1, 2.35, dm); gl.position.set(x, 1.35 + walk, .45); g.add(gl); }
+  const openT = canvasTex(64, 24, c => { c.fillStyle = '#111'; c.fillRect(0, 0, 64, 24); text(c, 'OPEN', 32, 13, 18, '#ff3a2a', '900', 'Arial'); }); const open = plane(.5, .19, M({ map: openT, emissive: '#ff3a2a', emissiveIntensity: .6, emissiveMap: openT })); open.position.set(-.62, 2.2 + walk, .47); g.add(open);
   // porch roof on dark posts
   const porch = box(W + .6, .22, 3.2, M({ color: '#968d80', roughness: .9 })); porch.position.set(0, 3.6, 1.6); porch.rotation.x = .04; g.add(porch);
   for (const x of [-14.6, -9.4, -2.8, 2.8, 9.4, 14.6]) { const p = box(.2, 3.6, .2, M({ color: '#4a2e26', roughness: .8 })); p.position.set(x, 1.8, 3.05); g.add(p); }
@@ -535,12 +536,22 @@ function empireStore() { const g = new THREE.Group(); const W = 30, D = 12;
     for (const [s, y] of [['EMPIRE', 80], ['STORE', 160]]) { c.font = '900 76px Georgia,serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 7; c.strokeStyle = '#2b2422'; c.strokeText(s, 350, y); c.fillStyle = '#e8342a'; c.fillText(s, 350, y); }
     c.fillStyle = '#d42a24'; c.fillRect(22, 214, 656, 52); text(c, 'GAS  DELI  WATER  ICE', 350, 241, 40, '#fff', '800', 'Arial', 'center', 620); });
   sign.position.set(0, 6.55, .2); g.add(sign); sign.material.emissive = new THREE.Color('#ffffff'); sign.material.emissiveMap = sign.material.map; sign.material.emissiveIntensity = 0;
+  // the sidewalk (Michael, Batch 21): plain weathered concrete the full length of the front, from the brick wall out past the porch posts,
+  // level with the doors. 4 in thick with a joint every 5 ft; its sides run down into the dirt so it never floats where the ground dips.
+  if (walk) { const ct = canvasTex(1024, 128, (c, w, h) => { const R = (() => { let k = 77; return () => (k = k * 16807 % 2147483647) / 2147483647; })(); c.fillStyle = '#cdc6b9'; c.fillRect(0, 0, w, h);
+      for (let k = 0; k < 2600; k++) { c.fillStyle = `rgba(${R() < .5 ? '120,112,100' : '214,208,196'},${.08 + R() * .16})`; c.fillRect(R() * w, R() * h, 1 + R() * 3, 1 + R() * 3); }
+      for (let k = 0; k < 18; k++) { const x = R() * w, y = R() * h, r = 10 + R() * 40; const gr = c.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(110,92,70,.18)'); gr.addColorStop(1, 'rgba(110,92,70,0)'); c.fillStyle = gr; c.fillRect(x - r, y - r, r * 2, r * 2); }
+      const n = Math.round(30.6 / 1.524); c.strokeStyle = 'rgba(70,64,56,.55)'; c.lineWidth = 2.2; for (let k = 1; k < n; k++) { const x = k / n * w; c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); }
+      c.strokeStyle = 'rgba(80,74,64,.35)'; c.lineWidth = 3; c.strokeRect(1.5, 1.5, w - 3, h - 3);
+      c.strokeStyle = 'rgba(60,55,48,.35)'; c.lineWidth = 1; for (let k = 0; k < 6; k++) { let x = R() * w, y = R() * h; c.beginPath(); c.moveTo(x, y); for (let q = 0; q < 6; q++) { x += (R() - .5) * 30; y += (R() - .5) * 14; c.lineTo(x, y); } c.stroke(); } });
+    const cm = M({ map: ct, roughness: .95, emissive: '#6a6052', emissiveIntensity: .6 }), side = M({ map: ct, roughness: .95, emissive: '#6a6052', emissiveIntensity: .6 }); walkMats.push(cm, side); /* the edge is the same concrete as the top */ const deep = walk + 1.6;
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(30.6, deep, 3.05), [side, side, cm, side, side, side]); slab.position.set(0, walk - deep / 2, .25 + 3.05 / 2); slab.receiveShadow = true; slab.userData.soft = 1; slab.name = 'empireWalk'; g.add(slab); }
   // whiskey barrels by the door, picnic tables at each end
   const bm = M({ color: '#7a4a2a', roughness: .8 }), hoop = M({ color: '#2c2a28', roughness: .6, metalness: .4 });
-  for (const x of [-2.6, 2.6]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(.36, .36, .9, 14), bm); b.position.set(x, .45, 1); b.castShadow = true; g.add(b); for (const y of [.15, .75]) { const h = new THREE.Mesh(new THREE.TorusGeometry(.37, .025, 4, 16), hoop); h.rotation.x = Math.PI / 2; h.position.set(x, y, 1); g.add(h); } }
+  for (const x of [-2.6, 2.6]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(.36, .36, .9, 14), bm); b.position.set(x, .45 + walk, 1); b.castShadow = true; g.add(b); for (const y of [.15, .75]) { const h = new THREE.Mesh(new THREE.TorusGeometry(.37, .025, 4, 16), hoop); h.rotation.x = Math.PI / 2; h.position.set(x, y + walk, 1); g.add(h); } }
   const tm = M({ color: '#6e6259', roughness: .9 });
-  for (const x of [-11.5, 11.5]) { const top = box(2.6, .1, .9, tm); top.position.set(x, .8, 1.8); g.add(top); for (const z of [1.05, 2.55]) { const bn = box(2.6, .08, .3, tm); bn.position.set(x, .45, z); g.add(bn); } for (const dx of [-1, 1]) { const l = box(.1, .8, 1.6, tm); l.position.set(x + dx, .4, 1.8); g.add(l); } }
-  return { group: g, wins, signM: sign.material, facade: [sm, brick.material] }; }
+  for (const x of [-11.5, 11.5]) { const top = box(2.6, .1, .9, tm); top.position.set(x, .8 + walk, 1.8); g.add(top); for (const z of [1.05, 2.55]) { const bn = box(2.6, .08, .3, tm); bn.position.set(x, .45 + walk, z); g.add(bn); } for (const dx of [-1, 1]) { const l = box(.1, .8, 1.6, tm); l.position.set(x + dx, .4 + walk, 1.8); g.add(l); } }
+  return { group: g, wins, signM: sign.material, facade: [sm, brick.material, ...walkMats] }; }
 
 function nowhereStation() { const g = new THREE.Group(); const green = M({ color: '#1f6a3c', roughness: .7 });
   const bt = canvasTex(256, 256, c => { c.fillStyle = '#bfbcb4'; c.fillRect(0, 0, 256, 256); for (let y = 0; y < 256; y += 32) for (let x = (y / 32) % 2 * -32; x < 256; x += 64) { c.fillStyle = `rgb(${240 + Math.random() * 10},${240 + Math.random() * 10},${236 + Math.random() * 10})`; c.fillRect(x + 2, y + 2, 60, 28); } }); bt.wrapS = bt.wrapT = THREE.RepeatWrapping; bt.repeat.set(3, 1.4);
@@ -623,7 +634,7 @@ function sageSlopeTex(rx, ry) { if (!_sst) { _sst = (() => {
     for (let k = 0; k < 900; k++) { const x = R() * W, y = R() * H, r = 2.5 + R() * 6; c.fillStyle = R() < .35 ? 'rgba(60,68,46,.32)' : R() < .7 ? 'rgba(118,124,98,.3)' : 'rgba(150,138,112,.28)'; for (const [ox, oy] of [[0, 0], [W, 0], [-W, 0], [0, H], [0, -H]]) { c.beginPath(); c.ellipse(x + ox, y + oy, r * 1.2, r, 0, 0, 6.283); c.fill(); } } });   // drawn wrapped, so the tiles meet without seams
   t0.wrapS = t0.wrapT = THREE.RepeatWrapping; return t0;
   })(); } const t = _sst.clone(); t.needsUpdate = true; t.repeat.set(rx, ry); return t; }
-export function buildEmpire(scene, ground, place) {
+export function buildEmpire(scene, ground, place, meshY = ground) {
   const t = new THREE.Group(); t.userData.town = 1; scene.add(t); const winMats = [], signMats = [], facade = [];
   const put = (o, sb, sd, off, rot = 0) => { const p = place(sb, sd, off); const grp = o.group || o; grp.position.set(p.x, ground(p.x, p.z) - .1, p.z); grp.rotation.y = p.face + rot; t.add(grp); if (o.wins) winMats.push(...o.wins); if (o.signM) signMats.push(o.signM); if (o.facade) facade.push(...o.facade); return p; };
   // gravel lot in front of the store
@@ -637,12 +648,28 @@ export function buildEmpire(scene, ground, place) {
       c.globalCompositeOperation = 'destination-in'; const ex = c.createLinearGradient(0, 0, W, 0); ex.addColorStop(0, 'rgba(0,0,0,0)'); ex.addColorStop(.06, 'rgba(0,0,0,1)'); ex.addColorStop(.94, 'rgba(0,0,0,1)'); ex.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = ex; c.fillRect(0, 0, W, H); });
     const geo = new THREE.PlaneGeometry(36, 11, 36, 11); geo.rotateX(-Math.PI / 2); geo.rotateY(p.face); const pa = geo.attributes.position;
     for (let i = 0; i < pa.count; i++) { const x = pa.getX(i) + cx, z = pa.getZ(i) + cz; pa.setXYZ(i, x, ground(x, z) + .07, z); } geo.computeVertexNormals();
-    const lot = new THREE.Mesh(geo, M({ map: gt, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); lot.renderOrder = 2; lot.receiveShadow = true; lot.userData.soft = 1; lot.name = 'empireLot'; t.add(lot); }
-  put(empireStore(), 28, -1, 11);
+    const lot = new THREE.Mesh(geo, M({ map: gt, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); lot.renderOrder = 2; lot.receiveShadow = true; lot.userData.soft = 1; lot.userData.noCull = true; lot.name = 'empireLot'; t.add(lot); }
+  // the sidewalk's top: level with the doors, or with the highest ground along the front if that's higher, so it never sinks into the dirt
+  const walk = (() => { const p = place(28, -1, 11), gy = ground(p.x, p.z) - .1, c = Math.cos(p.face), sn = Math.sin(p.face); let top = .1;
+    for (let x = -15.3; x <= 15.31; x += 1.53) for (const z of [.25, 1.8, 3.3]) { const wx = p.x + x * c + z * sn, wz = p.z - x * sn + z * c; top = Math.max(top, ground(wx, wz) - gy + .03); } return Math.min(top, .45); })();
+  put(empireStore(walk), 28, -1, 11);
+  // where the ground falls away in front of the sidewalk, packed dirt slopes up to its edge, so it reads as a curb and not a step
+  { const p = place(28, -1, 11), gy = ground(p.x, p.z) - .1, c = Math.cos(p.face), sn = Math.sin(p.face), NX = 40, pos = [], idx = [];
+    const W2 = (x, z) => [p.x + x * c + z * sn, p.z - x * sn + z * c];
+    for (let k = 0; k <= NX; k++) { const x = -15.6 + 31.2 * k / NX; for (const [z, up] of [[3.3, 1], [6.8, 0]]) { const [wx, wz] = W2(x, z); const gh = Math.min(ground(wx, wz), meshY(wx, wz)); pos.push(wx, up ? Math.max(gh + .01, gy + walk - .15) : gh - .03, wz); } }
+    for (let k = 0; k < NX; k++) { const a = k * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    // and the same at both ends of the walk, so no tall face shows anywhere along the front
+    for (const sd of [-1, 1]) { const b0 = pos.length / 3; const NZ = 6; for (let k = 0; k <= NZ; k++) { const z = .25 + 3.05 * k / NZ; for (const [x, up] of [[15.3 * sd, 1], [18.6 * sd, 0]]) { const [wx, wz] = W2(x, z); const gh = Math.min(ground(wx, wz), meshY(wx, wz)); pos.push(wx, up ? Math.max(gh + .01, gy + walk - .15) : gh - .03, wz); } }
+      for (let k = 0; k < NZ; k++) { const a = b0 + k * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    const berm = new THREE.Mesh(geo, M({ color: '#a8916f', roughness: 1, side: THREE.DoubleSide })) /* built in world space, so the distance culling must not judge it by its origin */; berm.receiveShadow = true; berm.userData.soft = 1; berm.userData.noCull = true; t.add(berm); }
   put(nowhereStation(), 62, 1, 10); put(nowhereSign(), 50, 1, 2.2, Math.PI / 2);
   { const pl = gypsumPlant(); pl.scale.setScalar(1.25); put({ group: pl }, -120, 1, 48); }
   const base = facade.map(m => m.emissiveIntensity);
-  return { winMats, update(tm, lit) { for (const m of signMats) m.emissiveIntensity = lit ? .55 : 0; facade.forEach((m, i) => m.emissiveIntensity = lit ? base[i] * .15 : base[i]); } };
+  // no sagebrush on the store's footprint, the sidewalk or the ground in front of the doors (Batch 21)
+  const sp = place(28, -1, 11), sc = Math.cos(sp.face), ssn = Math.sin(sp.face);
+  const keepOut = (x, z) => { const dx = x - sp.x, dz = z - sp.z, lx = dx * sc - dz * ssn, lz = dx * ssn + dz * sc; return Math.abs(lx) < 17 && lz > -13 && lz < (Math.abs(lx) < 4.5 ? 10 : 6); };
+  return { winMats, keepOut, update(tm, lit) { for (const m of signMats) m.emissiveIntensity = lit ? .55 : 0; facade.forEach((m, i) => m.emissiveIntensity = lit ? base[i] * .15 : base[i]); } };
 }
 
 // Stockade: an old homestead in a green meadow under a juniper hill. Weathered board-and-batten cabin with a sagging shake roof,

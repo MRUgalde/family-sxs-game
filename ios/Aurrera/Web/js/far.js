@@ -1,6 +1,6 @@
 // The last run: built only when it is opened. Everything here is placed along the road the world builder lays out.
 import * as THREE from 'three';
-import * as MD from './models.js?v=20261225-0721';
+import * as MD from './models.js?v=20261225-0905';
 
 const C = h => new THREE.Color(h), M = o => new THREE.MeshStandardMaterial(o);
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -463,6 +463,24 @@ function buildHome(scene, api, F, out) { const H = F.home, P = H.P, ry = -H.a; c
           else { const k = H * .94 / 200; x.save(); x.translate((W - 200 * k) / 2, (H - 200 * k) / 2); x.scale(k, k); x.lineCap = x.lineJoin = 'round';
             for (const [col, lw, blur] of [['rgba(90,46,16,.55)', 24, 8], ['#24120a', 12, 0]]) { x.strokeStyle = col; x.lineWidth = lw; x.filter = blur ? `blur(${blur * k}px)` : 'none'; for (const d of BRAND) x.stroke(new Path2D(d)); } x.restore(); x.filter = 'none'; }
           bt.needsUpdate = true; bd.visible = true; } }; out.brand.show(); } const p = { x: api.fin.x, z: api.fin.z }; g.position.set(p.x, api.ground(p.x, p.z), p.z); g.rotation.y = -api.fin.head; scene.add(g);
+  // the ranch drive (Batch 21, Michael's words, Dec 25): quaking aspens line both sides of the road right up to the gate, in matched pairs
+  // like a planted driveway, gold all year. Michael's approved aspen model (ledger B07); set back past the road edge so nothing touches
+  // the road, and stopped short of the gate so the arch, the brand and the first look at the ranch stay clear. Each trunk is solid.
+  { const PF = MD.get('aspen2/single-fall'); const N = 19, STEP = 9, LAT = api.ROAD_W / 2 + 3.4, START = 16; const list = [];
+    for (let k = 0; k < N; k++) for (const sd of [-1, 1]) { const i = api.atS(api.L - START - k * STEP), a = api.PH[i], x = api.PX[i] + Math.cos(a) * LAT * sd, z = api.PZ[i] + Math.sin(a) * LAT * sd;
+      const h = 10.4 + Math.sin(k * 2.7 + sd) * .4; list.push({ x, z, y: api.ground(x, z), h, rot: k * 1.3 + (sd > 0 ? 2 : 0) });
+      const so = new THREE.Object3D(); so.position.set(x, api.ground(x, z), z); so.userData.solidBox = [.32, .32]; so.userData.solid = 'box'; solids.add(so); }
+    if (PF) { const mat = PF.mat.clone(); mat.side = THREE.DoubleSide; mat.alphaTest = .4; const tmp = new THREE.Object3D();
+      // a clear yellow gold, so the drive still reads gold, not orange or rust, in the ranch's warm sunset light (the fall model's leaves hold a lot of red)
+      mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        { vec3 cc = diffuseColor.rgb; float mx = max(cc.r, max(cc.g, cc.b)), mn = min(cc.r, min(cc.g, cc.b)); float leaf = smoothstep(.2, .4, (mx - mn) / max(mx, 1e-4)) * step(cc.b, cc.r);
+          float l = dot(cc, vec3(.3, .6, .1)); diffuseColor.rgb = mix(cc, vec3(1., .86, .26) * clamp(l * 2.6, .55, 1.15), leaf); }`); };
+      mat.customProgramCacheKey = () => 'ranchGold';
+      const lod = new THREE.LOD(); const cx = list.reduce((a, t) => a + t.x, 0) / list.length, cz = list.reduce((a, t) => a + t.z, 0) / list.length, cy = list.reduce((a, t) => a + t.y, 0) / list.length; lod.position.set(cx, cy, cz);
+      for (const [geo, far, sh] of [[PF.geo, 0, true], [PF.lo, 90, false]]) { if (!geo) continue; const im = new THREE.InstancedMesh(geo, mat, list.length); im.castShadow = sh; im.receiveShadow = true;
+        list.forEach((t, n) => { tmp.position.set(t.x - cx, t.y - .1 - cy, t.z - cz); tmp.rotation.set(0, t.rot, 0); tmp.scale.set(t.h * .9, t.h, t.h * .9); tmp.updateMatrix(); im.setMatrixAt(n, tmp.matrix); });
+        im.computeBoundingSphere(); lod.addLevel(im, far); }
+      lod.userData.model = 'aspen'; scene.add(lod); out.drive = { lod, n: list.length, len: N * STEP }; } }
     // log fence running off both sides of the gate
     for (const sd of [-1, 1]) { const pts = []; for (let k = 0; k <= 6; k++) { const q = { x: p.x + H.rx * sd * (7.2 + k * 8), z: p.z + H.rz * sd * (7.2 + k * 8) }; pts.push(q); } logFence(scene, solids, api, pts, { seed: 9 + sd, rails: 3 }); } }
   // the house, straight ahead

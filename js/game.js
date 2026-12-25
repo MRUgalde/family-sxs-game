@@ -1,16 +1,16 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261225-0721';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261225-0721';
-import * as M3 from './models.js?v=20261225-0721';
-import * as FAR from './far.js?v=20261225-0721';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle } from './world.js?v=20261225-0721';
-import * as S from './store.js?v=20261225-0721';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261225-0721';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261225-0721';
-import * as A from './audio.js?v=20261225-0721';
-import { licenseFront, licenseBack } from './license.js?v=20261225-0721';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261225-0721';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261225-0905';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261225-0905';
+import * as M3 from './models.js?v=20261225-0905';
+import * as FAR from './far.js?v=20261225-0905';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle } from './world.js?v=20261225-0905';
+import * as S from './store.js?v=20261225-0905';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261225-0905';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261225-0905';
+import * as A from './audio.js?v=20261225-0905';
+import { licenseFront, licenseBack } from './license.js?v=20261225-0905';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261225-0905';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -525,7 +525,7 @@ async function startRun(trail, opts = {}) {
   // the trail card already showed this run's weather and time of day (Batch 10): use that forecast, then roll a new one for next time
   const fc = !opts.replay && !opts.wx && !params.get('wx') && !trail.far && !firstGlow && !opts.cup ? app.nextWx[trail.id] : null; delete app.nextWx[trail.id];
   const wx = opts.replay?.wx || opts.wx || params.get('wx') || (trail.far ? 'sunset' : null) || (firstGlow ? 'dusk' : null) || (fc && fc.season === season ? fc.wx : rollWx(trail, season)); if (!opts.replay) app.lastWx = wx;
-  await M3.waitReady(9000); if (trail.far) await M3.loadLazy(20000); useModels();
+  await M3.waitReady(9000); if (trail.far) await Promise.all([M3.loadLazy(20000), M3.need('aspen2/single-fall')]); useModels();
   const sc = new THREE.Scene(); const w = buildWorld(sc, trail, seeded(trail.seed * 7919), { snow: WEATHER[wx].precip === 'snow', wet: !!WEATHER[wx].wet });
   if (w.aspens?.setSeason) w.aspens.setSeason(season); else if (w.aspens?.leaves) { if (season === 'winter') w.aspens.leaves.visible = false; else if (season === 'fall') { const c = new THREE.Color(), gold = ['#f2c21b', '#e8a21a', '#f4d03a', '#d8741a', '#f2b632']; for (let i = 0; i < w.aspens.leaves.count; i++) { c.set(gold[i % 5]); w.aspens.leaves.setColorAt(i, c); } w.aspens.leaves.instanceColor.needsUpdate = true; } }
   lightScene(sc, wx); scene = sc; W = w; if (trail.far && !opts.replay) farSky(w, trail.roam ? .55 : 0); A.score(false); A.amb?.(null); $('hud').classList.toggle('far', !!trail.far);

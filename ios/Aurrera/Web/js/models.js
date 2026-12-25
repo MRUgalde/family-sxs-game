@@ -7,6 +7,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // head = which way the animal's head points in the file (x, z); the game wants heads at -z.
 // fit = which size to set: 'len' (longest flat side), 'h' (height). size in meters.
 const CFG = {
+  // Michael's approved, cleaned-up aspens (Dec 21, ledger B07): a single tree and a clump, each in summer green, fall gold and winter bare.
+  // Only the sets the phone's season needs are fetched (see aspenSets below).
+  ...Object.fromEntries(['single', 'clump'].flatMap(k => ['summer', 'fall', 'winter'].map(s => ['aspen2/' + k + '-' + s, { fit: 'h', size: 1, metal: 0, aspen2: true }]))),
   general: { yaw: -Math.PI / 2, raw: true },
   barrett: { head: [-.3, .95], fit: 'len', size: 1.1 },
   cattle: { head: [0, 1], fit: 'len', size: 2.3 }, horse: { head: [0, 1], fit: 'len', size: 2.2 }, blackhorse: { head: [0, 1], fit: 'len', size: 2.2 },
@@ -34,6 +37,12 @@ const CFG = {
 };
 const store = {};
 const params = new URLSearchParams(location.search);
+// the season the phone is in (or the test page's ?season=), how far through it (0 to 1), and which aspen sets that needs up front:
+// spring and summer use the green tree; fall mixes green, gold and bare as it goes; winter is bare
+const _now = new Date(), _mo = _now.getMonth(), _ps = params.get('season');
+export const aspenSeasonNow = ['winter', 'spring', 'summer', 'fall'].includes(_ps) ? _ps : (_mo === 11 || _mo < 2 ? 'winter' : _mo < 5 ? 'spring' : _mo < 8 ? 'summer' : 'fall');
+export const aspenProgress = params.has('sp') ? +params.get('sp') : _ps ? .5 : (() => { const st = { winter: [11, 0], spring: [2, 0], summer: [5, 0], fall: [8, 0] }[aspenSeasonNow][0]; let m = _mo - st; if (m < 0) m += 12; return Math.min(1, (m * 30.4 + _now.getDate()) / 91); })();
+const ASPEN_SETS = aspenSeasonNow === 'fall' ? ['summer', 'fall', 'winter'] : aspenSeasonNow === 'winter' ? ['winter'] : ['summer'];
 const OFF = params.get('models') === 'off';
 const base = new URL('../models/', import.meta.url);
 
@@ -55,7 +64,7 @@ function prep(name, gltf, lo) {
 
 const loader = new GLTFLoader();
 // a lighter copy (about a fifth of the triangles) for trees and rocks seen from farther away
-const LO = new Set(['juniper', 'mahogany', 'rimrock', 'outcrop', 'aspen']);
+const LO = new Set(['juniper', 'mahogany', 'rimrock', 'outcrop', 'aspen', 'aspen2/single-summer', 'aspen2/single-fall', 'aspen2/clump-summer', 'aspen2/clump-fall']);
 function loGeo(buf) { const dv = new DataView(buf), nv = dv.getUint32(0, true), ni = dv.getUint32(4, true); const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buf, 8, nv * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(buf, 8 + nv * 12, nv * 3), 3));
   g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(buf, 8 + nv * 24, nv * 2), 2)); if (ni) g.setIndex(new THREE.BufferAttribute(nv > 65535 ? new Uint32Array(buf, 8 + nv * 32, ni) : new Uint16Array(buf, 8 + nv * 32, ni), 1)); return g; }
@@ -64,7 +73,7 @@ function loadOne(name) {
   return Promise.all([loader.loadAsync(new URL(name + '.glb', base).href), lo]).then(([g, l]) => { if (CFG[name].scene) { g.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material.side = THREE.DoubleSide; o.material.metalness = Math.min(o.material.metalness, .3); } }); store[name] = { scene: g.scene }; return; } const p = prep(name, g, l); if (p) store[name] = p; }).catch(e => console.warn('model', name, e?.message || e));
 }
 // the General and Barrett first (every run), then the rest
-export const ready = OFF ? Promise.resolve() : loadOne('general').then(() => loadOne('barrett')).then(() => Promise.all(['michael', 'irene', 'payton', 'landon'].map(n => loadOne('riders/' + n)))).then(() => Promise.all(Object.keys(CFG).filter(n => !store[n] && !CFG[n].lazy && n !== 'general' && n !== 'barrett' && !n.startsWith('riders/')).map(loadOne)));
+export const ready = OFF ? Promise.resolve() : loadOne('general').then(() => loadOne('barrett')).then(() => Promise.all(['michael', 'irene', 'payton', 'landon'].map(n => loadOne('riders/' + n)))).then(() => Promise.all(Object.keys(CFG).filter(n => !store[n] && !CFG[n].lazy && (!CFG[n].aspen2 || ASPEN_SETS.some(k => n.endsWith('-' + k))) && n !== 'general' && n !== 'barrett' && !n.startsWith('riders/')).map(loadOne)));
 let done = false; ready.then(() => { done = true; });
 export const isReady = () => done;
 // the models only one drive needs, fetched when it starts (never longer than ms)
@@ -72,6 +81,9 @@ export function loadLazy(ms = 20000) { const p = Promise.all(Object.keys(CFG).fi
 // wait for the models, but never longer than ms
 export function waitReady(ms = 8000) { return Promise.race([ready, new Promise(r => setTimeout(r, ms))]); }
 export const has = n => !!store[n];
+// fetch one model now if it isn't loaded yet (another season's aspens, when Test drive switches season)
+const pending = {};
+export function need(n) { if (OFF || !CFG[n]) return Promise.resolve(null); if (store[n]) return Promise.resolve(store[n]); return pending[n] || (pending[n] = loadOne(n).then(() => store[n] || null).catch(() => null)); }
 export const get = n => store[n] || null;
 // a whole file (several parts that move, like the trailer and its ramp door), in the file's own units
 export const scene = n => store[n]?.scene ? store[n].scene.clone(true) : null;

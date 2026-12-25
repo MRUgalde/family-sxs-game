@@ -2,11 +2,11 @@
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as MD from './models.js?v=20261225-0721';
-import * as FAR from './far.js?v=20261225-0721';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261225-0721';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261225-0721';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261225-0721';
+import * as MD from './models.js?v=20261225-0905';
+import * as FAR from './far.js?v=20261225-0905';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261225-0905';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261225-0905';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261225-0905';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -282,6 +282,9 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   // ---------- Squaw and High Rock finishes (Michael, Dec 21, Batch 3): past the finish line the General rolls into a small flat dirt
   // clearing and stops. Squaw's sits on the reservoir bench, lined with big boulders, with a metal fire pit; High Rock's, just out of the
   // canyon, has a rock fire ring off to one side and the Little High Rock Hilton.
+  const empPad = trail.id === 'empire' ? (() => { const i = atS(L - 28), j = Math.min(PX.length - 1, i + 1); let tx = PX[j] - PX[i], tz = PZ[j] - PZ[i]; const n = Math.hypot(tx, tz) || 1; tx /= n; tz /= n;
+    const rx = -tz, rz = tx, off = -(ROAD_W / 2 + 11), px = PX[i] + rx * off, pz = PZ[i] + rz * off, dx = -rx * -1, dz = -rz * -1;   // the store's spot, as place(28, -1, 11) puts it
+    return { px, pz, x: px - rx * 4, z: pz - rz * 4, r: 22 }; })() : null;
   const camp = (trail.id === 'squaw' || trail.id === 'highrock') ? (() => { const i = atS(L + 11), a = PH[i]; const rx = Math.cos(a), rz = Math.sin(a);
     return { kind: trail.id, i, stopS: L + 11, sx: PX[i], sz: PZ[i], fx: Math.sin(a), fz: -Math.cos(a), rx, rz, x: PX[i] + rx * 2, z: PZ[i] + rz * 2, r: 12 }; })()
     : far ? (() => { const i = atS(L + 14), a = PH[i], fx = Math.sin(a), fz = -Math.cos(a); return { kind: 'home', i, stopS: L + 14, sx: PX[i], sz: PZ[i], fx, fz, rx: Math.cos(a), rz: Math.sin(a), x: PX[i] + fx * 28, z: PZ[i] + fz * 28, r: 64 }; })() : null;
@@ -350,6 +353,10 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     const sp = nearSpur(x, z); if (sp && sp.d < 16) { const w = ss(ROAD_W * .5 + 1, ROAD_W * .5 + 14, sp.d); h = spur.y * (1 - w) + h * w; }
     if (clr) { const dc = Math.hypot(x - clr.x, z - clr.z); if (dc < clr.r + 14) { const w = ss(clr.r - 3, clr.r + 14, dc); h = PY[clr.i] * (1 - w) + h * w; }   // the meadow lies nearly flat
       const f = finCreek(x, z), ck = clr.ck; if (f) { const w = ck.bw(f.t, f.sd), e = ck.end(f.t); h -= (ck.dip ?? 1.3) * (1 - ss((ck.in ?? 2) * w, (ck.out ?? 6.5) * w, f.dd)) * e; } }
+    // Empire Store (Batch 21, Michael: "I don't like that big ledge"): the store stood on a slope, so its sidewalk showed a tall face.
+    // The ground under the store and its front is laid level at the store's own height, fading out before the road, so the road is untouched.
+    if (empPad) { const dc = Math.hypot(x - empPad.x, z - empPad.z); if (dc < empPad.r + 14) { if (empPad.y === undefined) { empPad.y = null; empPad.y = ground(empPad.px, empPad.pz); }
+        if (empPad.y !== null) { const w = ss(empPad.r - 1, empPad.r + 14, dc), keep = ss(ROAD_W / 2 + 2.5, ROAD_W / 2 + 7, roadDist(x, z)); h = h + (empPad.y + .08 - h) * (1 - w) * keep; } } }
     if (camp) { const dc = Math.hypot(x - camp.x, z - camp.z); if (dc < camp.r + 12) { const w = ss(camp.r - 2, camp.r + 12, dc); h = PY[camp.i] * (1 - w) + h * w; } }   // the clearing lies flat
     if (rdr) { const q = drawAt(x, z, n); if (q && q.w > 0) h += q.w * (-1.3 * (1 - ss(6, 10, Math.abs(q.d))) + (15 * ss(8, 26, q.d) + 7 * ss(18, 30, q.d) * (.75 + .5 * fbm(x * .02, z * .02, 2)) * q.w2 / Math.max(q.w, .001)) * (1 - ss(32, 46, q.d)) + 8 * ss(10, 30, -q.d) * (1 - ss(32, 46, -q.d))); }   // banks crest and fall away before the far ground takes over, so neither ends in a wall   // the draw: a creek bed between a steep right bank and a sage hillside
     h -= creekDip(x, z);
@@ -733,7 +740,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     const bb = new THREE.Box3().setFromObject(a.g), top = bb.max.y - a.g.position.y; const bl = new THREE.Mesh(new THREE.BoxGeometry(.95, .14, 1.05), M({ color: '#2f5f9a', roughness: .9 })); bl.position.set(0, top - .32, 0); a.g.add(bl);
     for (const [px, pz] of [[.3, .3], [-.32, -.5]]) { const sp = new THREE.Mesh(new THREE.SphereGeometry(.28, 10, 8), M({ color: '#6b3e22', roughness: .9 })); sp.scale.set(.6, .8, 1); sp.position.set(px, top - .7, pz); a.g.add(sp); } return a; });
   if (trail.id === 'alturas') finScene = buildAlturas(scene, ground, place);
-  if (trail.id === 'empire') finScene = buildEmpire(scene, ground, place);
+  if (trail.id === 'empire') finScene = buildEmpire(scene, ground, place, meshY);
   if (trail.id === 'stockade') finScene = buildStockade(scene, ground, place, clr);
   if (trail.id === 'fox') finScene = buildFoxMountain(scene, ground, place, (() => { let q = 515; return () => (q = q * 16807 % 2147483647) / 2147483647; })());
   let crawdad = null; if (trail.id === 'red') { const rr = (() => { let q = 4242; return () => (q = q * 16807 % 2147483647) / 2147483647; })(); finScene = buildRedFinish(scene, { ground, topY, L, rnd: rr, waterMat: creekMat0, at: (t, d) => { const i = atS(t), a = PH[i]; return { x: PX[i] + Math.cos(a) * d, z: PZ[i] + Math.sin(a) * d, face: a }; } }); if (creeks[0]) crawdad = buildRedCreek(scene, ground, creeks[0], rr, place, L - creeks[0].s).crawdad; }
@@ -762,7 +769,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
         const x = PX[i] + Math.cos(PH[i]) * d * side + (R2() - .5) * 8, z = PZ[i] + Math.sin(PH[i]) * d * side + (R2() - .5) * 8;
         const nn = nearest(x, z); if (nn && nn.d < ROAD_W * .5 + 2) continue; if (townFlat(x, z) > .5 && R2() < .7) continue;
         const a = R2(), b = R2(), e = R2(), r = R2(), cp = R2(), br = R2();   // same six draws as the old bushes
-        const sc = .7 + a * .9; s.set(sc * (1 + b * .35), sc * (.8 + ((a * 7.31 + b * 3.7) % 1) * .4), sc * (1 + e * .35)); p.set(x, ground(x, z) - .05, z); if (inClear(x, z) || (finCreek(x, z)?.dd ?? 9) < 4 || inDraw(x, z) || inCamp(x, z)) s.set(0, 0, 0); q.setFromAxisAngle(up, r * 6); m.compose(p, q, s); inst.setMatrixAt(k, m);
+        const sc = .7 + a * .9; s.set(sc * (1 + b * .35), sc * (.8 + ((a * 7.31 + b * 3.7) % 1) * .4), sc * (1 + e * .35)); p.set(x, ground(x, z) - .05, z); if (inClear(x, z) || (finCreek(x, z)?.dd ?? 9) < 4 || inDraw(x, z) || inCamp(x, z) || finScene?.keepOut?.(x, z)) s.set(0, 0, 0); q.setFromAxisAngle(up, r * 6); m.compose(p, q, s); inst.setMatrixAt(k, m);
         c.set(cp < .5 ? '#c9cdb8' : cp < .8 ? '#b8bd9c' : '#d8d2b4').multiplyScalar(.82 + br * .22); if (((br * 9.17 + cp * 3.3) % 1) < MID.rb) c.set(MID.rbc).multiplyScalar(.85 + br * .2); else c.multiply(MID.st); inst.setColorAt(k, c); k++; made++; } };
     place(rnd, count);
     { let sd = (trail.seed * 7919 + 13) % 2147483647 || 1; place(() => (sd = (sd * 16807) % 2147483647) / 2147483647, extra); }
@@ -777,7 +784,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
         const x = PX[i] + Math.cos(PH[i]) * d * side + (sr() - .5) * 3, z = PZ[i] + Math.sin(PH[i]) * d * side + (sr() - .5) * 3;
         const nn = nearest(x, z); if (!nn || nn.d < ROAD_W * .5 + 1.4 || townFlat(x, z) > .3 || creekAt(x, z) || inClear(x, z) || (finCreek(x, z)?.dd ?? 9) < 4 || inDraw(x, z) || inCamp(x, z)) continue;
         { const ns = nearSpur(x, z), nc = nearShort(x, z); if ((ns && ns.d < 5) || (nc && nc.d < 3.5)) continue; }   // keep the Y and any shortcut open
-        const a = sr(), sc = (.42 + a * .6) * (1 - .25 * ss(30, 0, d)); s3.set(sc * (1 + sr() * .35), sc * (.75 + sr() * .4), sc * (1 + sr() * .35)); p3.set(x, ground(x, z) - .04, z); q.setFromAxisAngle(up, sr() * 6.28);
+        const a = sr(), sc = (.42 + a * .6) * (1 - .25 * ss(30, 0, d)); s3.set(sc * (1 + sr() * .35), sc * (.75 + sr() * .4), sc * (1 + sr() * .35)); p3.set(x, ground(x, z) - .04, z); q.setFromAxisAngle(up, sr() * 6.28); if (finScene?.keepOut?.(x, z)) s3.set(0, 0, 0);   // off the store front, with the same draws so nothing else moves
         m.compose(p3, q, s3); inst.setMatrixAt(k, m); const cp = sr(); c.set(cp < .45 ? '#c3c8b0' : cp < .75 ? '#b2b896' : cp < .9 ? '#a7ad8a' : '#d4cfae').multiplyScalar(.8 + sr() * .25); if (sr() < MID.rb) c.set(MID.rbc).multiplyScalar(.85 + sr() * .2); else c.multiply(MID.st); inst.setColorAt(k, c); k++; }
       if (!k) continue; inst.count = k; inst.castShadow = true; inst.receiveShadow = true; inst.computeBoundingSphere(); inst.userData.cull = true; inst.userData.cullD = 330; scene.add(inst); sageAll.push(inst); } }
   // flatten: an index of every bush by where it stands, so the General can press down the ones under its wheels
