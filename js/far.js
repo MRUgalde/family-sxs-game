@@ -471,6 +471,11 @@ function buildHome(scene, api, F, out) { const H = F.home, P = H.P, ry = -H.a; c
       const h = 10.4 + Math.sin(k * 2.7 + sd) * .4; list.push({ x, z, y: api.ground(x, z), h, rot: k * 1.3 + (sd > 0 ? 2 : 0) });
       const so = new THREE.Object3D(); so.position.set(x, api.ground(x, z), z); so.userData.solidBox = [.32, .32]; so.userData.solid = 'box'; solids.add(so); }
     if (PF) { const mat = PF.mat.clone(); mat.side = THREE.DoubleSide; mat.alphaTest = .4; const tmp = new THREE.Object3D();
+      // a clear yellow gold, so the drive still reads gold, not orange or rust, in the ranch's warm sunset light (the fall model's leaves hold a lot of red)
+      mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        { vec3 cc = diffuseColor.rgb; float mx = max(cc.r, max(cc.g, cc.b)), mn = min(cc.r, min(cc.g, cc.b)); float leaf = smoothstep(.2, .4, (mx - mn) / max(mx, 1e-4)) * step(cc.b, cc.r);
+          float l = dot(cc, vec3(.3, .6, .1)); diffuseColor.rgb = mix(cc, vec3(1., .86, .26) * clamp(l * 2.6, .55, 1.15), leaf); }`); };
+      mat.customProgramCacheKey = () => 'ranchGold';
       const lod = new THREE.LOD(); const cx = list.reduce((a, t) => a + t.x, 0) / list.length, cz = list.reduce((a, t) => a + t.z, 0) / list.length, cy = list.reduce((a, t) => a + t.y, 0) / list.length; lod.position.set(cx, cy, cz);
       for (const [geo, far, sh] of [[PF.geo, 0, true], [PF.lo, 90, false]]) { if (!geo) continue; const im = new THREE.InstancedMesh(geo, mat, list.length); im.castShadow = sh; im.receiveShadow = true;
         list.forEach((t, n) => { tmp.position.set(t.x - cx, t.y - .1 - cy, t.z - cz); tmp.rotation.set(0, t.rot, 0); tmp.scale.set(t.h * .9, t.h, t.h * .9); tmp.updateMatrix(); im.setMatrixAt(n, tmp.matrix); });
