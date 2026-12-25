@@ -613,7 +613,7 @@ export function buildEmpire(scene, ground, place) {
       c.globalCompositeOperation = 'destination-in'; const ex = c.createLinearGradient(0, 0, W, 0); ex.addColorStop(0, 'rgba(0,0,0,0)'); ex.addColorStop(.06, 'rgba(0,0,0,1)'); ex.addColorStop(.94, 'rgba(0,0,0,1)'); ex.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = ex; c.fillRect(0, 0, W, H); });
     const geo = new THREE.PlaneGeometry(36, 11, 36, 11); geo.rotateX(-Math.PI / 2); geo.rotateY(p.face); const pa = geo.attributes.position;
     for (let i = 0; i < pa.count; i++) { const x = pa.getX(i) + cx, z = pa.getZ(i) + cz; pa.setXYZ(i, x, ground(x, z) + .07, z); } geo.computeVertexNormals();
-    const lot = new THREE.Mesh(geo, M({ map: gt, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); lot.renderOrder = 2; lot.receiveShadow = true; lot.name = 'empireLot'; t.add(lot); }
+    const lot = new THREE.Mesh(geo, M({ map: gt, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); lot.renderOrder = 2; lot.receiveShadow = true; lot.userData.soft = 1; lot.name = 'empireLot'; t.add(lot); }
   put(empireStore(), 28, -1, 11);
   put(nowhereStation(), 62, 1, 10); put(nowhereSign(), 50, 1, 2.2, Math.PI / 2);
   { const pl = gypsumPlant(); pl.scale.setScalar(1.25); put({ group: pl }, -120, 1, 48); }
@@ -843,14 +843,14 @@ export function buildRedFinish(scene, o) {
     const m = place(new THREE.Mesh(mergeGeometries(geos, false), M({ vertexColors: true, roughness: .95, flatShading: true }))); m.castShadow = m.receiveShadow = true; m.name = 'redWall'; geos.forEach(q => q.dispose()); }
   // willows: thick on both banks, pressing in on the creek, and a thicket closing the draw ahead of where the General stops
   const wills = [], stems = [];
-  const blobs = [], wcol = ['#6c7a52', '#7c8a62', '#5d6b47', '#8a9670', '#728058', '#949e7c'];   // silver-green, to sit with the Meshy willows
+  const blobs = [], wcol = ['#b4bc98', '#c2c8a6', '#a6ae8a', '#cbd0b2', '#b8c09c', '#d2d6bc'];   // silver-green, to sit with the Meshy willows
   const YNG = MD.scene('willows/willow-young'); let ymesh = null; YNG?.traverse(q => { if (q.isMesh && !ymesh) ymesh = q; });
   const young = [];   // Michael's Meshy willows (Dec 22): the young clump fills most of the creek, a few tall and wide thickets stand out
   const willow = (t, d, s, thick = false) => { const p = at(t, d), gy = ground(p.x, p.z); wills.push([p.x, p.z, s]);
-    if (ymesh && Math.abs(d) < 9.5 && young.length < 120) { for (let j = 0, n = 1 + Math.floor(rnd() * 2); j < n; j++) young.push([p.x + (rnd() - .5) * s, gy - .05, p.z + (rnd() - .5) * s, .9 + s * .35 + rnd() * .3]); if (!thick) return; } else if (ymesh && Math.abs(d) < 6 && !thick) return;   // the front rows are Meshy willows (120 at most, for the frame rate); rounder clumps fill out the back rows and the thicket
-    for (let j = 0, n = 3 + Math.floor(rnd() * 3); j < n; j++) { const a = rnd() * 6.283, rr = rnd() * s * .7; blobs.push([p.x + Math.cos(a) * rr, gy + s * (.55 + rnd() * .7), p.z + Math.sin(a) * rr, s * (.55 + rnd() * .35), wcol[Math.floor(rnd() * wcol.length)]]); }
+    if (ymesh && Math.abs(d) < 9.5 && young.length < 220) { for (let j = 0, n = 1 + Math.floor(rnd() * 2); j < n; j++) young.push([p.x + (rnd() - .5) * s, gy - .05, p.z + (rnd() - .5) * s, .9 + s * .35 + rnd() * .3]); if (!thick) return; } else if (ymesh && Math.abs(d) < 6 && !thick) return;   // the front rows are Meshy willows (120 at most, for the frame rate); rounder clumps fill out the back rows and the thicket
+    for (let j = 0, n = 6 + Math.floor(rnd() * 4); j < n; j++) { const a = rnd() * 6.283, rr = rnd() * s * .85; blobs.push([p.x + Math.cos(a) * rr, gy + s * (.45 + rnd() * 1.35), p.z + Math.sin(a) * rr, s * (.26 + rnd() * .2), wcol[Math.floor(rnd() * wcol.length)]]); }   // Batch 19: many small upright clumps at uneven heights, so a thicket has a ragged willow outline
     if (!ymesh && rnd() < .35) { const b = foliageMesh(rnd() < .4 ? 'leafy' : 'willow'); b.position.set(p.x, gy + s * .75, p.z); b.scale.set(s * 1.1, s * 1.15, s * 1.1); b.rotation.y = rnd() * 6; g.add(b); }
-    if (rnd() < .55) for (let j = 0; j < 5; j++) stems.push([p.x + (rnd() - .5) * s * 1.4, ground(p.x, p.z), p.z + (rnd() - .5) * s * 1.4, s]); };
+    if (thick || rnd() < .55) for (let j = 0; j < 5; j++) stems.push([p.x + (rnd() - .5) * s * 1.4, ground(p.x, p.z), p.z + (rnd() - .5) * s * 1.4, s]); };
   for (let k = 0; k < 30; k++) willow(L + 19 + rnd() * 14, (rnd() - .5) * 15, 1.2 + rnd() * 1.2, true);   // the thicket at the head of the draw
   for (let k = 0; k < 150; k++) { const t = L - 88 + rnd() * 106, right = rnd() < .5; if (Math.abs(t - L) < 4.5) continue;
     const d = right ? 4.3 + rnd() * 5.5 : wd(t) - 1.7 - rnd() * 7; willow(t, d, 1 + rnd() * 1.3); }
@@ -860,14 +860,14 @@ export function buildRedFinish(scene, o) {
     inst.castShadow = false; inst.receiveShadow = true; inst.computeBoundingSphere(); inst.userData.cull = 1; inst.name = 'redYoungWillows'; g.add(inst); }
   for (const [nm, spots] of [['willows/willow-tall', [[L - 40, 6.4], [L + 23, 2.5], [L + 25, -4]]], ['willows/willow-wide', [[L - 22, -7], [L - 8, 6.4], [L + 21.5, -1]]]]) for (const [t, d] of spots) {
     const m = MD.scene(nm); if (!m) continue; const p = at(t, d); m.position.set(p.x, ground(p.x, p.z) - .05, p.z); m.rotation.y = rnd() * 6; m.scale.setScalar(.95 + rnd() * .2); m.name = nm; g.add(m); }
-  { const bg = new THREE.IcosahedronGeometry(1, 2); { const p = bg.attributes.position; for (let i = 0; i < p.count; i++) { const x0 = p.getX(i), y0 = p.getY(i), z0 = p.getZ(i), k = 1 + Math.abs(Math.sin(x0 * 12.9898 + y0 * 78.233 + z0 * 37.719) * 43758.5453 % 1) * .2;   /* jitter by position, so faces that share a corner stay joined */ p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 1.15, p.getZ(i) * k); } bg.computeVertexNormals(); }
+  { const bg = new THREE.IcosahedronGeometry(1, 2); { const p = bg.attributes.position; for (let i = 0; i < p.count; i++) { const x0 = p.getX(i), y0 = p.getY(i), z0 = p.getZ(i), k = 1 + Math.abs(Math.sin(x0 * 12.9898 + y0 * 78.233 + z0 * 37.719) * 43758.5453 % 1) * .45;   /* jitter by position, so faces that share a corner stay joined */ p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 1.15, p.getZ(i) * k); } bg.computeVertexNormals(); }
     // Batch 19: the thickets were smooth balls; now each carries a painted mass of small willow leaves, light on top and dark inside
-    const leafT = canvasTex(256, 256, (c, W, H) => { const R = (() => { let q = 811; return () => (q = q * 16807 % 2147483647) / 2147483647; })(); c.fillStyle = '#7d8f5c'; c.fillRect(0, 0, W, H);
-      for (let k = 0; k < 2600; k++) { const x = R() * W, y = R() * H, a = R() * 6.28, l = 5 + R() * 9, t = R(); c.strokeStyle = t < .25 ? '#3f4f2c' : t < .55 ? '#5f7342' : t < .85 ? '#8aa064' : '#b3c48a'; c.lineWidth = 2 + R() * 2.2; c.lineCap = 'round';
+    const leafT = canvasTex(256, 256, (c, W, H) => { const R = (() => { let q = 811; return () => (q = q * 16807 % 2147483647) / 2147483647; })(); c.fillStyle = '#9aa27a'; c.fillRect(0, 0, W, H);
+      for (let k = 0; k < 2600; k++) { const x = R() * W, y = R() * H, a = R() * 6.28, l = 5 + R() * 9, t = R(); c.strokeStyle = t < .2 ? '#5e6a45' : t < .5 ? '#838f62' : t < .82 ? '#aab48a' : '#cdd3b2'; c.lineWidth = 2 + R() * 2.2; c.lineCap = 'round';
         c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke(); } });
-    leafT.wrapS = leafT.wrapT = THREE.RepeatWrapping; leafT.repeat.set(3, 2);
+    leafT.wrapS = leafT.wrapT = THREE.RepeatWrapping; leafT.repeat.set(5, 4);
     const inst = new THREE.InstancedMesh(bg, M({ color: '#ffffff', map: leafT, bumpMap: leafT, bumpScale: 2.5, roughness: 1 }), blobs.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pp = new THREE.Vector3(), col = new THREE.Color();
-    blobs.forEach(([x, y, z, r, c], k) => { q.setFromEuler(new THREE.Euler(0, rnd() * 6, 0)); m4.compose(pp.set(x, y, z), q, sc.set(r * (1 + rnd() * .3), r * (.85 + rnd() * .4), r * (1 + rnd() * .3))); inst.setMatrixAt(k, m4); inst.setColorAt(k, col.set(c).multiplyScalar(.9 + rnd() * .2)); });
+    blobs.forEach(([x, y, z, r, c], k) => { q.setFromEuler(new THREE.Euler(0, rnd() * 6, 0)); m4.compose(pp.set(x, y, z), q, sc.set(r * (1 + rnd() * .3), r * (1.25 + rnd() * .6), r * (1 + rnd() * .3))); inst.setMatrixAt(k, m4); inst.setColorAt(k, col.set(c).multiplyScalar(.95 + rnd() * .2)); });
     inst.castShadow = inst.receiveShadow = true; inst.name = 'redWillows'; g.add(inst); }
   { const geos = stems.map(([x, y, z, s]) => { const sg = new THREE.CylinderGeometry(.015, .035, s * 1.9, 4); sg.rotateZ((rnd() - .5) * 1.3); sg.rotateX((rnd() - .5) * 1.3); return loc(sg, x, y + s * .7, z); });
     if (geos.length) { const m = place(new THREE.Mesh(mergeGeometries(geos, false), M({ color: '#b3aba0', roughness: 1 }))); m.castShadow = true; geos.forEach(q => q.dispose()); } }

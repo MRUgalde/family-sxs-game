@@ -828,12 +828,12 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   function surfaceAt(x, z, inf) { if (far) return { k: 'dirt', grip: 1, drag: 1 };
     if (inf.onShort || inf.onSpur) return { k: 'two', grip: .97, drag: 1 };
     if (inf.d <= ROAD_W / 2 + .6) { const i = inf.i, lat = Math.abs((x - PX[i]) * Math.cos(PH[i]) + (z - PZ[i]) * Math.sin(PH[i])), rut = Math.abs(lat - ROAD_W * .15) < .7;
-      if (env.wet && creekAt(x, z)?.dd < 9) return { k: 'mud', grip: .84, drag: .93 };
+      if (env.wet && creekAt(x, z)?.dd < 9) return { k: 'mud', grip: .88, drag: .95 };
       if (gradedA(PS[i]) > .5) return { k: 'graded', grip: 1.04, drag: 1 };
-      return rut ? { k: 'ruts', grip: 1.07, drag: 1 } : { k: 'gravel', grip: .94, drag: 1 }; }
-    if (env.wet && (creekAt(x, z)?.dd ?? 99) < 12) return { k: 'mud', grip: .82, drag: .93 };
-    if (sandy && fbm(x * .018 + 31, z * .018 - 7, 2) > .6) return { k: 'sand', grip: .86, drag: .94 };
-    return { k: 'dirt', grip: .95, drag: 1 }; }
+      return rut ? { k: 'ruts', grip: 1.07, drag: 1 } : { k: 'gravel', grip: .97, drag: 1 }; }
+    if (env.wet && (creekAt(x, z)?.dd ?? 99) < 12) return { k: 'mud', grip: .86, drag: .95 };
+    if (sandy && fbm(x * .018 + 31, z * .018 - 7, 2) > .6) return { k: 'sand', grip: .9, drag: .97 };
+    return { k: 'dirt', grip: .97, drag: 1 }; }
   return { surfaceAt, flattenAt, boosts, creeks: creeks.map(c => ({ cx: c.cx, cz: c.cz, ux: c.ux, uz: c.uz, nx: c.nx, nz: c.nz })), clrCreek: clr ? { cx: clr.ck.cx, cz: clr.ck.cz, ux: clr.ck.ux, uz: clr.ck.uz, nx: clr.ck.nx, nz: clr.ck.nz } : null, wbFrac: wbAll().frac || 0, farScene, campStop: camp ? { kind: camp.kind, stopS: camp.stopS, sx: camp.sx, sz: camp.sz, fx: camp.fx, fz: camp.fz, rx: camp.rx, rz: camp.rz, fire: campScene?.fire, shack: campScene?.shack } : null, trunks, redDraw: rdr ? { stopS: rdr.stopS, sx: rdr.sx, sz: rdr.sz, fx: rdr.fx, fz: rdr.fz, rx: rdr.rx, rz: rdr.rz, wall: finScene?.wall } : null, clearing: clr ? { stopS: clr.stopS, x: clr.x, z: clr.z, sx: clr.sx, sz: clr.sz, fx: clr.fx, fz: clr.fz, rx: clr.rx, rz: clr.rz, fire: clearing?.fire, creek: clr.ck } : null, clearedOnShort: clearedOnShort.n, clearedList: clearedOnShort.list, solids, crawdad, stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, washAt: i => WB[Math.max(0, Math.min(WB.length - 1, i))] || 0, ground, meshY, surf, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, treats, animals, town, creeks, short, arrows, secrets, fire, trout, waters, roadU, waterU };
 }
 
