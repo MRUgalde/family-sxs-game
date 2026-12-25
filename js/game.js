@@ -1,20 +1,26 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261225-1716';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261225-1716';
-import * as M3 from './models.js?v=20261225-1716';
-import * as FAR from './far.js?v=20261225-1716';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle } from './world.js?v=20261225-1716';
-import * as S from './store.js?v=20261225-1716';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261225-1716';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261225-1716';
-import * as A from './audio.js?v=20261225-1716';
-import { licenseFront, licenseBack } from './license.js?v=20261225-1716';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261225-1716';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261225-2009';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261225-2009';
+import * as M3 from './models.js?v=20261225-2009';
+import * as FAR from './far.js?v=20261225-2009';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle } from './world.js?v=20261225-2009';
+import * as S from './store.js?v=20261225-2009';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261225-2009';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261225-2009';
+import * as A from './audio.js?v=20261225-2009';
+import { licenseFront, licenseBack } from './license.js?v=20261225-2009';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261225-2009';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
-$('newsOn').onclick = () => { $('newsList').innerHTML = NEWS.map((n, k) => `<div class="news"><h3 class="lbl">${k ? 'Version ' + n.v : 'This version · ' + VERSION}</h3><ul>${n.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`).join(''); show('newsScreen'); $('newsScreen').scrollTop = 0; };
+// What's new by day: version numbers carry the UTC release time, so an evening release still lands on its own Pacific day; one heading per day
+function newsDays() { const days = [], year = d => d.toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', year: 'numeric' });
+  for (const n of NEWS) { const m = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)$/.exec(n.v === 'current' ? VERSION : n.v); let day = n.v;
+    if (m) { const d = new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5])); day = d.toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', month: 'long', day: 'numeric' }) + (year(d) === year(new Date()) ? '' : ', ' + year(d)); }
+    if (days.at(-1)?.day === day) days.at(-1).items.push(...n.items); else days.push({ day, items: [...n.items] }); }
+  return days; }
+$('newsOn').onclick = () => { $('newsList').innerHTML = newsDays().map(n => `<div class="news"><h3 class="lbl">${esc(n.day)}</h3><ul>${n.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`).join(''); show('newsScreen'); $('newsScreen').scrollTop = 0; };
 $('newsBack').onclick = () => show('home');
 document.title = TITLE; document.querySelectorAll('.title').forEach(e => e.textContent = TITLE);
 const params = new URLSearchParams(location.search);
@@ -53,7 +59,9 @@ function fillGap() { let g = 0; const sa = navigator.standalone || matchMedia('(
   if (sa && screen.width && screen.height) { const sh = innerWidth < innerHeight ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height); g = Math.round(sh - innerHeight); if (g < 8 || g > 160) g = 0; }
   GAP = g; const st = document.documentElement.style; document.documentElement.classList.toggle('shortpage', g > 0); if (g) st.setProperty('--sab', '0px'); else st.removeProperty('--sab'); }
 function resize() { fillGap(); const w = innerWidth, h = innerHeight; curLift = -1; dashPx = 0; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = baseFov = w < h ? 66 : 50; camera.updateProjectionMatrix(); dustScaleU.value = renderer.domElement.height / (2 * Math.tan(baseFov * Math.PI / 360)); }
-addEventListener('resize', resize); addEventListener('pageshow', () => setTimeout(resize, 50)); addEventListener('orientationchange', () => setTimeout(resize, 400)); resize();
+addEventListener('resize', resize); addEventListener('pageshow', () => setTimeout(resize, 50)); addEventListener('orientationchange', () => setTimeout(resize, 400));
+// the short page on the Home Screen app comes and goes (after switching apps, rotating): measure again whenever the app comes back or the page changes size
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { setTimeout(resize, 120); setTimeout(resize, 700); } }); window.visualViewport?.addEventListener('resize', () => setTimeout(resize, 60)); resize();
 
 // ---------- the parts that live across runs ----------
 const G = buildGeneral();
@@ -170,15 +178,16 @@ $('codeNew').onclick = async () => { const v = $('codeIn').value; $('codeErr').t
   else $('codeErr').textContent = 'Something went wrong. Check the connection and try again.'; };
 
 function buildFamilyForm() {
+  $('famCancel').hidden = SLOTS.some(s => !app.players['s' + s.slot]?.name);   // the very first time there is no home screen to go back to
   const q = v => (v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   $('famList').innerHTML = SLOTS.map(s => `<div class="famrow"><small>${s.hint} · ${s.look}</small><div class="fampair"><input data-slot="${s.slot}" value="${q(app.players['s' + s.slot]?.name)}" placeholder="First name" maxlength="20" autocomplete="off" aria-label="${s.hint}'s first name"><input data-nick="${s.slot}" value="${q(app.players['s' + s.slot]?.nick)}" placeholder="Nickname" maxlength="16" autocomplete="off" aria-label="${s.hint}'s trail nickname"></div></div>`).join('');
 }
 $('famSave').onclick = async () => {
   const ins = [...document.querySelectorAll('#famList input[data-slot]')];
   if (ins.some(i => !i.value.trim())) { ins.find(i => !i.value.trim()).focus(); return; }
-  $('famSave').disabled = true;
+  $('famSave').disabled = $('famCancel').disabled = true;
   for (const i of ins) { const slot = +i.dataset.slot, nick = (document.querySelector(`#famList input[data-nick="${slot}"]`)?.value || '').trim(); await S.setPlayer(slot, i.value.trim(), nick); app.players['s' + slot] = nick ? { name: i.value.trim(), nick } : { name: i.value.trim() }; }
-  $('famSave').disabled = false; home();
+  $('famSave').disabled = $('famCancel').disabled = false; home();
 };
 
 async function home() {
@@ -406,13 +415,22 @@ function drawCaches() { const n = Object.values(app.caches).filter(c => c['s' + 
   $('cacheList').innerHTML = TRAILS.map(t => { const c = app.caches[t.id] || {}; const mine = !!c['s' + app.driver]; const who = SLOTS.filter(s => c['s' + s.slot]).map(s => esc(nameOf(s.slot))).join(', ');
     return `<div class="cache ${mine ? 'found' : ''}"><span><b>${t.name}</b><small>${mine ? 'Prize: ' + CACHES[t.id] : 'Not found yet'}</small></span><span class="sig">${who ? 'Logbook: ' + who : ''}</span></div>`; }).join(''); }
 const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-$('famBtn').onclick = () => { buildFamilyForm(); show('family'); };
+$('famBtn').onclick = () => { buildFamilyForm(); show('family'); $('family').scrollTop = 0; };
+$('famCancel').onclick = () => { document.activeElement?.blur?.(); show('home'); };   // nothing is saved; the form is filled in again from the saved names next time
 { const ps = $('pvSeason'), ph = $('pvHoliday'); const today = SEASONS[seasonOf()], hn = holidaysOn().map(id => HOLIDAYS.find(h => h.id === id).name).join(', ') || 'none';
   ps.innerHTML = `<option value="">By date (${today})</option>` + Object.entries(SEASONS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
   ph.innerHTML = `<option value="">By date (${hn})</option><option value="none">No holiday</option>` + HOLIDAYS.map(h => `<option value="${h.id}">${h.name}</option>`).join('') + '<option value="bday">Birthday surprise (preview for the driver)</option>';
   ps.value = localStorage.getItem('sxs-prev-season') || ''; ph.value = localStorage.getItem('sxs-prev-holiday') || '';
   ps.onchange = () => localStorage.setItem('sxs-prev-season', ps.value); ph.onchange = () => localStorage.setItem('sxs-prev-holiday', ph.value); }
 { const g = $('pvGrip'); if (g) { g.value = localStorage.getItem('sxs-grip') === 'new' ? 'new' : 'old'; g.onchange = () => localStorage.setItem('sxs-grip', g.value); } }
+// the Test drive box is one line until you tap it; anything not on its normal setting is named on that line
+function drawTestBox() { const g = k => localStorage.getItem('sxs-' + k) || '', h = g('prev-holiday'), set = [];
+  if (SEASONS[g('prev-season')]) set.push('Season: ' + SEASONS[g('prev-season')]);
+  if (h === 'none') set.push('Holidays off'); else if (h === 'bday') set.push('Birthday surprise'); else { const x = HOLIDAYS.find(y => y.id === h); if (x) set.push('Holiday: ' + x.name); }
+  if (g('grip') === 'new') set.push('New ground grip'); if (g('touchchk') === '1') set.push('Touch check on');
+  const open = $('testBanner').classList.contains('open'); $('tbSet').textContent = set.join(' · '); $('tbSet').hidden = open || !set.length; $('tbGo').textContent = open ? 'Close' : 'Options ›'; $('tbFold').setAttribute('aria-expanded', open); }
+$('tbFold').onclick = () => { $('testBanner').classList.toggle('open'); drawTestBox(); };
+drawTestBox();
 $('tbOn').onclick = () => { if (confirm('Turn on test drive mode? Your runs on this phone will stay in a test box and never reach the family board. Every trail opens for testing.')) { S.setSandbox(true); home(); } };
 $('tbOff').onclick = () => { S.setSandbox(false); home(); };
 // Test drive touch check (Michael, Dec 25: on the Home Screen app "I have to touch lower than I should have to"): one screenshot shows
@@ -552,7 +570,7 @@ const WX_ICON = (() => { const S2 = (d) => `<svg viewBox="0 0 24 24" fill="none"
 const WX_CARD = { morning: ['Morning', 'Clear'], overcast: ['Daytime', 'Overcast'], midday: ['Midday', 'Hot and clear'], sunset: ['Sunset', 'Clear'], dusk: ['Dusk', 'Clear'], night: ['Night', 'Clear'], dust: ['Afternoon', 'Dust storm'], snow: ['Daytime', 'Snow'], rain: ['Daytime', 'Rain'], wind: ['Afternoon', 'High wind'] };
 async function startRun(trail, opts = {}) {
   A.music(trail.far ? null : 'drive'); A.musicDuck(false);   // the last run keeps its own quiet score
-  cancelAnimationFrame(raf); clearRunUI(); $('hud').hidden = true; $('replayBar').hidden = true; if (opts.quick) { show(null); await new Promise(r => setTimeout(r, 0)); } else await loading(opts.replay ? 'Loading the replay…' : `Heading to ${trail.name}…`); disposeScene(scene);
+  cancelAnimationFrame(raf); clearRunUI(); resize(); $('hud').hidden = true; $('replayBar').hidden = true; if (opts.quick) { show(null); await new Promise(r => setTimeout(r, 0)); } else await loading(opts.replay ? 'Loading the replay…' : `Heading to ${trail.name}…`); disposeScene(scene);
   const now = new Date(); const prevS = S.sandbox || TEST ? (params.get('season') || localStorage.getItem('sxs-prev-season') || '') : '', prevH = S.sandbox || TEST ? (params.get('holiday') || localStorage.getItem('sxs-prev-holiday') || '') : '';
   const season = trail.far ? 'summer' : SEASONS[prevS] ? prevS : seasonOf(now); const hols = prevH === 'none' || prevH === 'bday' ? [] : HOLIDAYS.some(h => h.id === prevH) ? [prevH] : holidaysOn(now);
   const yk = 'sxs-yg' + app.driver, firstGlow = !trail.far && !opts.replay && !opts.tutorial && farOpen() && localStorage.getItem(yk) === '1'; if (firstGlow) localStorage.setItem(yk, '2');
@@ -631,7 +649,7 @@ async function startRun(trail, opts = {}) {
 function stopRun() { cancelAnimationFrame(raf); A.mute(); A.score(false); A.musicDuck(false); if (run) run = null; clearRunUI(); }
 // every way out of a run (quit, restart, replay exit, training exit, the trailer intro) clears what the run put on screen, so nothing is left on the menu
 function clearRunUI() { for (const id of ['count', 'split', 'gTag', 'flash', 'titleCard', 'flatMini', 'earnMini', 'earn', 'toast', 'coach', 'finRep', 'credits']) { const e = $(id); if (e) e.hidden = true; }
-  $('toast')?.classList.remove('badge'); $('finRep')?.classList.remove('on'); const al = $('alert'); if (al) al.textContent = ''; clearTimeout(alertMsg.h);
+  $('toast')?.classList.remove('badge'); $('backArrow')?.classList.remove('show'); $('aurrera')?.remove(); $('finRep')?.classList.remove('on'); const al = $('alert'); if (al) al.textContent = ''; clearTimeout(alertMsg.h);
   document.querySelectorAll('.tut-hi').forEach(e => e.classList.remove('tut-hi')); document.body.classList.remove('unloading', 'tut'); }
 
 // ---------- input ----------

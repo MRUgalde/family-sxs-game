@@ -14,7 +14,7 @@
 <title>Aurrera!</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261225-1716">
+<link rel="stylesheet" href="style.css?v=20261225-2009">
 </head>
 <body>
 <div id="stage"></div>
@@ -44,6 +44,7 @@
     <p class="muted">Type each first name once. Add a trail nickname if you want one: the boards, ghosts and badges show it instead of the first name.</p>
     <div id="famList"></div>
     <button id="famSave" class="btn primary">Save the family</button>
+    <button id="famCancel" class="btn ghost" hidden>Cancel</button>
   </div>
 </section>
 
@@ -51,10 +52,10 @@
 <section id="home" class="screen">
   <header class="top">
     <div class="logo"><div class="hex sm"></div><div><div class="title sm">Aurrera!</div><div class="chip" id="netTag"></div></div></div>
-    <button id="famBtn" class="btn secondary sm" aria-label="Edit family names">Family</button>
+    <button id="famBtn" class="btn secondary sm" aria-label="Edit family names">Names</button>
   </header>
   <div id="testBanner" class="testbanner" hidden>
-    <b>Test drive mode</b>
+    <button id="tbFold" class="tbhead" aria-expanded="false" aria-controls="testBanner"><span><b>Test drive mode</b><small id="tbSet" hidden></small></span><span class="go" id="tbGo">Options ›</span></button>
     <span>Your runs, badges and unlocks stay on this phone. Nothing reaches the family board.</span>
     <div class="row"><button id="tbReset" class="btn secondary sm">Reset test data</button><button id="tbOff" class="btn secondary sm">Turn off</button></div>
     <div class="row prev"><label>Season<select id="pvSeason"></select></label><label>Ground grip<select id="pvGrip"><option value="old">As it is now</option><option value="new">New: by ground</option></select></label></div>
@@ -245,6 +246,6 @@
 </section>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="js/game.js?v=20261225-1716"></script>
+<script type="module" src="js/game.js?v=20261225-2009"></script>
 </body>
 </html>

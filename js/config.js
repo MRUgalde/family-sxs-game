@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261225-1716';
+export const VERSION = '20261225-2009';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -107,22 +107,33 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'The ride is calmer on smooth road, and the bounce feels the same however fast your phone draws the game.',
+    'Quitting to the menu during the countdown no longer leaves GO on the screen, and nothing from a run shows through the Paused menu.',
+    'The Start button no longer covers the last line of the menu, and the menus line up better on both phone sizes.',
+    'Played from the Home Screen, the dash, tabs and Start button sit at the bottom of the page.' ] },
+  { v: '20261225-1716', items: [
     "Music: an original soundtrack of Western guitar with Basque touches, with a menu theme, driving music and a short tune at the finish. It plays under the engine, steps aside for your own music app, and you can turn it off with the Music switch.",
-    'The gold lauburu boost now shines like polished gold.',
+    'The gold lauburu boost now shines like polished gold.' ] },
+  { v: '20261225-0905', items: [
     'Aspens now change with the real seasons: fresh light green in spring, full green in summer, gold through fall as the leaves thin and drop, and bare white trunks in winter.',
-    'Empire: the store has a concrete sidewalk along its front, and the ground around it is level.',
+    'Empire: the store has a concrete sidewalk along its front, and the ground around it is level.' ] },
+  { v: '20261225-0721', items: [
     'Wind: the blowing dust, rain and dust devils now move the same way the gusts push the General.',
     'Creeks no longer show up as a flat white strip in low morning light.',
     'Long badge names now fit on the "Badge earned" strip instead of being cut off.',
-    'The Happy New Year banner fits on the sign on every phone.',
+    'The Happy New Year banner fits on the sign on every phone.' ] },
+  { v: '20261225-0558', items: [
     "New sound all the way through: a deeper, rougher engine that barks when you hit the gas and burbles when you let off, tires that sound different on gravel, dirt, sand and mud, washboard rattle, creek splashes, wind and rain, and Barrett barking when the ride gets rough.",
     'High Rock Canyon: the cliff by the Jaquith carving now blends into the canyon wall, and the square black block at its foot is now a fallen basalt boulder.',
-    'Test drives: the "Test drive · not saved" tag now sits under the top bar instead of on top of the progress line.',
+    'Test drives: the "Test drive · not saved" tag now sits under the top bar instead of on top of the progress line.' ] },
+  { v: '20261225-0334', items: [
     'Run times step up evenly again. Granite Mountain, Red Mountain, Squaw Reservoir, Stockade, Fox Mountain, Hole in the Ground, Boulder Reservoir, High Rock Canyon, Vya and Cedarville changed length, so best times and ghosts on those ten start fresh. Badges and unlocked trails stay as they are.',
     'Spare fuel and water cans now sit along the long empty stretches, so missing one can no longer leaves you crawling to the finish.',
     'High Rock Canyon: rocks at the foot of the wall no longer hide the George N. Jaquith carving.',
-    'All 12 Nevada runs have a new look: a pale graded road out of Gerlach, then two-track through thick sagebrush that flattens under your tires, real-looking willows, rocky brown mountains, and darker canyon walls at High Rock.',
-    'Empire: fixed an invisible wall by the store that could stop the General just before the finish line.',
+    'All 12 Nevada runs have a new look: a pale graded road out of Gerlach, then two-track through thick sagebrush that flattens under your tires, real-looking willows, rocky brown mountains, and darker canyon walls at High Rock.' ] },
+  { v: '20261224-2354', items: [
+    'Empire: fixed an invisible wall by the store that could stop the General just before the finish line.' ] },
+  { v: '20261222-1704', items: [
     'Run times now step up from one finish line to the next: Empire is the shortest at about a minute, each run is a little longer than the one before, and Alturas is the longest.',
     'High Rock Canyon now opens after Boulder Reservoir, and finishing it opens Vya. If you already reached Vya, you keep it.',
     "Watch the road for Barrett's bone treats on every run. Each one tops up his bar a little; his tennis ball is still the big one." ] },
