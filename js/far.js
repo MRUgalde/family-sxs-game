@@ -851,9 +851,10 @@ export function makeWhiteout() { const U = { t: { value: 0 }, k: { value: 0 }, c
   const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); q.frustumCulled = false; const sc = new THREE.Scene(); sc.add(q);
   return { scene: sc, cam: new THREE.Camera(), U }; }
 // ---------- over the Y once the last trail is done: the same glowing dust wall standing far off on the northern horizon, no words ----------
-export function glow(scene, k = 1) { const W = buildDustWall(scene, null, [[0, 170, 4, .7], [-60, 220, 5, .5]]); W.g.renderOrder = 4;
-  const h = new THREE.Mesh(new THREE.PlaneGeometry(900, 160), new THREE.MeshBasicMaterial({ map: softTex(), color: '#ffb46a', transparent: true, opacity: .22 * k, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); h.position.set(0, 50, -1240); h.renderOrder = 3; scene.add(h);
-  return { update(t) { W.update(t * .6, .75 * k, 0, -1200, -4); } }; }
+export function glow(scene, k = 1) { const W = buildDustWall(scene, null, [[0, 170, 4, .85], [-60, 220, 5, .6]]); W.g.renderOrder = 4;
+  const h = new THREE.Mesh(new THREE.PlaneGeometry(900, 160), new THREE.MeshBasicMaterial({ map: softTex(), color: '#ffb46a', transparent: true, opacity: .35 * Math.max(.6, k), depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); h.position.set(0, 60, -700); h.renderOrder = 3; scene.add(h);
+  W.g.children.forEach(m => { if (m.material?.uniforms?.base) { m.material.uniforms.base.value.set('#cdb08a'); m.material.uniforms.shade.value.set('#9a7f62'); m.material.uniforms.lit.value.set('#ffe2a6'); } });
+  return { update(t) { W.update(t * .6, Math.min(1.3, .6 + .7 * k), 0, -640, -2); } }; }
 
 // ---------- extras: the bison jam, the valley's sounds, the welcomes at home, the rod on the dock, the yard fire, the trophy room ----------
 function extras(scene, api, F, P, out) { const R = lcg(4242), H = F.home;
