@@ -504,7 +504,7 @@ function drawHome() {
   const mine = app.bests[`${t.id}_s${app.driver}`]?.t; let rec = null; for (const sl of SLOTS) { const v = app.bests[`${t.id}_s${sl.slot}`]?.t; if (v && (!rec || v < rec.t)) rec = { t: v, s: sl.slot }; }
   $('heroStats').innerHTML = t.far ? `<div class="stat"><small>${t.roam ? 'PACE' : 'DISTANCE'}</small><b>${t.roam ? 'Easy' : (t.len / 1609).toFixed(1) + ' mi'}</b></div><div class="stat"><small>CLOCK</small><b>Off</b></div>` : `<div class="stat"><small>DISTANCE</small><b>${(t.len / 1609).toFixed(1)} mi</b></div><div class="stat"><small>YOUR BEST</small><b>${fmt(mine)}</b></div><div class="stat"><small>RECORD</small><b>${rec ? fmt(rec.t) : '–'}</b></div>`;
   // the finish picture and this run's forecast (Batch 10)
-  { const fw = forecast(t), [tod, sky] = WX_CARD[fw] || [WEATHER[fw]?.label || '', '']; const pic = $('heroPic'), src = t.far ? '' : `img/finish/${t.id}.jpg`;
+  { const fw = forecast(t), [tod, sky] = WX_CARD[fw] || [WEATHER[fw]?.label || '', '']; const pic = $('heroPic'), src = t.far ? '' : `img/finish/${t.id}${fw === 'snow' ? '-snow' : ''}.jpg`;   // snow days have their own picture of the finish, in snow
     pic.className = 'finpic wx-' + fw + (src ? '' : ' noimg'); const im = $('heroImg'); if (src && !im.src.endsWith(src)) im.src = src; im.alt = src ? `The finish at ${t.name}` : '';
     $('heroWx').innerHTML = `<span class="wxchip">${WX_ICON[fw === 'night' || fw === 'dusk' ? 'moon' : fw === 'sunset' || fw === 'morning' ? 'sunlow' : 'sun']}${tod}</span>${sky ? `<span class="wxchip">${WX_ICON[{ overcast: 'cloud', rain: 'rain', snow: 'snow', dust: 'dust', wind: 'wind' }[fw] || 'clear']}${sky}</span>` : ''}`; }
   const tags = []; if (t.fork === 'L' || t.fork === 'R') tags.push(t.fork === 'L' ? 'Left at the Y' : 'Right at the Y'); if (t.creeks) tags.push(t.creeks.length > 1 ? `${t.creeks.length} creek crossings` : 'Creek crossing'); if (t.shortcut) tags.push('Rumored shortcut'); if (t.secrets) tags.push(`${t.secrets.length} hidden ${t.secrets.length > 1 ? 'secrets' : 'secret'}`);
@@ -1449,7 +1449,7 @@ function basqueStep(R, w, dt, go) {
 async function markTrail(prefix, trailId, badge, goal) { if (run?.tut) return; const key = prefix + trailId, b4 = BX[badge] ? lvOf(badge) : 0; if (!app.badges[key]) { app.badges[key] = Date.now(); await saveBadges(); }
   const n = Object.keys(app.badges).filter(k => k.startsWith(prefix)).length; if (BX[badge]) levelUp(badge, b4); else if (n >= goal) award(badge);
   if (prefix === 'sb_' && n === BASE_TRAILS.length) { setTimeout(() => toast('Ikurriña paint unlocked', 'Every stone boy found. Pick it under Paint on the home screen.'), 3600); } }
-async function foundShortcut(trail, short) { if (run?.tut) return; if (short.name === 'Doobie Lane' && run) { run.bk.dooby = true; toast('Dooby Lane', 'Beat your best time on this run to earn it'); }
+async function foundShortcut(trail, short) { if (run?.tut) return; if (short.name === 'Doobie Lane' && run) { run.bk.dooby = true; toast('Doobie Lane', 'Beat your best time on this run to earn it'); }
   const key = 'sc_' + trail.id; if (!app.badges[key]) { app.badges[key] = Date.now(); await saveBadges(); }
   const n = Object.keys(app.badges).filter(k => k.startsWith('sc_')).length; if (n >= 3) award('scout'); }
 let splashPts = null, splashAge = null, splashI = 0;
