@@ -1446,7 +1446,7 @@ function basqueStep(R, w, dt, go) {
 async function markTrail(prefix, trailId, badge, goal) { if (run?.tut) return; const key = prefix + trailId, b4 = BX[badge] ? lvOf(badge) : 0; if (!app.badges[key]) { app.badges[key] = Date.now(); await saveBadges(); }
   const n = Object.keys(app.badges).filter(k => k.startsWith(prefix)).length; if (BX[badge]) levelUp(badge, b4); else if (n >= goal) award(badge);
   if (prefix === 'sb_' && n === BASE_TRAILS.length) { setTimeout(() => toast('Ikurriña paint unlocked', 'Every stone boy found. Pick it under Paint on the home screen.'), 3600); } }
-async function foundShortcut(trail, short) { if (run?.tut) return; if (short.name === 'Doobie Lane' && run) { run.bk.dooby = true; toast('Dooby Lane', 'Beat your best time on this run to earn it'); }
+async function foundShortcut(trail, short) { if (run?.tut) return; if (short.name === 'Doobie Lane' && run) { run.bk.dooby = true; toast('Doobie Lane', 'Beat your best time on this run to earn it'); }
   const key = 'sc_' + trail.id; if (!app.badges[key]) { app.badges[key] = Date.now(); await saveBadges(); }
   const n = Object.keys(app.badges).filter(k => k.startsWith('sc_')).length; if (n >= 3) award('scout'); }
 let splashPts = null, splashAge = null, splashI = 0;
