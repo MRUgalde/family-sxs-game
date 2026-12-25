@@ -61,23 +61,36 @@ export function build(c) {
 // ---------- the General's engine (a ProStar twin through a CVT) ----------
 // Two layers on the same firing note: a round, lumpy idle and a brighter, rougher pull on the gas, with an intake breath on top and a faint belt
 // whine underneath. The note follows the revs; a slow random wobble on pitch and loudness keeps it alive, so nothing sounds like a loop.
+// Engine tone (Michael, Dec 25: "Make the new sound even lower and throatier!"). b20 is the first Batch 20 engine; a is lower and throatier;
+// b goes as far as it can while still sounding like the General. Each: firing note, half-order lope, exhaust rasp, chest (low mids, which
+// a phone speaker can play), idle lope, bark on the gas, burble when you let off, belt whine, top-end cut, level.
+const TONES = {
+  b20: { pitch: 1, half: .38, rasp: 0, chest: 0, body: 7, floor: 260, lope: .2, bark: 0, burble: 0, belt: 1, top: 1, lv: 1 },
+  a:   { pitch: .8, half: .55, rasp: .08, chest: 6, body: 2.5, floor: 360, lope: .3, bark: .5, burble: .6, belt: .4, top: .7, lv: .93 },
+  b:   { pitch: .66, half: .72, rasp: .13, chest: 9, body: 0, floor: 430, lope: .38, bark: .8, burble: 1, belt: .25, top: .55, lv: 1 } };
+let TONE = TONES.a;
 function buildEngine() {
-  const N = 24, re = new Float32Array(N), im = new Float32Array(N); for (let n = 1; n < N; n++) im[n] = (n === 2 ? 1.25 : n === 3 ? .9 : 1) / Math.pow(n, .95) * (n % 4 === 0 ? .6 : 1);
+  const T = TONE, N = 24, re = new Float32Array(N), im = new Float32Array(N); for (let n = 1; n < N; n++) im[n] = (n === 2 ? 1.25 : n === 3 ? .9 + T.chest * .03 : 1) / Math.pow(n, .95 + (1 - T.top) * .5) * (n % 4 === 0 ? .6 : 1);
   const wave = ctx.createPeriodicWave(re, im);
   const shape = ctx.createWaveShaper(); { const k = new Float32Array(1024); for (let i = 0; i < k.length; i++) { const x = i / 511.5 - 1; k[i] = Math.tanh(x * 2.2) / Math.tanh(2.2); } shape.curve = k; shape.oversample = '2x'; }
-  const drive = gain(.6), lp = filt('lowpass', 400, .8), body = filt('peaking', 105, 1.1, 7), out = gain(0, engBus);
+  const drive = gain(.6), lp = filt('lowpass', 400, .8), body = filt('peaking', 105, 1.1, T.body), chest = filt('peaking', 320, .8, T.chest), out = gain(0, engBus);
   const lump = gain(1);   // the lumpy idle and the combustion wobble ride on this
-  chain(drive, shape, lp, body, lump, out);
-  const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), g1 = gain(.75, drive), g2 = gain(.38, drive);
+  chain(drive, shape, lp, body, chest, lump, out);
+  const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), g1 = gain(.75, drive), g2 = gain(T.half, drive);
   o1.setPeriodicWave(wave); o2.setPeriodicWave(wave); o1.frequency.value = 22; o2.frequency.value = 11; o1.connect(g1); o2.connect(g2); o1.start(); o2.start();
   const wob = loop(WOB, 1), wobD = gain(.22); wob.connect(wobD); wobD.connect(lump.gain);
   const wobP = loop(WOB, .37), wobPD = gain(0); wobP.connect(wobPD); wobPD.connect(o1.frequency); wobPD.connect(o2.frequency);
+  // exhaust rasp: grit in the low mids that pulses with every firing, so it rides on the note instead of hissing over it
+  const rN = loop(WHITE, .6), rBP = filt('bandpass', 380, 1.1), rAM = gain(0), rG = gain(0, out); chain(rN, rBP, rAM, rG); const rD = gain(1); o2.connect(rD); rD.connect(rAM.gain);
   // intake and exhaust breath on the gas
   const inN = loop(WHITE, .7), inBP = filt('bandpass', 700, 1.1), inG = gain(0, engBus); chain(inN, inBP, inG);
   // the belt: a thin whine that rises with road speed
   const belt = ctx.createOscillator(), beltG = gain(0, engBus); belt.type = 'sine'; belt.frequency.value = 300; belt.connect(beltG); belt.start();
-  E = { o1, o2, drive, lp, out, wobD, wobPD, inBP, inG, belt, beltG, rpm: 1250 };
+  E = { o1, o2, drive, lp, out, wobD, wobPD, inBP, inG, belt, beltG, rBP, rG, rpm: 1250, thr: 0, barkT: 0, popT: 0, offT: -9 };
 }
+// letting off from high revs: a few low pops and gurgles in the exhaust, fading out
+function burble(n) { for (let k = 0; k < n; k++) { const at = .06 + k * (.09 + Math.random() * .12) + Math.random() * .05, lv = (.05 + Math.random() * .05) * TONE.burble * (1 - k / (n + 1));
+  burst(.05 + Math.random() * .05, 260 + Math.random() * 260, 1.4, lv, engBus, at); tone('sine', 70 + Math.random() * 40, at, .07, lv * .7, engBus, 45); } }
 // Michael's recordings, when listed: the idle and the rev loop pitch with the revs and fade into each other; the made-up engine steps back
 async function recEngine() {
   const get = async f => { try { const r = await fetch(new URL('../sounds/' + f, import.meta.url)); return r.ok ? await ctx.decodeAudioData(await r.arrayBuffer()) : null; } catch { return null; } };
@@ -131,15 +144,20 @@ export function update(speed, throttle, offroad, wind, on, slide = 0, x = {}) { 
   // revs: the CVT jumps the revs up when you press the gas, then the belt carries the speed, like the real General
   const rpm = 1250 + sv * 3900 + throttle * (2100 + sv * 1500); E.rpm += (rpm - E.rpm) * .35;
   if (t > jitT) { jitT = t + .3 + Math.random() * .5; jit = (Math.random() - .5) * .018; }
-  const f = E.rpm / 60 * (1 + jit), idle = 1 - Math.min(1, (E.rpm - 1250) / 2500);
+  const T = TONE, f = E.rpm / 60 * T.pitch * (1 + jit), idle = 1 - Math.min(1, (E.rpm - 1250) / 2500);
+  // a stab of the gas barks: the note jumps up a little and opens for a quarter second; letting off from high revs burbles
+  if (throttle - E.thr > .35 && t > E.barkT) E.barkT = t + .28; const barking = t < E.barkT ? T.bark : 0;
+  if (E.thr > .5 && throttle < .08 && E.rpm > 3000 && t > E.popT && T.burble) { E.popT = t + 1.5; burble(3 + Math.floor(Math.random() * 3 + T.burble * 2)); }
+  E.thr = throttle;
   set(E.o1.frequency, f, .06); set(E.o2.frequency, f / 2, .06); set(E.wobPD.gain, f * .012, .2);
-  set(E.drive.gain, .45 + throttle * .55, .08); set(E.lp.frequency, 260 + f * 5 + throttle * 1500, .09);
-  set(E.wobD.gain, .1 + idle * .2 - throttle * .05, .2);
+  set(E.drive.gain, .45 + throttle * .55 + barking * .4, .05); set(E.lp.frequency, T.floor + (f * 5 + throttle * 1500) * T.top + barking * 500, .07);
+  set(E.wobD.gain, .1 + idle * T.lope - throttle * .05, .2);
+  set(E.rBP.frequency, 260 + f * 3.2, .1); set(E.rG.gain, T.rasp * (.6 + idle * 1.1 + throttle * 1.4 + barking), .08);
   const coast = throttle < .05 && v > 6;   // off the gas at speed: quieter and darker, the engine braking against the belt
-  const engLv = (.1 + throttle * .045 + sv * .02) * (coast ? .7 : 1) * (E.rec ? 1 - E.recMix : 1);
-  set(E.out.gain, engLv, .08);
-  set(E.inBP.frequency, 500 + f * 9, .1); set(E.inG.gain, throttle * (.018 + sv * .02), .08);
-  set(E.belt.frequency, 220 + v * 38, .15); set(E.beltG.gain, .0035 * sv + (coast ? .003 * sv : 0), .2);
+  const engLv = (.1 + throttle * .045 + sv * .02 + barking * .03) * T.lv * (coast ? .7 : 1) * (E.rec ? 1 - E.recMix : 1);
+  set(E.out.gain, engLv, .06);
+  set(E.inBP.frequency, (500 + f * 9) * (.6 + .4 * T.top), .1); set(E.inG.gain, throttle * (.018 + sv * .02), .08);
+  set(E.belt.frequency, 220 + v * 38, .15); set(E.beltG.gain, (.0035 * sv + (coast ? .003 * sv : 0)) * T.belt, .2);
   if (E.rec) { const { idle: ri, rev: rr } = E.rec, mix = Math.min(1, Math.max(0, (E.rpm - 2200) / 2600));
     if (ri) { set(ri.s.playbackRate, Math.min(2.5, E.rpm / ri.rpm), .06); set(ri.g.gain, (rr ? 1 - mix : 1) * .3 * E.recMix, .1); }
     if (rr) { set(rr.s.playbackRate, Math.min(2.5, E.rpm / rr.rpm), .06); set(rr.g.gain, (ri ? mix : 1) * (.2 + throttle * .15) * E.recMix, .1); } }
