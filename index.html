@@ -14,14 +14,15 @@
 <title>Aurrera!</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261225-2009">
+<link rel="stylesheet" href="style.css?v=20261225-2148">
 </head>
 <body>
 <div id="stage"></div>
 
 <!-- loading -->
 <section id="boot" class="screen show">
-  <div class="brand"><div class="hex"></div><h1 class="title">Aurrera!</h1><p class="sub">High desert runs out of Gerlach</p></div>
+  <div class="sundown" aria-hidden="true"><i class="sun"></i><i class="gnd"></i><img src="img/brand/sundown-general.png" alt=""></div>
+  <div class="brand"><h1 class="title wm">Aurrera!</h1><p class="sub">High desert runs out of Gerlach</p></div>
   <div class="bar"><i></i></div><p id="bootMsg" class="muted small">Loading…</p>
 </section>
 
@@ -29,11 +30,11 @@
 <section id="code" class="screen">
   <div class="card">
     <h2>Enter your family code</h2>
-    <p class="muted" id="codeHelp">Each browser and home-screen copy asks once. Type the same family code you already use and tap Join. Your names, times and ghosts are all still there.</p>
+    <p class="muted" id="codeHelp">Every phone asks once, and the Home Screen copy asks again. It's the same code the family already uses. Your names, times and ghosts are waiting.</p>
     <input id="codeIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Family code" maxlength="24">
     <p id="codeErr" class="err" role="alert"></p>
     <button id="codeJoin" class="btn primary">Join the family</button>
-    <button id="codeNew" class="btn ghost">No code yet? Make one (very first phone only)</button>
+    <button id="codeNew" class="btn ghost">First phone in the family? Make a code</button>
   </div>
 </section>
 
@@ -51,17 +52,18 @@
 <!-- home -->
 <section id="home" class="screen">
   <header class="top">
-    <div class="logo"><div class="hex sm"></div><div><div class="title sm">Aurrera!</div><div class="chip" id="netTag"></div></div></div>
+    <div class="logo"><div class="markbox" data-mark></div><div><div class="title sm wm">Aurrera!</div><div class="chip" id="netTag"></div></div></div>
     <button id="famBtn" class="btn secondary sm" aria-label="Edit family names">Names</button>
   </header>
   <div id="testBanner" class="testbanner" hidden>
     <button id="tbFold" class="tbhead" aria-expanded="false" aria-controls="testBanner"><span><b>Test drive mode</b><small id="tbSet" hidden></small></span><span class="go" id="tbGo">Options ›</span></button>
     <span>Your runs, badges and unlocks stay on this phone. Nothing reaches the family board.</span>
-    <div class="row"><button id="tbReset" class="btn secondary sm">Reset test data</button><button id="tbOff" class="btn secondary sm">Turn off</button></div>
+    <div class="row"><button id="tbReset" class="btn secondary sm">Reset test data</button></div>
     <div class="row prev"><label>Season<select id="pvSeason"></select></label><label>Ground grip<select id="pvGrip"><option value="old">As it is now</option><option value="new">New: by ground</option></select></label></div>
     <div class="row prev"><label>Holiday<select id="pvHoliday"></select></label></div>
     <button id="tbTouch" class="linkbtn">Touch check: Off</button>
-    <button id="tbWipe" class="linkbtn">Clear earlier runs from the family board</button>
+    <button id="tbCalib" class="linkbtn">Button check</button>
+    <div class="row tboff"><button id="tbOff" class="btn secondary sm">Turn off Test drive</button></div>
   </div>
   <div class="tabpane" data-pane="drive">
   <button id="cup" class="cup" hidden></button>
@@ -115,7 +117,7 @@
   <h3 class="lbl">Family board</h3>
   <div id="board" class="board"></div>
   </div>
-  <p class="foot muted small">Slide your left thumb to steer. Gas and brake are on the right. Add to Home Screen to play full screen.<br><button id="tutOn" class="linkbtn">Driver training</button> · <button id="tbOn" class="linkbtn">Test drive mode</button> · <button id="aboutOn" class="linkbtn">About</button> · <button id="musOn" class="linkbtn">Music: On</button><br><span id="verTag"></span> · <button id="newsOn" class="linkbtn">What's new</button></p>
+  <p class="foot muted small">Slide your left thumb to steer. Gas and brake are on the right. Add to Home Screen to play full screen.<br><button id="tutOn" class="linkbtn">Driver training</button> · <button id="tbOn" class="linkbtn">Test drive mode</button> · <button id="aboutOn" class="linkbtn">About</button> · <button id="calibOn" class="linkbtn" hidden>Button check</button> · <button id="musOn" class="linkbtn">Music: On</button><br><span id="verTag"></span> · <button id="newsOn" class="linkbtn">What's new</button></p>
 </section>
 
 <!-- when the chosen finish line's Start button is scrolled out of view, the same Start rides just above the tabs (Batch 17) -->
@@ -141,7 +143,7 @@
 </section>
 
 <section id="aboutScreen" class="screen">
-  <header class="top"><div><small class="kick">ABOUT</small><h2 class="h2">Aurrera!</h2></div><button id="aboutBack" class="btn secondary sm">Back</button></header>
+  <header class="top"><div><small class="kick">ABOUT</small><h2 class="h2 wm">Aurrera!</h2></div><button id="aboutBack" class="btn secondary sm">Back</button></header>
   <div class="about">
     <div id="appIconBox" hidden><h3 class="lbl">App icon</h3><div id="appIconPick" class="iconpicks" role="group" aria-label="App icon"></div><p class="muted small" id="appVer"></p></div>
     <p>A family game about the General, Barrett in the back, and the dirt roads out of Gerlach. Made for Michael, Irene, Payton and Landon.</p>
@@ -151,6 +153,7 @@
     <p>Basque, called Euskara, is one of the oldest languages in Europe. "Aurrera!" is the cheer to push on, the word you hear from family, at festivals and at Basque sports.</p>
     <p>Basque sheepherders came to Nevada's high desert in the late 1800s and early 1900s, and their families are still here. Our family is Basque, and our kids are fifth-generation Nevadans.</p>
     <p>So the name fits a family pushing forward together, down the dirt roads out of Gerlach. Aurrera!</p>
+    <div class="wipebox"><button id="tbWipe" class="linkbtn" hidden>Clear earlier runs from the family board</button></div>
   </div>
 </section>
 
@@ -189,7 +192,7 @@
   <p class="muted small center" id="pcHint">You can also press and hold the picture to save it.</p>
 </section>
 
-<section id="loading" class="screen overlay"><div class="loadbox"><div class="hex sm spin"></div><b id="loadMsg">Building the trail…</b></div></section>
+<section id="loading" class="screen overlay"><div class="loadbox"><div class="markbox turn" data-mark></div><b id="loadMsg">Building the trail…</b></div></section>
 
 <!-- race HUD -->
 <div id="finRep" class="finrep" hidden aria-hidden="true"><div class="fbar top"></div><div class="fbar bot"></div><span class="tag">Finish replay</span><span class="skip">Tap to skip</span></div>
@@ -219,7 +222,7 @@
   <!-- the dashboard: one low strip along the bottom that holds every control, so nothing covers the General (Michael, Dec 21) -->
   <div class="controls dash" id="dash">
     <div class="left"><div id="steerZone" class="steerzone" aria-label="Slide to steer"><div class="track"><span class="ticks"></span><span id="steerFill" class="fill"></span><i id="steerKnob" class="wheelknob"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><radialGradient id="swRim" cx=".5" cy=".35" r=".7"><stop offset="0" stop-color="#3a3a3c"/><stop offset=".7" stop-color="#1a1a1b"/><stop offset="1" stop-color="#0c0c0d"/></radialGradient><linearGradient id="swSpoke" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#303032"/><stop offset="1" stop-color="#151516"/></linearGradient><pattern id="swGrain" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#1c1c1d"/><circle cx="1" cy="1" r=".7" fill="#2b2b2d"/><circle cx="3" cy="3" r=".6" fill="#121213"/></pattern></defs><circle cx="50" cy="50" r="42" fill="none" stroke="#0a0a0a" stroke-width="15"/><circle cx="50" cy="50" r="42" fill="none" stroke="url(#swGrain)" stroke-width="12"/><path d="M14 40A38 38 0 0 1 86 40" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="2.2" stroke-linecap="round"/><path d="M9 44h26l6 -4h18l6 4h26v12H65l-6 4H41l-6-4H9z" fill="url(#swSpoke)" stroke="#0a0a0a" stroke-width="1.2"/><path d="M14 47h18M68 47h18" stroke="#0b0b0c" stroke-width="2.4" stroke-linecap="round"/><path d="M38 44h24l4 8-6 38H40l-6-38z" fill="url(#swSpoke)" stroke="#0a0a0a" stroke-width="1.2"/><path d="M39 47h22l2.5 6-5 30H41.5l-5-30z" fill="#c4844f" stroke="#7a4b26" stroke-width="1"/><path d="M42.5 51h15l1.5 4-4 24h-10l-4-24z" fill="#232325"/><path d="M45 57h10l-1.2 8h-7.6z" fill="#151516"/><circle cx="41" cy="49" r="1.1" fill="#6b3f1c"/><circle cx="59" cy="49" r="1.1" fill="#6b3f1c"/><circle cx="39.5" cy="62" r="1.1" fill="#6b3f1c"/><circle cx="60.5" cy="62" r="1.1" fill="#6b3f1c"/><circle cx="42.5" cy="80" r="1.1" fill="#6b3f1c"/><circle cx="57.5" cy="80" r="1.1" fill="#6b3f1c"/></svg></i></div><small id="steerHint">Slide to steer</small></div><button id="cL" class="pad" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="cR" class="pad" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-    <div class="console"><div class="switches"><button id="cBar" class="rocker lbar" aria-label="Light bar" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3" y="12" width="18" height="4" rx="1.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 9l-1-3M12 9V5M18 9l1-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="led"></span><small>LIGHT<br>BAR</small></button><button id="cHorn" class="rocker hornsw" aria-label="Horn"><svg viewBox="0 0 24 24"><path d="M4 9h3l6-4v14l-6-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="led"></span><small>HORN</small></button><button id="cBoost" class="rocker boostsw" aria-label="Spark Plug boost" hidden><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg><span class="led"></span><small>BOOST</small></button></div><div class="mphgauge" aria-label="Speed"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" class="ring"/><circle cx="50" cy="50" r="40" class="face"/><g class="ticks"><line x1="50" y1="9" x2="50" y2="17" transform="rotate(-120 50 50)"/><line x1="50" y1="9" x2="50" y2="15" transform="rotate(-100 50 50)"/><line x1="50" y1="9" x2="50" y2="17" transform="rotate(-80 50 50)"/><line x1="50" y1="9" x2="50" y2="15" transform="rotate(-60 50 50)"/><line x1="50" y1="9" x2="50" y2="17" transform="rotate(-40 50 50)"/><line x1="50" y1="9" x2="50" y2="15" transform="rotate(-20 50 50)"/><line x1="50" y1="9" x2="50" y2="17" transform="rotate(0 50 50)"/><line x1="50" y1="9" x2="50" y2="15" transform="rotate(20 50 50)"/><line x1="50" y1="9" x2="50" y2="17" transform="rotate(40 50 50)"/><line x1="50" y1="9" x2="50" y2="15" transform="rotate(60 50 50)"/><line x1="50" y1="9" x2="50" y2="17" transform="rotate(80 50 50)"/><line x1="50" y1="9" x2="50" y2="15" transform="rotate(100 50 50)"/><line x1="50" y1="9" x2="50" y2="17" transform="rotate(120 50 50)"/></g><path id="mphArc" class="arc" d="" /></svg><div class="read"><b id="tSpeed">0</b><small>MPH</small></div></div></div>
+    <div class="console"><div class="switches"><button id="cBar" class="rocker lbar" aria-label="Light bar" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3" y="12" width="18" height="4" rx="1.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 9l-1-3M12 9V5M18 9l1-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="led"></span><small>LIGHT<br>BAR</small></button><button id="cHorn" class="rocker hornsw" aria-label="Horn"><svg viewBox="0 0 24 24"><path d="M2.5 10.2h2v3.6h-2zM4.5 11h7c3.5 0 6.5-1.2 9.5-4.2v10.4c-3-3-6-4.2-9.5-4.2h-7zM7.5 13v2.2a2 2 0 0 0 2 2h1.8a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="led"></span><small>HORN</small></button><button id="cBoost" class="rocker boostsw" aria-label="Spark Plug boost" hidden><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg><span class="led"></span><small>BOOST</small></button></div><div class="mphgauge" aria-label="Speed"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" class="ring"/><circle cx="50" cy="50" r="40" class="face"/><g class="ticks"><line x1="50" y1="9" x2="50" y2="17" transform="rotate(-120 50 50)"/><line x1="50" y1="9" x2="50" y2="15" transform="rotate(-100 50 50)"/><line x1="50" y1="9" x2="50" y2="17" transform="rotate(-80 50 50)"/><line x1="50" y1="9" x2="50" y2="15" transform="rotate(-60 50 50)"/><line x1="50" y1="9" x2="50" y2="17" transform="rotate(-40 50 50)"/><line x1="50" y1="9" x2="50" y2="15" transform="rotate(-20 50 50)"/><line x1="50" y1="9" x2="50" y2="17" transform="rotate(0 50 50)"/><line x1="50" y1="9" x2="50" y2="15" transform="rotate(20 50 50)"/><line x1="50" y1="9" x2="50" y2="17" transform="rotate(40 50 50)"/><line x1="50" y1="9" x2="50" y2="15" transform="rotate(60 50 50)"/><line x1="50" y1="9" x2="50" y2="17" transform="rotate(80 50 50)"/><line x1="50" y1="9" x2="50" y2="15" transform="rotate(100 50 50)"/><line x1="50" y1="9" x2="50" y2="17" transform="rotate(120 50 50)"/></g><path id="mphArc" class="arc" d="" /></svg><div class="read"><b id="tSpeed">0</b><small>MPH</small></div></div></div>
     <div class="right"><button id="cB" class="pedal brake" aria-label="Brake"><svg class="padart" viewBox="0 0 64 56" aria-hidden="true"><defs><linearGradient id="bpSteel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3d42"/><stop offset=".55" stop-color="#1d1f22"/><stop offset="1" stop-color="#121315"/></linearGradient><linearGradient id="bpLip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4e54"/><stop offset="1" stop-color="#0c0d0e"/></linearGradient><radialGradient id="bpHole" cx=".5" cy=".42" r=".6"><stop offset="0" stop-color="#d9dde2"/><stop offset=".55" stop-color="#8d939a"/><stop offset="1" stop-color="#3b3f44"/></radialGradient></defs><path d="M5 4h54a3 3 0 0 1 3 3v34H2V7a3 3 0 0 1 3-3z" fill="url(#bpSteel)" stroke="#55595f" stroke-width=".8"/><path d="M2 41h60l-4 11a3 3 0 0 1-2.8 2H8.8A3 3 0 0 1 6 52z" fill="url(#bpLip)" stroke="#2a2c30" stroke-width=".8"/><path d="M5 5.5h54" stroke="rgba(255,255,255,.22)" stroke-width="1"/><circle cx="14" cy="15" r="5.6" fill="#0a0b0c"/><circle cx="14" cy="15" r="4.6" fill="url(#bpHole)"/><circle cx="14" cy="15" r="5.6" fill="none" stroke="#5e636a" stroke-width=".9"/><circle cx="14" cy="32" r="5.6" fill="#0a0b0c"/><circle cx="14" cy="32" r="4.6" fill="url(#bpHole)"/><circle cx="14" cy="32" r="5.6" fill="none" stroke="#5e636a" stroke-width=".9"/><circle cx="32" cy="15" r="5.6" fill="#0a0b0c"/><circle cx="32" cy="15" r="4.6" fill="url(#bpHole)"/><circle cx="32" cy="15" r="5.6" fill="none" stroke="#5e636a" stroke-width=".9"/><circle cx="32" cy="32" r="5.6" fill="#0a0b0c"/><circle cx="32" cy="32" r="4.6" fill="url(#bpHole)"/><circle cx="32" cy="32" r="5.6" fill="none" stroke="#5e636a" stroke-width=".9"/><circle cx="50" cy="15" r="5.6" fill="#0a0b0c"/><circle cx="50" cy="15" r="4.6" fill="url(#bpHole)"/><circle cx="50" cy="15" r="5.6" fill="none" stroke="#5e636a" stroke-width=".9"/><circle cx="50" cy="32" r="5.6" fill="#0a0b0c"/><circle cx="50" cy="32" r="4.6" fill="url(#bpHole)"/><circle cx="50" cy="32" r="5.6" fill="none" stroke="#5e636a" stroke-width=".9"/><circle cx="23" cy="23.5" r="2.4" fill="#0a0b0c"/><circle cx="23" cy="23.5" r="1.7" fill="#9aa0a7"/><circle cx="41" cy="23.5" r="1.8" fill="#0a0b0c"/></svg><b>Brake</b></button><button id="cG" class="pedal gas" aria-label="Gas"><svg class="padart" viewBox="0 0 60 96" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="gpRub" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#202022"/><stop offset=".6" stop-color="#151517"/><stop offset="1" stop-color="#0d0d0e"/></linearGradient><pattern id="gpGrain" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="url(#gpRub)"/><circle cx="1" cy="1" r=".45" fill="#262628"/></pattern></defs><path d="M18 3h24q3 0 3.6 3L56 88q.6 5-4.4 5H8.4Q3.4 93 4 88L14.4 6Q15 3 18 3z" fill="url(#gpRub)" stroke="#3b3c40" stroke-width="1"/><path d="M18 3h24q3 0 3.6 3L56 88q.6 5-4.4 5H8.4Q3.4 93 4 88L14.4 6Q15 3 18 3z" fill="url(#gpGrain)" opacity=".55"/><path d="M18.6 9 L9.0 87" stroke="#2c2c2e" stroke-width="3.4" stroke-linecap="round"/><path d="M17.9 9 L8.1 87" stroke="rgba(255,255,255,.13)" stroke-width="1" stroke-linecap="round"/><path d="M21.9 9 L15.0 87" stroke="#2c2c2e" stroke-width="3.4" stroke-linecap="round"/><path d="M21.2 9 L14.1 87" stroke="rgba(255,255,255,.13)" stroke-width="1" stroke-linecap="round"/><path d="M25.1 9 L21.0 87" stroke="#2c2c2e" stroke-width="3.4" stroke-linecap="round"/><path d="M24.4 9 L20.1 87" stroke="rgba(255,255,255,.13)" stroke-width="1" stroke-linecap="round"/><path d="M28.4 9 L27.0 87" stroke="#2c2c2e" stroke-width="3.4" stroke-linecap="round"/><path d="M27.7 9 L26.1 87" stroke="rgba(255,255,255,.13)" stroke-width="1" stroke-linecap="round"/><path d="M31.6 9 L33.0 87" stroke="#2c2c2e" stroke-width="3.4" stroke-linecap="round"/><path d="M30.9 9 L32.1 87" stroke="rgba(255,255,255,.13)" stroke-width="1" stroke-linecap="round"/><path d="M34.9 9 L39.0 87" stroke="#2c2c2e" stroke-width="3.4" stroke-linecap="round"/><path d="M34.2 9 L38.1 87" stroke="rgba(255,255,255,.13)" stroke-width="1" stroke-linecap="round"/><path d="M38.1 9 L45.0 87" stroke="#2c2c2e" stroke-width="3.4" stroke-linecap="round"/><path d="M37.4 9 L44.1 87" stroke="rgba(255,255,255,.13)" stroke-width="1" stroke-linecap="round"/><path d="M41.4 9 L51.0 87" stroke="#2c2c2e" stroke-width="3.4" stroke-linecap="round"/><path d="M40.7 9 L50.1 87" stroke="rgba(255,255,255,.13)" stroke-width="1" stroke-linecap="round"/><path d="M17 4.6h26" stroke="rgba(255,255,255,.18)" stroke-width="1"/></svg><b>Gas</b></button></div>
   </div>
 </div>
@@ -230,12 +233,14 @@
 <div id="titleCard" class="tcard" hidden><small id="tcWhere">GERLACH</small><b id="tcName"></b><span id="tcSky"></span></div>
 <div id="count" class="count" hidden></div>
 <!-- Test drive only: shows where the game registers each finger, and the screen measurements, for one screenshot -->
+<!-- button check: tap five rings; the game compares where each tap lands with where the ring is drawn, and lines up taps if the phone is steadily off -->
+<div id="calib" class="calib" hidden><i id="calRing" class="calring" hidden></i><div id="calBox" class="calbox"><b id="calT">Button check</b><p id="calS"></p><pre id="calR"></pre><small id="calHint">Tap anywhere to start</small></div></div>
 <div id="touchChk" class="touchchk" hidden><pre id="tcInfo"></pre><i id="tcProbe"></i></div>
 <div id="backArrow" class="backarrow" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M24 5 L40 30 L29 27 L29 43 L19 43 L19 27 L8 30 Z" fill="currentColor" stroke="rgba(0,0,0,.55)" stroke-width="2" stroke-linejoin="round"/></svg><small>BACK TO THE TRAIL</small></div>
 <div id="flatMini" class="earnmini flatmini" hidden><img id="fmPic" alt="Arrowhead"><small>FLAT TIRE</small><b>Arrowhead</b></div>
 <div id="earnMini" class="earnmini" hidden><div class="emhex" id="emHex"></div><small>BADGE EARNED</small><b id="emName"></b></div>
 <div id="earn" class="earn" hidden><div class="rays"></div><div class="medalwrap" id="earnMedal"></div><small>ZORIONAK! TRAIL BADGE EARNED</small><b id="earnName"></b><span id="earnSub"></span></div>
-<div id="toast" class="toast" hidden><div class="hex xs"></div><div><b id="toT1"></b><span id="toT2"></span></div></div>
+<div id="toast" class="toast" hidden><div class="thex" id="toHex" data-mark></div><div><b id="toT1"></b><span id="toT2"></span></div></div>
 <section id="card" class="screen overlay">
   <div class="fcard">
     <small id="fKind">TRAIL COMPLETE</small>
@@ -256,6 +261,6 @@
 </section>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="js/game.js?v=20261225-2009"></script>
+<script type="module" src="js/game.js?v=20261225-2148"></script>
 </body>
 </html>
