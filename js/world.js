@@ -579,11 +579,11 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       if ((trail.id === 'granite' || trail.id === 'red') && MD.has('props/creekgrass')) { const gl = [], vl = [];
         for (let k = 1; k < n - 1; k++) for (const j of [0, 1]) { const ex = pos[k * 6 + j * 3], ez = pos[k * 6 + j * 3 + 2], ox = pos[k * 6 + (1 - j) * 3], oz = pos[k * 6 + (1 - j) * 3 + 2];
           let dx = ex - ox, dz = ez - oz; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
-          for (let m = 0; m < 2; m++) { const off = .05 + R2() * .9, x = ex + dx * off + (R2() - .5) * 1.4, z = ez + dz * off + (R2() - .5) * 1.4; const nn = nearest(x, z); if (nn && nn.d < ROAD_W * .5 + 1.2) continue;
-            gl.push([x, meshY(x, z) - .04, z, .8 + R2() * .7, R2() * 6.28, 0, 0]); }
+          for (let m = 0; m < 2; m++) { const off = .05 + R2() * .9, x = ex + dx * off + (R2() - .5) * 1.4, z = ez + dz * off + (R2() - .5) * 1.4, sc = 1 + R2() * .7, ry = R2() * 6.28; const nn = nearest(x, z); if (m || (nn && nn.d < ROAD_W * .5 + 1.2)) continue;
+            gl.push([x, meshY(x, z) - .04, z, sc, ry, 0, 0]); }
           if (R2() < .2) { const off = .8 + R2() * 1.6, x = ex + dx * off, z = ez + dz * off; const nn = nearest(x, z); if (!(nn && nn.d < ROAD_W * .5 + 4)) vl.push([x, meshY(x, z) - .1, z, .9 + R2() * .6, R2() * 6.28, -dx * .2, -dz * .2]); } }
         const tint = env.snow ? '#b9c0a8' : (env.season === 'fall' ? '#d8cf8a' : null);
-        for (const [nm, list] of [['props/creekgrass', gl], ['props/willow', vl]]) { const im = instModel(nm, list, tint); if (im) scene.add(im); } } }
+        lodChunks(scene, 'props/creekgrass', gl, 80, tint); lodChunks(scene, 'props/willow', vl, 170, tint); } }
     // where each end of the creek comes up out of the ground: a spring in a thicket of low willows and a few mossy rocks,
     // so the water rises out of brush instead of starting from nothing (Michael, Batch 16)
     { const rockM = M({ color: '#6f6a5c', roughness: 1, flatShading: true }), moss = M({ color: '#56633e', roughness: 1, flatShading: true });
@@ -905,7 +905,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     const put = (n, sAt, lat, sc, ry, dist, y) => { const i = atS(sAt), nx = Math.cos(PH[i]), nz = Math.sin(PH[i]), x = PX[i] + nx * lat, z = PZ[i] + nz * lat; if (!clear(x, z, Math.abs(lat) < 1 ? 2 : 1.5)) return;
       items.push({ n, at: sAt, dist, x, z, y: (y || ground)(x, z), s: sc, ry: Math.PI / 2 - PH[i] + ry }); };
     const s0 = START_STRAIGHT + 40, s1 = L - 120;
-    for (let sAt = s0; sAt < sG - 20 && sAt < s1; sAt += 3.7) for (const sd of [-1, 1]) put('edges/berm', sAt + er() * .3, sd * (ROAD_W / 2 + 2.1 + er() * .3), .9 + er() * .25, (er() - .5) * .08, 220);
+    for (let sAt = s0; sAt < sG - 20 && sAt < s1; sAt += 3.7) for (const sd of [-1, 1]) put('edges/berm', sAt + er() * .3, sd * (ROAD_W / 2 + 2.1 + er() * .3), .9 + er() * .25, (er() - .5) * .08, 150);
     for (let sAt = s0; sAt < s1; sAt += 28 + er() * 40) put('edges/gravel', sAt, (er() < .5 ? -1 : 1) * (ROAD_W / 2 + .3 + er() * .9), .7 + er() * .6, (er() - .5) * .5, 110, (x, z) => ground(x, z) + .03);
     for (let sAt = s0 + 40; sAt < s1; sAt += 90 + er() * 110) put('edges/rockpile', sAt, (er() < .5 ? -1 : 1) * (ROAD_W / 2 + 3.2 + er() * 3), .7 + er() * .6, er() * 6.28, 170);
     for (let sAt = Math.max(s0, sG + 40); sAt < s1; sAt += 12 + er() * 16) put('edges/drygrass', sAt, (er() - .5) * .5, .6 + er() * .35, er() * 6.28, 70, topY);
@@ -1174,6 +1174,12 @@ function buildCattleGuard() { const g = new THREE.Group(); g.userData.model = 'c
     for (const f of [.25, .5, .75]) { const y = H * f, zd = z1 + (z0 - z1) * (1 - f); bx(.06, .06, Math.abs(zd - z1), steel, x, y, (z1 + zd) / 2); } }
   return g; }
 
+// copies of one model in short stretches (Batch 24), each stretch one draw that shows only within `dist` of the camera
+function lodChunks(scene, n, list, dist, tint, size = 30) { if (!list.length) return; const bins = new Map();
+  for (const it of list) { const k = Math.floor(it[0] / size) + ',' + Math.floor(it[2] / size); if (!bins.has(k)) bins.set(k, []); bins.get(k).push(it); }
+  for (const part of bins.values()) { const cx = part.reduce((a, b) => a + b[0], 0) / part.length, cy = part[0][1], cz = part.reduce((a, b) => a + b[2], 0) / part.length;
+    const im = instModel(n, part.map(([x, y, z, ...r]) => [x - cx, y - cy, z - cz, ...r]), tint); if (!im) continue; if (dist < 100) im.castShadow = false;
+    const lod = new THREE.LOD(); lod.position.set(cx, cy, cz); lod.addLevel(im, 0); lod.addLevel(new THREE.Object3D(), dist); lod.userData.edges = n; scene.add(lod); } }
 // many copies of one model in one draw (Batch 24): [x, y, z, scale, turn, lean x, lean z] each, optional tint for the season
 function instModel(n, list, tint) { const p = MD.get(n); if (!p || !list.length) return null; const mat = tint ? p.mat.clone() : p.mat; if (tint) mat.color.set(tint);
   const im = new THREE.InstancedMesh(p.geo, mat, list.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
