@@ -344,7 +344,7 @@ export function boost() { tr('boost', []); if (!ctx) return; const t = ctx.curre
 // Western fingerpicked guitar with Basque touches (txistu, trikitixa, pandero), made from scratch by tools/music/compose.py.
 // On by default with a switch the family can flip; the audio session stays "ambient", so their own music app can play
 // alongside, and anyone who'd rather hear their own songs turns ours off once and the phone remembers.
-export const MUSIC_LIVE = false;   // the music waits for Michael's pick of a new menu theme (Batch 18); nothing plays and the switch stays hidden until then
+export const MUSIC_LIVE = true;   // Michael picked menu theme A, Open road (Dec 25): the music plays, with its on/off switch
 const MV = { theme: .5, drive: .26, finish: .55 }, MQ = new URL(import.meta.url).search;
 let musG = null, musWant = null, musCur = null, musSrc = null, musDuck = 1; const MB = {}, MP = {};
 let musOn = (() => { try { return localStorage.getItem('sxs-music') !== '0'; } catch { return true; } })();

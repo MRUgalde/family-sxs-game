@@ -2,11 +2,11 @@
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as MD from './models.js?v=20261225-0905';
-import * as FAR from './far.js?v=20261225-0905';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261225-0905';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261225-0905';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261225-0905';
+import * as MD from './models.js?v=20261225-1716';
+import * as FAR from './far.js?v=20261225-1716';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261225-1716';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261225-1716';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261225-1716';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -1219,18 +1219,22 @@ export function lauburuShapes(r) { const out = [];
   return out; }
 let _lauG = null;
 export function buildLauburu(scale = 1) {
-  if (!_lauG) {   // no reflections to borrow out here, so the gold carries a warm glow of its own and reads as gold in any light
-    const gold = new THREE.MeshStandardMaterial({ color: '#f4c95a', metalness: .5, roughness: .28, emissive: '#a06e14', emissiveIntensity: .55 }),
-      goldDk = new THREE.MeshStandardMaterial({ color: '#d09a3a', metalness: .5, roughness: .34, emissive: '#6a4510', emissiveIntensity: .5 }),
-      red = new THREE.MeshStandardMaterial({ color: '#d52b1e', roughness: .35, metalness: 0, emissive: '#7a140c', emissiveIntensity: .55 }),
-      white = new THREE.MeshStandardMaterial({ color: '#f6f4ee', roughness: .3, emissive: '#8a8a84', emissiveIntensity: .45 }),
-      green = new THREE.MeshStandardMaterial({ color: '#009b48', roughness: .35, metalness: 0, emissive: '#005a28', emissiveIntensity: .55 });
+  if (!_lauG) {   // polished gold (Batch 18): it mirrors a small painted desert sky of its own, so it shines with real highlights in any light
+    const env = canvasTex(512, 256, (c, W, H) => { const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#9fc3ea'); g.addColorStop(.42, '#f4f1e6'); g.addColorStop(.5, '#fff8e8'); g.addColorStop(.56, '#9a7a56'); g.addColorStop(1, '#2a2018'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+      const sun = c.createRadialGradient(W * .3, H * .22, 0, W * .3, H * .22, 46); sun.addColorStop(0, 'rgba(255,255,255,1)'); sun.addColorStop(.3, 'rgba(255,250,235,.9)'); sun.addColorStop(1, 'rgba(255,250,235,0)'); c.fillStyle = sun; c.fillRect(0, 0, W, H);
+      c.fillStyle = 'rgba(255,255,255,.85)'; c.fillRect(W * .62, H * .3, W * .12, 6); c.fillRect(W * .05, H * .36, W * .08, 4); });   // a sun and two soft bright streaks give the edges something to catch
+    env.mapping = THREE.EquirectangularReflectionMapping;
+    const gold = new THREE.MeshStandardMaterial({ color: '#f6b93c', metalness: 1, roughness: .18, envMap: env, envMapIntensity: 1.2, emissive: '#5a3a08', emissiveIntensity: .18 }),
+      goldDk = new THREE.MeshStandardMaterial({ color: '#d89a2e', metalness: 1, roughness: .28, envMap: env, envMapIntensity: 1, emissive: '#3e2806', emissiveIntensity: .15 }),
+      red = new THREE.MeshStandardMaterial({ color: '#d52b1e', roughness: .25, metalness: 0, envMap: env, envMapIntensity: .35, emissive: '#7a140c', emissiveIntensity: .5 }),
+      white = new THREE.MeshStandardMaterial({ color: '#f6f4ee', roughness: .25, envMap: env, envMapIntensity: .3, emissive: '#8a8a84', emissiveIntensity: .4 }),
+      green = new THREE.MeshStandardMaterial({ color: '#009b48', roughness: .25, metalness: 0, envMap: env, envMapIntensity: .35, emissive: '#005a28', emissiveIntensity: .5 });
     const R = .5, face = [];
     const body = new THREE.CylinderGeometry(R, R, .07, 96); body.rotateX(Math.PI / 2);
-    const rim = new THREE.TorusGeometry(R - .012, .03, 18, 120);
+    const rim = new THREE.TorusGeometry(R - .014, .034, 24, 140);
     const ring = (r0, r1, z) => { const g = new THREE.RingGeometry(r0, r1, 120); g.translate(0, 0, z); return g; };
     const field = new THREE.CircleGeometry(.392, 120); field.translate(0, 0, .0362);
-    const bev = { depth: .022, bevelEnabled: true, bevelThickness: .012, bevelSize: .007, bevelSegments: 4, curveSegments: 1 };
+    const bev = { depth: .02, bevelEnabled: true, bevelThickness: .016, bevelSize: .009, bevelSegments: 6, curveSegments: 1 };   // rounder, deeper bevels catch the light
     const heads = mergeGeometries(lauburuShapes(.17).map(sh => new THREE.ExtrudeGeometry(sh, bev))); heads.translate(0, 0, .036); heads.computeVertexNormals();
     _lauG = { gold, goldDk, red, white, green, body, rim, field, heads, gRing: ring(.425, .462, .0364), wRing: ring(.392, .407, .0364), gIn: ring(.407, .425, .0363), gOut: ring(.462, R, .0363) }; }
   const G = _lauG, g = new THREE.Group(); g.name = 'lauburu';
