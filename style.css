@@ -688,3 +688,4 @@ body.tut .alert{top:var(--bandB)}
 @keyframes ftIn{0%{opacity:0;transform:translateY(6px)}22%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
 @keyframes ftLine{0%{width:0}35%{width:min(62vw,320px)}100%{width:min(62vw,320px)}}
 @media (prefers-reduced-motion:reduce){.ftitle,.ftitle i{animation:none}.ftitle{opacity:1}.ftitle i{width:min(62vw,320px)}}
+

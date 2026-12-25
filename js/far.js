@@ -179,64 +179,32 @@ function steamSystem(scene) { const NP = 2400, pos = new Float32Array(NP * 3).fi
       geo.attributes.position.needsUpdate = geo.attributes.sz.needsUpdate = geo.attributes.al.needsUpdate = true; } };
   return S; }
 
-// ---------- the wormhole at the Y ----------
-function swirlMat(outer) { return new THREE.ShaderMaterial({ uniforms: { t: { value: 0 }, open: { value: 1 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+// ---------- the whiteout at the Y (Batch 22, Michael's pick; it replaces the wormhole) ----------
+// A wall of playa dust stands on the horizon in the low sun once you start rolling out of Gerlach, rolls toward you and swallows
+// the General near the Y. The game moves the General to the far stretch while nothing outside can be seen; the dust turns white
+// and becomes hot spring steam, which thins to show the springs and the park sign.
+function dustWallMat(seed) { return new THREE.ShaderMaterial({ uniforms: { t: { value: 0 }, a: { value: 0 }, base: { value: new THREE.Color('#b9a084') }, shade: { value: new THREE.Color('#86725c') }, lit: { value: new THREE.Color('#f2d3a0') } },
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
-  fragmentShader: `varying vec2 vUv; uniform float t; uniform float open;
+  fragmentShader: `varying vec2 vUv; uniform float t, a; uniform vec3 base, shade, lit;
     float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
     float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
-    float fb(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 4; i++){ s += a * n(p); p *= 2.07; a *= .5; } return s; }
-    void main(){ vec2 p = vUv * 2. - 1.; float r = length(p); if (r > 1.) discard; float ang = atan(p.y, p.x);
-      float sp = ang + ${outer ? '1.6' : '3.2'} * log(r + .03) * -1. + t * ${outer ? '.35' : '1.1'};
-      float c = fb(vec2(sp * 2.2, r * ${outer ? '3.' : '5.'} - t * .6)); float arms = .5 + .5 * sin(sp * ${outer ? '3.' : '5.'} + c * 4.);
-      vec3 deep = vec3(.06,.08,.28), blue = vec3(.16,.32,.78), red = vec3(.86,.22,.20), orange = vec3(1.,.55,.18), cream = vec3(1.,.9,.72);
-      vec3 col = mix(deep, blue, c); col = mix(col, red, smoothstep(.45, .8, arms) * (1. - r * .4)); col = mix(col, orange, smoothstep(.7, .95, arms * c * 1.6));
-      ${outer ? `float a = (1. - smoothstep(.35, 1., r)) * .62 * (.6 + .4 * c) * open; col = mix(col, vec3(.5,.55,.7), .25);` :
-      `float core = 1. - smoothstep(.0, .32, r); col = mix(col, cream, core * .9); float ring = exp(-pow((r - .93) / .045, 2.)); col += vec3(1.,.78,.5) * ring * 1.4; col += vec3(.75,.85,1.) * exp(-pow((r - .55) / .03, 2.)) * .35 * (.5 + .5 * sin(ang * 9. + t * 3.));
-      float a = (smoothstep(1., .9, r)) * open;`}
-      gl_FragColor = vec4(col, a); }` }); }
-function buildPortal(scene, api) { const g = new THREE.Group(); const y0 = api.ground(0, PORTAL_Z); g.position.set(0, y0, PORTAL_Z - 2); scene.add(g); g.userData.keep = true;
-  const inner = swirlMat(false), outer = swirlMat(true);
-  const disk = new THREE.Mesh(new THREE.CircleGeometry(15, 72), inner); disk.position.y = 10.2; disk.renderOrder = 6; g.add(disk);
-  const sky = new THREE.Mesh(new THREE.CircleGeometry(58, 72), outer); sky.position.set(0, 26, -14); sky.renderOrder = 4; g.add(sky);
-  // a soft glow on the road and the dirt in front of it
-  const gl = new THREE.Mesh(new THREE.PlaneGeometry(46, 30), new THREE.MeshBasicMaterial({ map: softTex(), color: '#ffb070', transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
-  gl.rotation.x = -Math.PI / 2; gl.position.set(0, .25, 8); gl.renderOrder = 3; g.add(gl);
-  // sparks drawn in toward the middle
-  const NS = 260, sp = new Float32Array(NS * 3), sd = []; const R = lcg(55); for (let k = 0; k < NS; k++) sd.push({ a: R() * 6.28, r: 3 + R() * 24, v: .3 + R() * .8, y: (R() - .5) * 2 });
-  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
-  const sm = new THREE.PointsMaterial({ map: softTex(), color: '#ffd9a0', size: .7, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }); const spark = new THREE.Points(sg, sm); spark.position.y = 10.2; spark.frustumCulled = false; g.add(spark);
-  // Gerlach looks just as it always does at first; once the General starts rolling the swirl shimmers in out of nothing,
-  // grows and spins up as you close on it (Michael, Batch 12). a = 0 hidden, 1 fully open.
-  let lt = 0, lastT = null;
-  return { g, update(t, a = 1) { const dt = lastT == null ? 0 : Math.min(.1, Math.max(0, t - lastT)); lastT = t; g.visible = a > .002; if (!g.visible) return;
-    const e = a * a * (3 - 2 * a); lt += dt * (.15 + .85 * e); inner.uniforms.t.value = outer.uniforms.t.value = lt;
-    inner.uniforms.open.value = e; outer.uniforms.open.value = e * e; disk.scale.setScalar(.12 + .88 * e); sky.scale.setScalar(.35 + .65 * e);
-    const sv = .15 + .85 * e; for (let k = 0; k < NS; k++) { const q = sd[k]; q.a += q.v * .02 * sv * (30 / (q.r + 2)); q.r -= q.v * .05 * sv; if (q.r < 1.5) q.r = 22 + R() * 8; sp[k * 3] = Math.cos(q.a) * q.r * (.3 + .7 * e); sp[k * 3 + 1] = Math.sin(q.a) * q.r * .95 * (.3 + .7 * e); sp[k * 3 + 2] = q.y + (q.r - 10) * -.15; }
-    sg.attributes.position.needsUpdate = true; sm.opacity = ss(.35, .8, a); gl.material.opacity = (.45 + .1 * Math.sin(t * 2)) * ss(.2, 1, a); } }; }
+    float fb(vec2 p){ float s = 0., q = .5; for (int i = 0; i < 5; i++){ s += q * n(p); p *= 2.03; q *= .5; } return s; }
+    void main(){ vec2 p = vUv; float sd = ${seed.toFixed(1)};
+      float b1 = fb(vec2(p.x * 10. + t * .04 + sd, p.y * 3.2 - t * .1)), b2 = fb(vec2(p.x * 26. - t * .07 + sd, p.y * 8. - t * .22));
+      float top = .5 + .38 * fb(vec2(p.x * 3.4 + sd + t * .02, sd + t * .03));
+      float body = smoothstep(top + .02, top - .2, p.y + (b2 - .5) * .14);
+      float ends = smoothstep(0., .16, p.x) * smoothstep(1., .84, p.x);
+      float al = body * ends * (.72 + .28 * b1) * a;
+      float sunlit = smoothstep(.25, .95, p.y / max(top, .2)) * (.55 + .45 * b2);
+      vec3 col = mix(shade, base, b1 * 1.2); col = mix(col, lit, sunlit * .65);
+      gl_FragColor = vec4(col, al); }` }); }
+function buildDustWall(scene, api, layers = [[0, 95, 1, .95], [-35, 125, 2, .8], [-90, 160, 3, .65]]) { const g = new THREE.Group(); scene.add(g); g.userData.keep = true; g.visible = false;
+  const parts = layers.map(([dz, hgt, seed, op], k) => { const m = dustWallMat(seed); const p = new THREE.Mesh(new THREE.PlaneGeometry(1100, hgt), m); p.position.set(0, hgt / 2 - 8, dz); p.renderOrder = 6 - k; p.frustumCulled = false; g.add(p); return { p, m, op }; });
+  // a warm haze along its foot where it meets the ground
+  const foot = new THREE.Mesh(new THREE.PlaneGeometry(1100, 40), new THREE.MeshBasicMaterial({ map: softTex(), color: '#e8c08a', transparent: true, opacity: 0, depthWrite: false, fog: false })); foot.position.set(0, 6, 8); foot.renderOrder = 7; g.add(foot);
+  return { g, update(t, a, x, z, y) { g.visible = a > .003; if (!g.visible) return; g.position.set(x, y, z); for (const q of parts) { q.m.uniforms.t.value = t; q.m.uniforms.a.value = a * q.op; } foot.material.opacity = .35 * a; } }; }
 
-// the ride through: drawn over the screen for a few seconds, a tunnel of stars and colored light with a bright way out
-export function makeTunnel() { const U = { t: { value: 0 }, a: { value: 0 }, w: { value: 0 }, asp: { value: 1 } };
-  const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthTest: false, depthWrite: false,
-    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
-    fragmentShader: `varying vec2 vUv; uniform float t, a, w, asp;
-      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
-      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
-      void main(){ vec2 p = (vUv - vec2(.5, .53)) * vec2(asp, 1.) * 2.; float r = length(p) + 1e-3, ang = atan(p.y, p.x);
-        float z = .35 / r + t * 1.6;                                  // depth down the tunnel
-        float u = ang / 6.2832 + .5 + t * .05 + .08 / r;               // a slow twist
-        float neb = n(vec2(u * 9., z * 1.3)) * .6 + n(vec2(u * 23., z * 3.1)) * .4;
-        vec3 col = mix(vec3(.08,.03,.18), vec3(.45,.12,.48), neb); col = mix(col, vec3(.95,.38,.55), smoothstep(.62, .9, neb)); col = mix(col, vec3(.25,.45,.95), smoothstep(.55, .8, n(vec2(u * 6. + 3., z * .9))) * .6);
-        float star = step(.985, h(floor(vec2(u * 140., z * 18.)))) * (.6 + .4 * sin(t * 9. + u * 50.)); col += vec3(1.) * star * smoothstep(.15, .5, r);
-        float lane = floor(u * 64.); float st = step(.78, h(vec2(lane, 3.))) * smoothstep(.2, 1., fract(z * .8 + h(vec2(lane, 7.)))) * smoothstep(.25, .9, r);
-        col += mix(vec3(1.,.55,.25), vec3(.45,.75,1.), h(vec2(lane, 9.))) * st * 1.2;
-        float ring = exp(-pow((r - .17) / .05, 2.)) * (.7 + .3 * sin(ang * 6. + t * 5.)); col += vec3(1.,.85,.95) * ring;
-        float core = 1. - smoothstep(.0, .2, r); col = mix(col, vec3(1.,.97,.92), core);
-        col *= smoothstep(1.9, .6, r) * .5 + .5;
-        col = mix(col, vec3(1., .98, .94), w);                       // the way out: soft white
-        gl_FragColor = vec4(col, a); }` });
-  const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); q.frustumCulled = false; const sc = new THREE.Scene(); sc.add(q);
-  return { scene: sc, cam: new THREE.Camera(), U }; }
 
 // ---------- signs ----------
 function routed(g, text, x, y, size, font = 'Georgia, "Times New Roman", serif', spacing = 0, maxW = 0) { g.textAlign = 'center'; g.textBaseline = 'middle'; if ('letterSpacing' in g) g.letterSpacing = spacing + 'px'; g.font = `700 ${size}px ${font}`;
@@ -658,7 +626,7 @@ function riverMat(api, col = '#2c5f6a') { if (!_rm) { const nw = api.newWaterMat
 // ---------- everything above, put together ----------
 function build(scene, api, F, P) {
   const out = { winMats: [], t: 0 }; const R = lcg(7331);
-  out.portal = buildPortal(scene, api);
+  out.portal = buildDustWall(scene, api);
   // what an animal can't walk through out here (Michael, Batch 12: elk walked through the rail fence): fence lines and tree trunks,
   // in a grid so a check is cheap. The world's own solids (buildings, corrals, rocks) are checked by the game as well.
   out.blockedAt = (x, z, r = .6) => { const G = F.bgrid || (F.bgrid = (() => { const m = new Map(), C = 12, put = (cx, cz, it) => { const k = cx + ',' + cz; let a = m.get(k); if (!a) m.set(k, a = []); a.push(it); };
@@ -820,7 +788,7 @@ function build(scene, api, F, P) {
 
 const _v = new THREE.Vector3();
 function update(o, t, dt, R, cam, pxH, api) { o.t += dt; const F = o.F;
-  o.portal.update(t, o.portalA ?? 1);
+  { const P = o.wall || {}; o.portal.update(t, P.a || 0, P.x || 0, P.z ?? PORTAL_Z - 300, P.y || 0); }
   if (o.life && cam) { o.life.windU.value = t; const cp = cam.position; for (const c of o.life.chunks) { const v = Math.hypot(c.c.x - cp.x, c.c.z - cp.z) < 300; for (const m of c.meshes) m.visible = v; } }
   // steam
   const S = o.steam; S.U.scale.value = pxH / (2 * Math.tan(cam.fov * Math.PI / 360)); if (cam.parent === null && R) { }
@@ -863,10 +831,28 @@ function update(o, t, dt, R, cam, pxH, api) { o.t += dt; const F = o.F;
   extrasUpdate(o, dt, R, api);
 }
 
-// ---------- the sky over the Y once the last trail is done: a slow swirl, no words ----------
-export function glow(scene, k = 1) { const m = swirlMat(true); m.uniforms.open.value = k; const d = new THREE.Mesh(new THREE.CircleGeometry(95, 72), m); d.position.set(0, 120, -330); d.renderOrder = 4; d.frustumCulled = false; scene.add(d);
-  const h = new THREE.Mesh(new THREE.PlaneGeometry(260, 140), new THREE.MeshBasicMaterial({ map: softTex(), color: '#ff9a5c', transparent: true, opacity: .32 * k, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); h.position.set(0, 60, -340); h.renderOrder = 3; scene.add(h);
-  return { update(t, cam) { m.uniforms.t.value = t * .6; d.lookAt(cam.position); h.lookAt(cam.position.x, h.position.y, cam.position.z); } }; }
+// the whiteout drawn over the view: thickest across the sky and the edges, thinner low in the middle where the General is,
+// with billows of dust drifting across (tan), which turn to rising hot spring steam (white)
+export function makeWhiteout() { const U = { t: { value: 0 }, k: { value: 0 }, col: { value: new THREE.Color() }, steam: { value: 0 }, asp: { value: 1 } };
+  const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthTest: false, depthWrite: false,
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
+    fragmentShader: `varying vec2 vUv; uniform float t, k, steam, asp; uniform vec3 col;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
+      float fb(vec2 p){ float s = 0., q = .5; for (int i = 0; i < 4; i++){ s += q * n(p); p *= 2.02; q *= .5; } return s; }
+      void main(){ vec2 p = vUv; vec2 q = vec2((p.x - .5) * asp, p.y);
+        vec2 drift = mix(vec2(t * .09, t * .015), vec2(t * .02, -t * .07), steam);   // dust blows across, steam rises
+        float b = fb(q * 2.6 + drift) * .65 + fb(q * 6.5 + drift * 1.7 + 3.1) * .35;
+        float sky = smoothstep(.42, .9, p.y), edge = smoothstep(.25, .62, abs(p.x - .5) * 1.25 + abs(p.y - .3) * .55);
+        float a = clamp(.30 + .62 * sky + .28 * edge + (b - .5) * .55 + .5 * k * k * k * smoothstep(.32, .0, p.y), 0., 1.);
+        vec3 c = col * (.86 + .28 * b);
+        gl_FragColor = vec4(c, a * k); }` });
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); q.frustumCulled = false; const sc = new THREE.Scene(); sc.add(q);
+  return { scene: sc, cam: new THREE.Camera(), U }; }
+// ---------- over the Y once the last trail is done: the same glowing dust wall standing far off on the northern horizon, no words ----------
+export function glow(scene, k = 1) { const W = buildDustWall(scene, null, [[0, 170, 4, .7], [-60, 220, 5, .5]]); W.g.renderOrder = 4;
+  const h = new THREE.Mesh(new THREE.PlaneGeometry(900, 160), new THREE.MeshBasicMaterial({ map: softTex(), color: '#ffb46a', transparent: true, opacity: .22 * k, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); h.position.set(0, 50, -1240); h.renderOrder = 3; scene.add(h);
+  return { update(t) { W.update(t * .6, .75 * k, 0, -1200, -4); } }; }
 
 // ---------- extras: the bison jam, the valley's sounds, the welcomes at home, the rod on the dock, the yard fire, the trophy room ----------
 function extras(scene, api, F, P, out) { const R = lcg(4242), H = F.home;

@@ -633,7 +633,7 @@ async function startRun(trail, opts = {}) {
   setTimeout(() => tc.hidden = true, 2800); }
   last = performance.now(); raf = requestAnimationFrame(loop);
 }
-function stopRun() { cancelAnimationFrame(raf); A.mute(); A.score(false); A.musicDuck(false); if (run) run = null; }
+function stopRun() { woK = 0; A.soften?.(0); cancelAnimationFrame(raf); A.mute(); A.score(false); A.musicDuck(false); if (run) run = null; }
 
 // ---------- input ----------
 const input = { l: 0, r: 0, g: 0, b: 0, ax: null };
@@ -793,12 +793,11 @@ function step(dt) {
   if (go) R.t += dt;
   // --- driving ---
   const inf = w.info(R.x, R.z); const offroad = !inf.onShort && !inf.onSpur && inf.d > ROAD_W / 2 + .6;
-  // the far run: at the Y the road runs into the swirl; the tunnel covers the screen, then the General comes out on the far stretch
+  // the far run: at the Y a wall of playa dust rolls over the General; inside it the General moves to the far stretch
   if (w.farScene && go) { const F = w.farScene;
-    if (!R.warp && R.x < FAR.XB * .5 && R.z < FAR.PORTAL_Z + 6) { R.warp = { t: 0, jumped: false }; A.whoosh?.(); haptic('medium'); scene.traverse(o => { if (o.isLight) o.layers.enable(1); }); G.car.traverse(o => o.layers.enable(1)); }
-    if (R.warp && R.warp.t < WARP) { R.warp.t += dt; R.v = Math.max(R.v, 16);
-      if (!R.warp.jumped && (R.warp.t > .3 || R.z < FAR.PORTAL_Z - 6)) { R.warp.jumped = true; R.x += F.jump.dx; R.z += F.jump.dz; R.yaw = 0; R.head = 0; }
-      if (R.warp.jumped) { let d = inf.head - R.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); R.yaw += d * Math.min(1, dt * 3); } } }
+    // Batch 22: deep in the whiteout, with nothing outside to see, the General moves to the far stretch. Both stretches run due north,
+    // so speed, steering, the line on the road and the camera all carry straight on
+    if (!R.warp && R.x < FAR.XB * .5 && R.z < FAR.PORTAL_Z) { R.x += F.jump.dx; R.z += F.jump.dz; G.car.position.x += F.jump.dx; G.car.position.z += F.jump.dz; R.warp = { t: WARP, jumped: true }; } }
   // the Y north of Gerlach: a heads-up on the way out, and a closed gate at the end of the wrong arm
   if (R.trail.fork && go) { /* no hint at the Y: the driver knows the way (Michael, Dec 21); the gate on the wrong arm stays */
     if (inf.onSpur) { if (inf.spurU > .3) alertMsg('Wrong fork! Turn back');
@@ -1018,7 +1017,7 @@ function step(dt) {
   setM('mDamage', R.dmg); setM('mBarrett', R.bar); setM('mFuel', R.fuel); setM('mWater', R.water);
   { const yN = G.car.position.y; let vy = dt > 0 && R.sndY != null ? (yN - R.sndY) / dt : 0; if (Math.abs(vy) > 12) vy = 0;   /* a jump back to the trail isn't a landing */ R.sndY = yN; R.sndVy = (R.sndVy || 0) + (vy - (R.sndVy || 0)) * Math.min(1, dt * 20);   // Batch 20: what's under the tires and how the General moves, for the sound
     const sk = R.surf || (w.surfaceAt && !R.trail.far ? w.surfaceAt(R.x, R.z, inf).k : null), onRd = inf.d != null && inf.d <= 4.1, wash = onRd && w.washAt && inf.i != null ? w.washAt(inf.i) : 0;
-    A.update(Math.abs(R.v), thr, offroad, wx.wind, R.state !== 'lost' || R.lostT < 1, Math.abs(R.drift || 0) + (offroad ? .04 : 0) + (R.wsl || 0) * .1,
+    A.update(Math.abs(R.v), thr, offroad, Math.max(wx.wind, woK * .9), R.state !== 'lost' || R.lostT < 1, Math.abs(R.drift || 0) + (offroad ? .04 : 0) + (R.wsl || 0) * .1,
       { surf: sk, wash, creek: !!inf.inCreek, vy: R.sndVy, wx: { rain: wx.precip === 'rain' || !!wx.wet, snow: wx.precip === 'snow', dust: !!wx.dust, night: !!wx.night } }); }
   // the world dust follows the camera
   // the dust in the air blows across the ground the same way the wind pushes the General (+x in the world), whatever way you face (Batch 22 fix:
@@ -1044,9 +1043,13 @@ function step(dt) {
   if (R.school) R.school.update(dt);
   { const b = R.ball; b.update(R.t); if (!b.taken && R.state === 'go' && Math.hypot(R.x - b.x, R.z - b.z) < 2.3) { b.taken = true; b.g.visible = false; A.bark(); haptic('success'); R.bar = Math.min(100, R.bar + 20); toast('Fetch!', "Barrett's got his tennis ball"); } }
   if (w.farScene && R.state !== 'replay') farSky(w, Math.min(1, Math.max(0, (inf.s - 300) / (R.trail.len - 450))));
-  if (w.farScene) { if (go && !R.scoreOn) { R.scoreOn = true; A.score(true); } while (w.farScene.sfx?.length) { const q = w.farScene.sfx.shift(); A[q.kind]?.(q.v); } A.amb?.(w.farScene.amb && !R.paused ? w.farScene.amb : null); { if (!R.warp && (R.state === 'go' || R.state === 'replay') && Math.abs(R.v) > .8) R.pGo = true;   // the wormhole appears only once you start driving
-    if (R.pGo) { const dp = Math.hypot(R.x, R.z - FAR.PORTAL_Z); if (R.pd0 == null) R.pd0 = Math.max(60, dp); R.pT = (R.pT || 0) + dt; const pr = Math.max(0, Math.min(1, (R.pd0 - dp) / (R.pd0 - 35)));   // a faint shimmer first, then it opens up the closer you get
-      R.pA = Math.max(R.pA || 0, Math.min(R.pT * .2, .2 + .8 * pr)); } w.farScene.portalA = R.warp ? 1 : (R.pA || 0); }
+  if (w.farScene) { if (go && !R.scoreOn) { R.scoreOn = true; A.score(true); } while (w.farScene.sfx?.length) { const q = w.farScene.sfx.shift(); A[q.kind]?.(q.v); } A.amb?.(w.farScene.amb && !R.paused ? w.farScene.amb : null); { if (!R.warp && (R.state === 'go' || R.state === 'replay') && Math.abs(R.v) > .8) R.pGo = true;   // the dust wall appears only once you start driving (Batch 12)
+      const sm = (e0, e1, x) => { const u = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return u * u * (3 - 2 * u); };
+      let Wk = 0, tint = 0, wa = 0, wz = FAR.PORTAL_Z - 330; const jumped = R.x > FAR.XB * .5;
+      if (!jumped) { if (R.pGo) R.pT = (R.pT || 0) + dt; const zc = FAR.PORTAL_Z + 45, k = Math.min(1, Math.max(0, (2 - R.z) / (2 - zc))), D = 640 * Math.pow(1 - k, 1.6);
+        wz = R.z - D; wa = Math.min(1, (R.pT || 0) * .3) * sm(4, 26, D); Wk = R.pGo ? 1 - sm(0, 60, D) : 0; tint = .55 * sm(zc, FAR.PORTAL_Z, R.z); }
+      else { const sNow = w.info(R.x, R.z).s; if (R.sJ == null) R.sJ = sNow; const db = sNow - R.sJ; Wk = R.sJ != null && R.cred == null ? 1 - sm(24, 125, db) : 0; tint = .55 + .45 * sm(0, 14, db); }
+      w.farScene.wall = { a: wa, x: R.x, z: wz, y: w.ground(R.x, R.z) - 3 }; whiteout(Wk, tint); }
     w.farScene.update(performance.now() / 1000, dt, R, camera, renderer.domElement.height); if (w.farScene.spotted && !R.spotDone && go) { R.spotDone = true; award(FAR.SPOT.id); } if (w.farScene.faithful && !R.faithDone && go) { R.faithDone = true; setTimeout(() => award(FAR.FAITH.id), 2500); } }
   { const T = w.treats; if (T) { T.update(R.t); if (R.state === 'go' && !R.tut) for (const q of T) if (!q.taken && Math.hypot(R.x - q.x, R.z - q.z) < 2.3) { q.taken = true; q.g.visible = false; A.pickup('treat'); haptic('light'); R.bar = Math.min(100, R.bar + 8); toast('Treat!', 'Barrett +8'); } } }   // Barrett's bone treats (Dec 22)
   { const F = R.flags; F.update(R.t); if (R.state === 'go' && !R.tut) for (const f of F.flags) if (!f.taken && Math.hypot(R.x - f.x, R.z - f.z) < 2.4) { f.taken = true; f.g.visible = false; F.got++; A.click(); haptic('light');
@@ -1239,13 +1242,18 @@ function render(dt) {
   if (R.shake > 0) { camera.position.x += (Math.random() - .5) * R.shake; camera.position.y += (Math.random() - .5) * R.shake * .5; R.shake = Math.max(0, R.shake - dt * 2); }
   const look = c.position.clone().addScaledVector(fwd, (portrait ? 13 : 12) * k); look.y += 1.5; camera.lookAt(look); ghostTag(R);
   sun.position.copy(c.position).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(c.position);
-  renderer.render(scene, camera); if (R.warp && R.warp.t < WARP) drawTunnel(R);
+  renderer.render(scene, camera);
+  if (woK > .004) { if (!woFx) woFx = FAR.makeWhiteout(); const U = woFx.U; U.k.value = Math.min(1, woK * 1.05); U.col.value.copy(_woC); U.steam.value = Math.max(0, (woTint - .55) / .45); U.t.value = performance.now() / 1000; U.asp.value = innerWidth / innerHeight;
+    renderer.autoClear = false; renderer.render(woFx.scene, woFx.cam); renderer.autoClear = true; }
 }
-// the ride through the wormhole: the tunnel over the world, the General drawn on top of it
-let tun = null;
-function drawTunnel(R) { if (!tun) tun = FAR.makeTunnel(); const t = R.warp.t, U = tun.U; const sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
-  U.t.value = t; U.a.value = sm(0, .3, t) * (1 - sm(2.6, WARP, t)); U.w.value = sm(1.8, 2.55, t); U.asp.value = innerWidth / innerHeight; if (U.a.value <= .001) return;
-  renderer.autoClear = false; renderer.render(tun.scene, tun.cam); if (U.a.value > .02 && U.w.value < .98) { renderer.clearDepth(); camera.layers.set(1); renderer.render(scene, camera); camera.layers.set(0); } renderer.autoClear = true; }
+// Batch 22: the whiteout over the screen and in the air. k = how thick (0 to 1), tint from playa tan (0) to hot spring steam white (1)
+const _woA = new THREE.Color('#c9a77c'), _woB = new THREE.Color('#eeece6'), _woC = new THREE.Color(); let woK = 0;
+let woFx = null, woTint = 0;
+function whiteout(k, tint) { if (k < .004) { if (woK) { woK = 0; A.soften?.(0); G.spots.forEach(sp => { if (sp.userData.wo) { sp.intensity = sp.userData.wo0; sp.userData.wo = 0; } }); } return; }
+  woK = k; woTint = tint; _woC.copy(_woA).lerp(_woB, tint); A.soften?.(k * .9);
+  if (scene?.fog) { scene.fog.near += (1.5 - scene.fog.near) * k; scene.fog.far += (19 - scene.fog.far) * k; scene.fog.color.lerp(_woC, k); }
+  // the General's lamps come up in the murk, so the only things you see are the General, a little road and your lights
+  G.spots.forEach((sp, i) => { if (i === 2) return; if (!sp.userData.wo) { sp.userData.wo = 1; sp.userData.wo0 = sp.intensity; } sp.intensity = Math.max(sp.userData.wo0, [40, 40, 0, 10][i] * k); }); G.headMat.emissiveIntensity = Math.max(G.headMat.emissiveIntensity, 2.5 * k); }
 // the last run's light: warm afternoon at the start, golden sunset by the time you pull in
 const AFTERNOON = { ...WEATHER.morning, zen: '#3a72c0', hor: '#d6dde0', gnd: '#7a7258', sun: [-.42, .5, -.6], sunCol: '#fff0d4', sunI: 2.8, hemi: 1, fog: '#ced6d8', fogN: 500, fogF: 3200, glow: 1, mid: '#e8dcc8', midAmt: .1, cloud: .3, cloudCol: '#8a8c96', cloudLit: '#f2eadc', hemiSky: '#cfe2ff', hemiGnd: '#7a6a50' };
 const _c1 = new THREE.Color(), _c2 = new THREE.Color();
