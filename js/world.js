@@ -1035,11 +1035,8 @@ function buildJaliscos(ground) {
     } else { // warm light in the windows and door glass
       c.fillStyle = 'rgba(255,170,120,.5)'; c.fillRect(X(-4.3), Y(2.4), 3.1 * k, 1.5 * k); c.fillRect(X(1.2), Y(2.4), 3.1 * k, 1.5 * k);
       // the right window has no bulb, only the warm light (Michael, Dec 21)
-      // the left window's hanging lamp, as in the old night photo: a cord, a small shade and a soft glow around the bulb, not a flat disc
-      for (const [cx, cy] of [[-3.4, 1.7]]) { const x0 = X(cx), y0 = Y(cy), r = .28 * k; const gl = c.createRadialGradient(x0, y0 + r * .3, 0, x0, y0 + r * .3, r * 2.6);
-        gl.addColorStop(0, 'rgba(255,236,200,.95)'); gl.addColorStop(.25, 'rgba(255,214,160,.7)'); gl.addColorStop(1, 'rgba(255,170,120,0)'); c.fillStyle = gl; c.fillRect(x0 - r * 2.6, y0 - r * 2.3, r * 5.2, r * 5.2);
-        c.strokeStyle = 'rgba(60,30,20,.8)'; c.lineWidth = Math.max(1, k * .03); c.beginPath(); c.moveTo(x0, Y(2.4)); c.lineTo(x0, y0 - r * .45); c.stroke();
-        c.fillStyle = 'rgba(120,60,30,.9)'; c.beginPath(); c.moveTo(x0 - r * .25, y0 - r * .5); c.lineTo(x0 + r * .25, y0 - r * .5); c.lineTo(x0 + r * .75, y0 + r * .05); c.lineTo(x0 - r * .75, y0 + r * .05); c.closePath(); c.fill(); }
+      // (Michael, Dec 25: the night front stays exactly as it was live before Batch 22: the window light is the live one again)
+      c.fillStyle = 'rgba(255,240,220,.9)'; for (const [cx, cy] of [[-3.4, 1.7]]) { c.beginPath(); c.arc(X(cx), Y(cy), .28 * k, 0, 7); c.fill(); }
       c.fillStyle = 'rgba(255,170,120,.5)'; c.fillRect(X(-.4), Y(2.1), .8 * k, 1.9 * k); }
     // neon: the big gable outline, double tube, red with a yellow inner line
     tube([[-W / 2 + .1, 2.65], [0, 5.25], [W / 2 - .1, 2.65], [-W / 2 + .1, 2.65]], '#ff2a1a', .1, true);
@@ -1055,15 +1052,16 @@ function buildJaliscos(ground) {
     star(.15, 5.75, .25, '#ffffff');
   });
   const mapT = draw(false), glowT = draw(true);
-  const faceM = new THREE.MeshStandardMaterial({ map: mapT, emissive: '#ffffff', emissiveMap: glowT, emissiveIntensity: .04, transparent: true, alphaTest: .02, roughness: .8 });
+  const faceM = new THREE.MeshStandardMaterial({ map: mapT, emissive: '#ffffff', emissiveMap: glowT, emissiveIntensity: .04, transparent: true, alphaTest: .02, roughness: .8, side: THREE.DoubleSide });
   const face = new THREE.Mesh(new THREE.PlaneGeometry(FW, FH), faceM); face.position.set(.03, FH / 2, 0); face.rotation.y = Math.PI / 2; g.add(face);
   // a glow layer in front of the tubes so the neon reads bright, even from the bird's-eye camera
   const haloM = new THREE.MeshBasicMaterial({ map: glowT, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-  const halo = new THREE.Mesh(new THREE.PlaneGeometry(FW, FH), haloM); halo.position.set(.045, FH / 2, 0);   /* same size, right on the face: a bigger plane in front showed the letters twice */ halo.rotation.y = Math.PI / 2; g.add(halo);
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(FW * 1.04, FH * 1.04), haloM); halo.position.set(.12, FH / 2, 0); halo.rotation.y = Math.PI / 2; g.add(halo);
   // the old false-front parapet behind the sign boards
   const par = new THREE.Mesh(new THREE.BoxGeometry(.3, 1.8, W), red); par.position.set(-.16, H + .9, 0); par.castShadow = true; g.add(par);
   // the Meshy building (Dec 21) behind the painted false front and its neon
   { const mj = MD.mesh('jaliscos', D + .4); if (mj) { body.visible = roof.visible = par.visible = false; const sz = MD.dims('jaliscos', D + .4); mj.rotation.y = Math.PI / 2; mj.scale.x *= Math.min(1.25, (W + .6) / sz.x); mj.position.set(-sz.z / 2 - .25, -.05, 0); mj.userData.oldJal = true; g.add(mj); } }
+  const liveVis = new Map(g.children.map(o => [o, o.visible]));   // the live night front, exactly as it stood before Batch 22 (Michael, Dec 25)
   // Batch 22: by day it's the approved building as it stands today, plain, with no red wall and no signs. The old neon front
   // only stands in front of it at night. A daytime honk turns the lights on inside and lights a small OPEN sign in the left window.
   const day = new THREE.Group(); g.add(day); let night = false, bld = null;
@@ -1083,7 +1081,10 @@ function buildJaliscos(ground) {
       const openM = new THREE.MeshBasicMaterial({ map: openT, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
       const op = new THREE.Mesh(new THREE.PlaneGeometry(1.25, .47), openM); op.rotation.y = Math.PI / 2; op.position.set(-.98, fw * .205, fw * .23); day.add(op);
       day.userData = { warm, openM }; } }
-  const showNight = n => { night = n; face.visible = halo.visible = n || !bld; day.visible = !n && !!bld; };
+  const dayVis = new Map(g.children.map(o => [o, o.visible]));
+  // Michael, Dec 25: at night Jalisco's is exactly the live lit-up look (the old front with its own building behind the sign, so no sky
+  // shows through it); only by day is it the approved tan building
+  const showNight = n => { night = n; if (bld) for (const [o, v] of (n ? liveVis : dayVis)) o.visible = v; if (bld) bld.visible = !n; face.visible = halo.visible = n || !bld; day.visible = !n && !!bld; };
   showNight(false);
   const light = new THREE.PointLight(0xff4a2a, 0, 34, 1.4); light.position.set(4, 4.5, 0); g.add(light);
   const light2 = new THREE.PointLight(0xffc070, 0, 12, 1.6); light2.position.set(1.5, 1.6, 0); g.add(light2);
