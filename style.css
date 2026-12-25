@@ -672,6 +672,18 @@ body.tut .alert{top:var(--bandB)}
 @keyframes pinIn{from{opacity:0;transform:translateY(8px)}}
 @media (orientation:landscape) and (max-height:500px){.startpin{bottom:calc(56px + var(--sab))}}
 
+/* Bragging Rights (Batch 21) */
+.bcell.brcell{grid-column:1/-1}.bcell.brcell .medal{width:132px;height:148px}.bcell.brcell b{font-size:17px}
+.btn.gold{background:linear-gradient(180deg,#e6c25a,#9a7420);color:#1c1408}
+.beaten.br{border-color:rgba(240,201,94,.6);background:linear-gradient(90deg,rgba(240,201,94,.22),var(--panel))}.beaten.br .go{color:#f0c95e}
+.brmodal{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(8,6,4,.72);backdrop-filter:blur(6px)}.brmodal[hidden]{display:none}
+.brcard{width:min(440px,100%);max-height:88vh;overflow:auto;background:#14110d;border:1.5px solid #e9b949;border-radius:20px;padding:22px 20px;color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.brcard .kick{display:block;font:800 12px var(--bd);letter-spacing:.2em;text-transform:uppercase;color:#f0c95e}
+.brcard h2{font:800 30px/1.05 var(--hd);margin:8px 0 10px}.brcard p{color:var(--mut);margin:0 0 12px}.brcard .row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.brlist{border-top:1px solid var(--line);margin:6px 0 10px}.brrow{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font:500 15px var(--bd)}.brrow .when{color:var(--mut);white-space:nowrap}
+.brtrails{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.brsun{margin:-22px -20px 14px;padding:22px 20px 16px;border-radius:18px 18px 0 0;background:linear-gradient(180deg,#e8621c 0%,#c2401a 45%,#3a1a10 100%)}.brsun .kick{color:#ffe7b0}.brsun h2{color:#fff;margin:6px 0 0}
+
 /* One driver per phone (Batch 22) */
 #whoTiles{margin:14px 0 6px}
 .tile.taken{opacity:.45;cursor:default}.tile small{font:600 11px var(--bd);letter-spacing:.02em;color:var(--sand);text-transform:none}

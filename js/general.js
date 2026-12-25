@@ -187,7 +187,7 @@ let curSlot=1;function seat(driverSlot){curSlot=driverSlot;body.remove(riders);r
  riders.traverse(o=>{if(o.isMesh)o.castShadow=true})}
 seat(1);
 // paint schemes: stock gray/orange, and the Ikurriña (red, green and white) for finding every stone boy
-const PAINTS={stock:['#5a5e64','#e8621c'],ikurrina:['#c8202a','#178a3c'],bday2:['#ece6dc','#1f9aa6'],bday3:['#16171a','#d6336c'],bday4:['#2b4f7a','#f2b632'],battleborn:['#22489a','#c8cdd3']};
+const PAINTS={stock:['#5a5e64','#e8621c'],ikurrina:['#c8202a','#178a3c'],bday2:['#ece6dc','#1f9aa6'],bday3:['#16171a','#d6336c'],bday4:['#2b4f7a','#f2b632'],battleborn:['#22489a','#c8cdd3'],gold:['#b8902e','#1c1a17']};
 function paint(n){if(!PAINTS[n])n='stock';const p=PAINTS[n];gray.color.set(p[0]);orange.color.set(p[1]);paintU.uOn.value=n==='stock'?0:1;paintU.uBody.value.set(p[0]);paintU.uAcc.value.set(p[1]);
  for(const [m,right] of sidePanels){const k=n+(right?'R':'L');if(!sideCache[k])sideCache[k]=sideTex(right,p[0],p[1]);if(m.material.map!==sideCache[k]){m.material.map=sideCache[k];m.material.needsUpdate=true}}
  const hk=n+'H';if(!sideCache[hk])sideCache[hk]=hoodTexOf(p[1]);if(hood.material.map!==sideCache[hk]){hood.material.map=sideCache[hk];hood.material.needsUpdate=true}}

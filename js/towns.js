@@ -210,6 +210,16 @@ export function buildWaterTower() {
   const sign = new THREE.Group(); sign.position.set(-7.5, 0, 9); sign.rotation.y = -.7; g.add(sign);
   const base = box(3.4, .5, .7, M({ color: '#a8775a', roughness: .9 })); base.position.y = .25; sign.add(base);
   const face = box(3, 1.5, .25, M({ color: '#5b4232' })); face.position.y = 1.25; sign.add(face); const fp = plane(2.95, 1.45, M({ map: signT, roughness: .8 })); fp.position.set(0, 1.25, .13); sign.add(fp);
+  // Bragging Rights (Batch 21): the holder's name painted big on the tank, on the side facing the road, for as long as they hold it
+  { const nm = globalThis.__sxsTowerName; if (nm) { let r = 3.62, y = 7.1, h = 2.2; const mt = g.children.find(o => o.visible && o.isObject3D && o !== jun && o.userData?.model);
+      { const bb = new THREE.Box3(); g.updateMatrixWorld(true); for (const o of g.children) if (o.visible && o !== jun && o !== jt) bb.expandByObject(o); const H = bb.max.y - bb.min.y;
+        if (H > 4) { const samp = new THREE.Box3(); let wmax = 0; for (const o of g.children) if (o.visible && o !== jun && o !== jt) { samp.setFromObject(o); if (samp.max.y > bb.min.y + H * .55) wmax = Math.max(wmax, Math.min(samp.max.x - samp.min.x, samp.max.z - samp.min.z)); }
+          if (wmax > 2) { r = wmax / 2 * 1.05 + .1; y = bb.min.y + H * .62; h = Math.min(2.6, H * .16); } } }
+      const tex = canvasTex(1024, 256, (c, w, hh) => { c.clearRect(0, 0, w, hh); c.font = '900 168px Georgia, "Times New Roman", serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.lineWidth = 10; c.strokeStyle = 'rgba(60,20,12,.55)'; c.strokeText(String(nm).toUpperCase(), w / 2, hh / 2 + 6); c.fillStyle = '#f3ead8'; c.fillText(String(nm).toUpperCase(), w / 2, hh / 2 + 6);
+        c.globalCompositeOperation = 'destination-out'; for (let k = 0; k < 900; k++) { c.fillStyle = `rgba(0,0,0,${Math.random() * .35})`; c.fillRect(Math.random() * w, Math.random() * hh, 2 + Math.random() * 6, 1 + Math.random() * 3); } });
+      const len = 1.9, band = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 40, 1, true, Math.PI * 1.5 - len / 2, len), M({ map: tex, transparent: true, roughness: .8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+      band.position.y = y; band.name = 'towerName'; band.renderOrder = 2; g.add(band); } }
   return g;
 }
 
