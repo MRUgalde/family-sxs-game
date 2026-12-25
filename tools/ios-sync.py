@@ -24,7 +24,7 @@ for f in ['index.html', 'style.css', 'manifest.webmanifest', 'icon-180.png', 'ic
 for f in os.listdir(os.path.join(ROOT, 'js')):
     if f.endswith('.js'):
         shutil.copy2(os.path.join(ROOT, 'js', f), os.path.join(WEB, 'js', f))
-for d in ['models', 'img']:
+for d in ['models', 'img', 'audio']:   # audio: the music (Dec 25)
     if os.path.isdir(os.path.join(ROOT, d)):
         shutil.copytree(os.path.join(ROOT, d), os.path.join(WEB, d))
 
