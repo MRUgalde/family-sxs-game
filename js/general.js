@@ -181,7 +181,7 @@ let riders=new THREE.Group();body.add(riders);
 let riderMesh=null;function setRiders(f){riderMesh=f;seat(curSlot)}
 let curSlot=1;function seat(driverSlot){curSlot=driverSlot;body.remove(riders);riders=new THREE.Group();body.add(riders);
  const s=seating(driverSlot);
- for(const k of ['driver','shot','behind','other']){const L=LOOKS[s[k]];const m=riderMesh&&riderMesh(s[k],1.4*L.scale);
+ for(const k of ['driver','shot','behind','other']){const L=LOOKS[s[k]];const m=riderMesh&&riderMesh(s[k],1.4*L.scale,k);
   if(m){const g=new THREE.Group();g.position.set(SEATS[k][0],.85-.6*L.scale,SEATS[k][1]+.04);m.castShadow=true;g.add(m);riders.add(g);continue}
   const g=person(SEATS[k][0],SEATS[k][1],L.shirt,L.skin,L.hair,L.scale,L.long,k==='driver',L.cap);body.remove(g);riders.add(g)}
  riders.traverse(o=>{if(o.isMesh)o.castShadow=true})}
@@ -211,7 +211,7 @@ float dN(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(d
 `;
 function dirtVS(sh){sh.vertexShader='varying vec3 vDP;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vDP=position;')}
 let meshy=null;const paintU={uBody:{value:new THREE.Color('#5a5e64')},uAcc:{value:new THREE.Color('#e8621c')},uOn:{value:0}};
-function upgrade(p,dogMesh){if(meshy||!p)return false;
+function upgrade(p,dogMesh,dogRig){if(meshy||!p)return false;RW.head=dogRig?.head||null;
  const S=2.1,Y=1.178,src=p.geo,pos=src.attributes.position,idx=src.index.array,keep=[];const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),n=new THREE.Vector3();
  // the file is turned so the nose points -z: original x = z, original z = -x
  for(let i=0;i<idx.length;i+=3){a.fromBufferAttribute(pos,idx[i]);b.fromBufferAttribute(pos,idx[i+1]);c.fromBufferAttribute(pos,idx[i+2]);n.subVectors(c,b).cross(a.clone().sub(b)).normalize();
@@ -256,6 +256,7 @@ function upgrade(p,dogMesh){if(meshy||!p)return false;
  for(const w of wheels){w.w.position.set(Math.sign(w.w.position.x)*.75,.38,w.front?-1.49:1.47);w.spin.scale.setScalar(1.09)}
  // Barrett, lying in the bed (the dog group keeps its place so the hop-out still works)
  if(dogMesh){for(const o of [...barrett.children])o.visible=false;dogMesh.scale.multiplyScalar(1.3/1.1/1.12);dogMesh.position.set((-.12-.05)/1.12,(1.27+.12)/1.12,(1.45-1.46)/1.12);dogMesh.rotation.y=Math.PI*.35;barrett.add(dogMesh)}
+ if(RW.gog&&RW.head){barrett.updateMatrixWorld(true);RW.head.attach(RW.gog)}
  return true}
 const setDirt=(d,wet=0,col)=>{dirtU.uDirt.value=d;dirtU.uWet.value=wet;if(col)dirtU.uDustC.value.set(col)};
 // Batch 23 rewards on the General, each switched on by its driver under Extras: black wheels (Clean Run), an amber light bar
@@ -268,7 +269,10 @@ function setRewards(o={}){
  if(!RW.band){const g=new THREE.Group();const t=new THREE.Mesh(new THREE.ConeGeometry(.1,.15,3),rwMat.red);t.rotation.x=Math.PI;t.scale.z=.35;t.position.set(0,-.08,.1);g.add(t);const k=new THREE.Mesh(new THREE.TorusGeometry(.1,.022,6,18),rwMat.red);k.rotation.x=Math.PI/2;g.add(k);RW.band=g;barrett.add(g)}
  if(!RW.gog){const g=new THREE.Group();for(const sx of [-1,1]){const r=new THREE.Mesh(new THREE.TorusGeometry(.035,.012,6,14),rwMat.gog);r.position.x=sx*.04;g.add(r);const l=new THREE.Mesh(new THREE.CircleGeometry(.032,14),rwMat.lens);l.position.set(sx*.04,0,.004);g.add(l)}const st=new THREE.Mesh(new THREE.TorusGeometry(.07,.008,5,16,Math.PI),rwMat.gog);st.rotation.x=-Math.PI/2;st.position.z=-.04;g.add(st);RW.gog=g;barrett.add(g)}
  if(!RW.whip){const g=new THREE.Group();const p=new THREE.Mesh(new THREE.CylinderGeometry(.008,.012,1.6,6),rwMat.pole);p.position.y=.8;g.add(p);const f=new THREE.Mesh(new THREE.PlaneGeometry(.3,.2),rwMat.flag);f.position.set(0,1.48,.15);f.rotation.y=Math.PI/2;g.add(f);RW.whip=g;RW.flag=f;body.add(g)}
+ if(RW.gog&&RW.gog.parent!==barrett){barrett.add(RW.gog);RW.gog.rotation.set(0,0,0)}
  const D=RW.pose||{band:[-.25,1.49,-.02],gog:[-.39,1.63,.1],whip:[-.66,1.92,1.86],ry:-.785};RW.gog.scale.setScalar(1.35);RW.band.position.set(...D.band);RW.gog.position.set(...D.gog);RW.whip.position.set(...D.whip);RW.band.rotation.y=RW.gog.rotation.y=D.ry;
+ // Batch 24: Barrett's head turns now, so the goggles ride on it (put in place on the still pose first, then handed to the head)
+ if(RW.head){barrett.updateMatrixWorld(true);RW.head.attach(RW.gog)}
  RW.band.visible=!!o.bandana;RW.gog.visible=!!o.goggles;RW.whip.visible=!!o.whip}
 const G0={car,body,wheels,steerWheel,glows,spots,tailGlow,barMat,ledMat,headMat,roofMat,barrett,seat,paint,upgrade,setRiders,setDirt,setRewards,RW,get dirt(){return dirtU.uDirt.value},get meshy(){return meshy},wheelR:()=>meshy?.42:.385};
 return G0;

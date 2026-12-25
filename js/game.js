@@ -4,8 +4,9 @@ import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES
 import { BSET, RING_FIELD, RING_NAME, SPOTS } from './badgeset.js?v=20261225-0905';
 import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261225-0905';
 import * as M3 from './models.js?v=20261225-0905';
+import * as MO from './motion.js?v=20261225-0905';
 import * as FAR from './far.js?v=20261225-0905';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys } from './world.js?v=20261225-0905';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys, swapRig } from './world.js?v=20261225-0905';
 import * as S from './store.js?v=20261225-0905';
 import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261225-0905';
 import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261225-0905';
@@ -59,8 +60,9 @@ const ghostMat = new THREE.MeshStandardMaterial({ color: '#cfeaff', emissive: '#
 ghost.traverse(o => { if (o.isMesh) { o.material = ghostMat; o.castShadow = false; } if (o.isLight) o.visible = false; });
 // the Meshy General and Barrett: swapped in once their files have loaded (the hand-built ones stay if they don't)
 const RIDER_FILE = { 1: 'riders/michael', 2: 'riders/irene', 3: 'riders/payton', 4: 'riders/landon' };
-function useModels() { if (G.meshy || !M3.has('general')) return; if (!G.upgrade(M3.get('general'), M3.mesh('barrett'))) return;
-  if (Object.values(RIDER_FILE).every(n => M3.has(n))) G.setRiders((slot, h) => M3.mesh(RIDER_FILE[slot], h));
+// (Batch 24: Barrett and the riders are the moving models when they loaded: js/motion.js turns their heads and leans them)
+function useModels() { if (G.meshy || !M3.has('general')) return; const dr = M3.rig('moving/barrett'); if (!G.upgrade(M3.get('general'), dr ? dr.root : M3.mesh('barrett'), dr)) return; if (dr) MO.animate(dr, 'dog');
+  if (Object.values(RIDER_FILE).every(n => M3.has(n))) G.setRiders((slot, h, seat) => { const r = M3.rig(RIDER_FILE[slot].replace('riders/', 'riders/moving/'), h); if (r) { MO.animate(r, 'rider', { seat, driver: seat === 'driver' }); return r.root; } return M3.mesh(RIDER_FILE[slot], h); });
   ghost.clear(); for (const ch of G.car.children) ghost.add(ch.clone(true)); ghost.traverse(o => { if (o.isMesh) { o.material = ghostMat; o.castShadow = false; } if (o.isLight) o.visible = false; if (o.isSprite) o.visible = false; }); }
 M3.ready.then(useModels);
 
@@ -739,7 +741,7 @@ function idleScene() {
   const sc = new THREE.Scene(); const rnd = seeded(5);
   const w = buildWorld(sc, TRAILS[0], rnd); lightScene(sc, 'sunset');
   decorateGeneral(G, [], () => null); G.seat(app.driver); sc.add(G.car); placeCar(w, 0, -6, 0);
-  scene = sc; W = w; run = null; cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(idleLoop);
+  scene = sc; MO.setScene(sc); MO.setFocus(G.car.position); W = w; run = null; cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(idleLoop);
 }
 let idleT = 0;
 function idleLoop(now) { const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = Math.max(last, now); idleT += dt;
@@ -779,7 +781,7 @@ async function startRun(trail, opts = {}) {
   await M3.waitReady(9000); if (trail.far) await Promise.all([M3.loadLazy(20000), M3.need('aspen2/single-fall')]); else await Promise.race([Promise.all(finStoneBoys(trail.id).map(k => M3.need('stoneboys2/stoneboy-' + k))), new Promise(r => setTimeout(r, 9000))]); useModels();
   const sc = new THREE.Scene(); const w = buildWorld(sc, trail, seeded(trail.seed * 7919), { snow: WEATHER[wx].precip === 'snow', wet: !!WEATHER[wx].wet });
   if (w.aspens?.setSeason) w.aspens.setSeason(season); else if (w.aspens?.leaves) { if (season === 'winter') w.aspens.leaves.visible = false; else if (season === 'fall') { const c = new THREE.Color(), gold = ['#f2c21b', '#e8a21a', '#f4d03a', '#d8741a', '#f2b632']; for (let i = 0; i < w.aspens.leaves.count; i++) { c.set(gold[i % 5]); w.aspens.leaves.setColorAt(i, c); } w.aspens.leaves.instanceColor.needsUpdate = true; } }
-  lightScene(sc, wx); scene = sc; W = w; if (trail.far && !opts.replay) farSky(w, trail.roam ? .55 : 0); A.score(false); A.amb?.(null); $('hud').classList.toggle('far', !!trail.far);
+  lightScene(sc, wx); scene = sc; MO.setScene(sc); MO.setFocus(G.car.position); W = w; if (trail.far && !opts.replay) farSky(w, trail.roam ? .55 : 0); A.score(false); A.amb?.(null); $('hud').classList.toggle('far', !!trail.far);
   const glowFx = !trail.far && !opts.tutorial && farOpen() ? FAR.glow(sc, firstGlow ? 1 : .45) : null;
   if (w.lakeDecor?.setCalm) w.lakeDecor.setCalm(!!WEATHER[wx].calm || (WEATHER[wx].wind ?? .3) < .15);
   if (w.waterU) w.waterU.skyCol.value.set(WEATHER[wx].night ? '#0e1420' : WEATHER[wx].golden ? WEATHER[wx].mid : WEATHER[wx].hor); if (w.roadU) w.roadU.snowAmt.value = WEATHER[wx].precip === 'snow' ? .22 : 0;
@@ -805,7 +807,7 @@ async function startRun(trail, opts = {}) {
   { const mh = w.secrets.find(x => x.id === 'mustang'); if (mh && !opts.replay && Math.random() < .25) { const pm = mh.herd[mh.herd.length - 1]; pm.painted = true; pm.g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set('#efe6d6'); } }); } }
   // Payton loves black horses: when she drives, an all-black horse leads the herds, and sometimes one runs alongside her
   let blackHorse = null;
-  if (app.driver === 3) { const paint = a => a.mdl && M3.has('blackhorse') ? (a.mdl.geometry = M3.get('blackhorse').geo, a.mdl.material = M3.get('blackhorse').mat) : a.g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set('#111214'); o.material.roughness = .45; } });
+  if (app.driver === 3) { const paint = a => swapRig(a, 'blackhorse') || a.mdl && M3.has('blackhorse') ? (a.mdl.geometry = M3.get('blackhorse').geo, a.mdl.material = M3.get('blackhorse').mat) : a.g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set('#111214'); o.material.roughness = .45; } });
     const mh = w.secrets.find(x => x.id === 'mustang'); if (mh) paint(mh.herd[0]);
     w.animals.filter(a => a.kind === 'wild horses' && a.role !== 'mustang').forEach((a, k) => { if (k % 3 === 0) paint(a); });
     if (Math.random() < .6) blackHorse = { at: trail.len * (.25 + Math.random() * .45), a: null, t: 0, paint }; }
@@ -978,6 +980,7 @@ function loop(now) {
   if (run) raf = requestAnimationFrame(loop);   // schedule first, so one bad frame can never freeze a run
   if (tp.size) try { window.syncTouch(); } catch {}   // a thumb resting still when the controls appear still counts
   try { if (run && !run.paused) { if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } } } catch (e) { console.error('step', e); }
+  try { if (run && !run.paused) MO.tick(dt); } catch (e) { console.error('motion', e); }   // moving animals, Barrett and the riders (Batch 24)
   try { if (run) render(dt); } catch (e) { console.error('render', e); }
 }
 
@@ -1195,7 +1198,7 @@ function step(dt) {
     else { el.className = 'split'; $('splitLbl').textContent = `Split ${k + 1}`; $('splitVal').textContent = fmt(R.t); }
     el.hidden = false; clearTimeout(step.sh); step.sh = setTimeout(() => el.hidden = true, 2600); }
   if (R.tut) tutStep(R, dt);
-  else if (go && !R.trail.roam && inf.s >= L && inf.d < ROAD_W * 2) { R.state = 'done'; R.finClk = R.clk; endRun(true); }
+  else if (go && !R.trail.roam && inf.s >= L && inf.d < ROAD_W * 2) { R.state = 'done'; R.finClk = R.clk; MO.cheer(); endRun(true); }
   // ghost playback
   if (R.ghostRun && go) { const gs = R.ghostRun.s; const f = R.t * 10; const i = Math.min(gs.length - 1, Math.floor(f)), j = Math.min(gs.length - 1, i + 1), u = f - Math.floor(f);
     const gx = gs[i][0] + (gs[j][0] - gs[i][0]) * u, gz = gs[i][1] + (gs[j][1] - gs[i][1]) * u; let dy = gs[j][2] - gs[i][2]; if (dy > Math.PI) dy -= 6.283; if (dy < -Math.PI) dy += 6.283;
@@ -1735,6 +1738,6 @@ function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, in
   const want = Math.atan2(tx - R.x, -(tz - R.z));
   let d = want - R.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); input.l = d < -.03 ? 1 : 0; input.r = d > .03 ? 1 : 0; input.g = 1; input.b = 0;
   { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of w.animals) { if (a.gone || a.r < .8 || a.kind === 'rattlesnake') continue; const ox = a.g.position.x - R.x, oz = a.g.position.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 30 && Math.abs(lat) < 4) { if (R.v > 9) { input.g = 0; input.b = 1; } if (!R._hk || R.t - R._hk > 2) { R._hk = R.t; honk(); } } } } }   // test autopilot only: brake for big animals
-if (TEST) { window.__game = { audio: A, badgeSet(o, slot) { if (slot) app.driver = slot; app.badges = o; app.allBadges['s' + app.driver] = o; drawBadges(); show('badgeScreen'); }, badgeCard: id => badgeCard(id), celebrate(id, lv) { const b = BX[id]; badgeFull({ ...b, lvl: lv, name: b.tiered ? `${b.name} · ${LVN[lv]}` : b.name }); }, lvOf: (id, m) => lvOf(id, m), get app() { return app; }, drawHome: () => drawHome(), badgeDemo(n) { app.badges = app.badges || {}; BL().slice(0, n).forEach(b => app.badges[b.id] = 1); drawBadges(); show('badgeScreen'); }, get ghost() { return ghost; }, get rinfo() { return { ...renderer.info.render }; }, toast: (a, b) => toast(a, b), earnMini: id => badgeMini(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), earnFull: id => badgeFull(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, frame(dt = .05) { if (!run) return; if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } render(dt); }, get camera() { return camera; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun([...TRAILS, FAR.T, FAR.RANCH].find(t => t.id === id) || TRAILS[0], o || {}), FAR, input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, medal, fillWall, BADGES, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
+if (TEST) { window.__game = { audio: A, badgeSet(o, slot) { if (slot) app.driver = slot; app.badges = o; app.allBadges['s' + app.driver] = o; drawBadges(); show('badgeScreen'); }, badgeCard: id => badgeCard(id), celebrate(id, lv) { const b = BX[id]; badgeFull({ ...b, lvl: lv, name: b.tiered ? `${b.name} · ${LVN[lv]}` : b.name }); }, lvOf: (id, m) => lvOf(id, m), get app() { return app; }, drawHome: () => drawHome(), badgeDemo(n) { app.badges = app.badges || {}; BL().slice(0, n).forEach(b => app.badges[b.id] = 1); drawBadges(); show('badgeScreen'); }, get ghost() { return ghost; }, get rinfo() { return { ...renderer.info.render }; }, toast: (a, b) => toast(a, b), earnMini: id => badgeMini(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), earnFull: id => badgeFull(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) { step(.05); MO.tick(.05); } if (run) run.camPos = null; }, frame(dt = .05) { if (!run) return; if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } render(dt); }, get camera() { return camera; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun([...TRAILS, FAR.T, FAR.RANCH].find(t => t.id === id) || TRAILS[0], o || {}), FAR, input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, medal, fillWall, BADGES, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
 
 boot().catch(e => { console.error(e); $('bootMsg').textContent = 'Something went wrong loading the game. Pull down to reload.'; });

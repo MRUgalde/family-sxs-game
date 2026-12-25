@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as MD from './models.js?v=20261225-0905';
+import * as MO from './motion.js?v=20261225-0905';
 import * as FAR from './far.js?v=20261225-0905';
 import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp, stoneBoy } from './basque.js?v=20261225-0905';
 import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261225-0905';
@@ -572,7 +573,17 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       for (let k = 1; k < n - 1; k++) for (const j of [0, 1]) { if (R2() < .15) continue; const ex = pos[k * 6 + j * 3], ez = pos[k * 6 + j * 3 + 2], ox = pos[k * 6 + (1 - j) * 3], oz = pos[k * 6 + (1 - j) * 3 + 2];
         let dx = ex - ox, dz = ez - oz; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl; const off = .4 + R2() * 2.4, x = ex + dx * off + (R2() - .5) * 3, z = ez + dz * off + (R2() - .5) * 3;
         const nn = nearest(x, z); if (nn && nn.d < ROAD_W * .5 + 4) continue; (R2() < .55 ? wl : ul).push([x, meshY(x, z), z, R2() < .55 ? 1.4 + R2() * 1.6 : .7 + R2() * .7, R2() < .5 ? '#9aa874' : '#aeba86']); }
-      scene.add(shrubs('willow', wl, R2), shrubs('under', ul, R2)); }
+      scene.add(shrubs('willow', wl, R2), shrubs('under', ul, R2));
+      // Batch 24: Michael's approved Meshy creek grass and willow thickets (Dec 21, ledger B06, his stream photo IMG_5355) on the Granite and
+      // Red Mountain creeks: bright green grass right to the water on both banks, and willow thickets among the painted ones, leaning over the water
+      if ((trail.id === 'granite' || trail.id === 'red') && MD.has('props/creekgrass')) { const gl = [], vl = [];
+        for (let k = 1; k < n - 1; k++) for (const j of [0, 1]) { const ex = pos[k * 6 + j * 3], ez = pos[k * 6 + j * 3 + 2], ox = pos[k * 6 + (1 - j) * 3], oz = pos[k * 6 + (1 - j) * 3 + 2];
+          let dx = ex - ox, dz = ez - oz; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
+          for (let m = 0; m < 2; m++) { const off = .05 + R2() * .9, x = ex + dx * off + (R2() - .5) * 1.4, z = ez + dz * off + (R2() - .5) * 1.4; const nn = nearest(x, z); if (nn && nn.d < ROAD_W * .5 + 1.2) continue;
+            gl.push([x, meshY(x, z) - .04, z, .8 + R2() * .7, R2() * 6.28, 0, 0]); }
+          if (R2() < .2) { const off = .8 + R2() * 1.6, x = ex + dx * off, z = ez + dz * off; const nn = nearest(x, z); if (!(nn && nn.d < ROAD_W * .5 + 4)) vl.push([x, meshY(x, z) - .1, z, .9 + R2() * .6, R2() * 6.28, -dx * .2, -dz * .2]); } }
+        const tint = env.snow ? '#b9c0a8' : (env.season === 'fall' ? '#d8cf8a' : null);
+        for (const [nm, list] of [['props/creekgrass', gl], ['props/willow', vl]]) { const im = instModel(nm, list, tint); if (im) scene.add(im); } } }
     // where each end of the creek comes up out of the ground: a spring in a thicket of low willows and a few mossy rocks,
     // so the water rises out of brush instead of starting from nothing (Michael, Batch 16)
     { const rockM = M({ color: '#6f6a5c', roughness: 1, flatShading: true }), moss = M({ color: '#56633e', roughness: 1, flatShading: true });
@@ -670,10 +681,19 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       spots.push({ x: PX[i] + Math.cos(PH[i]) * sd * off, z: PZ[i] + Math.sin(PH[i]) * sd * off, r: 7 + rnd() * 4, n: 9 + Math.floor(rnd() * 5) });
       if (k % 2) cliffs.push({ x: PX[i] + Math.cos(PH[i]) * sd * (off + 30), z: PZ[i] + Math.sin(PH[i]) * sd * (off + 30) }); }
     const nearRoad = (x, z) => nearest(x, z, 3)?.d ?? 99; nearRoad.dir = (x, z) => { const n = nearest(x, z, 3); return Math.atan2(PX[n.i] - x, -(PZ[n.i] - z)); };
-    aspens = buildAspens(scene, ground, spots, rnd, offRoad, nearRoad);
+    aspens = buildAspens(scene, ground, spots, rnd, offRoad, nearRoad, { muiu: (x, z) => (creekAt(x, z)?.dd ?? 99) > 7 });
     const clearOf = (x, z, r) => { const n = info(x, z), sc = nearShort(x, z), sp = nearSpur(x, z); return n.d > ROAD_W / 2 + r + 3 && !(sc && sc.d < r + 4) && !(sp && sp.d < ROAD_W / 2 + r + 3); };
     buildGraniteCliffs(scene, ground, cliffs, rnd, clearOf);
     aspens.carvings = buildCarvings(scene, aspens.list, nearRoad, rnd);
+    // Batch 24: Michael's approved old plank shed (Dec 21, ledger B06, his photos IMG_5359-5360): weathered boards, sagging patched roof,
+    // open front toward the road, at the edge of an aspen grove partway up the mountain. Its own random stream, so nothing else moves.
+    { const sm = MD.mesh('props/shed', 3.2); if (sm) { const sr = (() => { let q = 5359; return () => (q = q * 16807 % 2147483647) / 2147483647; })();
+        const groves = spots.filter(p => p.n >= 9 && p.r >= 7 && nearRoad(p.x, p.z) > 13).sort((a, b) => Math.abs(info(a.x, a.z).s - L * .55) - Math.abs(info(b.x, b.z).s - L * .55));
+        const treeGap = (x, z) => { let m = 99; for (const t of aspens.list) m = Math.min(m, Math.hypot(t.x - x, t.z - z)); return m; };
+        let done = false; for (const p of groves) { const a = nearRoad.dir(p.x, p.z);
+          for (const da of [0, .35, -.35, .7, -.7]) { for (const rr of [p.r * .7, p.r + 1.5, p.r * .4]) { const x = p.x + Math.sin(a + da) * rr, z = p.z - Math.cos(a + da) * rr;
+            if (treeGap(x, z) < 2.6 || !offRoad(x, z) || nearRoad(x, z) < 9 || (creekAt(x, z)?.dd ?? 9) < 6) continue;
+            sm.position.set(x, ground(x, z) - .05, z); sm.rotation.y = -nearRoad.dir(x, z) + SHED_FACE + (sr() - .5) * .3; sm.userData.solid = 'box'; scene.add(sm); done = true; break; } if (done) break; } if (done) break; } } }
     // Michael, Dec 21 (Batch 2): "Granite run should have quite a few aspen groves to drive through. The most on any run. Can be random spots."
     // Groves the road runs straight through, trees close on both sides, kept off the road, the creek and any shortcut. Own random stream,
     // so the rest of the trail stays as it was.
@@ -876,6 +896,24 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       let x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat; for (let g = 0; g < 40 && !roomAt(x, z); g++) { sAt += 12; i = Math.min(pts.length - 1, i0 + Math.round(sAt / (total / N))); x = PX[i] + Math.cos(PH[i]) * lat; z = PZ[i] + Math.sin(PH[i]) * lat; }   // never right next to a rock or an arrowhead (Batch 15)
       if (sAt >= L - 60) break; if (!roomAt(x, z)) { sAt += 12; continue; } pickups.push(makeCan(scene, red ? 'fuel' : 'water', x, z, topY(x, z))); taken.push({ x, z });
       red = !red; sAt += 260 + rnd() * 200; } }
+  // ---------- Batch 24: Michael's four approved road edge pieces (Dec 21, ledger B11 and J07, his road photos IMG_5380-5384) ----------
+  // a low dirt berm end to end along both sides of the wide graded road out of Gerlach, gravel patches on the shoulders, a rock pile now
+  // and then just off the road, and dry grass tufts down the middle of the two-track. Looks only (nothing to hit), drawn in short stretches
+  // that only show near the General, and laid from their own random stream so nothing else on the trail moves. Nevada runs only.
+  if (!far && MD.has('edges/berm')) { const er = (() => { let q = 5380 + (trail.seed || 1) * 31; return () => (q = q * 16807 % 2147483647) / 2147483647; })(); const items = [];
+    const clear = (x, z, pad) => { if ((creekAt(x, z)?.dd ?? 99) < 5) return false; const sc = nearShort(x, z); if (sc && sc.d < pad + 3) return false; const sp = nearSpur(x, z); if (sp && sp.d < ROAD_W / 2 + pad) return false; return true; };
+    const put = (n, sAt, lat, sc, ry, dist, y) => { const i = atS(sAt), nx = Math.cos(PH[i]), nz = Math.sin(PH[i]), x = PX[i] + nx * lat, z = PZ[i] + nz * lat; if (!clear(x, z, Math.abs(lat) < 1 ? 2 : 1.5)) return;
+      items.push({ n, at: sAt, dist, x, z, y: (y || ground)(x, z), s: sc, ry: Math.PI / 2 - PH[i] + ry }); };
+    const s0 = START_STRAIGHT + 40, s1 = L - 120;
+    for (let sAt = s0; sAt < sG - 20 && sAt < s1; sAt += 3.7) for (const sd of [-1, 1]) put('edges/berm', sAt + er() * .3, sd * (ROAD_W / 2 + 2.1 + er() * .3), .9 + er() * .25, (er() - .5) * .08, 220);
+    for (let sAt = s0; sAt < s1; sAt += 28 + er() * 40) put('edges/gravel', sAt, (er() < .5 ? -1 : 1) * (ROAD_W / 2 + .3 + er() * .9), .7 + er() * .6, (er() - .5) * .5, 110, (x, z) => ground(x, z) + .03);
+    for (let sAt = s0 + 40; sAt < s1; sAt += 90 + er() * 110) put('edges/rockpile', sAt, (er() < .5 ? -1 : 1) * (ROAD_W / 2 + 3.2 + er() * 3), .7 + er() * .6, er() * 6.28, 170);
+    for (let sAt = Math.max(s0, sG + 40); sAt < s1; sAt += 12 + er() * 16) put('edges/drygrass', sAt, (er() - .5) * .5, .6 + er() * .35, er() * 6.28, 70, topY);
+    // each kind in stretches of about 80 m, each stretch one draw that shows only within its distance of the camera
+    const chunks = new Map(); for (const it of items) { const k = it.n + '|' + Math.floor(it.at / 80); if (!chunks.has(k)) chunks.set(k, []); chunks.get(k).push(it); }
+    for (const [k, list] of chunks) { const cx = list.reduce((a, b) => a + b.x, 0) / list.length, cz = list.reduce((a, b) => a + b.z, 0) / list.length, cy = list[0].y;
+      const im = instModel(list[0].n, list.map(it => [it.x - cx, it.y - cy, it.z - cz, it.s, it.ry])); if (!im) continue; if (list[0].n !== 'edges/rockpile') im.castShadow = false;
+      const lod = new THREE.LOD(); lod.position.set(cx, cy, cz); lod.addLevel(im, 0); lod.addLevel(new THREE.Object3D(), list[0].dist); lod.userData.edges = true; scene.add(lod); } }
   // Barrett's treats (Michael, Dec 22, Batch 5): small dog-bone treats lying on the road on every run, each a little refill of his bar
   // (his tennis ball stays the big one). Three on the easy runs, up to five on the long ones, and five on rocky Stockade. Own random
   // stream, so nothing else on the trail moves.
@@ -1117,13 +1155,24 @@ function buildCattleGuard() { const g = new THREE.Group(); g.userData.model = 'c
     for (const f of [.25, .5, .75]) { const y = H * f, zd = z1 + (z0 - z1) * (1 - f); bx(.06, .06, Math.abs(zd - z1), steel, x, y, (z1 + zd) / 2); } }
   return g; }
 
+// many copies of one model in one draw (Batch 24): [x, y, z, scale, turn, lean x, lean z] each, optional tint for the season
+function instModel(n, list, tint) { const p = MD.get(n); if (!p || !list.length) return null; const mat = tint ? p.mat.clone() : p.mat; if (tint) mat.color.set(tint);
+  const im = new THREE.InstancedMesh(p.geo, mat, list.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+  list.forEach(([x, y, z, s, ry, lx = 0, lz = 0], i) => { e.set(lz, ry, -lx, 'XZY'); q.setFromEuler(e); m4.compose(v.set(x, y, z), q, sc.setScalar(s)); im.setMatrixAt(i, m4); });
+  im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); return im; }
+
 // ---------- pickups ----------
+// the cans' own texture with a faint glow of their color, like every good thing on the road (Batch 14), one material per kind
+const CANM = {}; function canMat(type) { const n = type === 'fuel' ? 'props/can' : 'props/can-white'; if (!MD.has(n)) return null;
+  if (!CANM[type]) { const m = MD.get(n).mat.clone(); m.emissive = new THREE.Color(type === 'fuel' ? '#c8201b' : '#d9dcd6'); m.emissiveMap = m.map; m.emissiveIntensity = type === 'fuel' ? .35 : .22; m.metalness = .3; m.roughness = .5; CANM[type] = m; } return CANM[type]; }
 function makeCan(scene, type, x, z, y) {
   const col = type === 'fuel' ? '#c8201b' : '#efeee8';
   const g = new THREE.Group(); g.position.set(x, y + .6, z); scene.add(g);
   const cm = M({ color: col, roughness: .5, emissive: col, emissiveIntensity: .18 });
-  const b = new THREE.Mesh(new THREE.BoxGeometry(.6, .5, .18), cm); b.castShadow = true; g.add(b);
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .06, 14), M({ color: '#1b1b1b' })); cap.position.set(.17, .28, 0); g.add(cap);
+  // Batch 24: Michael's approved Meshy cans (Dec 21, ledger B06): solid closed red fuel and white water cans, a little over real size so they read from the seat
+  const cm2 = canMat(type); if (cm2) { const m = MD.mesh(type === 'fuel' ? 'props/can' : 'props/can-white', .56); m.material = cm2; m.position.y = -.28; m.rotation.y = Math.random() * 6.28; g.add(m); }
+  else { const b = new THREE.Mesh(new THREE.BoxGeometry(.6, .5, .18), cm); b.castShadow = true; g.add(b);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .06, 14), M({ color: '#1b1b1b' })); cap.position.set(.17, .28, 0); g.add(cap); }
   const ring = new THREE.Mesh(new THREE.RingGeometry(.7, .95, 40), new THREE.MeshBasicMaterial({ color: type === 'fuel' ? '#ff6a3a' : '#bfe6ff', transparent: true, opacity: .6, side: THREE.DoubleSide, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2; ring.position.set(x, y + .08, z); ring.visible = false;   // no ring on the ground any more: a glint instead (Batch 14)
   g.position.y = y + .5; glint(g, .42, .6);
@@ -1146,8 +1195,16 @@ const MODEL_OF = { 'cattle': 'cattle', 'pronghorn': 'pronghorn', 'jackrabbit': '
 export function modelBody(g, name, legs, opts = {}) { const m = MD.mesh(name); if (!m) return null; const body = new THREE.Group(); g.add(body); body.add(m);
   const lift = opts.lift ?? .1, rock = opts.rock ?? .06, prev = { x: 0 }; m.onBeforeRender = () => { const a = legs[0]?.rotation.x || 0; body.position.y = Math.abs(Math.sin(a * 2)) * lift * m.scale.y; body.rotation.x = a * rock; prev.x = a; };
   return m; }
+const SHED_FACE = Math.PI;   // turn that puts the shed's open front toward the road
+// put another moving model on an animal (Payton's all-black horse, Batch 24); false if it has no moving model
+export function swapRig(a, name) { if (!a?.rig) return false; const rg = MD.rig('moving/' + name); if (!rg) return false; MO.stop(a.rig); a.g.remove(a.rig.root); a.g.add(rg.root); MO.animate(rg, 'quad', { big: true }); a.rig = rg; return true; }
 export function makeAnimal(scene, kind, x, z, y, roadHead, dir, sAt, rnd) {
   const s = LOOK[kind]; const g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
+  // Batch 24: the moving model (legs, head and tail move; js/motion.js), when it loaded
+  { const rg = MD.rig('moving/' + MODEL_OF[kind]); if (rg) { const legs = [0, 1, 2, 3].map(() => { const p = new THREE.Object3D(); g.add(p); return p; }); g.add(rg.root);
+    MO.animate(rg, kind === 'jackrabbit' ? 'hop' : 'quad', { big: kind === 'cattle' || kind === 'wild horses' || kind === 'burros' });
+    const cross = roadHead + (dir > 0 ? Math.PI / 2 : -Math.PI / 2); g.rotation.y = -cross;
+    return { kind, g, legs, rig: rg, x, z, y, sAt, dir, cross, speed: s.speed * (.8 + rnd() * .4), r: Math.max(.5, s.L * .45), state: 'wait', t: 0, gone: false, wait: rnd() * .6 }; } }
   if (MD.has(MODEL_OF[kind])) { const legs = [0, 1, 2, 3].map(() => { const p = new THREE.Object3D(); g.add(p); return p; }); const mdl = modelBody(g, MODEL_OF[kind], legs, { lift: kind === 'jackrabbit' ? .5 : .08 });
     const cross = roadHead + (dir > 0 ? Math.PI / 2 : -Math.PI / 2); g.rotation.y = -cross;
     return { kind, g, legs, mdl, x, z, y, sAt, dir, cross, speed: s.speed * (.8 + rnd() * .4), r: Math.max(.5, s.L * .45), state: 'wait', t: 0, gone: false, wait: rnd() * .6 }; }
@@ -1211,9 +1268,10 @@ function buildChair(par, col) {
 // ---------- the camp (Campfire Stories) ----------
 function buildCamp(scene, ground, x, z) {
   const g = new THREE.Group(); g.position.set(x, ground(x, z), z); scene.add(g);
-  const st = M({ color: '#6e655c', roughness: .95 });
-  for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283; const r = new THREE.Mesh(boulderGeo(), st); r.scale.setScalar(.16 + (k % 3) * .03); r.position.set(Math.cos(a) * .7, .08, Math.sin(a) * .7); r.castShadow = true; g.add(r); }
   const logM = M({ color: '#4a3526', roughness: 1 });
+  // Batch 24: Michael's approved Meshy campfire ring (Dec 21, ledger B06), with the game's own logs and flame in it
+  const ring = MD.mesh('props/campfire', 1.6); if (ring) { ring.position.y = -.03; ring.receiveShadow = true; g.add(ring); }
+  else { const st = M({ color: '#6e655c', roughness: .95 }); for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283; const r = new THREE.Mesh(boulderGeo(), st); r.scale.setScalar(.16 + (k % 3) * .03); r.position.set(Math.cos(a) * .7, .08, Math.sin(a) * .7); r.castShadow = true; g.add(r); } }
   for (let k = 0; k < 3; k++) { const l = new THREE.Mesh(new THREE.CapsuleGeometry(.07, .6, 4, 8), logM); l.rotation.set(Math.PI / 2 - .5, k * 2.1, 0); l.position.y = .18; g.add(l); }
   const flameM = new THREE.MeshBasicMaterial({ color: '#ffb347', transparent: true, opacity: .9 }); const flame = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 10), flameM); flame.scale.set(1, 2.1, 1); flame.position.y = .45; g.add(flame);
   const inner = new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff1b0' })); inner.scale.set(1, 1.8, 1); inner.position.y = .38; g.add(inner);
