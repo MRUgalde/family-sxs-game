@@ -611,7 +611,7 @@ function buildBackdrop() { const g = new THREE.Group();
     const forR = C('#2a4430'), rock = C('#7b7670'), rock2 = C('#5c5852'), snow = C('#f4f6f8');
     for (let i = 0; i < rp.count; i++) { const x = rp.getX(i), z = rp.getZ(i); const rd = 1 - Math.abs(fbm(x * .0011 + 2, z * .0011 + 5, 5) * 2 - 1), big = fbm(x * .0004 + 7, 1, 2);
       const notch = .25 + .75 * ss(380, 900, Math.abs(x)), edge = ss(-3650, -3900, z) * (1 - ss(-4800, -4950, z)); const y = edge * notch * (100 + 640 * Math.pow(rd, 1.6) * (.45 + .8 * big));
-      rp.setY(i, y); const n = fbm(x * .015, z * .015, 3), gully = fbm(x * .03, z * .004 + 3, 3), tl = 260 + n * 120, sl = 560 + (n - .5) * 120 - gully * 110;
+      rp.setY(i, y); const n = fbm(x * .0042, z * .0042, 3), gully = fbm(x * .0062, z * .0035 + 3, 3),   /* Batch 22: slower noise than the grid's 30-50 m spacing, so the snow line no longer breaks into speckles and stripes */ tl = 260 + n * 120, sl = 560 + (n - .5) * 120 - gully * 110;
       col.copy(forR).lerp(C('#3b5a3a'), n * .6); tq.copy(rock).lerp(rock2, gully); col.lerp(tq, ss(tl - 50, tl + 70, y)); col.lerp(snow, ss(sl - 30, sl + 50, y) * (.7 + .3 * gully)); rc.push(col.r, col.g, col.b); }
     shade(rg, rc, () => .2); range.add(new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }))); }
   range.renderOrder = -2; range.visible = false; g.add(range);
@@ -662,8 +662,9 @@ function build(scene, api, F, P) {
       const Rr = lcg(5); for (let k = 0; k < 260; k++) { const a = Rr() * 6.283, r0 = R2 * (.8 + Rr() * .1), r1 = R2 * (.95 + Rr() * .05); c.strokeStyle = `rgba(${Rr() < .5 ? '200,96,40' : '214,150,60'},${.25 + Rr() * .3})`; c.lineWidth = 2 + Rr() * 5; c.beginPath(); c.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); c.lineTo(cx + Math.cos(a + (Rr() - .5) * .05) * r1, cy + Math.sin(a + (Rr() - .5) * .05) * r1); c.stroke(); }
       const sh = c.createRadialGradient(cx - R2 * .2, cy - R2 * .2, 0, cx, cy, R2 * .5); sh.addColorStop(0, 'rgba(255,255,255,.18)'); sh.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = sh; c.fillRect(0, 0, W, H); });
     const m = new THREE.Mesh(drape(api, p.r * 2.5, p.x, p.z, .05, 64), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .18, metalness: .05, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); m.renderOrder = 2; m.receiveShadow = true; m.userData.noCull = true; scene.add(m);
-    for (const q of F.pools) if (q.rs) roadSpring(scene, api, q); else { const tq = tex(128, 128, (c, W, H) => { const gr = c.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, '#1f78b0'); gr.addColorStop(.5, '#3fb0c4'); gr.addColorStop(.7, q.hue < .5 ? '#d9c24a' : '#9ac06c'); gr.addColorStop(.86, '#d1782e'); gr.addColorStop(1, 'rgba(160,90,40,0)'); c.fillStyle = gr; c.fillRect(0, 0, W, H); });
-      const pm = new THREE.Mesh(drape(api, q.r * 2.6, q.x, q.z, .06, 24), new THREE.MeshStandardMaterial({ map: tq, transparent: true, roughness: .2, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); pm.renderOrder = 2; pm.userData.noCull = true; scene.add(pm); } }
+    // Batch 22: the basin's other pools get the same hand-drawn look as the springs by the road: wandering edges, a crusty white rim and
+    // colored mats that fade into the ground, in place of perfect circles with hard rings
+    for (const q of F.pools) roadSpring(scene, api, q.rs ? q : { ...q, kind: q.hue < .5 ? 'blue' : 'green', seed: 4100 + Math.floor(q.hue * 9973) }); }
   // rivers: moving water down the channels
   out.rivers = []; for (const [Ln, w] of [[F.river, 9], [F.vly, 8]]) { const pos = [], uv = [], idx = []; let n = 0; for (let k = 0; k < Ln.X.length; k++) { const k0 = Math.max(0, k - 1), k1 = Math.min(Ln.X.length - 1, k + 1), hd = Math.atan2(Ln.X[k1] - Ln.X[k0], -(Ln.Z[k1] - Ln.Z[k0])); const y = Ln.Y[k] - 1.15;
       // each edge of the water stops where its own bank rises out of it, so the shore wanders with the bank (Michael, Batch 16: no straight lines)
@@ -729,7 +730,7 @@ function build(scene, api, F, P) {
         const env = ss(D0, D0 + 600, dd) * (1 - ss(D1 - 700, D1, dd)) * ss(B0, B0 + 350, b) * (1 - ss(B1 - 350, B1, b));
         const y = -260 + 240 * ss(0, .25, env) + env * (130 + 720 * Math.pow(rd, 1.7) * (.35 + .9 * big)) + (fbm(x * .01, z * .01, 2) - .5) * 30 * env;
         pos.push(x, y, z);
-        const n = fbm(x * .02, z * .02, 3), gully = fbm(x * .03 + 5, z * .006, 3), tl = 330 + n * 120, sl = 540 + (n - .5) * 150 - gully * 130;
+        const n = fbm(x * .0055, z * .0055, 3), gully = fbm(x * .0075 + 5, z * .0035, 3), tl = 330 + n * 120, sl = 540 + (n - .5) * 150 - gully * 130;
         col.copy(forC).lerp(forC2, fbm(x * .008, z * .008, 2) * .7); tq.copy(rockC).lerp(rockC2, n); col.lerp(tq, ss(tl - 60, tl + 80, y)); col.lerp(snowC, ss(sl - 40, sl + 60, y) * (.75 + .25 * gully));
         cols.push(col.r, col.g, col.b);
         if (u < NU && v < NV) { const a0 = v * (NU + 1) + u, a1 = a0 + 1, c0 = a0 + NU + 1, c1 = c0 + 1; if (sd > 0) idx.push(a0, c0, a1, a1, c0, c1); else idx.push(a0, a1, c0, a1, c1, c0); } }
@@ -985,7 +986,9 @@ function roadSpring(scene, api, q) { const R = lcg(q.seed), S = 512, OUT = q.r *
     else { g.addColorStop(0, '#1e7f86'); g.addColorStop(.35, '#2e9a7c'); g.addColorStop(.6, '#4fae5a'); g.addColorStop(.8, '#b5b745'); g.addColorStop(.93, '#d89a3c'); g.addColorStop(1, '#b8743a'); }
     c.fillStyle = g; c.fillRect(0, 0, S, S);
     for (let j = 0; j < 14; j++) { c.strokeStyle = `rgba(${blue ? '230,250,250' : '20,60,50'},${.08 + R() * .1})`; c.lineWidth = 2 + R() * 4; c.beginPath(); const a0 = R() * 6.28, d0 = q.r * (.3 + R() * .5) * k; c.arc(cx, cy, d0, a0, a0 + .5 + R()); c.stroke(); }
-    c.restore(); blob(c, q.r); c.strokeStyle = 'rgba(120,110,95,.45)'; c.lineWidth = 3; c.stroke(); });
+    c.restore(); blob(c, q.r); c.strokeStyle = 'rgba(120,110,95,.45)'; c.lineWidth = 3; c.stroke();
+    // Batch 22: the colored mats fade out well before the edge of the decal, so no outline ever shows on the ground
+    c.globalCompositeOperation = 'destination-in'; const fm = c.createRadialGradient(cx, cy, S * .3, cx, cy, S * .5); fm.addColorStop(0, 'rgba(0,0,0,1)'); fm.addColorStop(.55, 'rgba(0,0,0,.55)'); fm.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = fm; c.fillRect(0, 0, S, S); c.globalCompositeOperation = 'source-over'; });
   const y = api.topY(q.x, q.z);
   const dec = new THREE.Mesh(drape(api, OUT * 2, q.x, q.z, .05, 48), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -4 }));
   // the road comes first (Michael, Batch 12): where the colored mats reach the two-track they feather away to nothing,
