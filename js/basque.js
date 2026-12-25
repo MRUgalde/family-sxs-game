@@ -38,7 +38,9 @@ export function buildCarvings(scene, trees, nearRoad, rnd, dry = () => true) {
   { const t = trees.find(t => t.muiu); if (t) { const a = nearRoad.dir(t.x, t.z), dx = Math.sin(a), dz = -Math.cos(a), y = t.y + 1.5, R = t.r * (1 - .2 * 1.7 / (t.h * .92)) + .006;
       const W = .35, H = W * 309 / 256, th = Math.min(W / R, 2.6), geo = new THREE.CylinderGeometry(R, R, H, 16, 1, true, -th / 2, th);
       const mat = new THREE.MeshStandardMaterial({ map: new THREE.TextureLoader().load(new URL('../models/props/carving-mu-iu.png', import.meta.url).href, tx => { tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; }), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-      const m = new THREE.Mesh(geo, mat); m.renderOrder = 3; m.position.set(t.x, y, t.z); m.rotation.y = Math.atan2(dx, dz); m.name = 'muiu'; scene.add(m); out.muiu = { x: t.x + dx * R, z: t.z + dz * R, y }; } }
+      // the trunk leans a little (as buildAspens tilts it), so the carving follows the trunk's own line, 1.7 m up from its foot
+      const tq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.cos(t.ldir), 0, -Math.sin(t.ldir)), t.lean), up = new THREE.Vector3(0, 1.7, 0).applyQuaternion(tq);
+      const m = new THREE.Mesh(geo, mat); m.renderOrder = 3; m.position.set(t.x + up.x, t.y - .2 + up.y, t.z + up.z); m.quaternion.copy(tq).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(dx, dz))); m.name = 'muiu'; scene.add(m); out.muiu = { x: t.x + dx * R, z: t.z + dz * R, y }; } }
   return out;
 }
 

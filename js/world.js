@@ -913,7 +913,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     const chunks = new Map(); for (const it of items) { const k = it.n + '|' + Math.floor(it.at / 80); if (!chunks.has(k)) chunks.set(k, []); chunks.get(k).push(it); }
     for (const [k, list] of chunks) { const cx = list.reduce((a, b) => a + b.x, 0) / list.length, cz = list.reduce((a, b) => a + b.z, 0) / list.length, cy = list[0].y;
       const im = instModel(list[0].n, list.map(it => [it.x - cx, it.y - cy, it.z - cz, it.s, it.ry])); if (!im) continue; if (list[0].n !== 'edges/rockpile') im.castShadow = false;
-      const lod = new THREE.LOD(); lod.position.set(cx, cy, cz); lod.addLevel(im, 0); lod.addLevel(new THREE.Object3D(), list[0].dist); lod.userData.edges = true; scene.add(lod); } }
+      const lod = new THREE.LOD(); lod.position.set(cx, cy, cz); lod.addLevel(im, 0); lod.addLevel(new THREE.Object3D(), list[0].dist); lod.userData.edges = list[0].n; scene.add(lod); } }
   // Barrett's treats (Michael, Dec 22, Batch 5): small dog-bone treats lying on the road on every run, each a little refill of his bar
   // (his tennis ball stays the big one). Three on the easy runs, up to five on the long ones, and five on rocky Stockade. Own random
   // stream, so nothing else on the trail moves.

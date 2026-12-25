@@ -2,6 +2,7 @@
 // "M + I" behind the Gerlach school at night, a wish on a star at the finish, and Barrett's rabbit.
 import * as THREE from 'three';
 import { M, canvasTex, glint, twinkle } from './world.js?v=20261225-0905';
+import * as MD from './models.js?v=20261225-0905';
 
 // ---------- the Gerlach school, with an old cottonwood behind it carrying a carved heart ----------
 export function buildSchool(scene, ground, south = false) {
@@ -103,7 +104,20 @@ export function buildTennisBall(scene, w, seed) {
 
 // ---------- the jackalope: a jackrabbit with antlers, out only after dark, and only now and then ----------
 // a proper black-tailed jackrabbit (long black-tipped ears, big haunches, black tail) with branching antlers and eye-shine in the headlights
-function jackalopeMesh() {
+// Batch 24: Michael's approved Meshy jackalope with its moving head (Dec 21, ledger J08), with the same eye-shine in the headlights.
+// The hop and the sit-up below move it as before; the head nods on the file's own side axis.
+function jackalopeRig() { const r = MD.rig('moving/jackalope', .62); if (!r) return null; const g = new THREE.Group(), bod = new THREE.Group(); g.add(bod); bod.add(r.root);
+  // eye-shine: the face is the front-lower part of the head (the antlers stand above it); the eyes sit high and back on it
+  const hm = r.head || r.body, pa = hm.geometry.attributes.position, f = r.front, sd = r.axis; let fmax = -1e9, ymin = 1e9, ymax = -1e9;
+  for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i); fmax = Math.max(fmax, x * f.x + z * f.z); ymin = Math.min(ymin, y); ymax = Math.max(ymax, y); }
+  const face = []; for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i); if (y < ymin + (ymax - ymin) * .45) face.push([x * f.x + z * f.z, y, x * sd.x + z * sd.z]); }
+  const fl = Math.min(...face.map(v => v[0])), fy0 = Math.min(...face.map(v => v[1])), fy1 = Math.max(...face.map(v => v[1])), fw = Math.max(...face.map(v => Math.abs(v[2]))), fmid = face.reduce((a, v) => a + v[2], 0) / (face.length || 1);
+  const ef = fmax - (fmax - fl) * .3, ey = fy0 + (fy1 - fy0) * .72;
+  const shineM = new THREE.MeshStandardMaterial({ color: '#fff4c8', emissive: '#ffd98a', emissiveIntensity: 3.2, roughness: .2 }), es = .02 / (r.fix.scale.x * r.root.scale.x);
+  for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(es, 8, 6), shineM), lat = fmid + sx * fw * .55; e.position.set(f.x * ef + sd.x * lat, ey, f.z * ef + sd.z * lat); hm.add(e); }
+  const hn = r.head; const head = { rotation: { set x(v) { if (hn) { hn.quaternion.copy(hn.userData.q0); hn.rotateOnAxis(r.axis, -v); } } } };
+  return { g, bod, head, legs: { fr: [], hd: [] } }; }
+function jackalopeMesh() { const rg = jackalopeRig(); if (rg) return rg;
   const fur = canvasTex(256, 128, (c, W, H) => { const gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#5d4c39'); gr.addColorStop(.35, '#8a7458'); gr.addColorStop(.62, '#a48d6e'); gr.addColorStop(.8, '#d9ccb4'); gr.addColorStop(1, '#ece4d4'); c.fillStyle = gr; c.fillRect(0, 0, W, H);
     for (let k = 0; k < 2600; k++) { const x = Math.random() * W, y = Math.random() * H, l = 2 + Math.random() * 4, d = Math.random() < .5; c.strokeStyle = d ? `rgba(40,30,20,${.12 + Math.random() * .2})` : `rgba(240,228,205,${.08 + Math.random() * .16})`; c.lineWidth = .8; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (Math.random() - .5) * 1.5, y + l); c.stroke(); } });
   const furM = new THREE.MeshStandardMaterial({ map: fur, roughness: 1 }), headM = furM, earM = new THREE.MeshStandardMaterial({ color: '#8f7a5e', roughness: 1 }), innerM = new THREE.MeshStandardMaterial({ color: '#b89a86', roughness: 1, side: THREE.DoubleSide });
