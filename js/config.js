@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261225-2101';
+export const VERSION = '20261225-2148';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -107,6 +107,10 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'A new logo and loading screen with the sundown General, and the postcards show the whole sunset again.',
+    'Pop-ups now show what you got, and questions like turning off Test drive use the game\'s own yes-or-no card.',
+    'The horn switch shows a horn.' ] },
+  { v: '20261225-2101', items: [
     'Button check: if buttons feel off when you play from the Home Screen, open Button check and tap five rings. The game lines up your taps if your phone reads them in the wrong spot.',
     'The ghost tag no longer sits on top of messages like "Ease off", and it goes away once the ghost has finished.',
     'Turning off Test drive now asks first.' ] },

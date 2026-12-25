@@ -1,16 +1,17 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261225-2101';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261225-2101';
-import * as M3 from './models.js?v=20261225-2101';
-import * as FAR from './far.js?v=20261225-2101';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle } from './world.js?v=20261225-2101';
-import * as S from './store.js?v=20261225-2101';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261225-2101';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261225-2101';
-import * as A from './audio.js?v=20261225-2101';
-import { licenseFront, licenseBack } from './license.js?v=20261225-2101';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261225-2101';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261225-2148';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261225-2148';
+import * as M3 from './models.js?v=20261225-2148';
+import * as FAR from './far.js?v=20261225-2148';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle } from './world.js?v=20261225-2148';
+import * as S from './store.js?v=20261225-2148';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261225-2148';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261225-2148';
+import * as A from './audio.js?v=20261225-2148';
+import { licenseFront, licenseBack } from './license.js?v=20261225-2148';
+import * as BR from './brand.js?v=20261225-2148';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261225-2148';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -131,7 +132,7 @@ function tab(name) { document.querySelectorAll('#tabbar .tab').forEach(b => { b.
 document.querySelectorAll('#tabbar .tab').forEach(b => b.onclick = () => tab(b.dataset.tab));
 function aurrera() { A.aurrera(); let el = $('aurrera'); if (!el) { el = document.createElement('div'); el.id = 'aurrera'; el.textContent = 'Aurrera!'; document.body.appendChild(el); }   // the boost's word flashes big and gold (Batch 17)
   el.classList.remove('on'); el.offsetHeight; el.classList.add('on'); }
-function toast(a, b) { if (run?.tut) return; const t = $('toast'); $('earnMini').hidden = $('flatMini').hidden = true; $('toT1').textContent = a; $('toT2').textContent = b || ''; t.hidden = false; t.style.animation = 'none'; t.offsetHeight; t.style.animation = ''; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 3000); }
+function toast(a, b) { if (run?.tut) return; const t = $('toast'); $('earnMini').hidden = $('flatMini').hidden = true; $('toT1').textContent = a; $('toT2').textContent = b || ''; $('toHex').innerHTML = BR.bannerPic(a, b, ICON) || BR.mark(); $('toHex').classList.toggle('pic', !$('toHex').querySelector('.bmark')); t.hidden = false; t.style.animation = 'none'; t.offsetHeight; t.style.animation = ''; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 3000); }
 async function award(id) { const slot = app.driver; if (app.badges[id] || run?.tut) return; app.badges[id] = Date.now(); haptic('success');
   const b = [...BADGES, FAR.BADGE, FAR.SPOT, FAR.FAITH].find(x => x.id === id); try { await S.addBadge(slot, id); } catch (e) { console.warn(e); }
   if (b) { badgeToast(b); A.click(); } }
@@ -396,7 +397,7 @@ function drawHome() {
   // family board for this trail
   const rowsB = SLOTS.map(s => ({ s: s.slot, t: app.bests[`${t.id}_s${s.slot}`]?.t })).sort((a, b) => (a.t ?? 1e9) - (b.t ?? 1e9));
   const myT = app.bests[`${t.id}_s${app.driver}`]?.t;
-  $('board').innerHTML = rowsB.map((r, i) => `<div><span>${i === 0 && r.t ? '<span class="crown">★</span> ' : ''}${esc(nameOf(r.s))}</span><span><b>${fmt(r.t)}${app.bests[`${t.id}_s${r.s}`]?.hex?.length ? '<span class="hexmark" title="Set while holding a Loose Hex">⬢</span>' : ''}</b>${r.t ? `<button class="mini" data-watch="${r.s}">Watch</button>` : ''}${r.s !== app.driver && myT ? `<button class="mini" data-ch="${r.s}">Challenge</button>` : ''}</span></div>`).join('');
+  $('board').innerHTML = rowsB.map((r, i) => `<div><span>${i === 0 && r.t ? '<span class="crown lead1" role="img" aria-label="Family record">' + BR.pic('star') + '</span> ' : ''}${esc(nameOf(r.s))}</span><span><b>${fmt(r.t)}${app.bests[`${t.id}_s${r.s}`]?.hex?.length ? '<span class="hexmark" role="img" aria-label="Set while holding a Loose Hex"></span>' : ''}</b>${r.t ? `<button class="mini" data-watch="${r.s}">Watch</button>` : ''}${r.s !== app.driver && myT ? `<button class="mini" data-ch="${r.s}">Challenge</button>` : ''}</span></div>`).join('');
   document.querySelectorAll('#board [data-ch]').forEach(b => b.onclick = () => sendChallenge(+b.dataset.ch, t));
   document.querySelectorAll('#board [data-watch]').forEach(b => b.onclick = async () => { const g = await S.getGhost(`${t.id}_s${b.dataset.watch}`).catch(() => null); if (!g?.d) { toast('No replay saved', 'Run it again to record one'); return; } startRun(t, { replay: { t: g.t, slot: g.slot, s: S.unpackGhost(g.d), wx: g.wx } }); });
   drawHexTray(); drawLicenses();
@@ -407,7 +408,7 @@ function cupInfo(at = new Date()) { const day = (at.getDay() + 6) % 7; const mon
   return { key, trail: BASE_TRAILS[n % 6], wx: ['sunset', 'night', 'morning', 'dust', 'midday', 'wind'][n % 6], ends, mon }; }
 function cupLeader(key) { let best = null; for (const [k, v] of Object.entries(app.cup)) { if (!k.startsWith(key + '_s')) continue; const slot = +k.split('_s')[1]; if (!best || v.t < best.t) best = { slot, t: v.t }; } return best; }
 function cupWins() { const cur = cupInfo().key; const keys = new Set(Object.keys(app.cup).map(k => k.split('_s')[0]).filter(k => k < cur)); const wins = {}; for (const k of keys) { const l = cupLeader(k); if (l) wins[l.slot] = (wins[l.slot] || 0) + 1; } return wins; }
-const CUP_SVG = '<svg class="cupic" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 6h20v10a10 10 0 0 1-20 0z" fill="#f2b632"/><path d="M14 9H7v4a7 7 0 0 0 8 7M34 9h7v4a7 7 0 0 1-8 7" fill="none" stroke="#f2b632" stroke-width="3"/><path d="M21 26h6v8h-6z" fill="#c98a2a"/><rect x="14" y="34" width="20" height="6" rx="2" fill="#e2b043"/><path d="M19 10l2 4 4 .5-3 3 1 4-4-2-4 2 1-4-3-3 4-.5z" fill="#fff4c8" opacity=".8"/></svg>';
+const CUP_SVG = '<svg class="cupic" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="cupG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6d2"/><stop offset=".3" stop-color="#f0c95e"/><stop offset=".58" stop-color="#b07a22"/><stop offset=".8" stop-color="#f7dc8a"/><stop offset="1" stop-color="#6e4710"/></linearGradient></defs><path d="M14 9H7v4a7 7 0 0 0 8 7M34 9h7v4a7 7 0 0 1-8 7" fill="none" stroke="url(#cupG)" stroke-width="3"/><path d="M13 5h22v11a11 11 0 0 1-22 0z" fill="url(#cupG)"/><path d="M16 7.5h3v9a8 8 0 0 0 1.5 4.7A8.5 8.5 0 0 1 16 14z" fill="#fff" opacity=".45"/><path d="M22 26h4v6h-4z" fill="#b07a22"/><path d="M17 32h14l2 4H15z" fill="url(#cupG)"/><rect x="12" y="36" width="24" height="6" rx="1.5" fill="#2a2018" stroke="url(#cupG)" stroke-width="1.2"/><path d="M24 8l5 2.9v5.7l-5 2.9-5-2.9v-5.7z" fill="#7a2e1a" stroke="#fff6d2" stroke-width="1"/></svg>';
 // ---------- rivalries ----------
 function headToHead(a, b) { let w = 0, l = 0; for (const t of TRAILS) { const x = app.bests[`${t.id}_s${a}`]?.t, y = app.bests[`${t.id}_s${b}`]?.t; if (x && y) { if (x < y) w++; else if (y < x) l++; } } return [w, l]; }
 async function sendChallenge(to, trail) { const mine = app.bests[`${trail.id}_s${app.driver}`]?.t; if (!mine) return; const list = await S.getChallenges(to).catch(() => []);
@@ -415,7 +416,7 @@ async function sendChallenge(to, trail) { const mine = app.bests[`${trail.id}_s$
 const heldBy = slot => HEXES.filter(h => app.hexes[h.id]?.holder === slot).map(h => h.id);
 function drawHexTray() { $('hexTray').innerHTML = HEXES.map(h => { const r = app.hexes[h.id]; const holder = r?.holder; const tr = TRAILS.find(t => t.id === (r?.trail || h.trail));
   const where = holder ? `Held by ${esc(nameOf(holder))}` : `Loose on ${tr ? tr.name : 'a trail'}`; const lock = app.hexLocks[`${h.id}_s${app.driver}`] || 0;
-  return `<div class="hexcard ${holder === app.driver ? 'mine' : ''} ${holder ? '' : 'loose'}" title="${esc(h.power)}"><span class="tok">${holder ? esc(nameOf(holder)).charAt(0) : '?'}</span><b>${h.name}</b><small>${where}${lock > 0 ? ` · ${lock} ${lock === 1 ? 'run' : 'runs'} until you can grab it` : ''}</small></div>`; }).join(''); }
+  return `<div class="hexcard ${holder === app.driver ? 'mine' : ''} ${holder ? '' : 'loose'}" title="${esc(h.power)}"><span class="tok">${BR.hexPic(h.id)}</span><b>${h.name}</b><small>${where}${lock > 0 ? ` · ${lock} ${lock === 1 ? 'run' : 'runs'} until you can grab it` : ''}</small></div>`; }).join(''); }
 function drawCaches() { const n = Object.values(app.caches).filter(c => c['s' + app.driver]).length; $('cacheCount').textContent = `${n} of ${TRAILS.length}`;
   $('cacheList').innerHTML = TRAILS.map(t => { const c = app.caches[t.id] || {}; const mine = !!c['s' + app.driver]; const who = SLOTS.filter(s => c['s' + s.slot]).map(s => esc(nameOf(s.slot))).join(', ');
     return `<div class="cache ${mine ? 'found' : ''}"><span><b>${t.name}</b><small>${mine ? 'Prize: ' + CACHES[t.id] : 'Not found yet'}</small></span><span class="sig">${who ? 'Logbook: ' + who : ''}</span></div>`; }).join(''); }
@@ -436,8 +437,8 @@ function drawTestBox() { const g = k => localStorage.getItem('sxs-' + k) || '', 
   const open = $('testBanner').classList.contains('open'); $('tbSet').textContent = set.join(' · '); $('tbSet').hidden = open || !set.length; $('tbGo').textContent = open ? 'Close' : 'Options ›'; $('tbFold').setAttribute('aria-expanded', open); }
 $('tbFold').onclick = () => { $('testBanner').classList.toggle('open'); drawTestBox(); };
 drawTestBox();
-$('tbOn').onclick = () => { if (confirm('Turn on test drive mode? Your runs on this phone will stay in a test box and never reach the family board. Every trail opens for testing.')) { S.setSandbox(true); home(); } };
-$('tbOff').onclick = () => { if (!confirm('Turn off Test drive? Your runs will count on the family board again.')) return; S.setSandbox(false); home(); };   // asks first, and sits apart from the other options (Michael, Dec 25: Test drive went away)
+$('tbOn').onclick = async () => { if (await BR.ask(BR.ASK.testOn)) { S.setSandbox(true); home(); } };
+$('tbOff').onclick = async () => { if (await BR.ask(BR.ASK.testOff)) { S.setSandbox(false); home(); } };   // asks first, and sits apart from the other options (Michael, Dec 25: Test drive went away)
 // Test drive touch check (Michael, Dec 25: on the Home Screen app "I have to touch lower than I should have to"): one screenshot shows
 // where the game registers each finger and how big the phone says the page is. Test drive only; nothing is saved or sent.
 { const box = $('touchChk'), info = $('tcInfo'), btn = $('tbTouch'), dots = new Map(); let last = null, tick = 0;
@@ -494,8 +495,8 @@ $('tbOff').onclick = () => { if (!confirm('Turn off Test drive? Your runs will c
   box.addEventListener('mousedown', e => { e.preventDefault(); tap(e.clientX, e.clientY); });
   window.buttonCheck = open; for (const id of ['tbCalib', 'calibOn']) { const b = $(id); if (b) b.onclick = () => open(); }
   const cb = $('calibOn'); if (cb) cb.hidden = !isHomeApp(); }
-$('tbReset').onclick = () => { if (confirm('Erase all test runs, badges and unlocks on this phone?')) { S.resetSandbox(); home(); } };
-$('tbWipe').onclick = async () => { if (app.driver !== 1) return; if (!confirm('Clear ALL times, ghosts, badges and unlocks from the family board? Family names stay. This cannot be undone.') || !confirm('Are you sure? Everyone\'s times, ghosts and badges will be gone for good.')) return;
+$('tbReset').onclick = async () => { if (await BR.ask(BR.ASK.testReset)) { S.resetSandbox(); home(); } };
+$('tbWipe').onclick = async () => { if (app.driver !== 1) return; if (!await BR.ask(BR.ASK.wipe) || !await BR.ask(BR.ASK.wipeSure)) return;
   $('tbWipe').disabled = true; try { const n = await S.clearFamilyRuns(); toast('Family board cleared', n ? `${n} saved items removed` : 'It was already empty'); } catch (e) { toast('Could not clear the board', 'Check your connection and try again'); } $('tbWipe').disabled = false; };
 // the music switch, on the home screen and the pause screen (Batch 17)
 function drawMusic() { for (const id of ['musOn', 'pMusic']) { const b = $(id); if (!b) continue; b.hidden = !A.MUSIC_LIVE; if (b.previousSibling?.nodeType === 3 && b.previousSibling.textContent.trim() === '·') b.previousSibling.textContent = A.MUSIC_LIVE ? ' · ' : ' '; b.textContent = `Music: ${A.musicOn() ? 'On' : 'Off'}`; b.setAttribute('aria-pressed', A.musicOn()); b.onclick = () => { A.unlock(); A.setMusic(!A.musicOn()); drawMusic(); }; } footDots(); }
@@ -656,7 +657,7 @@ async function startRun(trail, opts = {}) {
   const held = new Set(heldBy(app.driver)); const tokens = [];
   for (const h of HEXES) { const r = app.hexes[h.id]; if (r?.holder) continue; const onTrail = (r?.trail || h.trail) === trail.id; const lock = app.hexLocks[`${h.id}_s${app.driver}`] || 0;
     if (onTrail && lock <= 0) { let x = r?.x ?? w.hexSpot.x, z = r?.z ?? w.hexSpot.z; { const hi = w.info(x, z); if (hi.s > w.length - 8 || hi.d > 40) { x = w.hexSpot.x; z = w.hexSpot.z; } }   /* a hex dropped on a run that got shorter goes back on the road */ tokens.push({ id: h.id, x, z, g: makeHexToken(sc, x, z, w.ground(x, z)) }); } }
-  $('heldHex').innerHTML = [...held].map(id => `<span title="${HEXES.find(h => h.id === id).name}">${HEXES.find(h => h.id === id).name.charAt(0)}</span>`).join('');
+  $('heldHex').innerHTML = [...held].map(id => `<span title="${HEXES.find(h => h.id === id).name}">${BR.hexPic(id)}</span>`).join('');
   $('cBoost').hidden = !(powOn(app.driver) && held.has('spark'));
   if (powOn(app.driver) && held.has('lantern') && WEATHER[wx].night) G.spots.forEach((s, i) => s.intensity *= 1.6);
   const marks = []; if (powOn(app.driver) && held.has('lantern') && WEATHER[wx].night) for (const p of [...w.secrets, w.cache]) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: dustTex, color: '#ffe08a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.position.set(p.x, w.ground(p.x, p.z) + 2, p.z); m.scale.setScalar(3); sc.add(m); marks.push(m); }
@@ -773,12 +774,14 @@ async function snapPostcard() { const R = run; if (!R || R.state === 'replay' ||
   const sw = src.width, sh = src.height, want = pw / (ph - 40), cw = Math.min(sw, sh * want), ch = cw / want;
   // a postcard camera of its own: three-quarter view of the General with the low sun behind it, framed for the card
   const cp = G.car.position, sd = sun.userData.dir, L = Math.hypot(sd.x, sd.z) || 1, a = .55, ux = sd.x / L, uz = sd.z / L, ax = ux * Math.cos(a) - uz * Math.sin(a), az = ux * Math.sin(a) + uz * Math.cos(a);
-  const px = cp.x - ax * 8.5, pz = cp.z - az * 8.5, pc = camera.clone(); pc.position.set(px, Math.max(W_ground(px, pz) + 1.5, cp.y + 1.7), pz); pc.lookAt(cp.x + ux * 3, cp.y + 1.3, cp.z + uz * 3);
-  pc.aspect = sw / sh; pc.fov = 2 * Math.atan(Math.tan(28 * Math.PI / 180) / want * sh / ch) * 180 / Math.PI; pc.updateProjectionMatrix(); renderer.render(scene, pc);
+  const px = cp.x - ax * 8.5, pz = cp.z - az * 8.5, pc = camera.clone(); pc.clearViewOffset();   /* the race camera is slid up to clear the dash; the postcard isn't, or the sunset falls off the top of the card */
+  pc.position.set(px, Math.max(W_ground(px, pz) + 1.5, cp.y + 1.7), pz); pc.lookAt(cp.x + ux * 3, cp.y + 1.3, cp.z + uz * 3);
+  pc.aspect = sw / sh; pc.fov = 2 * Math.atan(Math.tan(28 * Math.PI / 180) / want * sh / ch) * 180 / Math.PI; pc.updateProjectionMatrix(); { const v = puffs?.visible; if (puffs) puffs.visible = false; renderer.render(scene, pc); if (puffs) puffs.visible = v; }   // without his own tire dust, so the General is clear
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
   x.fillStyle = '#f4ecdc'; x.fillRect(0, 0, W, H); x.drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 20, 20, pw, ph - 40);
   x.fillStyle = '#2a231c'; x.font = 'italic 700 26px "Barlow Condensed", Arial'; x.fillText(`Greetings from ${R.trail.name}`, 22, H - 28, W - 44);
   x.font = '600 12px Barlow, Arial'; x.fillStyle = '#7a6a58'; x.fillText(`AURRERA! · ${nameOf(app.driver).toUpperCase()} · ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase()}`, 23, H - 10);
+  const mk = await BR.markImg(); if (mk) x.drawImage(mk, W - 64, H - 54, 42, 46);   // the A! hex, like a stamp
   const img = c.toDataURL('image/jpeg', .74);
   const f = $('flash'); f.hidden = false; f.style.animation = 'none'; f.offsetHeight; f.style.animation = ''; setTimeout(() => f.hidden = true, 460); A.click(); haptic('medium');
   try { await S.addPostcard(app.driver, R.trail.id, img); toast('Postcard saved', 'Find it in the Family tab'); } catch { toast('Postcard not saved', 'Try again in a moment'); } }
@@ -794,7 +797,7 @@ $('pcBack').onclick = () => { show('home'); tab('family'); };
 $('pcShare').onclick = async () => { if (!pcCur) return; try { const blob = await (await fetch(pcCur.img)).blob(); const file = new File([blob], `aurrera-${pcCur.trail}.jpg`, { type: 'image/jpeg' });
     if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'Aurrera! postcard' }); return; }
     const a = document.createElement('a'); a.href = pcCur.img; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); } catch (e) { if (e?.name !== 'AbortError') toast('Press and hold the picture', 'to save it to Photos'); } };
-$('pcDel').onclick = async () => { if (!pcCur || !confirm('Remove this postcard from the family wall?')) return; await S.removePostcard(pcCur.id).catch(() => {}); show('home'); tab('family'); };
+$('pcDel').onclick = async () => { const card = pcCur; if (!card || !await BR.ask(BR.ASK.postcard)) return; await S.removePostcard(card.id).catch(() => {}); show('home'); tab('family'); };
 
 // ---------- Barrett ----------
 function resetBarrett() { const b = G.barrett; if (b.userData.fall?.stand) b.userData.fall.stand.parent?.remove(b.userData.fall.stand); b.visible = true; if (b.parent !== barrettHome.parent) barrettHome.parent.add(b); b.position.copy(barrettHome.pos); b.rotation.copy(barrettHome.rot); b.userData.fall = null; }
@@ -936,7 +939,7 @@ function step(dt) {
   for (const tk of R.tokens) { if (tk.taken) continue; tk.g.rotation.y += dt * 1.2; tk.y0 ??= tk.g.position.y; tk.g.position.y = tk.y0 + Math.sin(R.t * 2.4 + tk.x) * .08; twinkle(tk.g, R.t);
     if (!R.tut && Math.hypot(R.x - tk.x, R.z - tk.z) < 2.2) { tk.taken = true; tk.g.visible = false; R.held.add(tk.id); const h = HEXES.find(x => x.id === tk.id);
       app.hexes[tk.id] = { holder: app.driver, trail: R.trail.id, at: Date.now() }; S.setHex(tk.id, app.hexes[tk.id]).catch(() => {});
-      $('heldHex').innerHTML = [...R.held].map(id => `<span>${HEXES.find(x => x.id === id).name.charAt(0)}</span>`).join(''); if (tk.id === 'spark' && R.powers) $('cBoost').hidden = false;
+      $('heldHex').innerHTML = [...R.held].map(id => `<span>${BR.hexPic(id)}</span>`).join(''); if (tk.id === 'spark' && R.powers) $('cBoost').hidden = false;
       toast(h.name, h.power); A.click(); } }
   // --- geocache ---
   if (w.cache && !R.cacheDone) { const d = Math.hypot(R.x - w.cache.x, R.z - w.cache.z); if (d < 7 && Math.abs(R.v) < .8) { R.cacheT += dt; if (R.cacheT > 1) { R.cacheDone = true; signCache(R.trail); } } else R.cacheT = 0; }
@@ -1116,7 +1119,7 @@ function step(dt) {
 function dropHex(R) { if (R.tut) return; const ids = [...R.held]; const id = ids[Math.floor(Math.random() * ids.length)]; R.dropped = true; R.held.delete(id); const h = HEXES.find(x => x.id === id);
   app.hexes[id] = { holder: 0, trail: R.trail.id, x: R.x + Math.cos(R.yaw) * 3, z: R.z + Math.sin(R.yaw) * 3, lostBy: app.driver, at: Date.now() }; app.hexLocks[`${id}_s${app.driver}`] = 3;
   S.setHex(id, app.hexes[id]).catch(() => {}); S.setHexLock(`${id}_s${app.driver}`, 3).catch(() => {});
-  $('heldHex').innerHTML = [...R.held].map(i => `<span>${HEXES.find(x => x.id === i).name.charAt(0)}</span>`).join(''); if (id === 'spark') $('cBoost').hidden = true;
+  $('heldHex').innerHTML = [...R.held].map(i => `<span>${BR.hexPic(i)}</span>`).join(''); if (id === 'spark') $('cBoost').hidden = true;
   toast(`Lost the ${h.name}!`, `It's lying on ${R.trail.name} now`); }
 async function signCache(trail) { if (run?.tut) return; const c = await S.signCache(trail.id, app.driver).catch(() => null); if (c) app.caches[trail.id] = c; else { app.caches[trail.id] = { ...(app.caches[trail.id] || {}), ['s' + app.driver]: Date.now() }; }
   const who = SLOTS.filter(s => app.caches[trail.id]['s' + s.slot]).map(s => nameOf(s.slot)).join(', '); toast(`Geocache: ${CACHES[trail.id]}`, `Logbook: ${who}`); A.click();
@@ -1412,7 +1415,7 @@ async function fillWall(FS) { if (!FS?.room || FS.room.drawn) return; const load
   FAR.drawWall(FS.room, { badges, cards, records, champ: null }); }
 async function porchCard(R) { const src = renderer.domElement, Wc = 600, Hc = 440, pw = 560, ph = 360; const sw = src.width, sh = src.height, want = pw / ph, cw = Math.min(sw, sh * want), ch = cw / want;
   const c = document.createElement('canvas'); c.width = Wc; c.height = Hc; const x = c.getContext('2d'); x.fillStyle = '#f4ecdc'; x.fillRect(0, 0, Wc, Hc); x.drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 20, 20, pw, ph);
-  x.fillStyle = '#2a231c'; x.font = 'italic 700 30px Georgia, serif'; x.fillText(FAR.NAMES.e, 22, Hc - 30, Wc - 44);
+  x.fillStyle = '#2a231c'; x.font = 'italic 700 30px "Barlow Condensed", Arial'; x.fillText(FAR.NAMES.e, 22, Hc - 30, Wc - 44);
   x.font = '600 12px Barlow, Arial'; x.fillStyle = '#7a6a58'; x.fillText(`AURRERA! · ${nameOf(app.driver).toUpperCase()} · ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase()}`, 23, Hc - 10);
   const img = c.toDataURL('image/jpeg', .76); if (TEST) { window.__porchCard = img; return; } try { await S.addPostcard(app.driver, R.trail.id, img); } catch {} }
 function rollCredits(R, then) { R.cred = { t: 0, dt: 0 }; if (R.cull) for (const e of R.cull.list) e.o.layers.enable(0);   // the closing scene shows everything at the ranch
@@ -1420,7 +1423,7 @@ function rollCredits(R, then) { R.cred = { t: 0, dt: 0 }; if (R.cull) for (const
   if (!el) { el = document.createElement('div'); el.id = 'credits'; document.body.appendChild(el); el.style.cssText = 'position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;pointer-events:auto;text-align:center;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.6);'; }
   const names = [1, 2, 3, 4].map(nameOf).map(esc).join(' · ') + ' · Barrett';
   el.innerHTML = `<div id="credFade" style="position:absolute;inset:0;background:#000;opacity:0;transition:opacity .35s;pointer-events:none"></div><div style="position:absolute;inset:auto 0 0 0;height:45%;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.35));pointer-events:none"></div>
-    <div class="cr1" style="position:relative;font:800 clamp(40px,11vw,84px)/1 Georgia,serif;opacity:0;transition:opacity 1.8s">${FAR.NAMES.e}</div><div class="cr2" style="position:relative;font:600 clamp(16px,4.4vw,24px)/1.3 system-ui,sans-serif;opacity:0;transition:opacity 1.6s;letter-spacing:.04em">${names}</div><div class="cr3" style="position:relative;font:700 clamp(14px,3.6vw,18px)/1 system-ui,sans-serif;opacity:0;transition:opacity 1.6s;letter-spacing:.2em">${TITLE.toUpperCase()}</div>`;
+    <div class="cr1" style="position:relative;font:800 clamp(44px,12.5vw,92px)/1 'Barlow Condensed',system-ui;text-transform:uppercase;transform:skewX(-6deg);opacity:0;transition:opacity 1.8s">${FAR.NAMES.e}</div><div class="cr2" style="position:relative;font:600 clamp(16px,4.4vw,24px)/1.3 Barlow,system-ui;opacity:0;transition:opacity 1.6s;letter-spacing:.04em">${names}</div><div class="cr3" style="position:relative;font:800 clamp(18px,5vw,26px)/1 'Barlow Condensed',system-ui;color:#ffb060;opacity:0;transition:opacity 1.6s;letter-spacing:.06em">${TITLE.toUpperCase()}</div>`;
   el.hidden = false; el.style.opacity = 1; const q = k => el.querySelector(k); const later = (f, ms) => setTimeout(() => { if (run === R) f(); }, ms);
   R.cred.text = (k, on) => { const e = q(k); if (e) e.style.opacity = on ? 1 : 0; };
   let done = false; const fin = () => { if (done) return; done = true; el.style.transition = 'opacity .8s'; el.style.opacity = 0; setTimeout(() => { el.hidden = true; el.style.transition = ''; if (run === R) R.cred = null; then(); }, 800); };
@@ -1543,4 +1546,4 @@ function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, in
   { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of w.animals) { if (a.gone || a.r < .8 || a.kind === 'rattlesnake') continue; const ox = a.g.position.x - R.x, oz = a.g.position.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 30 && Math.abs(lat) < 4) { if (R.v > 9) { input.g = 0; input.b = 1; } if (!R._hk || R.t - R._hk > 2) { R._hk = R.t; honk(); } } } } }   // test autopilot only: brake for big animals
 if (TEST) { window.__game = { audio: A, badgeDemo(n) { app.badges = app.badges || {}; BL().slice(0, n).forEach(b => app.badges[b.id] = 1); drawBadges(); show('badgeScreen'); }, get ghost() { return ghost; }, get rinfo() { return { ...renderer.info.render }; }, toast: (a, b) => toast(a, b), earnMini: id => badgeMini(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), earnFull: id => badgeFull(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, frame(dt = .05) { if (!run) return; if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } render(dt); }, get camera() { return camera; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun([...TRAILS, FAR.T, FAR.RANCH].find(t => t.id === id) || TRAILS[0], o || {}), FAR, input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, medal, fillWall, BADGES, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
 
-boot().catch(e => { console.error(e); $('bootMsg').textContent = 'Something went wrong loading the game. Pull down to reload.'; });
+BR.dress(); boot().catch(e => { console.error(e); $('bootMsg').textContent = "The General won't start. Pull down to reload."; });
