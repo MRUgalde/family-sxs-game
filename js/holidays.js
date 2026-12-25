@@ -2,8 +2,8 @@
 // Weather follows the season. For two weeks before each holiday and on the day itself, themed critters cross the road,
 // themed pickups lie on the trail, and the General and the finish line get decorated. Every critter always gets away unharmed.
 import * as THREE from 'three';
-import { M, canvasTex, ROAD_W, glint, twinkle } from './world.js?v=20261225-2009';
-import * as MD from './models.js?v=20261225-2009';
+import { M, canvasTex, ROAD_W, glint, twinkle } from './world.js?v=20261225-2101';
+import * as MD from './models.js?v=20261225-2101';
 
 const DAY = 864e5;
 export const SEASONS = { winter: 'Winter', spring: 'Spring', summer: 'Summer', fall: 'Fall' };

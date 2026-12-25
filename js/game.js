@@ -1,16 +1,16 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261225-2009';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261225-2009';
-import * as M3 from './models.js?v=20261225-2009';
-import * as FAR from './far.js?v=20261225-2009';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle } from './world.js?v=20261225-2009';
-import * as S from './store.js?v=20261225-2009';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261225-2009';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261225-2009';
-import * as A from './audio.js?v=20261225-2009';
-import { licenseFront, licenseBack } from './license.js?v=20261225-2009';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261225-2009';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261225-2101';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261225-2101';
+import * as M3 from './models.js?v=20261225-2101';
+import * as FAR from './far.js?v=20261225-2101';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle } from './world.js?v=20261225-2101';
+import * as S from './store.js?v=20261225-2101';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261225-2101';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261225-2101';
+import * as A from './audio.js?v=20261225-2101';
+import { licenseFront, licenseBack } from './license.js?v=20261225-2101';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261225-2101';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -55,10 +55,15 @@ let baseFov = 66; const dustScaleU = { value: 400 };
 // below it. The home bar is then already outside the page, so the dash, tabs and Start sit flush on the page's own bottom instead of
 // floating a safe-area height above it. Where the page fills the screen (Safari, or phones without the bug) nothing changes.
 let GAP = 0;
+// Home Screen app only: a tap correction measured by the button check, kept with the page size it was measured at.
+// It is used only while the page is that same size, and never in Safari (Michael, Dec 25: the buttons feel off in the Home Screen app, menus too)
+const isHomeApp = () => !!(navigator.standalone || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches);
+let FIX = null;
+function readFix() { FIX = null; try { const f = JSON.parse(localStorage.getItem('sxs-touchfix') || 'null'); if (f && isHomeApp() && Math.abs(innerWidth - f.w) <= 2 && Math.abs(innerHeight - f.h) <= 2) FIX = f; } catch {} }
 function fillGap() { let g = 0; const sa = navigator.standalone || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
   if (sa && screen.width && screen.height) { const sh = innerWidth < innerHeight ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height); g = Math.round(sh - innerHeight); if (g < 8 || g > 160) g = 0; }
   GAP = g; const st = document.documentElement.style; document.documentElement.classList.toggle('shortpage', g > 0); if (g) st.setProperty('--sab', '0px'); else st.removeProperty('--sab'); }
-function resize() { fillGap(); const w = innerWidth, h = innerHeight; curLift = -1; dashPx = 0; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = baseFov = w < h ? 66 : 50; camera.updateProjectionMatrix(); dustScaleU.value = renderer.domElement.height / (2 * Math.tan(baseFov * Math.PI / 360)); }
+function resize() { fillGap(); readFix(); const w = innerWidth, h = innerHeight; curLift = -1; dashPx = 0; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = baseFov = w < h ? 66 : 50; camera.updateProjectionMatrix(); dustScaleU.value = renderer.domElement.height / (2 * Math.tan(baseFov * Math.PI / 360)); }
 addEventListener('resize', resize); addEventListener('pageshow', () => setTimeout(resize, 50)); addEventListener('orientationchange', () => setTimeout(resize, 400));
 // the short page on the Home Screen app comes and goes (after switching apps, rotating): measure again whenever the app comes back or the page changes size
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { setTimeout(resize, 120); setTimeout(resize, 700); } }); window.visualViewport?.addEventListener('resize', () => setTimeout(resize, 60)); resize();
@@ -432,7 +437,7 @@ function drawTestBox() { const g = k => localStorage.getItem('sxs-' + k) || '', 
 $('tbFold').onclick = () => { $('testBanner').classList.toggle('open'); drawTestBox(); };
 drawTestBox();
 $('tbOn').onclick = () => { if (confirm('Turn on test drive mode? Your runs on this phone will stay in a test box and never reach the family board. Every trail opens for testing.')) { S.setSandbox(true); home(); } };
-$('tbOff').onclick = () => { S.setSandbox(false); home(); };
+$('tbOff').onclick = () => { if (!confirm('Turn off Test drive? Your runs will count on the family board again.')) return; S.setSandbox(false); home(); };   // asks first, and sits apart from the other options (Michael, Dec 25: Test drive went away)
 // Test drive touch check (Michael, Dec 25: on the Home Screen app "I have to touch lower than I should have to"): one screenshot shows
 // where the game registers each finger and how big the phone says the page is. Test drive only; nothing is saved or sent.
 { const box = $('touchChk'), info = $('tcInfo'), btn = $('tbTouch'), dots = new Map(); let last = null, tick = 0;
@@ -447,14 +452,48 @@ $('tbOff').onclick = () => { S.setSandbox(false); home(); };
       `visual viewport ${vv ? Math.round(vv.width) + ' x ' + Math.round(vv.height) + '  top ' + Math.round(vv.offsetTop) : '-'}   doc ${document.documentElement.clientHeight}`,
       `safe area  top ${px('paddingTop')}  bottom ${px('paddingBottom')}  left ${px('paddingLeft')}  right ${px('paddingRight')}`,
       `canvas ${R4(renderer.domElement)}`, `dash ${R4($('dash'))}`, `gas ${R4($('cG'))}`, `brake ${R4($('cB'))}`, `steer ${R4($('steerZone'))}   tabs ${R4($('tabbar'))}`,
-      `last finger ${last ? Math.round(last.x) + ',' + Math.round(last.y) : '-'} on ${nm}`, `game hears  gas ${input.g ? 'ON' : 'off'}  brake ${input.b ? 'ON' : 'off'}  steer ${input.ax == null ? 'off' : input.ax.toFixed(2)}`].join('\n'); };
+      `last finger ${last ? Math.round(last.x) + ',' + Math.round(last.y) : '-'} on ${nm}`, `tap fix ${FIX ? FIX.dx + ', ' + FIX.dy + ' (for ' + FIX.w + ' x ' + FIX.h + ')' : 'none'}`, `game hears  gas ${input.g ? 'ON' : 'off'}  brake ${input.b ? 'ON' : 'off'}  steer ${input.ax == null ? 'off' : input.ax.toFixed(2)}`].join('\n'); };
   const touch = e => { if (!on()) return; for (const [k, d] of dots) if (![...e.touches].some(t => 't' + t.identifier === k)) { d.remove(); dots.delete(k); }
     for (const t of e.touches) { const k = 't' + t.identifier; let d = dots.get(k); if (!d) { d = document.createElement('span'); d.className = 'tdot'; d.appendChild(document.createElement('b')); box.appendChild(d); dots.set(k, d); }
-      d.style.left = t.clientX + 'px'; d.style.top = t.clientY + 'px'; d.firstChild.textContent = Math.round(t.clientX) + ',' + Math.round(t.clientY); last = { x: t.clientX, y: t.clientY }; }
+      d.style.left = t.clientX + 'px'; d.style.top = t.clientY + 'px'; d.firstChild.textContent = Math.round(t.clientX) + ',' + Math.round(t.clientY); last = { x: t.clientX, y: t.clientY }; } info.classList.toggle('low', !!last && last.y < innerHeight * .3 && last.x > innerWidth * .35);
     draw(); };
   for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) addEventListener(ev, e => setTimeout(() => touch(e), 0), { capture: true, passive: true });
   if (btn) btn.onclick = () => { localStorage.setItem('sxs-touchchk', want() ? '0' : '1'); draw(); };
   window.touchCheck = draw; draw(); }
+// browser taps (menus, horn, light bar, pause): while a correction is on, a tap goes to the button drawn under the finger.
+// The game's own copies of the event are not real taps, so a tap is never moved twice; the dash pedals and steering use the corrected touches above
+{ const calibOpen = () => !$('calib').hidden;
+  const moved = e => { if (!FIX || !e.isTrusted || calibOpen() || e.pointerType === 'mouse') return; const x = e.clientX - FIX.dx, y = e.clientY - FIX.dy; const el = document.elementFromPoint(x, y); if (!el) return;
+    const t = e.target; if (el === t || (t.contains && t.contains(el))) return; e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    if (e.type === 'click') { if (el.matches('select,input,textarea')) { el.focus(); try { el.showPicker?.(); } catch {} } else el.click(); }
+    else el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerType: 'touch', isPrimary: true })); };
+  for (const t of ['pointerdown', 'click']) document.addEventListener(t, moved, { capture: true });
+  // the button check: five rings, one at a time; a tap anywhere counts for the ring on screen, so it works even when taps are off
+  const box = $('calib'), ring = $('calRing'), T = $('calT'), S2 = $('calS'), Rr = $('calR'), hint = $('calHint'); let step = -1, pts = [], targets = [];
+  const place = () => { const w = innerWidth, h = innerHeight; targets = [['near the top', w / 2, h * .16], ['the middle', w / 2, h * .48], ['the dash row', w * .22, h - 118], ['GAS', w - 56, h - 74], ['the tabs', w * .8, h - 34]]; };
+  const open = () => { place(); step = -1; pts = []; box.hidden = false; ring.hidden = true; $('calBox').hidden = false; T.textContent = 'Button check';
+    S2.textContent = 'Five rings show one at a time. Tap the middle of each one with your thumb, the way you press a button.'; Rr.textContent = ''; hint.textContent = 'Tap anywhere to start'; };
+  // a ring nobody can reach (a tap that lands off the page never arrives) moves on by itself after 6 seconds
+  let wait = 0; const show = () => { const [, x, y] = targets[step]; ring.style.left = x + 'px'; ring.style.top = y + 'px'; ring.hidden = false; $('calBox').hidden = true;
+    clearTimeout(wait); const at = step; wait = setTimeout(() => { if (step !== at) return; step++; if (step < targets.length) show(); else finish(); }, window.__calWait || 6000); };
+  const finish = () => { clearTimeout(wait); ring.hidden = true; $('calBox').hidden = false; if (pts.length < 3) { T.textContent = 'Try again'; S2.textContent = 'Some rings got no tap. Tap anywhere, then tap the middle of each ring.'; Rr.textContent = ''; hint.textContent = 'Tap anywhere to start again'; step = -1; pts = []; return; }
+    const n = pts.length, mx = pts.reduce((a, p) => a + p.dx, 0) / n, my = pts.reduce((a, p) => a + p.dy, 0) / n;
+    const sd = Math.sqrt(pts.reduce((a, p) => a + (p.dx - mx) ** 2 + (p.dy - my) ** 2, 0) / n), off = Math.hypot(mx, my), home = isHomeApp();
+    const steady = off > 20 && sd < Math.max(12, off * .35), dir = Math.abs(my) >= Math.abs(mx) ? (my > 0 ? 'below' : 'above') : (mx > 0 ? 'right of' : 'left of');
+    Rr.textContent = pts.map(p => `${p.name.padEnd(13)} ${p.dx >= 0 ? '+' : ''}${p.dx}, ${p.dy >= 0 ? '+' : ''}${p.dy}`).join('\n') + `\naverage ${Math.round(mx)}, ${Math.round(my)}  spread ${Math.round(sd)}\npage ${innerWidth} x ${innerHeight}  screen ${screen.width} x ${screen.height}  ${home ? 'Home Screen app' : 'browser'}`;
+    if (steady && home) { localStorage.setItem('sxs-touchfix', JSON.stringify({ dx: Math.round(mx), dy: Math.round(my), w: innerWidth, h: innerHeight, at: Date.now() })); readFix(); T.textContent = 'Lined up';
+      S2.textContent = `Your taps were landing about ${Math.round(off)} points ${dir} the buttons. The game now lines them up while the screen is this size. Run the check again if buttons ever feel off.`; }
+    else if (steady) { T.textContent = 'Taps are off'; S2.textContent = `Your taps land about ${Math.round(off)} points ${dir} the buttons. The game only lines them up in the Home Screen app, so nothing changed here.`; }
+    else if (off > 20) { T.textContent = 'Try again'; S2.textContent = 'Your taps were spread out, so the check could not tell whether the phone is off. Tap anywhere, then aim for the middle of each ring.'; hint.textContent = 'Tap anywhere to start again'; step = -1; pts = []; return; }
+    else { const had = localStorage.getItem('sxs-touchfix'); if (home && had) { try { const f = JSON.parse(had); if (Math.abs(f.w - innerWidth) <= 2 && Math.abs(f.h - innerHeight) <= 2) localStorage.removeItem('sxs-touchfix'); } catch {} readFix(); }
+      T.textContent = 'Taps line up'; S2.textContent = `Your taps land where the buttons are drawn, within ${Math.max(1, Math.round(off))} points. Nothing needs changing.`; }
+    hint.textContent = 'Tap anywhere to close'; step = 99; };
+  const tap = (x, y) => { if (step === -1) { step = 0; show(); return; } if (step === 99) { box.hidden = true; return; }
+    const [name, tx, ty] = targets[step]; clearTimeout(wait); pts.push({ name, dx: Math.round(x - tx), dy: Math.round(y - ty) }); step++; if (step < targets.length) show(); else finish(); };
+  box.addEventListener('touchstart', e => { e.preventDefault(); const t = e.changedTouches[0]; tap(t.clientX, t.clientY); }, { passive: false });
+  box.addEventListener('mousedown', e => { e.preventDefault(); tap(e.clientX, e.clientY); });
+  window.buttonCheck = open; for (const id of ['tbCalib', 'calibOn']) { const b = $(id); if (b) b.onclick = () => open(); }
+  const cb = $('calibOn'); if (cb) cb.hidden = !isHomeApp(); }
 $('tbReset').onclick = () => { if (confirm('Erase all test runs, badges and unlocks on this phone?')) { S.resetSandbox(); home(); } };
 $('tbWipe').onclick = async () => { if (app.driver !== 1) return; if (!confirm('Clear ALL times, ghosts, badges and unlocks from the family board? Family names stay. This cannot be undone.')) return;
   $('tbWipe').disabled = true; try { const n = await S.clearFamilyRuns(); toast('Family board cleared', n ? `${n} saved items removed` : 'It was already empty'); } catch (e) { toast('Could not clear the board', 'Check your connection and try again'); } $('tbWipe').disabled = false; };
@@ -682,7 +721,7 @@ const kb = { g: 0, b: 0 }, tp = new Map(); let steerId = null, steerX0 = 0;
   window.syncTouch = sync;
   // iPhone touches come from touch events, which list every finger on the screen each time, so a finger is never lost;
   // the pointer listeners below are for a mouse or pen.
-  const fromTouches = e => { for (const k of [...tp.keys()]) if (typeof k === 'string') tp.delete(k); for (const t of e.touches) tp.set('t' + t.identifier, { x: t.clientX, y: t.clientY }); sync(); };
+  const fromTouches = e => { for (const k of [...tp.keys()]) if (typeof k === 'string') tp.delete(k); for (const t of e.touches) tp.set('t' + t.identifier, { x: t.clientX - (FIX ? FIX.dx : 0), y: t.clientY - (FIX ? FIX.dy : 0) }); sync(); };
   for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) addEventListener(ev, fromTouches, { capture: true, passive: true });
   // a second thumb on the dash while one steers must never start a page gesture (pinch, zoom, scroll or the press menu):
   // iPhone Safari would cancel every touch to run it, and the gas dropped out while steering (Michael, Dec 21)
@@ -1185,11 +1224,16 @@ function animal(a, dt, R) {
 
 // ---------- the ghost's name tag: over the ghost when you can see it, pinned to the screen edge pointing at it when you can't ----------
 const tagV = new THREE.Vector3();
-function ghostTag(R) { const el = $('gTag'); if (!R.ghostRun || R.state !== 'go' || R.gap == null || R.t < 2) { el.hidden = true; return; }
+function ghostTag(R) { const el = $('gTag'); if (!R.ghostRun || R.state !== 'go' || R.gap == null || R.t < 2 || (R.ghostRun.t && R.t > R.ghostRun.t + .5)) { el.hidden = true; return; }   // gone once the ghost has finished its run
   camera.updateMatrixWorld(); tagV.copy(ghost.position); tagV.y += 2.4; tagV.project(camera); const W2 = innerWidth, H2 = innerHeight; let x = (tagV.x + 1) / 2 * W2, y = (1 - tagV.y) / 2 * H2;
   const behindCam = tagV.z > 1; if (behindCam) { x = W2 - x; y = H2 * 2; }
   const mx = 70, top = bandBot + 24, bot = H2 - (dashPx || 210) - 20; const off = behindCam || x < mx || x > W2 - mx || y < top || y > bot;
   const cx = W2 / 2, cy = (top + bot) / 2; if (off) { const dx = x - cx, dy = y - cy; const sx = dx ? ((dx > 0 ? W2 - mx : mx) - cx) / dx : 1e9, sy = dy ? ((dy > 0 ? bot : top) - cy) / dy : 1e9; const k2 = Math.min(Math.abs(sx), Math.abs(sy)); x = cx + dx * k2; y = cy + dy * k2; }
+  // never on top of the run's own messages (Michael's Dec 25 screenshot: the tag sat across "Ease off, Barrett's slipping"): step below whatever it would cover
+  { const tw = (el.offsetWidth || 150) / 2 + 6, th = (el.offsetHeight || 34) / 2 + 6;
+    for (let pass = 0; pass < 2; pass++) for (const id of ['alert', 'split', 'toast', 'earnMini', 'flatMini', 'backArrow']) { const e = $(id); if (!e || e.hidden || (id === 'alert' && !e.textContent) || (id === 'backArrow' && !e.classList.contains('show'))) continue;
+      for (const r of [id === 'alert' ? (e.firstChild && e.firstChild.nodeType === 3 ? (() => { const rg = document.createRange(); rg.selectNodeContents(e); return rg.getBoundingClientRect(); })() : e.getBoundingClientRect()) : e.getBoundingClientRect()]) {
+        if (r.width && x + tw > r.left && x - tw < r.right && y + th > r.top && y - th < r.bottom) y = Math.min(bot + th, r.bottom + th); } } }
   el.hidden = false; el.style.left = x + 'px'; el.style.top = y + 'px'; el.className = 'gtag ' + (R.gap <= 0 ? 'ahead' : 'behind');
   el.firstElementChild.style.setProperty('--a', (off ? Math.atan2(y - cy, x - cx) * 180 / Math.PI + 90 : 180) + 'deg');
   $('gTagName').textContent = nameOf(R.ghostRun.slot); $('gTagGap').textContent = (R.gap <= 0 ? '−' : '+') + Math.abs(R.gap).toFixed(1) + 's'; }
