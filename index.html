@@ -67,8 +67,8 @@
   <button id="beaten" class="beaten" hidden></button>
   <button id="licNudge" class="beaten lic-nudge" hidden></button>
   <!-- who's driving, one line; Switch opens the four of you (Batch 17) -->
-  <div class="drvbar"><button id="drvChip" class="drvchip" aria-expanded="false" aria-controls="drvSheet"><span class="face" id="drvFace"></span><span class="who"><small>DRIVING</small><b id="drvName"></b></span><span class="sw">Switch</span></button></div>
-  <div id="drvSheet" class="drvsheet" hidden><div id="drivers" class="drivers" role="group" aria-label="Who's driving"></div></div>
+  <div class="drvbar"><button id="drvChip" class="drvchip" aria-expanded="false" aria-controls="drvSheet"><span class="face" id="drvFace"></span><span class="who"><small>DRIVING</small><b id="drvName"></b></span><span class="sw" id="drvSw">Switch</span></button></div>
+  <div id="drvSheet" class="drvsheet" hidden><div id="drivers" class="drivers" role="group" aria-label="Who's driving"></div><div id="phoneList" class="phonelist" hidden></div></div>
   <h3 class="lbl" id="extrasLbl" hidden>Extras you earned</h3><div id="paintRow" class="paintrow" hidden></div>
   <h3 class="lbl">Finish lines</h3>
   <div id="trails" class="trails"></div>
@@ -151,6 +151,14 @@
   </div>
 </section>
 
+<section id="whoScreen" class="screen overlay">
+  <div class="card intro">
+    <small class="kick">THIS PHONE</small><h2 class="h2">Who plays on this phone?</h2>
+    <p class="muted">Pick yourself. The game keeps you on this phone, so your times and badges are always yours.</p>
+    <div id="whoTiles" class="drivers" role="group" aria-label="Who plays on this phone"></div>
+    <p class="muted small">Only <span id="whoParents">Mom or Dad</span> can change it later.</p>
+  </div>
+</section>
 <section id="tutIntro" class="screen overlay">
   <div class="card intro">
     <small class="kick">NEW DRIVER</small><h2 class="h2" id="tiName">Earn your Trail License</h2>

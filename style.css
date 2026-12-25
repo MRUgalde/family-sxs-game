@@ -671,3 +671,11 @@ body.tut .alert{top:var(--bandB)}
 .startpin small{font:800 15px var(--hd);letter-spacing:.12em}.startpin b{font:600 14px var(--bd);opacity:.9}
 @keyframes pinIn{from{opacity:0;transform:translateY(8px)}}
 @media (orientation:landscape) and (max-height:500px){.startpin{bottom:calc(56px + var(--sab))}}
+
+/* One driver per phone (Batch 22) */
+#whoTiles{margin:14px 0 6px}
+.tile.taken{opacity:.45;cursor:default}.tile small{font:600 11px var(--bd);letter-spacing:.02em;color:var(--sand);text-transform:none}
+.drvchip:disabled{cursor:default;opacity:1}
+.phonelist{margin-top:12px;display:grid;gap:8px}.phonelist .kick{display:block}
+.phrow{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r2);padding:8px 10px}
+.phrow .face{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:800 14px var(--hd);color:#fff;flex:none}.phrow b{flex:1;font:700 16px var(--hd);letter-spacing:.03em}

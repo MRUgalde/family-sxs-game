@@ -102,7 +102,7 @@ const farOpen = () => allDone(app.progress) || (S.sandbox && (app.driver === 1 |
 const LIST = () => farOpen() ? [...TRAILS, FAR.T, ...(app.badges?.[FAR.BADGE.id] ? [FAR.RANCH] : [])] : TRAILS;
 const BL = () => farOpen() ? [...BADGES, FAR.BADGE, FAR.SPOT, FAR.FAITH] : BADGES;
 const WARP = 3.4;
-const app = { cup: {}, challenges: [], caches: {}, hexes: {}, hexLocks: {}, ghostPick: localStorage.getItem('sxs-ghost') || 'record', beaten: [], badges: {}, allBadges: {}, players: {}, driver: +localStorage.getItem('sxs-driver') || 1, trail: localStorage.getItem('sxs-trail') || TRAILS[0].id, progress: {}, bests: {}, lastWx: '', nextWx: {} };
+const app = { cup: {}, challenges: [], caches: {}, hexes: {}, hexLocks: {}, ghostPick: localStorage.getItem('sxs-ghost') || 'record', beaten: [], badges: {}, allBadges: {}, players: {}, driver: +localStorage.getItem('sxs-driver') || 1, me: +localStorage.getItem('sxs-me') || 0, trail: localStorage.getItem('sxs-trail') || TRAILS[0].id, progress: {}, bests: {}, lastWx: '', nextWx: {} };
 
 // ---------- screens ----------
 function show(id) { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('show', s.id === id); document.body.classList.toggle('on-home', id === 'home'); }
@@ -147,7 +147,43 @@ async function afterJoin() {
   app.players = await S.getPlayers().catch(() => ({}));
   const missing = SLOTS.some(s => !app.players['s' + s.slot]?.name);
   if (missing) { buildFamilyForm(); show('family'); return; }
+  if (!(await phoneCheck())) return;
   await home();
+}
+// ---------- One driver per phone (Batch 22) ----------
+// The first time a phone opens the game it asks who plays on it, and keeps that driver. Only Michael's or Irene's phone can free
+// another phone (it then asks again the next time it opens); freeing never touches times, badges or licenses.
+// Michael and Irene can still switch drivers inside Test drive, which never saves to the family board.
+const FREE = TEST && !params.has('lock');   // automated tests keep switching drivers
+const parentOf = slot => slot === 1 || slot === 2;
+const canSwitch = () => FREE || (S.sandbox && parentOf(app.me));
+async function phoneCheck() {
+  if (FREE) { if (!app.me) app.me = app.driver; return true; }
+  if (app.me) {
+    const ph = await S.getPhones().catch(() => ({})); const mine = ph[S.phoneId()];
+    if (mine?.reset) { app.me = 0; localStorage.removeItem('sxs-me'); await S.forgetPhone().catch(() => {}); }
+    else { if (S.mode === 'online' && (!mine || mine.slot !== app.me)) S.claimPhone(app.me).catch(() => {}); app.driver = app.me; localStorage.setItem('sxs-driver', app.me); return true; }
+  }
+  await drawWho(); show('whoScreen'); return false;
+}
+async function drawWho() {
+  const ph = await S.getPhones().catch(() => ({})), me = S.phoneId();
+  const taken = new Set(Object.entries(ph).filter(([id, v]) => id !== me && v && !v.reset && v.slot).map(([, v]) => v.slot));
+  $('whoParents').textContent = `${realOf(1)} or ${realOf(2)}`;
+  $('whoTiles').innerHTML = SLOTS.map(s => `<button class="tile${taken.has(s.slot) ? ' taken' : ''}" data-slot="${s.slot}"${taken.has(s.slot) ? ' disabled aria-disabled="true"' : ''}><span class="face" style="background:${FACE[s.slot]}">${esc(realOf(s.slot)).charAt(0)}</span>${esc(realOf(s.slot))}${taken.has(s.slot) ? '<small>On another phone</small>' : ''}</button>`).join('');
+  document.querySelectorAll('#whoTiles .tile:not([disabled])').forEach(b => b.onclick = async () => { const slot = +b.dataset.slot;
+    if (!confirm(`Is this ${realOf(slot)}'s phone? Once it's set, only ${realOf(1)} or ${realOf(2)} can change it.`)) return;
+    app.me = app.driver = slot; localStorage.setItem('sxs-me', slot); localStorage.setItem('sxs-driver', slot);
+    await S.claimPhone(slot).catch(() => {}); G.seat?.(slot); await home(); });
+}
+async function drawPhones() {
+  const box = $('phoneList'); if (!box) return; box.hidden = !parentOf(app.me) || FREE; if (box.hidden) return;
+  const ph = await S.getPhones().catch(() => ({})), me = S.phoneId();
+  const rows = Object.entries(ph).filter(([id, v]) => id !== me && v && !v.reset && v.slot).sort((a, b) => a[1].slot - b[1].slot);
+  box.innerHTML = `<small class="kick">PHONES</small>` + (rows.length ? rows.map(([id, v]) => `<div class="phrow"><span class="face" style="background:${FACE[v.slot]}">${esc(realOf(v.slot)).charAt(0)}</span><b>${esc(realOf(v.slot))}'s phone</b><button class="btn sm secondary" data-free="${id}">Free</button></div>`).join('') + `<p class="muted small">Freeing a phone keeps every time, badge and license. It asks who's playing the next time it opens.</p>` : `<p class="muted small">${S.mode === 'online' ? 'No other phones yet.' : 'Other phones show here when there\'s signal.'}</p>`);
+  box.querySelectorAll('[data-free]').forEach(b => b.onclick = async () => { const v = ph[b.dataset.free];
+    if (!confirm(`Free ${realOf(v.slot)}'s phone? Their times, badges and license stay. It asks who's playing the next time it opens.`)) return;
+    await S.freePhone(b.dataset.free).catch(() => {}); toast('Phone freed', `${realOf(v.slot)}'s phone asks who's playing next time it opens`); drawPhones(); });
 }
 
 // family code
@@ -177,6 +213,7 @@ $('famSave').onclick = async () => {
 async function home() {
   A.music('theme');
   stopRun(); $('hud').hidden = true;
+  if (app.me && !canSwitch() && app.driver !== app.me) { app.driver = app.me; localStorage.setItem('sxs-driver', app.me); G.seat?.(app.me); }
   $('netTag').textContent = S.sandbox ? 'Test drive: not saved' : S.mode === 'online' ? 'Family board online' : 'Offline: times stay on this phone';
   document.body.classList.toggle('sandbox', S.sandbox); $('testBanner').hidden = !S.sandbox; $('tbOn').hidden = S.sandbox; $('tbWipe').hidden = S.mode !== 'online' || app.driver !== 1;   // only Michael can clear the family board
   app.progress = await S.getProgress(app.driver).catch(() => ({})); app.realProgress = S.sandbox ? await S.getRealProgress(app.driver).catch(() => ({})) : app.progress;
@@ -311,7 +348,8 @@ $('badgeRow').onclick = () => { drawBadges(); drawCaches(); show('badgeScreen');
 function showOpenFL(at = 'nearest') { requestAnimationFrame(() => { const el = document.querySelector('#trails .trailopen'); if (el) el.scrollIntoView({ block: at, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }); }
 function drawHome() {
   { const ch = $('drvChip'); $('drvFace').textContent = nameOf(app.driver).charAt(0); $('drvFace').style.background = FACE[app.driver]; $('drvName').textContent = nameOf(app.driver);
-    ch.onclick = () => { const sh = $('drvSheet'), open = sh.hidden; sh.hidden = !open; ch.setAttribute('aria-expanded', open); }; }
+    const sw = canSwitch(), par = parentOf(app.me) && !FREE; $('drvSw').hidden = !sw && !par; $('drvSw').textContent = sw ? 'Switch' : 'Phones'; $('drivers').hidden = !sw; ch.disabled = !sw && !par;
+    ch.onclick = () => { if (ch.disabled) return; const sh = $('drvSheet'), open = sh.hidden; sh.hidden = !open; ch.setAttribute('aria-expanded', open); if (open) drawPhones(); }; }
   $('drivers').innerHTML = SLOTS.map(s => `<button class="tile" data-slot="${s.slot}" aria-pressed="${s.slot === app.driver}"><span class="face" style="background:${FACE[s.slot]}">${esc(nameOf(s.slot)).charAt(0)}</span>${esc(nameOf(s.slot))}</button>`).join('');
   { const ik = ikOK(app.driver), bb = bbOK(app.driver), hx = heldBy(app.driver).length > 0, pr = $('paintRow'); pr.hidden = !(ik || bb || hx); const cur = paintFor(app.driver); let h = '';
     if (ik || bb) h += `<div class="xrow"><span>Paint</span><button class="btn sm secondary" data-p="stock" aria-pressed="${cur === 'stock'}">Stock</button>${ik ? `<button class="btn sm ik" data-p="ikurrina" aria-pressed="${cur === 'ikurrina'}">Ikurriña</button>` : ''}${bb ? `<button class="btn sm bb" data-p="battleborn" aria-pressed="${cur === 'battleborn'}">Battle Born</button>` : ''}</div>`;
