@@ -237,7 +237,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   // so the road keeps gaining height and the land falls away behind you. It eases in over about 120 m, so Gerlach and the Y stay as they are.
   const CL = trail.climb ? (() => { const a = Math.min(pts.length - 1, i0 + Math.round(320 / (total / N))), b = finishI; const dx = PX[b] - PX[a], dz = PZ[b] - PZ[a], n = Math.hypot(dx, dz) || 1;
     return { x: PX[a], z: PZ[a], ux: dx / n, uz: dz / n, g: trail.climb }; })() : null;
-  // review, Dec 25: in pitches, steeper climbs of about 9% with easier, nearly flat benches between them, every 150 m or so
+  // review, Dec 25: in pitches (Michael, Dec 25: "A little steeper": the grade went from .055 to .07), steeper climbs of about 12% with easier, nearly flat benches between them, every 150 m or so
   const tilt = (x, z) => { if (!CL) return 0; const t = (x - CL.x) * CL.ux + (z - CL.z) * CL.uz; const base = t <= -60 ? 0 : t >= 60 ? t : (t + 60) * (t + 60) / 240;
     const w = t <= 0 ? 0 : t >= 160 ? 1 : (t / 160) * (t / 160) * (3 - 2 * t / 160); return CL.g * (base - w * .78 * 150 / 6.2832 * Math.sin(t * 6.2832 / 150)); };
   function raw(x, z) {
@@ -1111,7 +1111,7 @@ function buildJaliscos(ground) {
         m.metalness = 0; m.metalnessMap = null; m.roughness = 1; if (m.normalScale) m.normalScale.setScalar(.35); m.emissiveMap = m.map; m.emissive = new THREE.Color(side ? '#6e6440' : '#7e6446'); m.emissiveIntensity = 1;
         if (side) m.color = new THREE.Color('#fff6d0'); m.needsUpdate = true; }); sc.position.set(-(bb.min.x + bb.max.x) / 2 * k, -bb.min.y * k, -(bb.min.z + bb.max.z) / 2 * k); bld.add(sc);
       bld.rotation.y = Math.PI / 2; bld.position.set(-sz.z * k / 2 - .12, -.05, 0); g.add(bld); g.children.forEach(o => { if (o.userData?.oldJal) o.visible = false; }); body.visible = roof.visible = par.visible = false; g.children.forEach(o => { if (o.isMesh && o.geometry?.type !== 'PlaneGeometry' && o !== body && o !== roof && o !== par && o.parent === g && o !== bld) o.visible = false; });
-      const fw = sz.x * k; g.userData.frontW = fw;
+      const fw = sz.x * k; g.userData.frontW = fw; bld.userData.frontHalfW = sz.z * k / 2;   /* half the width of its front, across the street face */
       const warm = new THREE.MeshBasicMaterial({ color: '#ffb46a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
       for (const cx of [-fw * .251, fw * .252]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(fw * .29, fw * .14), warm); p.rotation.y = Math.PI / 2; p.position.set(-1.0, fw * .2, cx); day.add(p); }
       const openT = canvasTex(256, 96, (c, w, h) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.strokeStyle = '#ff3b2a'; c.shadowColor = '#ff3b2a'; c.shadowBlur = 14; c.lineWidth = 6; c.strokeRect(10, 10, w - 20, h - 20);
@@ -1122,12 +1122,30 @@ function buildJaliscos(ground) {
   const dayVis = new Map(g.children.map(o => [o, o.visible]));
   // Michael, Dec 25: at night Jalisco's is exactly the live lit-up look (the old front with its own building behind the sign, so no sky
   // shows through it); only by day is it the approved tan building
-  const showNight = n => { night = n; if (bld) for (const [o, v] of (n ? liveVis : dayVis)) o.visible = v; if (bld) bld.visible = !n; face.visible = halo.visible = n || !bld; day.visible = !n && !!bld; };
+  // Michael, Dec 25: "I didn't want that look changed, just the look of the building itself." At night the approved tan building stays,
+  // wearing the live lit front: the same painted front and neon, sized to the tan building's front and standing flush on it, with only the
+  // old false front pressed into a thin panel behind the sign boards (where live showed red, not sky). The old building itself never draws.
+  let slab = null, nightFront = null;
+  if (bld) { const mj = g.children.find(o => o.userData?.oldJal); nightFront = new THREE.Group(); g.add(nightFront);
+    const fwT = bld.userData.frontHalfW || 4.21, sZ = Math.min(1, (fwT + .04) / (W / 2));
+    if (mj) { mj.updateMatrix(); const src = mj.geometry.clone().applyMatrix4(mj.matrix), pa = src.attributes.position, ix = src.index ? src.index.array : null, keep = [];
+      const n = ix ? ix.length : pa.count; for (let t = 0; t < n; t += 3) { const a = ix ? ix[t] : t, b = ix ? ix[t + 1] : t + 1, cc = ix ? ix[t + 2] : t + 2;
+        const cx = (pa.getX(a) + pa.getX(b) + pa.getX(cc)) / 3, mz = Math.max(Math.abs(pa.getZ(a)), Math.abs(pa.getZ(b)), Math.abs(pa.getZ(cc)));
+        if (mz * sZ <= fwT + .02) keep.push(a, b, cc); }
+      // pressed flat, front to back in order: seen from the road it shows exactly what live showed, but it is one thin false front
+      { const ar = pa.array; let x0 = -1e9; for (let i = 0; i < pa.count; i++) x0 = Math.max(x0, pa.getX(i)); for (let i = 0; i < pa.count; i++) pa.setX(i, x0 - .02 + (pa.getX(i) - x0) * .012); }
+      const sg = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv']) if (src.attributes[k]) sg.setAttribute(k, src.attributes[k]); sg.setIndex(keep); sg.computeBoundingSphere();
+      slab = new THREE.Mesh(sg, mj.material); slab.castShadow = true; nightFront.add(slab); }
+    nightFront.scale.z = sZ; nightFront.add(face, halo); }
+  const showNight = n => { night = n; if (bld) { for (const [o, v] of (n ? liveVis : dayVis)) if (!o.userData?.oldJal) o.visible = v; g.children.forEach(o => { if (o.userData?.oldJal) o.visible = false; }); bld.visible = true; if (nightFront) nightFront.visible = n; }
+    face.visible = halo.visible = n || !bld; day.visible = !n && !!bld; };
   showNight(false);
   const light = new THREE.PointLight(0xff4a2a, 0, 34, 1.4); light.position.set(4, 4.5, 0); g.add(light);
   const light2 = new THREE.PointLight(0xffc070, 0, 12, 1.6); light2.position.set(1.5, 1.6, 0); g.add(light2);
   let lit = 0;
-  return { group: g, x, z, setNight: showNight, set(v) { lit = v; faceM.emissiveIntensity = .04 + 1.2 * v; haloM.opacity = .9 * v; light.intensity = (night ? 30 : 0) * v; light2.intensity = (night ? 6 : 0) * v;
+  // the neon glow layer: as live it sits a little in front and a little bigger, which doubles some letters; clean puts it right on the face
+  const letters = clean => { halo.scale.setScalar(clean ? 1 / 1.04 : 1); halo.position.x = clean ? .045 : .12; };
+  return { group: g, x, z, setNight: showNight, letters, set(v) { lit = v; faceM.emissiveIntensity = .04 + 1.2 * v; haloM.opacity = .9 * v; light.intensity = (night ? 30 : 0) * v; light2.intensity = (night ? 6 : 0) * v;
       if (day.userData.warm) { day.userData.warm.opacity = .5 * v; day.userData.openM.opacity = v; } },
     flicker(t) { if (!lit) return; const f = 1 + Math.sin(t * 37) * .03 + (Math.sin(t * 5.3) > .97 ? -.18 : 0); if (!night) { if (day.userData.openM) day.userData.openM.opacity = lit * f; return; } faceM.emissiveIntensity = (.04 + 1.2 * lit) * f; haloM.opacity = .9 * lit * f; light.intensity = 30 * lit * f; }, get lit() { return lit; } };
 }
