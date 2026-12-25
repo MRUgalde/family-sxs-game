@@ -596,6 +596,7 @@ async function startRun(trail, opts = {}) {
     if (Math.random() < .6) blackHorse = { at: trail.len * (.25 + Math.random() * .45), a: null, t: 0, paint }; }
   // The Country Hearth opens only for someone ahead of the family record when they pull into the lot
   let hearthT = null;
+  w.town?.jal?.setNight?.(!!WEATHER[wx].night); w.town?.jal?.set?.(0);
   if (w.cedar) { w.cedar.hearth.setOpen(false); w.cedar.hearth.setNight(!!(WEATHER[wx].night || WEATHER[wx].golden)); let rg = app.ghostPick === 'record' ? ghostRun : null;
     if (!rg) { try { const g = await S.getGhost(trail.id); if (g?.d) rg = { t: g.t, s: S.unpackGhost(g.d) }; } catch {} }
     if (rg) { const i = rg.s.findIndex(p => w.info(p[0], p[1]).s >= w.cedar.lotS - 8); hearthT = i >= 0 ? i * .1 : rg.t; } }

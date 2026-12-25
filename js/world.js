@@ -1004,20 +1004,37 @@ function buildJaliscos(ground) {
     star(.15, 5.75, .25, '#ffffff');
   });
   const mapT = draw(false), glowT = draw(true);
-  const faceM = new THREE.MeshStandardMaterial({ map: mapT, emissive: '#ffffff', emissiveMap: glowT, emissiveIntensity: .04, transparent: true, alphaTest: .02, roughness: .8, side: THREE.DoubleSide });
+  const faceM = new THREE.MeshStandardMaterial({ map: mapT, emissive: '#ffffff', emissiveMap: glowT, emissiveIntensity: .04, transparent: true, alphaTest: .02, roughness: .8 });
   const face = new THREE.Mesh(new THREE.PlaneGeometry(FW, FH), faceM); face.position.set(.03, FH / 2, 0); face.rotation.y = Math.PI / 2; g.add(face);
   // a glow layer in front of the tubes so the neon reads bright, even from the bird's-eye camera
   const haloM = new THREE.MeshBasicMaterial({ map: glowT, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-  const halo = new THREE.Mesh(new THREE.PlaneGeometry(FW * 1.04, FH * 1.04), haloM); halo.position.set(.12, FH / 2, 0); halo.rotation.y = Math.PI / 2; g.add(halo);
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(FW, FH), haloM); halo.position.set(.045, FH / 2, 0);   /* same size, right on the face: a bigger plane in front showed the letters twice */ halo.rotation.y = Math.PI / 2; g.add(halo);
   // the old false-front parapet behind the sign boards
   const par = new THREE.Mesh(new THREE.BoxGeometry(.3, 1.8, W), red); par.position.set(-.16, H + .9, 0); par.castShadow = true; g.add(par);
   // the Meshy building (Dec 21) behind the painted false front and its neon
   { const mj = MD.mesh('jaliscos', D + .4); if (mj) { body.visible = roof.visible = par.visible = false; const sz = MD.dims('jaliscos', D + .4); mj.rotation.y = Math.PI / 2; mj.scale.x *= Math.min(1.25, (W + .6) / sz.x); mj.position.set(-sz.z / 2 - .25, -.05, 0); g.add(mj); } }
+  // Batch 22: by day it's the approved building as it stands today, plain, with no red wall and no signs. The old neon front
+  // only stands in front of it at night. A daytime honk turns the lights on inside and lights a small OPEN sign in the left window.
+  const day = new THREE.Group(); g.add(day); let night = false, bld = null;
+  { const sc = MD.scene('jaliscos3'); if (sc) { const bb = new THREE.Box3().setFromObject(sc), sz = bb.getSize(new THREE.Vector3()), k = 14 / Math.max(sz.x, sz.z);
+      bld = new THREE.Group(); sc.scale.setScalar(k); sc.position.set(-(bb.min.x + bb.max.x) / 2 * k, -bb.min.y * k, -(bb.min.z + bb.max.z) / 2 * k); bld.add(sc);
+      bld.rotation.y = Math.PI / 2; bld.position.set(-sz.z * k / 2 - .12, -.05, 0); g.add(bld); body.visible = roof.visible = par.visible = false; g.children.forEach(o => { if (o.isMesh && o.geometry?.type !== 'PlaneGeometry' && o !== body && o !== roof && o !== par && o.parent === g && o !== bld) o.visible = false; });
+      const fw = sz.x * k; g.userData.frontW = fw;
+      const warm = new THREE.MeshBasicMaterial({ color: '#ffb46a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+      for (const cx of [-fw * .251, fw * .252]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(fw * .29, fw * .14), warm); p.rotation.y = Math.PI / 2; p.position.set(-1.0, fw * .2, cx); day.add(p); }
+      const openT = canvasTex(256, 96, (c, w, h) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.strokeStyle = '#ff3b2a'; c.shadowColor = '#ff3b2a'; c.shadowBlur = 14; c.lineWidth = 6; c.strokeRect(10, 10, w - 20, h - 20);
+        c.font = '800 58px Arial,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ff5a3a'; c.fillText('OPEN', w / 2, h / 2 + 3); c.shadowBlur = 4; c.fillStyle = '#fff1e6'; c.globalAlpha = .55; c.fillText('OPEN', w / 2, h / 2 + 3); });
+      const openM = new THREE.MeshBasicMaterial({ map: openT, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+      const op = new THREE.Mesh(new THREE.PlaneGeometry(1.25, .47), openM); op.rotation.y = Math.PI / 2; op.position.set(-.98, fw * .205, fw * .23); day.add(op);
+      day.userData = { warm, openM }; } }
+  const showNight = n => { night = n; face.visible = halo.visible = n || !bld; day.visible = !n && !!bld; };
+  showNight(false);
   const light = new THREE.PointLight(0xff4a2a, 0, 34, 1.4); light.position.set(4, 4.5, 0); g.add(light);
   const light2 = new THREE.PointLight(0xffc070, 0, 12, 1.6); light2.position.set(1.5, 1.6, 0); g.add(light2);
   let lit = 0;
-  return { group: g, x, z, set(v) { lit = v; faceM.emissiveIntensity = .04 + 1.2 * v; haloM.opacity = .9 * v; light.intensity = 30 * v; light2.intensity = 6 * v; },
-    flicker(t) { if (!lit) return; const f = 1 + Math.sin(t * 37) * .03 + (Math.sin(t * 5.3) > .97 ? -.18 : 0); faceM.emissiveIntensity = (.04 + 1.2 * lit) * f; haloM.opacity = .9 * lit * f; light.intensity = 30 * lit * f; }, get lit() { return lit; } };
+  return { group: g, x, z, setNight: showNight, set(v) { lit = v; faceM.emissiveIntensity = .04 + 1.2 * v; haloM.opacity = .9 * v; light.intensity = (night ? 30 : 0) * v; light2.intensity = (night ? 6 : 0) * v;
+      if (day.userData.warm) { day.userData.warm.opacity = .5 * v; day.userData.openM.opacity = v; } },
+    flicker(t) { if (!lit) return; const f = 1 + Math.sin(t * 37) * .03 + (Math.sin(t * 5.3) > .97 ? -.18 : 0); if (!night) { if (day.userData.openM) day.userData.openM.opacity = lit * f; return; } faceM.emissiveIntensity = (.04 + 1.2 * lit) * f; haloM.opacity = .9 * lit * f; light.intensity = 30 * lit * f; }, get lit() { return lit; } };
 }
 
 // ---------- cattle guard (Michael's photos): local x runs across the road, z along it ----------

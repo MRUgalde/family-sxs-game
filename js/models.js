@@ -18,7 +18,7 @@ const CFG = {
   rattlesnake: { head: [0, 1], fit: 'len', size: .5 },
   aspen: { fit: 'h', size: 1, metal: 0 }, juniper: { fit: 'h', size: 1, metal: 0 }, mahogany: { fit: 'h', size: 1, metal: 0 },
   outcrop: { fit: 'len', size: 1, metal: 0 }, rimrock: { fit: 'len', size: 1, metal: 0 },
-  watertower: { fit: 'h', size: 12 }, jaliscos: { fit: 'len', size: 12 }, empirestore: { fit: 'len', size: 25 }, countryhearth: { fit: 'len', size: 14 }, stockadecabin: { fit: 'len', size: 5 },
+  watertower: { fit: 'h', size: 12 }, jaliscos: { fit: 'len', size: 12 }, jaliscos3: { scene: true },   /* Michael's approved Jalisco's building (Dec 21), sized in the game */ empirestore: { fit: 'len', size: 25 }, countryhearth: { fit: 'len', size: 14 }, stockadecabin: { fit: 'len', size: 5 },
   'riders/michael': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 }, 'riders/irene': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 }, 'riders/payton': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 }, 'riders/landon': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 },
   'vehicles/truck': { head: [-1, 0], fit: 'len', size: 6.75 }, 'vehicles/expedition': { head: [0, 1], fit: 'len', size: 5.0, lazy: true }, 'vehicles/trailer': { scene: true },
   'props/arrowhead-white': { fit: 'len', size: .6, metal: 0 }, 'props/arrowhead-red': { fit: 'len', size: .6, metal: 0 }, 'props/arrowhead-dark': { fit: 'len', size: .6, metal: 0 },
