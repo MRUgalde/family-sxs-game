@@ -2,8 +2,8 @@
 // Cedarville's Main Street with The Country Hearth, and the Gerlach welcome sign at the start.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { M, canvasTex, ROAD_W, foliage, foliageMesh, shrubs, sageGeo, sageMat } from './world.js?v=20261225-0905';
-import * as MD from './models.js?v=20261225-0905';
+import { M, canvasTex, ROAD_W, foliage, foliageMesh, shrubs, sageGeo, sageMat } from './world.js?v=20261225-1716';
+import * as MD from './models.js?v=20261225-1716';
 
 const box = (w, h, d, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.castShadow = m.receiveShadow = true; return m; };
 const plane = (w, h, mat) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
@@ -210,7 +210,6 @@ export function buildWaterTower() {
   const sign = new THREE.Group(); sign.position.set(-7.5, 0, 9); sign.rotation.y = -.7; g.add(sign);
   const base = box(3.4, .5, .7, M({ color: '#a8775a', roughness: .9 })); base.position.y = .25; sign.add(base);
   const face = box(3, 1.5, .25, M({ color: '#5b4232' })); face.position.y = 1.25; sign.add(face); const fp = plane(2.95, 1.45, M({ map: signT, roughness: .8 })); fp.position.set(0, 1.25, .13); sign.add(fp);
-  // Bragging Rights (Batch 21): the holder's name painted big on the tank, on the side facing the road, for as long as they hold it
   return g;
 }
 
