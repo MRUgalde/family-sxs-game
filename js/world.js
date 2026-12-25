@@ -53,6 +53,44 @@ function foliageTex(kind) { const R = lcg(kind === 'willow' ? 11 : kind === 'lea
     else {   // rushes and cattails at the water's edge
       for (let k = 0; k < 90; k++) { const x = W * (.05 + R() * .9), h = H * (.45 + R() * .5), lean = (R() - .5) * 30; const t = R(); g.strokeStyle = t < .5 ? '#6f8a3a' : t < .8 ? '#89a24a' : '#a5a868'; g.lineWidth = 2 + R() * 1.5;
         g.beginPath(); g.moveTo(x, H); g.quadraticCurveTo(x + lean * .3, H - h * .6, x + lean, H - h); g.stroke(); if (R() < .16) { g.fillStyle = '#5a3a24'; g.beginPath(); g.ellipse(x + lean * .9, H - h + 14, 4, 14, lean * .01, 0, 7); g.fill(); } } } }); }
+// Batch 19: shrubs built like the real thing: a vase of thin stems with small leaf cards clustered along their upper parts,
+// gaps between them, uneven tops. 'willow' is tall with narrow silver-green leaves; 'under' is low undergrowth with broader leaves.
+const _shrub = {};
+function shrubKit(kind) { if (_shrub[kind]) return _shrub[kind];
+  let q = kind === 'willow' ? 4242 : 777; const R = () => (q = q * 16807 % 2147483647) / 2147483647; const W = kind === 'willow';
+  const tex = canvasTex(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); const cols = W ? ['#8d9a6c', '#a3ae82', '#76855a', '#b9c19a', '#98a677'] : ['#6f8a45', '#86a052', '#5c7638', '#9ab562', '#7a9448'];
+    for (let k = 0; k < (W ? 9 : 7); k++) { const x0 = w * (.15 + R() * .7), y0 = h * (.15 + R() * .7);   // little twigs, each carrying a spray of leaves
+      for (let j = 0; j < (W ? 22 : 14); j++) { const a = R() * 6.283, d = R() * (W ? 46 : 38), x = x0 + Math.cos(a) * d * .6, y = y0 + Math.sin(a) * d, l = W ? 16 + R() * 12 : 10 + R() * 8, ww = W ? 3 + R() * 2 : 6 + R() * 4;
+        c.save(); c.translate(x, y); c.rotate(R() * 6.283); c.fillStyle = cols[Math.floor(R() * cols.length)]; c.beginPath(); c.ellipse(0, 0, ww, l / 2, 0, 0, 6.283); c.fill();
+        c.strokeStyle = 'rgba(40,50,30,.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(0, -l / 2); c.lineTo(0, l / 2); c.stroke(); c.restore(); } } });
+  tex.anisotropy = 4;
+  const leafMat = new THREE.MeshStandardMaterial({ map: tex, alphaTest: .45, roughness: .9, vertexColors: true }); leafMat.userData.depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: .45 });
+  const stemMat = new THREE.MeshStandardMaterial({ color: W ? '#6d5c4a' : '#56603c', roughness: 1 });
+  const stems = [], cards = [], ccol = [];
+  const N = W ? 9 : 7; for (let k = 0; k < N; k++) { const a = R() * 6.283, r0 = R() * .1, tilt = (W ? .12 : .3) + R() * (W ? .32 : .5), len = (W ? .72 : .6) + R() * .32;
+    const bx = Math.cos(a) * r0, bz = Math.sin(a) * r0, tx = bx + Math.cos(a) * Math.sin(tilt) * len, tz = bz + Math.sin(a) * Math.sin(tilt) * len, ty = Math.cos(tilt) * len;
+    const cy = new THREE.CylinderGeometry(W ? .008 : .01, W ? .02 : .018, len, 3); cy.translate(0, len / 2, 0); cy.rotateZ(-tilt); cy.rotateY(-a); cy.translate(bx, 0, bz); stems.push(cy);
+    const nc = W ? 4 : 3; for (let j = 0; j < nc; j++) { const f = (W ? .35 : .25) + (j / (nc - 1)) * (1 - (W ? .35 : .25)) * (.85 + R() * .15), x = bx + (tx - bx) * f, y = ty * f, z = bz + (tz - bz) * f;
+      const sz = (W ? .34 : .42) * (.8 + R() * .45) * (.75 + .35 * f); const pg = new THREE.PlaneGeometry(sz * (W ? .8 : 1), sz * (W ? 1.25 : .9)); pg.rotateX((R() - .5) * .9); pg.rotateY(R() * 6.283); pg.translate(x, y, z);
+      ccol.push(.7 + .4 * f); cards.push(pg); } }
+  const stemGeo = mergeGeometries(stems.map(g => { g.deleteAttribute('uv'); return g.toNonIndexed(); }), false);
+  const pos = [], nor = [], uv = [], col = [], idx = []; let base = 0;
+  cards.forEach((pg, ci) => { const pp = pg.attributes.position, u = pg.attributes.uv; for (let i = 0; i < 4; i++) { pos.push(pp.getX(i), pp.getY(i), pp.getZ(i)); nor.push(0, 1, 0); uv.push(u.getX(i), u.getY(i)); col.push(ccol[ci], ccol[ci], ccol[ci]); }
+    for (const t of [0, 2, 1, 2, 3, 1]) idx.push(base + t); for (const t of [0, 1, 2, 2, 1, 3]) idx.push(base + t); base += 4; });
+  const leafGeo = new THREE.BufferGeometry(); leafGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); leafGeo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); leafGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); leafGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); leafGeo.setIndex(idx);
+  return _shrub[kind] = { stemGeo, leafGeo, stemMat, leafMat }; }
+// list: [x, y, z, height, color] for each shrub; returns a group with one instanced draw for the stems and one for the leaves
+export function shrubs(kind, list, rnd = Math.random) { const g = new THREE.Group(); if (!list.length) return g;
+  const cells = new Map(); for (const e of list) { const k = Math.floor(e[0] / 60) + ',' + Math.floor(e[2] / 60); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(e); }   // one piece per 60 m square, so pieces out of view or far away are skipped
+  for (const part of cells.values()) g.add(shrubPiece(kind, part, rnd)); return g; }
+function shrubPiece(kind, list, rnd) { const K = shrubKit(kind), g = new THREE.Group();
+  const st = new THREE.InstancedMesh(K.stemGeo, K.stemMat, list.length), lf = new THREE.InstancedMesh(K.leafGeo, K.leafMat, list.length); lf.customDepthMaterial = K.leafMat.userData.depth;
+  const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), sc = new THREE.Vector3(), pp = new THREE.Vector3(), col = new THREE.Color();
+  list.forEach(([x, y, z, h, c], i) => { qq.setFromEuler(new THREE.Euler((rnd() - .5) * .1, rnd() * 6.283, (rnd() - .5) * .1)); const wq = (kind === 'willow' ? .85 : 1.3) * (.85 + rnd() * .35);
+    m4.compose(pp.set(x, y - .05, z), qq, sc.set(h * wq, h, h * wq)); st.setMatrixAt(i, m4); lf.setMatrixAt(i, m4); lf.setColorAt(i, col.set(c || '#ffffff').multiplyScalar(.92 + rnd() * .16)); });
+  for (const m of [st, lf]) { m.castShadow = true; m.receiveShadow = true; m.computeBoundingSphere(); m.userData.cull = 1; m.userData.cullD = 230; g.add(m); }
+  st.castShadow = false; return g; }
+
 export function foliage(kind) { if (_fol[kind]) return _fol[kind]; const tex = foliageTex(kind); tex.anisotropy = 4;
   const mat = new THREE.MeshStandardMaterial({ map: tex, alphaTest: .5, roughness: .95, color: '#ffffff' }); mat.userData.depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: .5 });
   const geo = kind === 'willow' ? cardGeo([[2.3, 2.2, -1, 0], [2.3, 2.2, -1, Math.PI / 4], [2.3, 2.2, -1, Math.PI / 2], [2.3, 2.2, -1, Math.PI * .75]])

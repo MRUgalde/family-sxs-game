@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { M, canvasTex } from './world.js?v=20261224-2151';
+import { M, canvasTex, shrubs } from './world.js?v=20261224-2151';
 import * as MD from './models.js?v=20261224-2151';
 
 const barkTex = () => canvasTex(128, 512, g => {
@@ -80,16 +80,15 @@ export function buildAspens(scene, ground, spots, rnd, offRoad, nearRoad = null)
   const bg = new THREE.IcosahedronGeometry(1, 1); const bush = new THREE.InstancedMesh(bg, M({ color: '#ffffff', roughness: 1, flatShading: true }), spots.length * 26); let bi = 0;
   const gg = new THREE.ConeGeometry(.35, .7, 5); gg.translate(0, .3, 0); const grass = new THREE.InstancedMesh(gg, M({ color: '#ffffff', roughness: 1, flatShading: true }), spots.length * 140); let gi = 0;
   const fg = new THREE.SphereGeometry(.09, 6, 4); const flowers = new THREE.InstancedMesh(fg, M({ color: '#f2cf2a', emissive: '#4a3a00', roughness: .7 }), spots.length * 60); let fl = 0;
+  const under = [];
   for (const sp of spots) { if (sp.lean) continue;
     for (let k = 0; k < 26; k++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * (sp.r + 3), x = sp.x + Math.cos(a) * d, z = sp.z + Math.sin(a) * d; if (!offRoad(x, z, false)) continue;
-      const s = .5 + rnd() * .9; tmp.position.set(x, ground(x, z) + s * .2, z); tmp.rotation.set(0, rnd() * 6, 0); tmp.scale.set(s, s * .6, s); tmp.updateMatrix(); bush.setMatrixAt(bi, tmp.matrix);
-      col.set(rnd() < .5 ? '#5f8f3a' : '#7da64a'); bush.setColorAt(bi++, col); }
-    for (let k = 0; k < 140; k++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * (sp.r + 5), x = sp.x + Math.cos(a) * d, z = sp.z + Math.sin(a) * d; if (!offRoad(x, z, false)) continue;
-      tmp.position.set(x, ground(x, z) - .05, z); tmp.rotation.set((rnd() - .5) * .3, rnd() * 6, (rnd() - .5) * .3); tmp.scale.set(1.2 + rnd(), .35 + rnd() * .4, 1.2 + rnd()); tmp.updateMatrix(); grass.setMatrixAt(gi, tmp.matrix);
-      col.set(rnd() < .6 ? '#8aa848' : '#a7b35a'); col.offsetHSL(0, 0, (rnd() - .5) * .08); grass.setColorAt(gi++, col); }
+      under.push([x, ground(x, z), z, .6 + rnd() * .7, rnd() < .5 ? '#d6e6c0' : '#eef4dc']); }   // Batch 19: leafy undergrowth on stems in place of the green mounds
+    for (let k = 0; k < 140; k++) { if (k % 5) continue; const a = rnd() * 6.283, d = Math.sqrt(rnd()) * (sp.r + 5), x = sp.x + Math.cos(a) * d, z = sp.z + Math.sin(a) * d; if (!offRoad(x, z, false)) continue;
+      under.push([x, ground(x, z), z, .35 + rnd() * .3, rnd() < .6 ? '#f2f6e2' : '#ffffe8']); }
     for (let k = 0; k < 60; k++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * (sp.r + 2), x = sp.x + Math.cos(a) * d, z = sp.z + Math.sin(a) * d; if (!offRoad(x, z, false)) continue;
       tmp.position.set(x, ground(x, z) + .3 + rnd() * .3, z); tmp.rotation.set(0, 0, 0); tmp.scale.setScalar(1); tmp.updateMatrix(); flowers.setMatrixAt(fl++, tmp.matrix); } }
-  bush.count = bi; flowers.count = fl; grass.count = gi; grass.receiveShadow = true; group.add(bush, flowers, grass);
+  bush.count = bi; flowers.count = fl; grass.count = gi; grass.receiveShadow = true; group.add(flowers, shrubs('under', under, rnd));
   return { group, leaves, setSeason, trees: trees.length, list: trees, update(t) { uT.value = t; } };
 }
 
