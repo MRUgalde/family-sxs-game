@@ -1,6 +1,6 @@
 // Family data: Firebase Realtime Database behind the family code, with a local
 // fallback so the game still plays if the phone is offline.
-import { firebaseConfig, LAYOUT_AT, TRAILS } from './config.js?v=20261225-0558';
+import { firebaseConfig, LAYOUT_AT, TRAILS } from './config.js?v=20261225-0721';
 
 const V = '10.12.2';
 let fb = null, db = null, auth = null, uid = null;
@@ -61,7 +61,7 @@ export async function clearFamilyRuns() {
 const ref = p => fb.ref(db, p);
 const late = ms => new Promise(r => setTimeout(() => r(LATE), ms)); const LATE = Symbol('late');
 // Reads: the family board when there's signal (kept on the phone as the last copy), the phone's copy when there isn't.
-async function rget(p) { if (boxed(p)) return sget(p); if (mode !== 'online') return lget(p);
+async function rget(p, real) { if (!real && boxed(p)) return sget(p); if (mode !== 'online') return lget(p);
   if (stalled) return lget(p);   // the connection already timed out once: don't keep the player waiting
   const s = await Promise.race([fb.get(ref(p)), late(4000)]).catch(() => LATE); if (s === LATE) { stalled = true; return lget(p); }
   const v = s.exists() ? s.val() : undefined; if (p.startsWith('family/') && v !== undefined) lset(p, v, true); return v; }
@@ -115,6 +115,8 @@ export async function getPlayers() { return (await rget(fam('players'))) || {}; 
 export async function setPlayer(slot, name, nick = '') { const v = { name: String(name).slice(0, 20) }; if (nick) v.nick = String(nick).slice(0, 16); await rset(fam(`players/s${slot}`), v); }
 
 export async function getProgress(slot) { return (await rget(fam(`progress/s${slot}`))) || {}; }
+// the driver's real unlocks, read past Test drive's own storage (what decides whether the last run may be shown to them)
+export async function getRealProgress(slot) { return (await rget(fam(`progress/s${slot}`), true)) || {}; }
 export async function markDone(slot, trailId) { const p = await getProgress(slot); p[trailId] = true; await rset(fam(`progress/s${slot}`), p); }
 
 // runs from before the Y went in were driven on other roads (Empire is unchanged)

@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261225-0558';
+export const VERSION = '20261225-0721';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -107,6 +107,10 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'Wind: the blowing dust, rain and dust devils now move the same way the gusts push the General.',
+    'Creeks no longer show up as a flat white strip in low morning light.',
+    'Long badge names now fit on the "Badge earned" strip instead of being cut off.',
+    'The Happy New Year banner fits on the sign on every phone.',
     "New sound all the way through: a deeper, rougher engine that barks when you hit the gas and burbles when you let off, tires that sound different on gravel, dirt, sand and mud, washboard rattle, creek splashes, wind and rain, and Barrett barking when the ride gets rough.",
     'High Rock Canyon: the cliff by the Jaquith carving now blends into the canyon wall, and the square black block at its foot is now a fallen basalt boulder.',
     'Test drives: the "Test drive · not saved" tag now sits under the top bar instead of on top of the progress line.',

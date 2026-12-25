@@ -2,11 +2,11 @@
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as MD from './models.js?v=20261225-0558';
-import * as FAR from './far.js?v=20261225-0558';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261225-0558';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261225-0558';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261225-0558';
+import * as MD from './models.js?v=20261225-0721';
+import * as FAR from './far.js?v=20261225-0721';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261225-0721';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261225-0721';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261225-0721';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -512,17 +512,18 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   // creek water, willows and cottonwoods
   const waters = []; let creekMat0 = null;
   // the moving creek water material (also used by the small stream at the Stockade finish)
+  // Batch 22 fix: seen low along the creek, the water mirrored only the pale sky and read as a flat white strip, so the mirror is darker and weaker and the edges fade
   function newWaterMat() {
     const wt = canvasTex(128, 256, (g, w, h) => { g.fillStyle = '#4f7d86'; g.fillRect(0, 0, w, h); for (let i = 0; i < 160; i++) { g.strokeStyle = `rgba(220,240,245,${.08 + Math.random() * .18})`; g.lineWidth = 1 + Math.random() * 2; g.beginPath(); const x = Math.random() * w, y = Math.random() * h; g.moveTo(x, y); g.quadraticCurveTo(x + 6, y + 8, x, y + 18); g.stroke(); } });
     wt.wrapS = wt.wrapT = THREE.RepeatWrapping;
     // moving creek water (Michael, Dec 21: "improve the effects"): ripples that catch the sun, the sky mirrored at a low angle, foam along the banks
     const rn = rippleNormal();
-    const mat = new THREE.MeshStandardMaterial({ map: wt, color: '#86aeb2', normalMap: rn, normalScale: new THREE.Vector2(.55, .55), transparent: true, opacity: .84, roughness: .07, metalness: .05, side: THREE.DoubleSide, depthWrite: false });
+    const mat = new THREE.MeshStandardMaterial({ map: wt, color: '#5f8c93', normalMap: rn, normalScale: new THREE.Vector2(.55, .55), transparent: true, opacity: .86, roughness: .13, metalness: .05, side: THREE.DoubleSide, depthWrite: false });
     mat.userData.u = waterU; mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, waterU);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 skyCol; uniform float wTime;')
         .replace('#include <map_fragment>', `#include <map_fragment>
-          { float e = min(vMapUv.x, 1. - vMapUv.x); float f = smoothstep(.14, .0, e) * (.55 + .45 * sin(vMapUv.y * 9. + wTime * 2.6 + vMapUv.x * 7.)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .95, .95), f * .7); diffuseColor.a = max(diffuseColor.a, f); }`)
-        .replace('#include <opaque_fragment>', `{ vec3 vd = normalize(vViewPosition); float fr = pow(1. - clamp(dot(normal, vd), 0., 1.), 3.); outgoingLight = mix(outgoingLight, skyCol, fr * .6); }
+          { float e = min(vMapUv.x, 1. - vMapUv.x); float f = smoothstep(.14, .0, e) * (.55 + .45 * sin(vMapUv.y * 9. + wTime * 2.6 + vMapUv.x * 7.)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.9, .93, .93), f * .55); diffuseColor.a = max(diffuseColor.a, f * .8); }`)
+        .replace('#include <opaque_fragment>', `{ vec3 vd = normalize(vViewPosition); float fr = pow(1. - clamp(dot(normal, vd), 0., 1.), 3.); outgoingLight = mix(outgoingLight, mix(skyCol, vec3(.2, .32, .36), .5), fr * .32); }
           #include <opaque_fragment>`); };
     return { wt, rn, mat }; }
   for (const c of creeks) { const pos = [], uv = [], idx = []; let n = 0;

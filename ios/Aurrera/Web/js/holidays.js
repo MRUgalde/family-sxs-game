@@ -2,8 +2,8 @@
 // Weather follows the season. For two weeks before each holiday and on the day itself, themed critters cross the road,
 // themed pickups lie on the trail, and the General and the finish line get decorated. Every critter always gets away unharmed.
 import * as THREE from 'three';
-import { M, canvasTex, ROAD_W, glint, twinkle } from './world.js?v=20261225-0558';
-import * as MD from './models.js?v=20261225-0558';
+import { M, canvasTex, ROAD_W, glint, twinkle } from './world.js?v=20261225-0721';
+import * as MD from './models.js?v=20261225-0721';
 
 const DAY = 864e5;
 export const SEASONS = { winter: 'Winter', spring: 'Spring', summer: 'Summer', fall: 'Fall' };
@@ -123,7 +123,7 @@ export function buildHolidays(scene, w, ids, rnd = Math.random) {
     const mg = new THREE.SphereGeometry(.12, 6, 5), mm = M({ color: '#ff9a1a', roughness: .8 }); const n = 160; const im = new THREE.InstancedMesh(mg, mm, n); const o = new THREE.Object3D(); for (let k = 0; k < n; k++) { const sd = k % 2 ? 1 : -1, s = L - 4 - Math.random() * 40, a = at(s, sd * (ROAD_W / 2 + .6 + Math.random() * 1.2)); o.position.set(a.x, w.ground(a.x, a.z) + .1, a.z); o.scale.setScalar(.8 + Math.random() * .6); o.updateMatrix(); im.setMatrixAt(k, o.matrix); } g.add(im);
     const candles = []; for (let k = 0; k < 12; k++) { const sd = k % 2 ? 1 : -1, a = at(L - 2 - k * 2.5, sd * (ROAD_W / 2 + 1.1)); const c = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, .25, 8), M({ color: '#f4ead2' })); c.position.set(a.x, w.ground(a.x, a.z) + .13, a.z); g.add(c); const fl = ball(.05, new THREE.MeshBasicMaterial({ color: '#ffcf5a' })); fl.position.set(a.x, w.ground(a.x, a.z) + .32, a.z); g.add(fl); candles.push(fl); }
     out.lit.push(t => candles.forEach((c, k) => c.scale.setScalar(.8 + Math.sin(t * 12 + k) * .25))); }
-  if (has('newyear')) { const ban = new THREE.Mesh(new THREE.PlaneGeometry(4.4, .9), M({ map: canvasTex(512, 104, c => { c.fillStyle = '#141018'; c.fillRect(0, 0, 512, 104); c.font = '900 54px Georgia,serif'; c.fillStyle = '#f2c21b'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('HAPPY NEW YEAR', 256, 54); }), side: THREE.DoubleSide, emissive: '#ffffff', emissiveIntensity: .25 }));
+  if (has('newyear')) { const ban = new THREE.Mesh(new THREE.PlaneGeometry(4.4, .9), M({ map: canvasTex(512, 104, c => { c.fillStyle = '#141018'; c.fillRect(0, 0, 512, 104); let fs = 54; do { c.font = `900 ${fs}px Georgia,serif`; } while (c.measureText('HAPPY NEW YEAR').width > 468 && --fs > 20); c.fillStyle = '#f2c21b'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('HAPPY NEW YEAR', 256, 54);   /* the words used to run off both ends of the banner */ }), side: THREE.DoubleSide, emissive: '#ffffff', emissiveIntensity: .25 }));
     ban.position.set(fin.x, ys(fin, 0) + 6.4, fin.z); ban.rotation.y = Math.atan2(fin.rx, fin.rz) - Math.PI / 2; g.add(ban); ban.material.emissiveMap = ban.material.map; }
   if (has('stpat')) { const cols = ['#e8263a', '#ff8a1a', '#f2d23a', '#3ac85a', '#2a8ad8', '#6a3ab8']; const rb = new THREE.Group(); cols.forEach((c, k) => { const t = new THREE.Mesh(new THREE.TorusGeometry(260 - k * 9, 4.5, 6, 48, Math.PI), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .35, depthWrite: false, fog: false })); rb.add(t); });
     const p = at(L * .6, 600); rb.position.set(p.x, w.ground(p.x, p.z) - 20, p.z); rb.rotation.y = Math.atan2(p.tx, p.tz); g.add(rb); }
