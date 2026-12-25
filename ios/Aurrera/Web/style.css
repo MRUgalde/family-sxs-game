@@ -707,7 +707,8 @@ header.top>div{min-width:0}header.top>.btn,.beaten .go,.cup .go{flex:none;white-
 @media (orientation:landscape) and (max-height:500px){.startpin{bottom:calc(56px + var(--sab))}}
 /* Test drive touch check: dots where the game registers each finger, and the screen measurements */
 .touchchk{position:fixed;inset:0;z-index:9999;pointer-events:none}
-.touchchk pre{position:absolute;left:8px;right:8px;top:calc(38% - 90px);margin:0;padding:8px 10px;background:rgba(0,0,0,.78);color:#9fffb0;font:11px/1.35 ui-monospace,Menlo,monospace;white-space:pre-wrap;border-radius:8px}
+.touchchk pre{position:absolute;left:auto;right:6px;top:calc(var(--sat) + 4px);max-width:62%;margin:0;padding:5px 7px;background:rgba(0,0,0,.62);color:#9fffb0;font:9px/1.3 ui-monospace,Menlo,monospace;white-space:pre-wrap;border-radius:6px}
+.touchchk pre.low{top:auto;bottom:calc(46% - 60px)}
 .touchchk #tcProbe{position:absolute;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .touchchk .tdot{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border:2px solid #ff3b30;border-radius:50%;background:rgba(255,59,48,.25)}
 .touchchk .tdot::before,.touchchk .tdot::after{content:"";position:absolute;background:#ff3b30;left:50%;top:50%}
@@ -716,4 +717,81 @@ header.top>div{min-width:0}header.top>.btn,.beaten .go,.cup .go{flex:none;white-
 /* a menu or card over a run (Paused, the finish card) hides everything the run pops up; it all comes back on Keep driving (Michael, Dec 25) */
 body:has(#pause.show) :is(#backArrow,.toast,.earnmini,#aurrera,.flash,#titleCard,#count,.earn,#gTag,.alert,#split),
 body:has(#card.show) :is(#backArrow,.toast,.earnmini,#aurrera,.flash,#titleCard,#count,#gTag,.alert,#split){visibility:hidden!important}
+/* button check */
+.calib{position:fixed;inset:0;z-index:10000;background:rgba(10,8,6,.9);touch-action:none;-webkit-user-select:none;user-select:none}
+.calbox{position:absolute;left:20px;right:20px;top:34%;transform:translateY(-50%);text-align:center;color:var(--ink)}
+.calbox b{display:block;font:800 26px var(--hd);letter-spacing:.04em;text-transform:uppercase;margin-bottom:8px}
+.calbox p{margin:0 0 10px;font:16px/1.45 var(--bd)}.calbox small{display:block;margin-top:14px;font:700 13px var(--bd);letter-spacing:.14em;text-transform:uppercase;color:var(--sand)}
+.calbox pre{margin:0;font:11px/1.4 ui-monospace,Menlo,monospace;color:#cfc2ad;white-space:pre-wrap}
+.calring{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;border:3px solid #f47a34;border-radius:50%;box-shadow:0 0 0 6px rgba(244,122,52,.18)}
+.calring::before,.calring::after{content:"";position:absolute;left:50%;top:50%;background:#fff}
+.calring::before{width:22px;height:2px;margin:-1px 0 0 -11px}.calring::after{width:2px;height:22px;margin:-11px 0 0 -1px}
+.testbanner .row.tboff{margin-top:18px;padding-top:12px;border-top:1px solid var(--line)}
+.about .wipebox{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);text-align:center}
 
+
+/* ---------- one brand everywhere (Dec 25) ----------
+   The look lives in /mnt project notes "brand": Sundown art, A! hex, slanted gold-to-orange name, charcoal glass, one banner style.
+   Color jobs: orange = go, gold = earned, blue = ghosts, turquoise = Loose Hexes, green/red = ahead/behind. */
+:root{--gold:#f2b632;--teal:#5fffe6;--ok:#7fe08a;--bad:#ff8a78;--glass:rgba(16,13,10,.8);--glassline:rgba(255,255,255,.14)}
+/* the name, the way the poster draws it */
+.wm{display:inline-block;transform:skewX(-6deg);transform-origin:0 100%;padding:.06em .08em .04em 0;background:linear-gradient(180deg,#fff6e3 6%,#ffd08a 38%,#ff7a1f 66%,#d9480f 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 .045em 0 rgba(42,14,4,.9))}
+.title.sm.wm,.h2.wm{display:block;width:max-content}
+/* loading: the Sundown app icon opened up to the whole screen, so the picture you tap is the picture you land on */
+#boot.show{grid-template-rows:1fr auto auto auto;align-content:end;justify-items:center;gap:0;background:linear-gradient(180deg,#8f1a12,#c8321f 46%,#a5241a 60%,#170806 60.2%,#14110e 78%);overflow:hidden;padding-bottom:calc(54px + var(--sab))}
+.sundown{position:absolute;left:0;right:0;top:0;bottom:0;max-width:none!important;--w:min(92vw,74vh,620px);pointer-events:none}
+.sundown .sun{position:absolute;left:50%;top:60%;width:calc(var(--w)*.86);aspect-ratio:1;border-radius:50%;transform:translate(-50%,-90%);
+  background:radial-gradient(circle at 50% 40%,#ffe896,#ffc24a 45%,#f28c1e 80%,#e06a1c)}
+.sundown .gnd{position:absolute;left:0;right:0;top:calc(60% - 1.6vh);bottom:0;background:linear-gradient(180deg,#170806,#14110e 45%);clip-path:polygon(0 1.2vh,22% .4vh,48% 1vh,72% 0,100% .7vh,100% 100%,0 100%)}
+.sundown img{position:absolute;left:50%;top:60%;width:var(--w);transform:translate(-50%,-90%) rotate(1deg)}
+#boot .brand{position:relative;grid-row:2;gap:12px}#boot .bar{position:relative;grid-row:3;margin-top:26px}#boot .bar i{background:linear-gradient(90deg,var(--org),var(--gold))}#boot #bootMsg{position:relative;grid-row:4;margin:12px 0 0;color:#c9bba8;min-height:1.4em}
+#boot .title{font-size:clamp(58px,17.5vw,104px)}
+@media (orientation:landscape) and (max-height:500px){#boot.show{padding-bottom:calc(12px + var(--sab));background:linear-gradient(180deg,#8f1a12,#c8321f 40%,#a5241a 54%,#170806 54.2%,#14110e 74%)}.sundown{--w:64vh}.sundown .sun,.sundown img{top:54%}.sundown .gnd{top:calc(54% - 1.6vh)}#boot .title{font-size:52px}#boot .brand{gap:4px}#boot .bar{margin-top:10px}#boot #bootMsg{margin-top:4px}}
+/* the hex mark */
+.bmark{display:block;width:100%;height:100%}
+.markbox{width:40px;height:44px;flex:none}
+.markbox.turn{width:64px;height:70px;animation:coin 1.8s cubic-bezier(.5,0,.5,1) infinite;filter:drop-shadow(0 6px 14px rgba(0,0,0,.5))}
+@keyframes coin{0%,18%{transform:perspective(320px) rotateY(0)}82%,100%{transform:perspective(320px) rotateY(360deg)}}
+@media (prefers-reduced-motion:reduce){.markbox.turn{animation:none}}
+/* every banner on the road is the same piece of dark glass; only the hex says what happened */
+.toast{background:var(--glass);border:1px solid rgba(255,138,61,.5);border-radius:22px;padding:6px 18px 6px 8px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.thex{width:38px;height:42px;flex:none;display:grid;place-items:center}
+.thex.pic{background:linear-gradient(180deg,#ffd27a,#ff8a2a 50%,#d5450f);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);position:relative}
+.thex.pic::before{content:"";position:absolute;inset:2.5px;background:#1f1914;clip-path:inherit}
+.thex.pic svg{position:relative;width:23px;height:23px}
+.earnmini{background:var(--glass);border-color:rgba(242,182,50,.6)}.earnmini small{color:var(--gold)}
+.split,.alert:not(:empty){background:var(--glass);border:1px solid var(--glassline);border-radius:16px}
+.alert:not(:empty){padding:5px 16px 6px;text-shadow:none;font-size:19px}
+.split small{color:var(--sand)}
+/* the title card's weather tag and the countdown */
+.tcard span{border-radius:99px;padding:5px 16px;background:linear-gradient(180deg,var(--org2),var(--org))}
+.tcard b{transform:skewX(-6deg);font-size:clamp(40px,11.8vw,84px)}
+.count{transform:skewX(-6deg);text-shadow:0 5px 0 rgba(42,14,4,.75),0 8px 30px rgba(0,0,0,.6)}
+/* ahead, behind and gold are one green, one red and one gold on every screen */
+.split.ahead b,.fghost.ahead,.gap.ahead,.clock .gap.ahead,.gtag.ahead span,.rival .score.lead{color:var(--ok)}
+.split.behind b,.fghost.behind,.gap.behind,.clock .gap.behind,.gtag.behind span,.rival .score.trail{color:var(--bad)}
+.rec .crown,.trophy b,.cup small,.cup .go,.earn small{color:var(--gold)}.rec .crown.none{color:var(--mut)}
+.lic-nudge .go{color:var(--org2)}
+.crown.lead1{display:inline-block;width:15px;height:15px;vertical-align:-2px}.crown.lead1 svg{display:block;width:100%;height:100%}.crown.lead1 path{fill:var(--gold)}
+.hexmark{display:inline-block;width:10px;height:11px;background:linear-gradient(160deg,var(--teal),#1f8f8a);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+/* Loose Hexes carry their own picture */
+.hexcard .tok{width:44px;height:50px}.hexcard .tok svg{width:27px;height:27px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.45))}
+.heldhex span{width:28px;height:32px}.heldhex svg{width:18px;height:18px}
+/* people are hexes too */
+.tile .face,.drvchip .face{border-radius:0;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}.tile .face{width:36px;height:41px}.drvchip .face{width:38px;height:43px}
+/* what you opened is a prize, not a placeholder */
+.funlock{border:1px solid rgba(242,182,50,.55);background:linear-gradient(90deg,rgba(242,182,50,.2),rgba(242,182,50,.05));color:#ffe6a8}
+.fcard,.hudbar,.replaybar{border-radius:var(--r)}.startpin,.startpin.startpin::after{border-radius:var(--r2)}
+/* What's new: little orange hexes instead of the browser's dots */
+.news ul{list-style:none;padding-left:0}.news li{position:relative;margin:0 0 9px;padding-left:22px}.news li::before{content:"";position:absolute;left:2px;top:.42em;width:9px;height:10px;background:linear-gradient(180deg,var(--org2),var(--org));clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+/* the Test drive lists */
+.testbanner select{-webkit-appearance:none;appearance:none;padding-right:34px;background:var(--panel2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%23ff8a3d' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 10px center/16px no-repeat}
+/* the game's own yes-or-no card */
+.askwrap{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:20px calc(20px + var(--sar)) 20px calc(20px + var(--sal));background:rgba(10,8,6,.66);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);animation:askIn .16s ease-out}
+.askwrap .card{margin:0;width:100%;max-width:420px;background:linear-gradient(180deg,rgba(232,98,28,.18),transparent 42%),#1b1611}.askwrap .kick{margin-bottom:-6px}
+@keyframes askIn{from{opacity:0}}
+/* the button check wears the same card and orange. Its rings keep their size and place, since that is what it measures */
+.calib{background:rgba(10,8,6,.9)}
+.calbox{box-sizing:border-box;max-width:420px;margin-inline:auto;padding:20px 18px;border:1px solid rgba(255,138,61,.35);border-radius:var(--r);background:linear-gradient(180deg,rgba(232,98,28,.18),transparent 42%),#1b1611}
+.calbox b{font-size:30px;line-height:1.05;letter-spacing:.01em}.calbox small{color:var(--org2)}.calbox pre:empty{display:none}
+.calring{border-color:var(--org);box-shadow:0 0 0 6px rgba(255,138,61,.2)}

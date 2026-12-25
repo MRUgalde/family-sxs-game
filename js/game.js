@@ -1,16 +1,17 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261225-2009';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261225-2009';
-import * as M3 from './models.js?v=20261225-2009';
-import * as FAR from './far.js?v=20261225-2009';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys } from './world.js?v=20261225-2009';
-import * as S from './store.js?v=20261225-2009';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261225-2009';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261225-2009';
-import * as A from './audio.js?v=20261225-2009';
-import { licenseFront, licenseBack } from './license.js?v=20261225-2009';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261225-2009';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261225-2148';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261225-2148';
+import * as M3 from './models.js?v=20261225-2148';
+import * as FAR from './far.js?v=20261225-2148';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys } from './world.js?v=20261225-2148';
+import * as S from './store.js?v=20261225-2148';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261225-2148';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261225-2148';
+import * as A from './audio.js?v=20261225-2148';
+import { licenseFront, licenseBack } from './license.js?v=20261225-2148';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261225-2148';
+import * as BR from './brand.js?v=20261225-2148';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -55,10 +56,15 @@ let baseFov = 66; const dustScaleU = { value: 400 };
 // below it. The home bar is then already outside the page, so the dash, tabs and Start sit flush on the page's own bottom instead of
 // floating a safe-area height above it. Where the page fills the screen (Safari, or phones without the bug) nothing changes.
 let GAP = 0;
+// Home Screen app only: a tap correction measured by the button check, kept with the page size it was measured at.
+// It is used only while the page is that same size, and never in Safari (Michael, Dec 25: the buttons feel off in the Home Screen app, menus too)
+const isHomeApp = () => !!(navigator.standalone || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches);
+let FIX = null;
+function readFix() { FIX = null; try { const f = JSON.parse(localStorage.getItem('sxs-touchfix') || 'null'); if (f && isHomeApp() && Math.abs(innerWidth - f.w) <= 2 && Math.abs(innerHeight - f.h) <= 2) FIX = f; } catch {} }
 function fillGap() { let g = 0; const sa = navigator.standalone || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
   if (sa && screen.width && screen.height) { const sh = innerWidth < innerHeight ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height); g = Math.round(sh - innerHeight); if (g < 8 || g > 160) g = 0; }
   GAP = g; const st = document.documentElement.style; document.documentElement.classList.toggle('shortpage', g > 0); if (g) st.setProperty('--sab', '0px'); else st.removeProperty('--sab'); }
-function resize() { fillGap(); const w = innerWidth, h = innerHeight; curLift = -1; dashPx = 0; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = baseFov = w < h ? 66 : 50; camera.updateProjectionMatrix(); dustScaleU.value = renderer.domElement.height / (2 * Math.tan(baseFov * Math.PI / 360)); }
+function resize() { fillGap(); readFix(); const w = innerWidth, h = innerHeight; curLift = -1; dashPx = 0; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = baseFov = w < h ? 66 : 50; camera.updateProjectionMatrix(); dustScaleU.value = renderer.domElement.height / (2 * Math.tan(baseFov * Math.PI / 360)); }
 addEventListener('resize', resize); addEventListener('pageshow', () => setTimeout(resize, 50)); addEventListener('orientationchange', () => setTimeout(resize, 400));
 // the short page on the Home Screen app comes and goes (after switching apps, rotating): measure again whenever the app comes back or the page changes size
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { setTimeout(resize, 120); setTimeout(resize, 700); } }); window.visualViewport?.addEventListener('resize', () => setTimeout(resize, 60)); resize();
@@ -126,7 +132,7 @@ function tab(name) { document.querySelectorAll('#tabbar .tab').forEach(b => { b.
 document.querySelectorAll('#tabbar .tab').forEach(b => b.onclick = () => tab(b.dataset.tab));
 function aurrera() { A.aurrera(); let el = $('aurrera'); if (!el) { el = document.createElement('div'); el.id = 'aurrera'; el.textContent = 'Aurrera!'; document.body.appendChild(el); }   // the boost's word flashes big and gold (Batch 17)
   el.classList.remove('on'); el.offsetHeight; el.classList.add('on'); }
-function toast(a, b) { if (run?.tut) return; const t = $('toast'); $('earnMini').hidden = $('flatMini').hidden = true; $('toT1').textContent = a; $('toT2').textContent = b || ''; t.hidden = false; t.style.animation = 'none'; t.offsetHeight; t.style.animation = ''; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 3000); }
+function toast(a, b) { if (run?.tut) return; const t = $('toast'); $('earnMini').hidden = $('flatMini').hidden = true; $('toT1').textContent = a; $('toT2').textContent = b || ''; $('toHex').innerHTML = BR.bannerPic(a, b, ICON) || BR.mark(); $('toHex').classList.toggle('pic', !$('toHex').querySelector('.bmark')); t.hidden = false; t.style.animation = 'none'; t.offsetHeight; t.style.animation = ''; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 3000); }
 async function award(id) { const slot = app.driver; if (app.badges[id] || run?.tut) return; app.badges[id] = Date.now(); haptic('success');
   const b = [...BADGES, FAR.BADGE, FAR.SPOT, FAR.FAITH].find(x => x.id === id); try { await S.addBadge(slot, id); } catch (e) { console.warn(e); }
   if (b) { badgeToast(b); A.click(); } }
@@ -231,7 +237,7 @@ async function home() {
   stopRun(); $('hud').hidden = true;
   if (app.me && !canSwitch() && app.driver !== app.me) { app.driver = app.me; localStorage.setItem('sxs-driver', app.me); G.seat?.(app.me); }
   $('netTag').textContent = S.sandbox ? 'Test drive: not saved' : S.mode === 'online' ? 'Family board online' : 'Offline: times stay on this phone';
-  document.body.classList.toggle('sandbox', S.sandbox); $('testBanner').hidden = !S.sandbox; $('tbOn').hidden = S.sandbox; footDots(); window.touchCheck?.(); $('tbWipe').hidden = S.mode !== 'online' || app.driver !== 1;   // only Michael can clear the family board
+  document.body.classList.toggle('sandbox', S.sandbox); $('testBanner').hidden = !S.sandbox; $('tbOn').hidden = S.sandbox; footDots(); window.touchCheck?.(); $('tbWipe').hidden = !S.sandbox || S.mode !== 'online' || app.driver !== 1;   // only Michael can clear the family board
   app.progress = await S.getProgress(app.driver).catch(() => ({})); app.realProgress = S.sandbox ? await S.getRealProgress(app.driver).catch(() => ({})) : app.progress;
   app.bests = await S.getBests().catch(() => ({}));
   app.allBadges = await S.getAllBadges().catch(() => ({})); app.badges = app.allBadges['s' + app.driver] || {}; app.beaten = await S.getBeaten(app.driver).catch(() => []);
@@ -373,7 +379,7 @@ function drawHome() {
     if (hx) { const on = powOn(app.driver); h += `<div class="xrow"><span>Loose Hex powers</span><button class="btn sm secondary" data-h="0" aria-pressed="${!on}">Off</button><button class="btn sm secondary" data-h="1" aria-pressed="${on}">On</button></div>`; }
     pr.innerHTML = h; $('extrasLbl').hidden = pr.hidden; pr.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { localStorage.setItem('sxs-paint-' + app.driver, b.dataset.p); drawHome(); });
     pr.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { localStorage.setItem('sxs-hexpow-' + app.driver, b.dataset.h); drawHome(); }); G.paint(cur); }
-  document.querySelectorAll('#drivers .tile').forEach(b => b.onclick = async () => { app.driver = +b.dataset.slot; localStorage.setItem('sxs-driver', app.driver); app.progress = await S.getProgress(app.driver).catch(() => ({})); app.realProgress = S.sandbox ? await S.getRealProgress(app.driver).catch(() => ({})) : app.progress; $('tbWipe').hidden = S.mode !== 'online' || app.driver !== 1; app.badges = app.allBadges['s' + app.driver] || {}; app.beaten = await S.getBeaten(app.driver).catch(() => []); app.challenges = await S.getChallenges(app.driver).catch(() => []); G.seat(app.driver); $('drvSheet').hidden = true; $('drvChip').setAttribute('aria-expanded', false); drawHome(); });
+  document.querySelectorAll('#drivers .tile').forEach(b => b.onclick = async () => { app.driver = +b.dataset.slot; localStorage.setItem('sxs-driver', app.driver); app.progress = await S.getProgress(app.driver).catch(() => ({})); app.realProgress = S.sandbox ? await S.getRealProgress(app.driver).catch(() => ({})) : app.progress; $('tbWipe').hidden = !S.sandbox || S.mode !== 'online' || app.driver !== 1; app.badges = app.allBadges['s' + app.driver] || {}; app.beaten = await S.getBeaten(app.driver).catch(() => []); app.challenges = await S.getChallenges(app.driver).catch(() => []); G.seat(app.driver); $('drvSheet').hidden = true; $('drvChip').setAttribute('aria-expanded', false); drawHome(); });
   const LS = LIST(), open = LS.length > TRAILS.length ? LS.length : unlockedCount(app.progress);
   { const k = LS.findIndex(t => t.id === app.trail); if (k < 0 || k >= open) app.trail = LS[open - 1].id; }
   const t = LS.find(t => t.id === app.trail);
@@ -429,7 +435,7 @@ function drawHome() {
   // family board for this trail
   const rowsB = SLOTS.map(s => ({ s: s.slot, t: app.bests[`${t.id}_s${s.slot}`]?.t })).sort((a, b) => (a.t ?? 1e9) - (b.t ?? 1e9));
   const myT = app.bests[`${t.id}_s${app.driver}`]?.t;
-  $('board').innerHTML = rowsB.map((r, i) => `<div><span>${i === 0 && r.t ? '<span class="crown">★</span> ' : ''}${esc(nameOf(r.s))}</span><span><b>${fmt(r.t)}${app.bests[`${t.id}_s${r.s}`]?.hex?.length ? '<span class="hexmark" title="Set while holding a Loose Hex">⬢</span>' : ''}</b>${r.t ? `<button class="mini" data-watch="${r.s}">Watch</button>` : ''}${r.s !== app.driver && myT ? `<button class="mini" data-ch="${r.s}">Challenge</button>` : ''}</span></div>`).join('');
+  $('board').innerHTML = rowsB.map((r, i) => `<div><span>${i === 0 && r.t ? '<span class="crown lead1" role="img" aria-label="Family record">' + BR.pic('star') + '</span> ' : ''}${esc(nameOf(r.s))}</span><span><b>${fmt(r.t)}${app.bests[`${t.id}_s${r.s}`]?.hex?.length ? '<span class="hexmark" role="img" aria-label="Set while holding a Loose Hex"></span>' : ''}</b>${r.t ? `<button class="mini" data-watch="${r.s}">Watch</button>` : ''}${r.s !== app.driver && myT ? `<button class="mini" data-ch="${r.s}">Challenge</button>` : ''}</span></div>`).join('');
   document.querySelectorAll('#board [data-ch]').forEach(b => b.onclick = () => sendChallenge(+b.dataset.ch, t));
   document.querySelectorAll('#board [data-watch]').forEach(b => b.onclick = async () => { const g = await S.getGhost(`${t.id}_s${b.dataset.watch}`).catch(() => null); if (!g?.d) { toast('No replay saved', 'Run it again to record one'); return; } startRun(t, { replay: { t: g.t, slot: g.slot, s: S.unpackGhost(g.d), wx: g.wx } }); });
   drawHexTray(); drawLicenses();
@@ -440,7 +446,7 @@ function cupInfo(at = new Date()) { const day = (at.getDay() + 6) % 7; const mon
   return { key, trail: BASE_TRAILS[n % 6], wx: ['sunset', 'night', 'morning', 'dust', 'midday', 'wind'][n % 6], ends, mon }; }
 function cupLeader(key) { let best = null; for (const [k, v] of Object.entries(app.cup)) { if (!k.startsWith(key + '_s')) continue; const slot = +k.split('_s')[1]; if (!best || v.t < best.t) best = { slot, t: v.t }; } return best; }
 function cupWins() { const cur = cupInfo().key; const keys = new Set(Object.keys(app.cup).map(k => k.split('_s')[0]).filter(k => k < cur)); const wins = {}; for (const k of keys) { const l = cupLeader(k); if (l) wins[l.slot] = (wins[l.slot] || 0) + 1; } return wins; }
-const CUP_SVG = '<svg class="cupic" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 6h20v10a10 10 0 0 1-20 0z" fill="#f2b632"/><path d="M14 9H7v4a7 7 0 0 0 8 7M34 9h7v4a7 7 0 0 1-8 7" fill="none" stroke="#f2b632" stroke-width="3"/><path d="M21 26h6v8h-6z" fill="#c98a2a"/><rect x="14" y="34" width="20" height="6" rx="2" fill="#e2b043"/><path d="M19 10l2 4 4 .5-3 3 1 4-4-2-4 2 1-4-3-3 4-.5z" fill="#fff4c8" opacity=".8"/></svg>';
+const CUP_SVG = '<svg class="cupic" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="cupG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6d2"/><stop offset=".3" stop-color="#f0c95e"/><stop offset=".58" stop-color="#b07a22"/><stop offset=".8" stop-color="#f7dc8a"/><stop offset="1" stop-color="#6e4710"/></linearGradient></defs><path d="M14 9H7v4a7 7 0 0 0 8 7M34 9h7v4a7 7 0 0 1-8 7" fill="none" stroke="url(#cupG)" stroke-width="3"/><path d="M13 5h22v11a11 11 0 0 1-22 0z" fill="url(#cupG)"/><path d="M16 7.5h3v9a8 8 0 0 0 1.5 4.7A8.5 8.5 0 0 1 16 14z" fill="#fff" opacity=".45"/><path d="M22 26h4v6h-4z" fill="#b07a22"/><path d="M17 32h14l2 4H15z" fill="url(#cupG)"/><rect x="12" y="36" width="24" height="6" rx="1.5" fill="#2a2018" stroke="url(#cupG)" stroke-width="1.2"/><path d="M24 8l5 2.9v5.7l-5 2.9-5-2.9v-5.7z" fill="#7a2e1a" stroke="#fff6d2" stroke-width="1"/></svg>';
 // ---------- rivalries ----------
 function headToHead(a, b) { let w = 0, l = 0; for (const t of TRAILS) { const x = app.bests[`${t.id}_s${a}`]?.t, y = app.bests[`${t.id}_s${b}`]?.t; if (x && y) { if (x < y) w++; else if (y < x) l++; } } return [w, l]; }
 async function sendChallenge(to, trail) { const mine = app.bests[`${trail.id}_s${app.driver}`]?.t; if (!mine) return; const list = await S.getChallenges(to).catch(() => []);
@@ -448,7 +454,7 @@ async function sendChallenge(to, trail) { const mine = app.bests[`${trail.id}_s$
 const heldBy = slot => HEXES.filter(h => app.hexes[h.id]?.holder === slot).map(h => h.id);
 function drawHexTray() { $('hexTray').innerHTML = HEXES.map(h => { const r = app.hexes[h.id]; const holder = r?.holder; const tr = TRAILS.find(t => t.id === (r?.trail || h.trail));
   const where = holder ? `Held by ${esc(nameOf(holder))}` : `Loose on ${tr ? tr.name : 'a trail'}`; const lock = app.hexLocks[`${h.id}_s${app.driver}`] || 0;
-  return `<div class="hexcard ${holder === app.driver ? 'mine' : ''} ${holder ? '' : 'loose'}" title="${esc(h.power)}"><span class="tok">${holder ? esc(nameOf(holder)).charAt(0) : '?'}</span><b>${h.name}</b><small>${where}${lock > 0 ? ` · ${lock} ${lock === 1 ? 'run' : 'runs'} until you can grab it` : ''}</small></div>`; }).join(''); }
+  return `<div class="hexcard ${holder === app.driver ? 'mine' : ''} ${holder ? '' : 'loose'}" title="${esc(h.power)}"><span class="tok">${BR.hexPic(h.id)}</span><b>${h.name}</b><small>${where}${lock > 0 ? ` · ${lock} ${lock === 1 ? 'run' : 'runs'} until you can grab it` : ''}</small></div>`; }).join(''); }
 function drawCaches() { const n = Object.values(app.caches).filter(c => c['s' + app.driver]).length; $('cacheCount').textContent = `${n} of ${TRAILS.length}`;
   $('cacheList').innerHTML = TRAILS.map(t => { const c = app.caches[t.id] || {}; const mine = !!c['s' + app.driver]; const who = SLOTS.filter(s => c['s' + s.slot]).map(s => esc(nameOf(s.slot))).join(', ');
     return `<div class="cache ${mine ? 'found' : ''}"><span><b>${t.name}</b><small>${mine ? 'Prize: ' + CACHES[t.id] : 'Not found yet'}</small></span><span class="sig">${who ? 'Logbook: ' + who : ''}</span></div>`; }).join(''); }
@@ -469,8 +475,8 @@ function drawTestBox() { const g = k => localStorage.getItem('sxs-' + k) || '', 
   const open = $('testBanner').classList.contains('open'); $('tbSet').textContent = set.join(' · '); $('tbSet').hidden = open || !set.length; $('tbGo').textContent = open ? 'Close' : 'Options ›'; $('tbFold').setAttribute('aria-expanded', open); }
 $('tbFold').onclick = () => { $('testBanner').classList.toggle('open'); drawTestBox(); };
 drawTestBox();
-$('tbOn').onclick = () => { if (confirm('Turn on test drive mode? Your runs on this phone will stay in a test box and never reach the family board. Every trail opens for testing.')) { S.setSandbox(true); home(); } };
-$('tbOff').onclick = () => { S.setSandbox(false); home(); };
+$('tbOn').onclick = async () => { if (await BR.ask(BR.ASK.testOn)) { S.setSandbox(true); home(); } };
+$('tbOff').onclick = async () => { if (await BR.ask(BR.ASK.testOff)) { S.setSandbox(false); home(); } };   // asks first, and sits apart from the other options (Michael, Dec 25: Test drive went away)
 // Test drive touch check (Michael, Dec 25: on the Home Screen app "I have to touch lower than I should have to"): one screenshot shows
 // where the game registers each finger and how big the phone says the page is. Test drive only; nothing is saved or sent.
 { const box = $('touchChk'), info = $('tcInfo'), btn = $('tbTouch'), dots = new Map(); let last = null, tick = 0;
@@ -485,16 +491,50 @@ $('tbOff').onclick = () => { S.setSandbox(false); home(); };
       `visual viewport ${vv ? Math.round(vv.width) + ' x ' + Math.round(vv.height) + '  top ' + Math.round(vv.offsetTop) : '-'}   doc ${document.documentElement.clientHeight}`,
       `safe area  top ${px('paddingTop')}  bottom ${px('paddingBottom')}  left ${px('paddingLeft')}  right ${px('paddingRight')}`,
       `canvas ${R4(renderer.domElement)}`, `dash ${R4($('dash'))}`, `gas ${R4($('cG'))}`, `brake ${R4($('cB'))}`, `steer ${R4($('steerZone'))}   tabs ${R4($('tabbar'))}`,
-      `last finger ${last ? Math.round(last.x) + ',' + Math.round(last.y) : '-'} on ${nm}`, `game hears  gas ${input.g ? 'ON' : 'off'}  brake ${input.b ? 'ON' : 'off'}  steer ${input.ax == null ? 'off' : input.ax.toFixed(2)}`].join('\n'); };
+      `last finger ${last ? Math.round(last.x) + ',' + Math.round(last.y) : '-'} on ${nm}`, `tap fix ${FIX ? FIX.dx + ', ' + FIX.dy + ' (for ' + FIX.w + ' x ' + FIX.h + ')' : 'none'}`, `game hears  gas ${input.g ? 'ON' : 'off'}  brake ${input.b ? 'ON' : 'off'}  steer ${input.ax == null ? 'off' : input.ax.toFixed(2)}`].join('\n'); };
   const touch = e => { if (!on()) return; for (const [k, d] of dots) if (![...e.touches].some(t => 't' + t.identifier === k)) { d.remove(); dots.delete(k); }
     for (const t of e.touches) { const k = 't' + t.identifier; let d = dots.get(k); if (!d) { d = document.createElement('span'); d.className = 'tdot'; d.appendChild(document.createElement('b')); box.appendChild(d); dots.set(k, d); }
-      d.style.left = t.clientX + 'px'; d.style.top = t.clientY + 'px'; d.firstChild.textContent = Math.round(t.clientX) + ',' + Math.round(t.clientY); last = { x: t.clientX, y: t.clientY }; }
+      d.style.left = t.clientX + 'px'; d.style.top = t.clientY + 'px'; d.firstChild.textContent = Math.round(t.clientX) + ',' + Math.round(t.clientY); last = { x: t.clientX, y: t.clientY }; } info.classList.toggle('low', !!last && last.y < innerHeight * .3 && last.x > innerWidth * .35);
     draw(); };
   for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) addEventListener(ev, e => setTimeout(() => touch(e), 0), { capture: true, passive: true });
   if (btn) btn.onclick = () => { localStorage.setItem('sxs-touchchk', want() ? '0' : '1'); draw(); };
   window.touchCheck = draw; draw(); }
-$('tbReset').onclick = () => { if (confirm('Erase all test runs, badges and unlocks on this phone?')) { S.resetSandbox(); home(); } };
-$('tbWipe').onclick = async () => { if (app.driver !== 1) return; if (!confirm('Clear ALL times, ghosts, badges and unlocks from the family board? Family names stay. This cannot be undone.')) return;
+// browser taps (menus, horn, light bar, pause): while a correction is on, a tap goes to the button drawn under the finger.
+// The game's own copies of the event are not real taps, so a tap is never moved twice; the dash pedals and steering use the corrected touches above
+{ const calibOpen = () => !$('calib').hidden;
+  const moved = e => { if (!FIX || !e.isTrusted || calibOpen() || e.pointerType === 'mouse') return; const x = e.clientX - FIX.dx, y = e.clientY - FIX.dy; const el = document.elementFromPoint(x, y); if (!el) return;
+    const t = e.target; if (el === t || (t.contains && t.contains(el))) return; e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    if (e.type === 'click') { if (el.matches('select,input,textarea')) { el.focus(); try { el.showPicker?.(); } catch {} } else el.click(); }
+    else el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerType: 'touch', isPrimary: true })); };
+  for (const t of ['pointerdown', 'click']) document.addEventListener(t, moved, { capture: true });
+  // the button check: five rings, one at a time; a tap anywhere counts for the ring on screen, so it works even when taps are off
+  const box = $('calib'), ring = $('calRing'), T = $('calT'), S2 = $('calS'), Rr = $('calR'), hint = $('calHint'); let step = -1, pts = [], targets = [];
+  const place = () => { const w = innerWidth, h = innerHeight; targets = [['near the top', w / 2, h * .16], ['the middle', w / 2, h * .48], ['the dash row', w * .22, h - 118], ['GAS', w - 56, h - 74], ['the tabs', w * .8, h - 34]]; };
+  const open = () => { place(); step = -1; pts = []; box.hidden = false; ring.hidden = true; $('calBox').hidden = false; T.textContent = 'Button check';
+    S2.textContent = 'Five rings show one at a time. Tap the middle of each one with your thumb, the way you press a button.'; Rr.textContent = ''; hint.textContent = 'Tap anywhere to start'; };
+  // a ring nobody can reach (a tap that lands off the page never arrives) moves on by itself after 6 seconds
+  let wait = 0; const show = () => { const [, x, y] = targets[step]; ring.style.left = x + 'px'; ring.style.top = y + 'px'; ring.hidden = false; $('calBox').hidden = true;
+    clearTimeout(wait); const at = step; wait = setTimeout(() => { if (step !== at) return; step++; if (step < targets.length) show(); else finish(); }, window.__calWait || 6000); };
+  const finish = () => { clearTimeout(wait); ring.hidden = true; $('calBox').hidden = false; if (pts.length < 3) { T.textContent = 'Try again'; S2.textContent = 'Some rings got no tap. Tap anywhere, then tap the middle of each ring.'; Rr.textContent = ''; hint.textContent = 'Tap anywhere to start again'; step = -1; pts = []; return; }
+    const n = pts.length, mx = pts.reduce((a, p) => a + p.dx, 0) / n, my = pts.reduce((a, p) => a + p.dy, 0) / n;
+    const sd = Math.sqrt(pts.reduce((a, p) => a + (p.dx - mx) ** 2 + (p.dy - my) ** 2, 0) / n), off = Math.hypot(mx, my), home = isHomeApp();
+    const steady = off > 20 && sd < Math.max(12, off * .35), dir = Math.abs(my) >= Math.abs(mx) ? (my > 0 ? 'below' : 'above') : (mx > 0 ? 'right of' : 'left of');
+    Rr.textContent = pts.map(p => `${p.name.padEnd(13)} ${p.dx >= 0 ? '+' : ''}${p.dx}, ${p.dy >= 0 ? '+' : ''}${p.dy}`).join('\n') + `\naverage ${Math.round(mx)}, ${Math.round(my)}  spread ${Math.round(sd)}\npage ${innerWidth} x ${innerHeight}  screen ${screen.width} x ${screen.height}  ${home ? 'Home Screen app' : 'browser'}`;
+    if (steady && home) { localStorage.setItem('sxs-touchfix', JSON.stringify({ dx: Math.round(mx), dy: Math.round(my), w: innerWidth, h: innerHeight, at: Date.now() })); readFix(); T.textContent = 'Lined up';
+      S2.textContent = `Your taps were landing about ${Math.round(off)} points ${dir} the buttons. The game now lines them up while the screen is this size. Run the check again if buttons ever feel off.`; }
+    else if (steady) { T.textContent = 'Taps are off'; S2.textContent = `Your taps land about ${Math.round(off)} points ${dir} the buttons. The game only lines them up in the Home Screen app, so nothing changed here.`; }
+    else if (off > 20) { T.textContent = 'Try again'; S2.textContent = 'Your taps were spread out, so the check could not tell whether the phone is off. Tap anywhere, then aim for the middle of each ring.'; hint.textContent = 'Tap anywhere to start again'; step = -1; pts = []; return; }
+    else { const had = localStorage.getItem('sxs-touchfix'); if (home && had) { try { const f = JSON.parse(had); if (Math.abs(f.w - innerWidth) <= 2 && Math.abs(f.h - innerHeight) <= 2) localStorage.removeItem('sxs-touchfix'); } catch {} readFix(); }
+      T.textContent = 'Taps line up'; S2.textContent = `Your taps land where the buttons are drawn, within ${Math.max(1, Math.round(off))} points. Nothing needs changing.`; }
+    hint.textContent = 'Tap anywhere to close'; step = 99; };
+  const tap = (x, y) => { if (step === -1) { step = 0; show(); return; } if (step === 99) { box.hidden = true; return; }
+    const [name, tx, ty] = targets[step]; clearTimeout(wait); pts.push({ name, dx: Math.round(x - tx), dy: Math.round(y - ty) }); step++; if (step < targets.length) show(); else finish(); };
+  box.addEventListener('touchstart', e => { e.preventDefault(); const t = e.changedTouches[0]; tap(t.clientX, t.clientY); }, { passive: false });
+  box.addEventListener('mousedown', e => { e.preventDefault(); tap(e.clientX, e.clientY); });
+  window.buttonCheck = open; for (const id of ['tbCalib', 'calibOn']) { const b = $(id); if (b) b.onclick = () => open(); }
+  const cb = $('calibOn'); if (cb) cb.hidden = !isHomeApp(); }
+$('tbReset').onclick = async () => { if (await BR.ask(BR.ASK.testReset)) { S.resetSandbox(); home(); } };
+$('tbWipe').onclick = async () => { if (app.driver !== 1) return; if (!await BR.ask(BR.ASK.wipe) || !await BR.ask(BR.ASK.wipeSure)) return;
   $('tbWipe').disabled = true; try { const n = await S.clearFamilyRuns(); toast('Family board cleared', n ? `${n} saved items removed` : 'It was already empty'); } catch (e) { toast('Could not clear the board', 'Check your connection and try again'); } $('tbWipe').disabled = false; };
 // the music switch, on the home screen and the pause screen (Batch 17)
 function drawMusic() { for (const id of ['musOn', 'pMusic']) { const b = $(id); if (!b) continue; b.hidden = !A.MUSIC_LIVE; if (b.previousSibling?.nodeType === 3 && b.previousSibling.textContent.trim() === '·') b.previousSibling.textContent = A.MUSIC_LIVE ? ' · ' : ' '; b.textContent = `Music: ${A.musicOn() ? 'On' : 'Off'}`; b.setAttribute('aria-pressed', A.musicOn()); b.onclick = () => { A.unlock(); A.setMusic(!A.musicOn()); drawMusic(); }; } footDots(); }
@@ -656,7 +696,7 @@ async function startRun(trail, opts = {}) {
   const held = new Set(heldBy(app.driver)); const tokens = [];
   for (const h of HEXES) { const r = app.hexes[h.id]; if (r?.holder) continue; const onTrail = (r?.trail || h.trail) === trail.id; const lock = app.hexLocks[`${h.id}_s${app.driver}`] || 0;
     if (onTrail && lock <= 0) { let x = r?.x ?? w.hexSpot.x, z = r?.z ?? w.hexSpot.z; { const hi = w.info(x, z); if (hi.s > w.length - 8 || hi.d > 40) { x = w.hexSpot.x; z = w.hexSpot.z; } }   /* a hex dropped on a run that got shorter goes back on the road */ tokens.push({ id: h.id, x, z, g: makeHexToken(sc, x, z, w.ground(x, z)) }); } }
-  $('heldHex').innerHTML = [...held].map(id => `<span title="${HEXES.find(h => h.id === id).name}">${HEXES.find(h => h.id === id).name.charAt(0)}</span>`).join('');
+  $('heldHex').innerHTML = [...held].map(id => `<span title="${HEXES.find(h => h.id === id).name}">${BR.hexPic(id)}</span>`).join('');
   $('cBoost').hidden = !(powOn(app.driver) && held.has('spark'));
   if (powOn(app.driver) && held.has('lantern') && WEATHER[wx].night) G.spots.forEach((s, i) => s.intensity *= 1.6);
   const marks = []; if (powOn(app.driver) && held.has('lantern') && WEATHER[wx].night) for (const p of [...w.secrets, w.cache]) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: dustTex, color: '#ffe08a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.position.set(p.x, w.ground(p.x, p.z) + 2, p.z); m.scale.setScalar(3); sc.add(m); marks.push(m); }
@@ -721,7 +761,7 @@ const kb = { g: 0, b: 0 }, tp = new Map(); let steerId = null, steerX0 = 0;
   window.syncTouch = sync;
   // iPhone touches come from touch events, which list every finger on the screen each time, so a finger is never lost;
   // the pointer listeners below are for a mouse or pen.
-  const fromTouches = e => { for (const k of [...tp.keys()]) if (typeof k === 'string') tp.delete(k); for (const t of e.touches) tp.set('t' + t.identifier, { x: t.clientX, y: t.clientY }); sync(); };
+  const fromTouches = e => { for (const k of [...tp.keys()]) if (typeof k === 'string') tp.delete(k); for (const t of e.touches) tp.set('t' + t.identifier, { x: t.clientX - (FIX ? FIX.dx : 0), y: t.clientY - (FIX ? FIX.dy : 0) }); sync(); };
   for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) addEventListener(ev, fromTouches, { capture: true, passive: true });
   // a second thumb on the dash while one steers must never start a page gesture (pinch, zoom, scroll or the press menu):
   // iPhone Safari would cancel every touch to run it, and the gas dropped out while steering (Michael, Dec 21)
@@ -773,12 +813,14 @@ async function snapPostcard() { const R = run; if (!R || R.state === 'replay' ||
   const sw = src.width, sh = src.height, want = pw / (ph - 40), cw = Math.min(sw, sh * want), ch = cw / want;
   // a postcard camera of its own: three-quarter view of the General with the low sun behind it, framed for the card
   const cp = G.car.position, sd = sun.userData.dir, L = Math.hypot(sd.x, sd.z) || 1, a = .55, ux = sd.x / L, uz = sd.z / L, ax = ux * Math.cos(a) - uz * Math.sin(a), az = ux * Math.sin(a) + uz * Math.cos(a);
-  const px = cp.x - ax * 8.5, pz = cp.z - az * 8.5, pc = camera.clone(); pc.position.set(px, Math.max(W_ground(px, pz) + 1.5, cp.y + 1.7), pz); pc.lookAt(cp.x + ux * 3, cp.y + 1.3, cp.z + uz * 3);
-  pc.aspect = sw / sh; pc.fov = 2 * Math.atan(Math.tan(28 * Math.PI / 180) / want * sh / ch) * 180 / Math.PI; pc.updateProjectionMatrix(); renderer.render(scene, pc);
+  const px = cp.x - ax * 8.5, pz = cp.z - az * 8.5, pc = camera.clone(); pc.clearViewOffset();   /* the race camera is slid up to clear the dash; the postcard isn't, or the sunset falls off the top of the card */
+  pc.position.set(px, Math.max(W_ground(px, pz) + 1.5, cp.y + 1.7), pz); pc.lookAt(cp.x + ux * 3, cp.y + 1.3, cp.z + uz * 3);
+  pc.aspect = sw / sh; pc.fov = 2 * Math.atan(Math.tan(28 * Math.PI / 180) / want * sh / ch) * 180 / Math.PI; pc.updateProjectionMatrix(); { const v = puffs?.visible; if (puffs) puffs.visible = false; renderer.render(scene, pc); if (puffs) puffs.visible = v; }   // without his own tire dust, so the General is clear
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
   x.fillStyle = '#f4ecdc'; x.fillRect(0, 0, W, H); x.drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 20, 20, pw, ph - 40);
   x.fillStyle = '#2a231c'; x.font = 'italic 700 26px "Barlow Condensed", Arial'; x.fillText(`Greetings from ${R.trail.name}`, 22, H - 28, W - 44);
   x.font = '600 12px Barlow, Arial'; x.fillStyle = '#7a6a58'; x.fillText(`AURRERA! · ${nameOf(app.driver).toUpperCase()} · ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase()}`, 23, H - 10);
+  const mk = await BR.markImg(); if (mk) x.drawImage(mk, W - 64, H - 54, 42, 46);   // the A! hex, like a stamp
   const img = c.toDataURL('image/jpeg', .74);
   const f = $('flash'); f.hidden = false; f.style.animation = 'none'; f.offsetHeight; f.style.animation = ''; setTimeout(() => f.hidden = true, 460); A.click(); haptic('medium');
   try { await S.addPostcard(app.driver, R.trail.id, img); toast('Postcard saved', 'Find it in the Family tab'); } catch { toast('Postcard not saved', 'Try again in a moment'); } }
@@ -794,7 +836,7 @@ $('pcBack').onclick = () => { show('home'); tab('family'); };
 $('pcShare').onclick = async () => { if (!pcCur) return; try { const blob = await (await fetch(pcCur.img)).blob(); const file = new File([blob], `aurrera-${pcCur.trail}.jpg`, { type: 'image/jpeg' });
     if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'Aurrera! postcard' }); return; }
     const a = document.createElement('a'); a.href = pcCur.img; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); } catch (e) { if (e?.name !== 'AbortError') toast('Press and hold the picture', 'to save it to Photos'); } };
-$('pcDel').onclick = async () => { if (!pcCur || !confirm('Remove this postcard from the family wall?')) return; await S.removePostcard(pcCur.id).catch(() => {}); show('home'); tab('family'); };
+$('pcDel').onclick = async () => { const card = pcCur; if (!card || !await BR.ask(BR.ASK.postcard)) return; await S.removePostcard(card.id).catch(() => {}); show('home'); tab('family'); };
 
 // ---------- Barrett ----------
 function resetBarrett() { const b = G.barrett; if (b.userData.fall?.stand) b.userData.fall.stand.parent?.remove(b.userData.fall.stand); b.visible = true; if (b.parent !== barrettHome.parent) barrettHome.parent.add(b); b.position.copy(barrettHome.pos); b.rotation.copy(barrettHome.rot); b.userData.fall = null; }
@@ -938,7 +980,7 @@ function step(dt) {
   for (const tk of R.tokens) { if (tk.taken) continue; tk.g.rotation.y += dt * 1.2; tk.y0 ??= tk.g.position.y; tk.g.position.y = tk.y0 + Math.sin(R.t * 2.4 + tk.x) * .08; twinkle(tk.g, R.t);
     if (!R.tut && Math.hypot(R.x - tk.x, R.z - tk.z) < 2.2) { tk.taken = true; tk.g.visible = false; R.held.add(tk.id); const h = HEXES.find(x => x.id === tk.id);
       app.hexes[tk.id] = { holder: app.driver, trail: R.trail.id, at: Date.now() }; S.setHex(tk.id, app.hexes[tk.id]).catch(() => {});
-      $('heldHex').innerHTML = [...R.held].map(id => `<span>${HEXES.find(x => x.id === id).name.charAt(0)}</span>`).join(''); if (tk.id === 'spark' && R.powers) $('cBoost').hidden = false;
+      $('heldHex').innerHTML = [...R.held].map(id => `<span>${BR.hexPic(id)}</span>`).join(''); if (tk.id === 'spark' && R.powers) $('cBoost').hidden = false;
       toast(h.name, h.power); A.click(); } }
   // --- geocache ---
   if (w.cache && !R.cacheDone) { const d = Math.hypot(R.x - w.cache.x, R.z - w.cache.z); if (d < 7 && Math.abs(R.v) < .8) { R.cacheT += dt; if (R.cacheT > 1) { R.cacheDone = true; signCache(R.trail); } } else R.cacheT = 0; }
@@ -1122,7 +1164,7 @@ function step(dt) {
 function dropHex(R) { if (R.tut) return; const ids = [...R.held]; const id = ids[Math.floor(Math.random() * ids.length)]; R.dropped = true; R.held.delete(id); const h = HEXES.find(x => x.id === id);
   app.hexes[id] = { holder: 0, trail: R.trail.id, x: R.x + Math.cos(R.yaw) * 3, z: R.z + Math.sin(R.yaw) * 3, lostBy: app.driver, at: Date.now() }; app.hexLocks[`${id}_s${app.driver}`] = 3;
   S.setHex(id, app.hexes[id]).catch(() => {}); S.setHexLock(`${id}_s${app.driver}`, 3).catch(() => {});
-  $('heldHex').innerHTML = [...R.held].map(i => `<span>${HEXES.find(x => x.id === i).name.charAt(0)}</span>`).join(''); if (id === 'spark') $('cBoost').hidden = true;
+  $('heldHex').innerHTML = [...R.held].map(i => `<span>${BR.hexPic(i)}</span>`).join(''); if (id === 'spark') $('cBoost').hidden = true;
   toast(`Lost the ${h.name}!`, `It's lying on ${R.trail.name} now`); }
 async function signCache(trail) { if (run?.tut) return; const c = await S.signCache(trail.id, app.driver).catch(() => null); if (c) app.caches[trail.id] = c; else { app.caches[trail.id] = { ...(app.caches[trail.id] || {}), ['s' + app.driver]: Date.now() }; }
   const who = SLOTS.filter(s => app.caches[trail.id]['s' + s.slot]).map(s => nameOf(s.slot)).join(', '); toast(`Geocache: ${CACHES[trail.id]}`, `Logbook: ${who}`); A.click();
@@ -1230,11 +1272,16 @@ function animal(a, dt, R) {
 
 // ---------- the ghost's name tag: over the ghost when you can see it, pinned to the screen edge pointing at it when you can't ----------
 const tagV = new THREE.Vector3();
-function ghostTag(R) { const el = $('gTag'); if (!R.ghostRun || R.state !== 'go' || R.gap == null || R.t < 2) { el.hidden = true; return; }
+function ghostTag(R) { const el = $('gTag'); if (!R.ghostRun || R.state !== 'go' || R.gap == null || R.t < 2 || (R.ghostRun.t && R.t > R.ghostRun.t + .5)) { el.hidden = true; return; }   // gone once the ghost has finished its run
   camera.updateMatrixWorld(); tagV.copy(ghost.position); tagV.y += 2.4; tagV.project(camera); const W2 = innerWidth, H2 = innerHeight; let x = (tagV.x + 1) / 2 * W2, y = (1 - tagV.y) / 2 * H2;
   const behindCam = tagV.z > 1; if (behindCam) { x = W2 - x; y = H2 * 2; }
   const mx = 70, top = bandBot + 24, bot = H2 - (dashPx || 210) - 20; const off = behindCam || x < mx || x > W2 - mx || y < top || y > bot;
   const cx = W2 / 2, cy = (top + bot) / 2; if (off) { const dx = x - cx, dy = y - cy; const sx = dx ? ((dx > 0 ? W2 - mx : mx) - cx) / dx : 1e9, sy = dy ? ((dy > 0 ? bot : top) - cy) / dy : 1e9; const k2 = Math.min(Math.abs(sx), Math.abs(sy)); x = cx + dx * k2; y = cy + dy * k2; }
+  // never on top of the run's own messages (Michael's Dec 25 screenshot: the tag sat across "Ease off, Barrett's slipping"): step below whatever it would cover
+  { const tw = (el.offsetWidth || 150) / 2 + 6, th = (el.offsetHeight || 34) / 2 + 6;
+    for (let pass = 0; pass < 2; pass++) for (const id of ['alert', 'split', 'toast', 'earnMini', 'flatMini', 'backArrow']) { const e = $(id); if (!e || e.hidden || (id === 'alert' && !e.textContent) || (id === 'backArrow' && !e.classList.contains('show'))) continue;
+      for (const r of [id === 'alert' ? (e.firstChild && e.firstChild.nodeType === 3 ? (() => { const rg = document.createRange(); rg.selectNodeContents(e); return rg.getBoundingClientRect(); })() : e.getBoundingClientRect()) : e.getBoundingClientRect()]) {
+        if (r.width && x + tw > r.left && x - tw < r.right && y + th > r.top && y - th < r.bottom) y = Math.min(bot + th, r.bottom + th); } } }
   el.hidden = false; el.style.left = x + 'px'; el.style.top = y + 'px'; el.className = 'gtag ' + (R.gap <= 0 ? 'ahead' : 'behind');
   el.firstElementChild.style.setProperty('--a', (off ? Math.atan2(y - cy, x - cx) * 180 / Math.PI + 90 : 180) + 'deg');
   $('gTagName').textContent = nameOf(R.ghostRun.slot); $('gTagGap').textContent = (R.gap <= 0 ? '−' : '+') + Math.abs(R.gap).toFixed(1) + 's'; }
@@ -1419,7 +1466,7 @@ async function fillWall(FS) { if (!FS?.room || FS.room.drawn) return; const load
   FAR.drawWall(FS.room, { badges, cards, records, champ: null }); }
 async function porchCard(R) { const src = renderer.domElement, Wc = 600, Hc = 440, pw = 560, ph = 360; const sw = src.width, sh = src.height, want = pw / ph, cw = Math.min(sw, sh * want), ch = cw / want;
   const c = document.createElement('canvas'); c.width = Wc; c.height = Hc; const x = c.getContext('2d'); x.fillStyle = '#f4ecdc'; x.fillRect(0, 0, Wc, Hc); x.drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 20, 20, pw, ph);
-  x.fillStyle = '#2a231c'; x.font = 'italic 700 30px Georgia, serif'; x.fillText(FAR.NAMES.e, 22, Hc - 30, Wc - 44);
+  x.fillStyle = '#2a231c'; x.font = 'italic 700 30px "Barlow Condensed", Arial'; x.fillText(FAR.NAMES.e, 22, Hc - 30, Wc - 44);
   x.font = '600 12px Barlow, Arial'; x.fillStyle = '#7a6a58'; x.fillText(`AURRERA! · ${nameOf(app.driver).toUpperCase()} · ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase()}`, 23, Hc - 10);
   const img = c.toDataURL('image/jpeg', .76); if (TEST) { window.__porchCard = img; return; } try { await S.addPostcard(app.driver, R.trail.id, img); } catch {} }
 function rollCredits(R, then) { R.cred = { t: 0, dt: 0 }; if (R.cull) for (const e of R.cull.list) e.o.layers.enable(0);   // the closing scene shows everything at the ranch
@@ -1427,7 +1474,7 @@ function rollCredits(R, then) { R.cred = { t: 0, dt: 0 }; if (R.cull) for (const
   if (!el) { el = document.createElement('div'); el.id = 'credits'; document.body.appendChild(el); el.style.cssText = 'position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;pointer-events:auto;text-align:center;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.6);'; }
   const names = [1, 2, 3, 4].map(nameOf).map(esc).join(' · ') + ' · Barrett';
   el.innerHTML = `<div id="credFade" style="position:absolute;inset:0;background:#000;opacity:0;transition:opacity .35s;pointer-events:none"></div><div style="position:absolute;inset:auto 0 0 0;height:45%;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.35));pointer-events:none"></div>
-    <div class="cr1" style="position:relative;font:800 clamp(40px,11vw,84px)/1 Georgia,serif;opacity:0;transition:opacity 1.8s">${FAR.NAMES.e}</div><div class="cr2" style="position:relative;font:600 clamp(16px,4.4vw,24px)/1.3 system-ui,sans-serif;opacity:0;transition:opacity 1.6s;letter-spacing:.04em">${names}</div><div class="cr3" style="position:relative;font:700 clamp(14px,3.6vw,18px)/1 system-ui,sans-serif;opacity:0;transition:opacity 1.6s;letter-spacing:.2em">${TITLE.toUpperCase()}</div>`;
+    <div class="cr1" style="position:relative;font:800 clamp(44px,12.5vw,92px)/1 'Barlow Condensed',system-ui;text-transform:uppercase;transform:skewX(-6deg);opacity:0;transition:opacity 1.8s">${FAR.NAMES.e}</div><div class="cr2" style="position:relative;font:600 clamp(16px,4.4vw,24px)/1.3 Barlow,system-ui;opacity:0;transition:opacity 1.6s;letter-spacing:.04em">${names}</div><div class="cr3" style="position:relative;font:800 clamp(18px,5vw,26px)/1 'Barlow Condensed',system-ui;color:#ffb060;opacity:0;transition:opacity 1.6s;letter-spacing:.06em">${TITLE.toUpperCase()}</div>`;
   el.hidden = false; el.style.opacity = 1; const q = k => el.querySelector(k); const later = (f, ms) => setTimeout(() => { if (run === R) f(); }, ms);
   R.cred.text = (k, on) => { const e = q(k); if (e) e.style.opacity = on ? 1 : 0; };
   let done = false; const fin = () => { if (done) return; done = true; el.style.transition = 'opacity .8s'; el.style.opacity = 0; setTimeout(() => { el.hidden = true; el.style.transition = ''; if (run === R) R.cred = null; then(); }, 800); };
@@ -1553,4 +1600,4 @@ function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, in
   { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of w.animals) { if (a.gone || a.r < .8 || a.kind === 'rattlesnake') continue; const ox = a.g.position.x - R.x, oz = a.g.position.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 30 && Math.abs(lat) < 4) { if (R.v > 9) { input.g = 0; input.b = 1; } if (!R._hk || R.t - R._hk > 2) { R._hk = R.t; honk(); } } } } }   // test autopilot only: brake for big animals
 if (TEST) { window.__game = { audio: A, badgeDemo(n) { app.badges = app.badges || {}; BL().slice(0, n).forEach(b => app.badges[b.id] = 1); drawBadges(); show('badgeScreen'); }, get ghost() { return ghost; }, get rinfo() { return { ...renderer.info.render }; }, toast: (a, b) => toast(a, b), earnMini: id => badgeMini(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), earnFull: id => badgeFull(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, frame(dt = .05) { if (!run) return; if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } render(dt); }, get camera() { return camera; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun([...TRAILS, FAR.T, FAR.RANCH].find(t => t.id === id) || TRAILS[0], o || {}), FAR, input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, medal, fillWall, BADGES, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
 
-boot().catch(e => { console.error(e); $('bootMsg').textContent = 'Something went wrong loading the game. Pull down to reload.'; });
+BR.dress(); boot().catch(e => { console.error(e); $('bootMsg').textContent = "The General won't start. Pull down to reload."; });
