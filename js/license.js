@@ -41,7 +41,7 @@ const BG = `<svg class="licbg" viewBox="0 0 320 202" preserveAspectRatio="none" 
 
 export function licenseFront(slot, name, issued, nick = '') {
   const L = LOOK[slot] || LOOK[1];
-  return `<div class="lic front">${BG}
+  return `<div class="lic front${nick ? ' nick' : ''}">${BG}
     <header><b>AURRERA!</b><span>TRAIL LICENSE</span></header>
     <div class="licbody">
       <div class="pcol">${portrait(slot)}<small>DRIVER ${slot} OF 4</small></div>
@@ -62,7 +62,7 @@ export function licenseBack(slot, name, d) {
   const st = d.stats || {}; const runs = st.runs || 0, fin = st.fin || 0;
   const fav = Object.entries(st.tr || {}).sort((a, b) => b[1] - a[1])[0];
   const bests = d.trails.map(t => ({ t, v: d.bests[`${t.id}_s${slot}`]?.t })).filter(x => x.v);
-  return `<div class="lic back">${BG}
+  return `<div class="lic back${bests.length > 8 ? ' full' : ''}">${BG}
     <header><b>DRIVING RECORD</b><span>${esc(name).toUpperCase()}</span></header>
     <div class="recgrid">
       <div><small>RUNS</small><b>${runs}</b></div><div><small>MILES</small><b>${(st.miles || 0).toFixed(1)}</b></div><div><small>BADGES</small><b>${d.badges} <em>of ${d.badgeTotal}</em></b></div>

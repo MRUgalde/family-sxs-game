@@ -171,7 +171,7 @@ $('codeNew').onclick = async () => { const v = $('codeIn').value; $('codeErr').t
 
 function buildFamilyForm() {
   const q = v => (v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-  $('famList').innerHTML = SLOTS.map(s => `<div class="famrow"><small>${s.hint} · ${s.look}</small><div class="fampair"><input data-slot="${s.slot}" value="${q(app.players['s' + s.slot]?.name)}" placeholder="${s.hint}'s first name" maxlength="20" autocomplete="off" aria-label="${s.hint}'s first name"><input data-nick="${s.slot}" value="${q(app.players['s' + s.slot]?.nick)}" placeholder="Nickname (optional)" maxlength="16" autocomplete="off" aria-label="${s.hint}'s trail nickname"></div></div>`).join('');
+  $('famList').innerHTML = SLOTS.map(s => `<div class="famrow"><small>${s.hint} · ${s.look}</small><div class="fampair"><input data-slot="${s.slot}" value="${q(app.players['s' + s.slot]?.name)}" placeholder="First name" maxlength="20" autocomplete="off" aria-label="${s.hint}'s first name"><input data-nick="${s.slot}" value="${q(app.players['s' + s.slot]?.nick)}" placeholder="Nickname" maxlength="16" autocomplete="off" aria-label="${s.hint}'s trail nickname"></div></div>`).join('');
 }
 $('famSave').onclick = async () => {
   const ins = [...document.querySelectorAll('#famList input[data-slot]')];
@@ -185,7 +185,7 @@ async function home() {
   A.music('theme');
   stopRun(); $('hud').hidden = true;
   $('netTag').textContent = S.sandbox ? 'Test drive: not saved' : S.mode === 'online' ? 'Family board online' : 'Offline: times stay on this phone';
-  document.body.classList.toggle('sandbox', S.sandbox); $('testBanner').hidden = !S.sandbox; $('tbOn').hidden = S.sandbox; footDots(); $('tbWipe').hidden = S.mode !== 'online' || app.driver !== 1;   // only Michael can clear the family board
+  document.body.classList.toggle('sandbox', S.sandbox); $('testBanner').hidden = !S.sandbox; $('tbOn').hidden = S.sandbox; footDots(); window.touchCheck?.(); $('tbWipe').hidden = S.mode !== 'online' || app.driver !== 1;   // only Michael can clear the family board
   app.progress = await S.getProgress(app.driver).catch(() => ({})); app.realProgress = S.sandbox ? await S.getRealProgress(app.driver).catch(() => ({})) : app.progress;
   app.bests = await S.getBests().catch(() => ({}));
   app.allBadges = await S.getAllBadges().catch(() => ({})); app.badges = app.allBadges['s' + app.driver] || {}; app.beaten = await S.getBeaten(app.driver).catch(() => []);
@@ -208,9 +208,10 @@ function licFor(slot) { const d = licData(); d.stats = app.stats['s' + slot] || 
 function openLicense(slot, fresh = false) { const lic = app.licenses['s' + slot]; if (!lic) return;
   $('lsFront').innerHTML = licenseFront(slot, realOf(slot), lic.issued, app.players['s' + slot]?.nick); $('lsBackFace').innerHTML = licenseBack(slot, realOf(slot), licFor(slot));
   $('lsKick').textContent = fresh ? 'DRIVER TRAINING COMPLETE' : 'TRAIL LICENSE'; $('lsTitle').textContent = fresh ? "You're licensed" : nameOf(slot);
-  $('lsTour').hidden = !fresh; $('lsCard').classList.remove('flipped'); const inn = $('lsCard').firstElementChild; inn.classList.remove('issue'); if (fresh) { inn.offsetHeight; inn.classList.add('issue'); }
+  $('lsTour').hidden = !fresh; $('lsCard').classList.remove('flipped'); lsHint(); const inn = $('lsCard').firstElementChild; inn.classList.remove('issue'); if (fresh) { inn.offsetHeight; inn.classList.add('issue'); }
   show('licScreen'); $('licScreen').scrollTop = 0; }
-$('lsCard').onclick = () => { $('lsCard').classList.toggle('flipped'); A.click(); };
+const lsHint = () => { const h = $('lsHint'); if (h) h.textContent = $('lsCard').classList.contains('flipped') ? 'Tap the card to flip it back.' : 'Tap the card to flip it and see the driving record.'; };
+$('lsCard').onclick = () => { $('lsCard').classList.toggle('flipped'); lsHint(); A.click(); };
 $('lsBack').onclick = () => { home().then(() => tab($('lsTour').hidden ? 'family' : 'drive')); };
 function drawLicenses() {
   $('licenses').innerHTML = SLOTS.map(s => { const lic = app.licenses?.['s' + s.slot];
@@ -363,7 +364,7 @@ function drawHome() {
     bb.onclick = () => { localStorage.setItem('sxs-seen-s' + app.driver, Date.now()); app.trail = nb.trail; app.ghostPick = 's' + nb.by; drawHome(); showOpenFL('center'); }; } else bb.hidden = true;
   // Family Cup card
   const cup = cupInfo(); const lead = cupLeader(cup.key); const mineCup = app.cup[`${cup.key}_s${app.driver}`]?.t; const daysLeft = Math.max(0, Math.ceil((cup.ends - Date.now()) / 864e5));
-  $('cup').hidden = false; $('cup').innerHTML = `${CUP_SVG}<span><small>FAMILY CUP · THIS WEEK</small><b>${cup.trail.name} · ${WEATHER[cup.wx].label}</b><span class="sub">${lead ? `Leader: ${esc(nameOf(lead.slot))} ${fmt(lead.t)}` : 'No times yet. Set the first one.'}${mineCup ? ` · Yours ${fmt(mineCup)}` : ''} · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left</span></span><span class="go">Run the Cup ›</span>`;
+  $('cup').hidden = false; $('cup').innerHTML = `${CUP_SVG}<span><small>FAMILY CUP · THIS WEEK</small><b>${cup.trail.name} · ${WEATHER[cup.wx].label}</b><span class="sub">${lead ? `Leader: ${esc(nameOf(lead.slot))} ${fmt(lead.t)}` : 'No times yet. Set the first one'}${mineCup ? ` · Yours ${fmt(mineCup)}` : ''} · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left</span></span><span class="go">Run the Cup ›</span>`;
   $('cup').onclick = () => { A.unlock(); startRun(cup.trail, { cup: cup.key, wx: cup.wx }); };
   // a challenge waiting for this driver
   const ch = (app.challenges || []).at(-1); const cb = $('challenge');
@@ -400,7 +401,7 @@ async function sendChallenge(to, trail) { const mine = app.bests[`${trail.id}_s$
 const heldBy = slot => HEXES.filter(h => app.hexes[h.id]?.holder === slot).map(h => h.id);
 function drawHexTray() { $('hexTray').innerHTML = HEXES.map(h => { const r = app.hexes[h.id]; const holder = r?.holder; const tr = TRAILS.find(t => t.id === (r?.trail || h.trail));
   const where = holder ? `Held by ${esc(nameOf(holder))}` : `Loose on ${tr ? tr.name : 'a trail'}`; const lock = app.hexLocks[`${h.id}_s${app.driver}`] || 0;
-  return `<div class="hexcard ${holder === app.driver ? 'mine' : ''} ${holder ? '' : 'loose'}" title="${esc(h.power)}"><span class="tok">${holder ? esc(nameOf(holder)).charAt(0) : '?'}</span><b>${h.name}</b><small>${where}${lock > 0 ? ` · ${lock} runs until you can grab it` : ''}</small></div>`; }).join(''); }
+  return `<div class="hexcard ${holder === app.driver ? 'mine' : ''} ${holder ? '' : 'loose'}" title="${esc(h.power)}"><span class="tok">${holder ? esc(nameOf(holder)).charAt(0) : '?'}</span><b>${h.name}</b><small>${where}${lock > 0 ? ` · ${lock} ${lock === 1 ? 'run' : 'runs'} until you can grab it` : ''}</small></div>`; }).join(''); }
 function drawCaches() { const n = Object.values(app.caches).filter(c => c['s' + app.driver]).length; $('cacheCount').textContent = `${n} of ${TRAILS.length}`;
   $('cacheList').innerHTML = TRAILS.map(t => { const c = app.caches[t.id] || {}; const mine = !!c['s' + app.driver]; const who = SLOTS.filter(s => c['s' + s.slot]).map(s => esc(nameOf(s.slot))).join(', ');
     return `<div class="cache ${mine ? 'found' : ''}"><span><b>${t.name}</b><small>${mine ? 'Prize: ' + CACHES[t.id] : 'Not found yet'}</small></span><span class="sig">${who ? 'Logbook: ' + who : ''}</span></div>`; }).join(''); }
@@ -414,6 +415,28 @@ $('famBtn').onclick = () => { buildFamilyForm(); show('family'); };
 { const g = $('pvGrip'); if (g) { g.value = localStorage.getItem('sxs-grip') === 'new' ? 'new' : 'old'; g.onchange = () => localStorage.setItem('sxs-grip', g.value); } }
 $('tbOn').onclick = () => { if (confirm('Turn on test drive mode? Your runs on this phone will stay in a test box and never reach the family board. Every trail opens for testing.')) { S.setSandbox(true); home(); } };
 $('tbOff').onclick = () => { S.setSandbox(false); home(); };
+// Test drive touch check (Michael, Dec 25: on the Home Screen app "I have to touch lower than I should have to"): one screenshot shows
+// where the game registers each finger and how big the phone says the page is. Test drive only; nothing is saved or sent.
+{ const box = $('touchChk'), info = $('tcInfo'), btn = $('tbTouch'), dots = new Map(); let last = null, tick = 0;
+  const want = () => localStorage.getItem('sxs-touchchk') === '1', on = () => S.sandbox && want();
+  const label = () => { if (btn) btn.textContent = 'Touch check: ' + (want() ? 'On' : 'Off'); };
+  const R4 = el => { if (!el || !el.getClientRects().length) return '-'; const r = el.getBoundingClientRect(); return `${Math.round(r.left)},${Math.round(r.top)} to ${Math.round(r.right)},${Math.round(r.bottom)}`; };
+  const draw = () => { label(); const v = on(); box.hidden = !v; if (!v) { clearInterval(tick); tick = 0; return; } if (!tick) tick = setInterval(draw, 500);
+    const vv = window.visualViewport, pc = getComputedStyle($('tcProbe')), px = k => Math.round(parseFloat(pc[k]) || 0);
+    const home = navigator.standalone ? 'yes (standalone)' : matchMedia('(display-mode: fullscreen)').matches ? 'yes (fullscreen)' : matchMedia('(display-mode: standalone)').matches ? 'yes (standalone)' : 'no (browser)';
+    const el = last ? document.elementFromPoint(last.x, last.y) : null, nm = el ? (el.id ? '#' + el.id : el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : el.tagName.toLowerCase()) : '-';
+    info.textContent = [`TOUCH CHECK  ${VERSION}`, `Home Screen app: ${home}`, `page ${innerWidth} x ${innerHeight}   screen ${screen.width} x ${screen.height}   gap ${GAP}`,
+      `visual viewport ${vv ? Math.round(vv.width) + ' x ' + Math.round(vv.height) + '  top ' + Math.round(vv.offsetTop) : '-'}   doc ${document.documentElement.clientHeight}`,
+      `safe area  top ${px('paddingTop')}  bottom ${px('paddingBottom')}  left ${px('paddingLeft')}  right ${px('paddingRight')}`,
+      `canvas ${R4(renderer.domElement)}`, `dash ${R4($('dash'))}`, `gas ${R4($('cG'))}`, `brake ${R4($('cB'))}`, `steer ${R4($('steerZone'))}   tabs ${R4($('tabbar'))}`,
+      `last finger ${last ? Math.round(last.x) + ',' + Math.round(last.y) : '-'} on ${nm}`, `game hears  gas ${input.g ? 'ON' : 'off'}  brake ${input.b ? 'ON' : 'off'}  steer ${input.ax == null ? 'off' : input.ax.toFixed(2)}`].join('\n'); };
+  const touch = e => { if (!on()) return; for (const [k, d] of dots) if (![...e.touches].some(t => 't' + t.identifier === k)) { d.remove(); dots.delete(k); }
+    for (const t of e.touches) { const k = 't' + t.identifier; let d = dots.get(k); if (!d) { d = document.createElement('span'); d.className = 'tdot'; d.appendChild(document.createElement('b')); box.appendChild(d); dots.set(k, d); }
+      d.style.left = t.clientX + 'px'; d.style.top = t.clientY + 'px'; d.firstChild.textContent = Math.round(t.clientX) + ',' + Math.round(t.clientY); last = { x: t.clientX, y: t.clientY }; }
+    draw(); };
+  for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) addEventListener(ev, e => setTimeout(() => touch(e), 0), { capture: true, passive: true });
+  if (btn) btn.onclick = () => { localStorage.setItem('sxs-touchchk', want() ? '0' : '1'); draw(); };
+  window.touchCheck = draw; draw(); }
 $('tbReset').onclick = () => { if (confirm('Erase all test runs, badges and unlocks on this phone?')) { S.resetSandbox(); home(); } };
 $('tbWipe').onclick = async () => { if (app.driver !== 1) return; if (!confirm('Clear ALL times, ghosts, badges and unlocks from the family board? Family names stay. This cannot be undone.')) return;
   $('tbWipe').disabled = true; try { const n = await S.clearFamilyRuns(); toast('Family board cleared', n ? `${n} saved items removed` : 'It was already empty'); } catch (e) { toast('Could not clear the board', 'Check your connection and try again'); } $('tbWipe').disabled = false; };
@@ -1169,6 +1192,7 @@ function cullStep(R) { if (!R.cull) R.cull = buildCull(scene); const C = R.cull,
 function setBand() { const hb = document.querySelector('#hud .hudbar'); if (!hb) return; const b = hb.getBoundingClientRect().bottom; if (!b) return; const st = document.documentElement.style;
   st.setProperty('--bandA', Math.round(b + 8) + 'px'); st.setProperty('--bandB', Math.round(b + 8 + (innerWidth > innerHeight ? 52 : 70)) + 'px'); bandBot = b + 8 + (innerWidth > innerHeight ? 52 : 70); }
 let bandBot = 200;
+new ResizeObserver(() => setBand()).observe(document.querySelector("#hud .hudbar"));   // the bar grows a line when the ghost gap shows: keep the banners below it
 function setLift(px) { px = Math.round(px); if (px === curLift) return; curLift = px; if (px) camera.setViewOffset(innerWidth, innerHeight, 0, px, innerWidth, innerHeight); else camera.clearViewOffset(); }
 function render(dt) {
   const R = run, c = G.car; if (R.cred && W?.farScene) { R.cred.t += dt; R.cred.dt = dt; return creditsCam(R); } fwd.set(Math.sin(R.yaw), 0, -Math.cos(R.yaw)); if (scene) try { cullStep(R); } catch (e) { console.warn('cull', e); }
