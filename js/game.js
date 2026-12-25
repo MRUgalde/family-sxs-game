@@ -114,6 +114,7 @@ function aurrera() { A.aurrera(); let el = $('aurrera'); if (!el) { el = documen
 function toast(a, b) { if (run?.tut) return; const t = $('toast'); $('earnMini').hidden = $('flatMini').hidden = true; $('toT1').textContent = a; $('toT2').textContent = b || ''; t.hidden = false; t.style.animation = 'none'; t.offsetHeight; t.style.animation = ''; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 3000); }
 async function award(id) { const slot = app.driver; if (app.badges[id] || run?.tut) return; app.badges[id] = Date.now(); haptic('success');
   const b = [...BADGES, FAR.BADGE, FAR.SPOT, FAR.FAITH].find(x => x.id === id); try { await S.addBadge(slot, id); } catch (e) { console.warn(e); }
+  app.allBadges['s' + slot] = app.badges; await brCheckClaim();
   if (b) { badgeToast(b); A.click(); } }
 // Michael, Dec 21: a badge mid-run must not cover the road. While driving it shows as a small strip at the top edge,
 // and the full celebration plays on the finish card.
@@ -183,6 +184,7 @@ async function home() {
   app.bests = await S.getBests().catch(() => ({}));
   app.allBadges = await S.getAllBadges().catch(() => ({})); app.badges = app.allBadges['s' + app.driver] || {}; app.beaten = await S.getBeaten(app.driver).catch(() => []);
   app.cup = await S.getCup().catch(() => ({})); app.challenges = await S.getChallenges(app.driver).catch(() => []);
+  app.br = await S.getBR().catch(() => ({})); setTowerName(app.br.holder ? nameOf(app.br.holder) : null); await brCheckClaim();
   app.licenses = await S.getLicenses().catch(() => ({})); app.stats = await S.getStats().catch(() => ({}));
   app.caches = await S.getCaches().catch(() => ({})); app.hexes = await S.getHexes().catch(() => ({})); app.hexLocks = await S.getHexLocks().catch(() => ({}));
   drawHome(); show('home');
@@ -289,9 +291,9 @@ function badgeProgress(b, mine) { if (b.id === 'stoneboys') { const n = Object.k
 function drawBadges() {
   const mine = app.badges, BB = BL(); const got = BB.filter(b => mine[b.id]).length;
   $('badgeSum').textContent = `${nameOf(app.driver)} has ${got} of ${BB.length}. Every badge is open to the whole family. Tap one for its clue.`;
-  $('badgeGrid').innerHTML = BB.map(b => { const has = !!mine[b.id]; const [p, g] = badgeProgress(b, mine);
+  $('badgeGrid').innerHTML = brCell() + BB.map(b => { const has = !!mine[b.id]; const [p, g] = badgeProgress(b, mine);
     return `<button class="bcell ${has ? '' : 'lock'}" data-id="${b.id}">${medal(b, has)}<b>${b.secret && !has ? 'Secret' : esc(b.name)}</b><small>${has ? 'Earned' : (g > 1 ? `${p} of ${g}` : 'Not yet')}</small></button>`; }).join('');
-  document.querySelectorAll('#badgeGrid .bcell').forEach(c => c.onclick = () => badgeDetail(c.dataset.id));
+  document.querySelectorAll('#badgeGrid .bcell').forEach(c => c.onclick = () => c.dataset.br ? brHistory() : badgeDetail(c.dataset.id));
 }
 function badgeDetail(id) { const b = [...BADGES, FAR.BADGE, FAR.SPOT, FAR.FAITH].find(x => x.id === id); const mine = app.badges; const has = !!mine[id]; const [p, g] = badgeProgress(b, mine);
   const who = SLOTS.map(s => `<span class="${app.allBadges['s' + s.slot]?.[id] ? 'has' : ''}">${esc(nameOf(s.slot))}</span>`).join('');
@@ -313,8 +315,8 @@ function drawHome() {
   { const ch = $('drvChip'); $('drvFace').textContent = nameOf(app.driver).charAt(0); $('drvFace').style.background = FACE[app.driver]; $('drvName').textContent = nameOf(app.driver);
     ch.onclick = () => { const sh = $('drvSheet'), open = sh.hidden; sh.hidden = !open; ch.setAttribute('aria-expanded', open); }; }
   $('drivers').innerHTML = SLOTS.map(s => `<button class="tile" data-slot="${s.slot}" aria-pressed="${s.slot === app.driver}"><span class="face" style="background:${FACE[s.slot]}">${esc(nameOf(s.slot)).charAt(0)}</span>${esc(nameOf(s.slot))}</button>`).join('');
-  { const ik = ikOK(app.driver), bb = bbOK(app.driver), hx = heldBy(app.driver).length > 0, pr = $('paintRow'); pr.hidden = !(ik || bb || hx); const cur = paintFor(app.driver); let h = '';
-    if (ik || bb) h += `<div class="xrow"><span>Paint</span><button class="btn sm secondary" data-p="stock" aria-pressed="${cur === 'stock'}">Stock</button>${ik ? `<button class="btn sm ik" data-p="ikurrina" aria-pressed="${cur === 'ikurrina'}">Ikurriña</button>` : ''}${bb ? `<button class="btn sm bb" data-p="battleborn" aria-pressed="${cur === 'battleborn'}">Battle Born</button>` : ''}</div>`;
+  { const ik = ikOK(app.driver), bb = bbOK(app.driver), gd = brHolder() === app.driver, hx = heldBy(app.driver).length > 0, pr = $('paintRow'); pr.hidden = !(ik || bb || gd || hx); const cur = paintFor(app.driver); let h = '';
+    if (ik || bb || gd) h += `<div class="xrow"><span>Paint</span><button class="btn sm secondary" data-p="stock" aria-pressed="${cur === 'stock'}">Stock</button>${gd ? `<button class="btn sm gold" data-p="gold" aria-pressed="${cur === 'gold'}">Gold</button>` : ''}${ik ? `<button class="btn sm ik" data-p="ikurrina" aria-pressed="${cur === 'ikurrina'}">Ikurriña</button>` : ''}${bb ? `<button class="btn sm bb" data-p="battleborn" aria-pressed="${cur === 'battleborn'}">Battle Born</button>` : ''}</div>`;
     if (hx) { const on = powOn(app.driver); h += `<div class="xrow"><span>Loose Hex powers</span><button class="btn sm secondary" data-h="0" aria-pressed="${!on}">Off</button><button class="btn sm secondary" data-h="1" aria-pressed="${on}">On</button></div>`; }
     pr.innerHTML = h; $('extrasLbl').hidden = pr.hidden; pr.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { localStorage.setItem('sxs-paint-' + app.driver, b.dataset.p); drawHome(); });
     pr.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { localStorage.setItem('sxs-hexpow-' + app.driver, b.dataset.h); drawHome(); }); G.paint(cur); }
@@ -354,6 +356,7 @@ function drawHome() {
   const seen = +localStorage.getItem('sxs-seen-s' + app.driver) || 0; const nb = (app.beaten || []).filter(x => x.at > seen).at(-1); const bb = $('beaten');
   if (nb) { const tr = TRAILS.find(x => x.id === nb.trail); bb.hidden = false; bb.innerHTML = `<span><b>${esc(nameOf(nb.by))} beat your time</b>${tr ? tr.name : ''} by ${(nb.theirs - nb.t).toFixed(2)} s</span><span class="go">Race the ghost ›</span>`;
     bb.onclick = () => { localStorage.setItem('sxs-seen-s' + app.driver, Date.now()); app.trail = nb.trail; app.ghostPick = 's' + nb.by; drawHome(); showOpenFL('center'); }; } else bb.hidden = true;
+  brHome();
   // Family Cup card
   const cup = cupInfo(); const lead = cupLeader(cup.key); const mineCup = app.cup[`${cup.key}_s${app.driver}`]?.t; const daysLeft = Math.max(0, Math.ceil((cup.ends - Date.now()) / 864e5));
   $('cup').hidden = false; $('cup').innerHTML = `${CUP_SVG}<span><small>FAMILY CUP · THIS WEEK</small><b>${cup.trail.name} · ${WEATHER[cup.wx].label}</b><span class="sub">${lead ? `Leader: ${esc(nameOf(lead.slot))} ${fmt(lead.t)}` : 'No times yet. Set the first one.'}${mineCup ? ` · Yours ${fmt(mineCup)}` : ''} · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left</span></span><span class="go">Run the Cup ›</span>`;
@@ -390,6 +393,104 @@ const CUP_SVG = '<svg class="cupic" viewBox="0 0 48 48" aria-hidden="true"><path
 function headToHead(a, b) { let w = 0, l = 0; for (const t of TRAILS) { const x = app.bests[`${t.id}_s${a}`]?.t, y = app.bests[`${t.id}_s${b}`]?.t; if (x && y) { if (x < y) w++; else if (y < x) l++; } } return [w, l]; }
 async function sendChallenge(to, trail) { const mine = app.bests[`${trail.id}_s${app.driver}`]?.t; if (!mine) return; const list = await S.getChallenges(to).catch(() => []);
   list.push({ from: app.driver, trail: trail.id, t: mine, at: Date.now() }); await S.setChallenges(to, list).catch(() => {}); toast('Challenge sent', `${nameOf(to)} has to beat ${fmt(mine)} on ${trail.name}`); }
+// ---------- Bragging Rights (Batch 21; Michael's approved spec, Dec 20: /mnt/project-files/sxs-game/badges/bragging-rights-challenge-spec.md) ----------
+// The first family member to earn every other badge claims it. "Every other badge" is the 18 Nevada badges on the board; the badges of the
+// last run never count and no total is ever shown, so nothing hints at it. Hidden on every board until claimed. Only a player with every other
+// badge can challenge; the holder may decline 4 in a row and the 5th has no Decline (the count is never shown); the holder picks any unlocked
+// trail; each racer gets 3 runs and the best single time wins; the winner takes or keeps the crown. The holder's name goes on the water tower
+// and they get the gold paint while they hold it. Tapping the crown shows every holder for good.
+const BR_RUNS = 3, BR_FREE_DECLINES = 4;
+const allOther = slot => BADGES.every(b => (app.allBadges['s' + slot] || {})[b.id]);
+const brDay = ts => new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+const brHolder = () => app.br?.holder || null;
+async function brSave() { await S.setBR(app.br).catch(() => {}); setTowerName(brHolder() ? nameOf(brHolder()) : null); }
+async function brCheckClaim() {
+  if (brHolder()) return; const s = SLOTS.find(sl => allOther(sl.slot)); if (!s) return;
+  const now = Date.now(); app.br = { holder: s.slot, since: now, declines: 0, history: [{ slot: s.slot, how: 'first', start: now }], ch: null, last: null };
+  await brSave(); localStorage.setItem('sxs-paint-' + s.slot, 'gold');
+  if (s.slot === app.driver) setTimeout(() => toast('Bragging Rights', 'Every badge. The crown is yours, your name is on the water tower and the gold paint is on.'), 600);
+}
+// the crown medal: gold with the holder's name on the nameplate for the holder, dark iron "Claimed by" for everyone else
+function crownMedal(gold, name) { const id = 'cr' + (medalN++);
+  const rim = gold ? ['#fff6d2', '#f0c95e', '#b07a22', '#f7dc8a', '#6e4710'] : ['#8a857e', '#4b4742', '#2a2724', '#5e5953', '#161412'];
+  const field = gold ? '#7a5512' : '#1d1a17', art0 = gold ? '#fff2c0' : '#7a736b', art1 = gold ? '#d9a63c' : '#4a443e';
+  const rivets = [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 3 * i - Math.PI / 2; return `<circle cx="${(50 + 45.5 * Math.cos(a)).toFixed(1)}" cy="${(56 + 45.5 * Math.sin(a)).toFixed(1)}" r="2.6" fill="url(#${id}v)"/>`; }).join('');
+  const nm = esc(String(name || '').toUpperCase());
+  return `<svg class="medal crown${gold ? ' earned' : ''}" viewBox="0 0 100 112" aria-hidden="true"><defs>
+    <linearGradient id="${id}r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${rim[0]}"/><stop offset=".28" stop-color="${rim[1]}"/><stop offset=".55" stop-color="${rim[2]}"/><stop offset=".78" stop-color="${rim[3]}"/><stop offset="1" stop-color="${rim[4]}"/></linearGradient>
+    <radialGradient id="${id}f" cx=".42" cy=".3" r=".85"><stop offset="0" stop-color="#fff" stop-opacity="${gold ? .25 : .05}"/><stop offset=".4" stop-color="${field}" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".6"/></radialGradient>
+    <linearGradient id="${id}a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${art0}"/><stop offset="1" stop-color="${art1}"/></linearGradient>
+    <radialGradient id="${id}v" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="${gold ? '#fffbe8' : '#b8b2aa'}"/><stop offset="1" stop-color="${gold ? '#8a5c16' : '#2e2b28'}"/></radialGradient>
+    <filter id="${id}s" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="1.6" stdDeviation="1.1" flood-color="#000" flood-opacity=".55"/></filter>
+    <clipPath id="${id}c"><polygon points="${hexPts(50)}"/></clipPath></defs>
+    <polygon points="${hexPts(50)}" fill="url(#${id}r)"/><polygon points="${hexPts(42.5)}" fill="${gold ? '#3a2408' : '#0e0d0c'}"/><polygon points="${hexPts(40.5)}" fill="${field}"/>
+    <polygon points="${hexPts(40.5)}" fill="url(#${id}f)"/><polygon points="${hexPts(35)}" fill="none" stroke="${gold ? 'rgba(255,236,180,.5)' : 'rgba(255,255,255,.1)'}" stroke-width=".9"/>${rivets}
+    <g filter="url(#${id}s)"><g transform="translate(27.5 24) scale(1.88)"><path d="M3.5 17.5L2.5 8l5 4L12 4.5l4.5 7.5 5-4-1 9.5Z M4 14.8h16v.9H4Z M12 9.2l1.4 2-1.4 2-1.4-2Z" fill="url(#${id}a)" fill-rule="evenodd" stroke="rgba(0,0,0,.45)" stroke-width=".35"/></g></g>
+    ${gold ? '' : `<text x="50" y="${nm ? 66.5 : 76}" text-anchor="middle" font-family="Cinzel,Georgia,serif" font-weight="800" font-size="5.2" letter-spacing=".9" fill="#a39b90">CLAIMED BY</text>`}
+    <rect x="23" y="${gold ? 66 : 69}" width="54" height="12" rx="2.2" fill="${gold ? '#1e1408' : '#0c0b0a'}" stroke="${gold ? '#f0c95e' : '#6a645d'}" stroke-width="1.1"/>
+    <text x="50" y="${gold ? 74.9 : 77.9}" text-anchor="middle" font-family="Cinzel,Georgia,serif" font-weight="800" font-size="${nm.length > 7 ? 6 : 7}" letter-spacing=".6" fill="${gold ? '#f7dc8a' : '#d8d2c8'}">${nm}</text>
+    <g clip-path="url(#${id}c)">${gold ? `<rect class="sheen" x="-60" y="-10" width="26" height="140" fill="rgba(255,255,255,.28)" transform="rotate(20 50 56)"/>` : ''}</g></svg>`; }
+function brCell() { const h = brHolder(); if (!h) return ''; const mine = h === app.driver;
+  return `<button class="bcell brcell" data-br="1">${crownMedal(mine, nameOf(h))}<b>Bragging Rights</b><small>${mine ? 'Yours while you hold it' : 'Claimed by ' + esc(nameOf(h))}</small></button>`; }
+// the card that opens from the crown: who holds it since when, every holder for good, and the challenge button for a player who can challenge
+function brHistory() { const B = app.br, h = B.holder; const list = [...(B.history || [])].reverse();
+  const how = e => e.how === 'first' ? 'claimed it first' : `took it from ${esc(nameOf(e.from))}${e.trail ? ' on ' + esc(TRAILS.find(t => t.id === e.trail)?.name || '') : ''}`;
+  const rows = list.map(e => `<div class="brrow"><span><b>${esc(nameOf(e.slot))}</b> · ${how(e)}</span><span class="when">${brDay(e.start)} – ${e.end ? brDay(e.end) : 'now'}</span></div>`).join('');
+  const d = app.driver, canCh = d !== h && allOther(d), pend = B.ch;
+  let act = '';
+  if (canCh && !pend) act = `<button class="btn" id="brAsk">Challenge ${esc(nameOf(h))}</button>`;
+  else if (pend && pend.from === d && pend.state === 'asked') act = `<p class="muted small">Waiting for ${esc(nameOf(h))} to answer your challenge.</p>`;
+  else if (pend && pend.state === 'on' && (d === h || d === pend.from)) act = `<p class="muted small">The race is on at ${esc(TRAILS.find(t => t.id === pend.trail)?.name || '')}.</p>`;
+  else if (pend && pend.state === 'asked' && d !== h) act = `<p class="muted small">${esc(nameOf(pend.from))} has already called out ${esc(nameOf(h))}.</p>`;
+  else if (d !== h) act = `<p class="muted small">Earn every other badge to challenge for it.</p>`;
+  brModal(`<small class="kick">Bragging Rights</small><h2>Held by ${esc(nameOf(h))} since ${brDay(B.since)}</h2><div class="brlist">${rows}</div>${act}<div class="row"><button class="btn secondary" id="brClose">Close</button></div>`);
+  $('brClose').onclick = () => brModal(null);
+  if ($('brAsk')) $('brAsk').onclick = async () => { app.br.ch = { from: d, at: Date.now(), state: 'asked' }; await brSave(); haptic('success'); toast('Challenge sent', `${nameOf(h)} gets it next time they open the game`); brModal(null); drawBadges(); }; }
+function brModal(html) { let m = $('brModal'); if (!m) { m = document.createElement('div'); m.id = 'brModal'; m.className = 'brmodal'; document.body.appendChild(m); }
+  if (!html) { m.hidden = true; m.innerHTML = ''; return; } m.hidden = false; m.innerHTML = `<div class="brcard">${html}</div>`; }
+// on the home screen: the holder's challenge card, the race banner for both racers, the challenger's "they said no" note, and the result card
+function brHome() { const B = app.br || {}, h = B.holder, d = app.driver, bar = $('brBar'); if (!bar) return; bar.hidden = true;
+  if (!h) return;
+  if (B.last && !(B.last.seen || {})['s' + d] && (B.last.a === d || B.last.b === d)) return brResult();
+  const C = B.ch;
+  if (C && C.state === 'asked' && d === h) {
+    const last = (B.declines || 0) >= BR_FREE_DECLINES;
+    brModal(`<small class="kick">Bragging Rights challenge</small><h2>${esc(nameOf(C.from))} wants your crown${last ? '. The race is on.' : ''}</h2>
+      <p>${last ? "This time there's no way out. Pick your trail." : `${esc(nameOf(C.from))} has every badge and is calling you out. Accept and you pick the trail.`}</p>
+      <div class="row">${last ? '<button class="btn" id="brPick">Pick the trail</button>' : '<button class="btn" id="brPick">Accept</button><button class="btn secondary" id="brNo">Decline</button>'}</div>`);
+    $('brPick').onclick = brPickTrail;
+    if ($('brNo')) $('brNo').onclick = async () => { app.br.declines = (app.br.declines || 0) + 1; app.br.note = { to: C.from, from: h, at: Date.now() }; app.br.ch = null; await brSave(); brModal(null); drawHome(); };
+    return; }
+  if (B.note && B.note.to === d) { bar.hidden = false; bar.innerHTML = `<span><b>${esc(nameOf(B.note.from))} said not this time</b>Bragging Rights · you can call them out again</span><span class="go">OK ›</span>`;
+    bar.onclick = async () => { app.br.note = null; await brSave(); drawHome(); }; return; }
+  if (C && C.state === 'on' && (d === h || d === C.from)) { const tr = TRAILS.find(t => t.id === C.trail), mine = (C.runs || {})['s' + d] || [], left = BR_RUNS - mine.length, other = d === h ? C.from : h;
+    const best = mine.filter(x => x).sort((a, b) => a - b)[0];
+    bar.hidden = false; bar.classList.add('br');
+    bar.innerHTML = left > 0 ? `<span><b>Bragging Rights race</b>${esc(tr?.name || '')} against ${esc(nameOf(other))} · ${left} of ${BR_RUNS} runs left${best ? ' · your best ' + fmt(best) : ''}</span><span class="go">Race ›</span>`
+      : `<span><b>Bragging Rights race</b>${esc(tr?.name || '')} · your 3 runs are in${best ? ', best ' + fmt(best) : ''}. Waiting on ${esc(nameOf(other))}.</span>`;
+    bar.onclick = left > 0 ? () => { A.unlock(); app.trail = C.trail; localStorage.setItem('sxs-trail', C.trail); startRun(tr, { br: true }); } : null; }
+}
+function brPickTrail() { const LS = TRAILS.slice(0, unlockedCount(app.progress));
+  brModal(`<small class="kick">Bragging Rights</small><h2>Pick the trail</h2><p>${esc(nameOf(app.br.ch.from))} races you there. Each of you gets ${BR_RUNS} runs, best single time wins. Weather is random like every run.</p>
+    <div class="brtrails">${LS.map(t => `<button class="chipbtn" data-t="${t.id}">${esc(t.name)}</button>`).join('')}</div>`);
+  document.querySelectorAll('#brModal [data-t]').forEach(b => b.onclick = async () => { const C = app.br.ch; C.state = 'on'; C.trail = b.dataset.t; C.on = Date.now(); C.runs = { ['s' + app.br.holder]: [], ['s' + C.from]: [] }; C.wx = { ['s' + app.br.holder]: [], ['s' + C.from]: [] };
+    app.br.declines = 0; await brSave(); brModal(null); drawHome(); }); }
+// a finished (or lost) run on the race trail counts for a racer until their 3 are used; when both have 3, the crown is settled
+async function brRun(R, finished) { const B = app.br, C = B?.ch, d = app.driver; if (!C || C.state !== 'on' || R.trail.id !== C.trail || R.replay || R.tut) return;
+  const k = 's' + d; if (!C.runs[k] || C.runs[k].length >= BR_RUNS) return;
+  C.runs[k].push(finished ? +R.t.toFixed(2) : 0); C.wx[k].push(R.wx); const h = B.holder, ch = C.from;
+  const done = C.runs['s' + h].length >= BR_RUNS && C.runs['s' + ch].length >= BR_RUNS;
+  if (done) { const best = s => { const v = C.runs['s' + s].map((t, i) => [t, C.wx['s' + s][i]]).filter(x => x[0] > 0).sort((a, b) => a[0] - b[0])[0]; return v || [0, null]; };
+    const [th, wh] = best(h), [tc, wc] = best(ch), took = tc > 0 && (!th || tc < th), now = Date.now();
+    if (took) { const cur = B.history.at(-1); if (cur) cur.end = now; B.history.push({ slot: ch, how: 'took', from: h, trail: C.trail, start: now }); B.holder = ch; B.since = now; localStorage.setItem('sxs-paint-' + ch, 'gold'); }
+    B.last = { a: h, b: ch, winner: took ? ch : h, took, th, tc, trail: C.trail, wx: took ? wc : wh, at: now, seen: {} }; B.ch = null; B.declines = 0; }
+  await brSave(); return done; }
+function brResult() { const L = app.br.last, tr = TRAILS.find(t => t.id === L.trail), wx = WEATHER[L.wx]?.label || '';
+  const row = (s, t) => `<div class="brrow"><span><b>${esc(nameOf(s))}</b>${s === L.winner ? ' ★' : ''}</span><span class="when">${t ? fmt(t) : 'no finish'}</span></div>`;
+  brModal(`<div class="brsun"><small class="kick">${L.took ? 'New holder of Bragging Rights' : 'Still the holder of Bragging Rights'}</small><h2>${esc(nameOf(L.winner))}</h2></div>
+    <div class="brlist">${row(L.b, L.tc)}${row(L.a, L.th)}</div><p class="muted small">${esc(tr?.name || '')}${wx ? ' · ' + esc(wx) : ''} · best of ${BR_RUNS} runs each</p><div class="row"><button class="btn" id="brOk">OK</button></div>`);
+  $('brOk').onclick = async () => { app.br.last.seen = { ...(app.br.last.seen || {}), ['s' + app.driver]: 1 }; await brSave(); brModal(null); drawHome(); }; }
+const setTowerName = n => { globalThis.__sxsTowerName = n || null; };
 const heldBy = slot => HEXES.filter(h => app.hexes[h.id]?.holder === slot).map(h => h.id);
 function drawHexTray() { $('hexTray').innerHTML = HEXES.map(h => { const r = app.hexes[h.id]; const holder = r?.holder; const tr = TRAILS.find(t => t.id === (r?.trail || h.trail));
   const where = holder ? `Held by ${esc(nameOf(holder))}` : `Loose on ${tr ? tr.name : 'a trail'}`; const lock = app.hexLocks[`${h.id}_s${app.driver}`] || 0;
@@ -525,7 +626,7 @@ async function startRun(trail, opts = {}) {
   // the trail card already showed this run's weather and time of day (Batch 10): use that forecast, then roll a new one for next time
   const fc = !opts.replay && !opts.wx && !params.get('wx') && !trail.far && !firstGlow && !opts.cup ? app.nextWx[trail.id] : null; delete app.nextWx[trail.id];
   const wx = opts.replay?.wx || opts.wx || params.get('wx') || (trail.far ? 'sunset' : null) || (firstGlow ? 'dusk' : null) || (fc && fc.season === season ? fc.wx : rollWx(trail, season)); if (!opts.replay) app.lastWx = wx;
-  await M3.waitReady(9000); if (trail.far) await M3.loadLazy(20000); useModels();
+  await M3.waitReady(9000); if (trail.far) await Promise.all([M3.loadLazy(20000), M3.need('aspen2/single-fall')]); useModels();
   const sc = new THREE.Scene(); const w = buildWorld(sc, trail, seeded(trail.seed * 7919), { snow: WEATHER[wx].precip === 'snow', wet: !!WEATHER[wx].wet });
   if (w.aspens?.setSeason) w.aspens.setSeason(season); else if (w.aspens?.leaves) { if (season === 'winter') w.aspens.leaves.visible = false; else if (season === 'fall') { const c = new THREE.Color(), gold = ['#f2c21b', '#e8a21a', '#f4d03a', '#d8741a', '#f2b632']; for (let i = 0; i < w.aspens.leaves.count; i++) { c.set(gold[i % 5]); w.aspens.leaves.setColorAt(i, c); } w.aspens.leaves.instanceColor.needsUpdate = true; } }
   lightScene(sc, wx); scene = sc; W = w; if (trail.far && !opts.replay) farSky(w, trail.roam ? .55 : 0); A.score(false); A.amb?.(null); $('hud').classList.toggle('far', !!trail.far);
@@ -1024,7 +1125,7 @@ async function signCache(trail) { if (run?.tut) return; const c = await S.signCa
   const who = SLOTS.filter(s => app.caches[trail.id]['s' + s.slot]).map(s => nameOf(s.slot)).join(', '); toast(`Geocache: ${CACHES[trail.id]}`, `Logbook: ${who}`); A.click();
   if (Object.values(app.caches).filter(x => x['s' + app.driver]).length >= 5) award('caches'); }
 const bbOK = slot => !!((slot === app.driver ? app.badges : app.allBadges['s' + slot]) || {}).bb_flags;   // all three Nevada flags in one run
-const paintFor = slot => { const c = localStorage.getItem('sxs-paint-' + slot); return c === 'ikurrina' && ikOK(slot) ? 'ikurrina' : c === 'battleborn' && bbOK(slot) ? 'battleborn' : 'stock'; };
+const paintFor = slot => { const c = localStorage.getItem('sxs-paint-' + slot); return c === 'gold' && brHolder() === slot ? 'gold' : c === 'ikurrina' && ikOK(slot) ? 'ikurrina' : c === 'battleborn' && bbOK(slot) ? 'battleborn' : 'stock'; };
 const ikOK = slot => Object.keys((slot === app.driver ? app.badges : app.allBadges['s' + slot]) || {}).filter(k => k.startsWith('sb_')).length >= BASE_TRAILS.length;
 // earned extras are optional: each driver turns them on in the Extras row on the home screen
 // ground grip (Batch 19): only in Test drive mode for now, behind its own switch, until Michael has driven it and said yes
@@ -1387,6 +1488,7 @@ function fpsNote(R) { const F = R.fps; if (!S.sandbox || !F || F.length < 60) re
   return ` Smoothness on this phone: ${Math.round(avg)} frames a second on average, ${Math.round(low)} at the slowest moments.`; }
 async function endRun(finished) {
   const R = run; if (R.tut) return;
+  if (!R.trail.far) brRun(R, finished);   // a Bragging Rights race run (Batch 21)
   if (!R.trail.far) { if (finished && !R.replay) A.musicSting(); else A.music(null); }   // the finish sting (Batch 17)
   { const q = R.newBadges || []; R.newBadges = null; $('earnMini').hidden = true; $('flatMini').hidden = true; q.forEach((b, k) => setTimeout(() => { if (run === R) badgeFull(b); }, 1200 + k * 3500)); }
   S.addRun(app.driver, R.trail.id, !!finished, (finished ? R.trail.len : Math.max(0, R.s || 0)) / 1609).then(st => { app.stats['s' + app.driver] = st; }).catch(() => {}); A.mute(); $('count').hidden = true;

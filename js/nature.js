@@ -15,7 +15,7 @@ const barkTex = () => canvasTex(128, 512, g => {
 });
 
 // spots: [{ x, z, r, n, lean: { x, z, a } }]; offRoad(x, z) says if a trunk can stand there
-export function buildAspens(scene, ground, spots, rnd, offRoad, nearRoad = null) {
+export function buildAspens(scene, ground, spots, rnd, offRoad, nearRoad = null, opts = {}) {
   const trees = [];
   for (const [si, sp] of spots.entries()) for (let k = 0, tries = 0; k < sp.n && tries < sp.n * 6; tries++) {
     const a = rnd() * 6.283, d = Math.sqrt(rnd()) * sp.r, x = sp.x + Math.cos(a) * d, z = sp.z + Math.sin(a) * d;
@@ -60,7 +60,42 @@ export function buildAspens(scene, ground, spots, rnd, offRoad, nearRoad = null)
   leaves.count = li; group.add(leaves);
   // the Meshy aspens, one instanced batch per grove so groves out of view are skipped; they sway, turn gold in fall and go bare in winter
   const seasonU = { value: 0 }; const mt = trees.filter(t => t.model);
-  if (mt.length) { const P = MD.get('aspen'); const mat = P.mat.clone(); mat.side = THREE.DoubleSide; mat.alphaTest = .4;
+  // Michael's approved aspens (Dec 21, ledger B07): a single tree and a clump per grove, in the real season from the phone's date.
+  // Spring: the green tree with fresh, light leaves. Summer: full green. Fall: early fall still part green, then gold, then thinning to
+  // bare as it ends, with gold leaves on the ground. Winter: bare white trunks. opts.gold keeps a set of trees gold all year (the ranch drive).
+  const A2 = globalThis.__noA2 ? false : ['summer', 'fall', 'winter'].some(v => MD.has('aspen2/single-' + v) && MD.has('aspen2/clump-' + v));
+  const a2 = { lods: [], mats: {}, built: null };
+  const a2Mat = (P, key, spring) => a2.mats[key] || (a2.mats[key] = (() => { const m = P.mat.clone(); m.side = THREE.DoubleSide; m.alphaTest = .4;
+    m.onBeforeCompile = sh => { sh.uniforms.uT = uT; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      float ph = float(gl_InstanceID) * 1.7; float hh = max(position.y - .3, 0.); transformed.x += sin(uT * 1.3 + ph) * hh * hh * .04; transformed.z += cos(uT * 1.1 + ph) * hh * hh * .03;`);
+      if (spring) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        { vec3 cc = diffuseColor.rgb; float leaf = step(cc.b * 1.25, cc.g) * step(cc.r * .7, cc.g); diffuseColor.rgb = mix(cc, mix(cc, vec3(.62, .86, .36), .45) * 1.12, leaf); }`); };
+    m.customProgramCacheKey = () => 'aspen2' + (spring ? 's' : ''); return m; })());
+  const hash = t => { const v = Math.sin(t.x * 12.9898 + t.z * 78.233) * 43758.5453; return v - Math.floor(v); };
+  const buildA2 = (season, prog) => { for (const l of a2.lods) group.remove(l); a2.lods = []; a2.built = season;
+    const want = t => { if (opts.gold) return 'fall'; if (season === 'winter') return 'winter'; if (season !== 'fall') return 'summer'; const h = hash(t);
+      return h < .5 - prog * .8 ? 'summer' : h > 1 - Math.max(0, prog - .55) * .8 ? 'winter' : 'fall'; };
+    const have = v => MD.has('aspen2/single-' + v) && MD.has('aspen2/clump-' + v);
+    const groups = new Map(); mt.forEach((t, i) => { let v = want(t); if (!have(v)) { MD.need('aspen2/single-' + v).then(() => MD.need('aspen2/clump-' + v)).then(() => { if (a2.built === season) buildA2(season, prog); }); v = ['fall', 'summer', 'winter'].find(have); }
+      const kind = i % 4 === 1 ? 'clump' : 'single', key = t.si + '|' + kind + '|' + v; if (!groups.has(key)) groups.set(key, { kind, v, list: [] }); groups.get(key).list.push(t); });
+    for (const { kind, v, list } of groups.values()) { const P = MD.get('aspen2/' + kind + '-' + v); if (!P) continue; const spring = season === 'spring' && v === 'summer' && !opts.gold; const mat = a2Mat(P, kind + v + (spring ? 's' : ''), spring);
+      const cx = list.reduce((a, t) => a + t.x, 0) / list.length, cz = list.reduce((a, t) => a + t.z, 0) / list.length, cy = list.reduce((a, t) => a + t.y, 0) / list.length;
+      const lod = new THREE.LOD(); lod.position.set(cx, cy, cz); lod.userData.model = 'aspen';
+      for (const [lvl, far, sh] of [['geo', 0, true], ['lo', 70, false]]) { const g2 = lvl === 'lo' ? P.lo : P.geo; if (!g2) continue; const im = new THREE.InstancedMesh(g2, mat, list.length); im.castShadow = sh; im.receiveShadow = true;
+        list.forEach((t, i) => { tiltQ(t); tmp.position.set(t.x - cx, t.y - .15 - cy, t.z - cz); tmp.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(up, t.ldir * 3.1 + t.x)); const k = t.h * (kind === 'clump' ? 1.0 : 1.1) * (opts.scale || 1); tmp.scale.set(k * .85, k, k * .85); tmp.updateMatrix(); im.setMatrixAt(i, tmp.matrix); });
+        im.computeBoundingSphere(); im.userData.cull = true; lod.addLevel(im, far); }
+      group.add(lod); a2.lods.push(lod); }
+    if (litter) { litter.visible = !opts.gold && season === 'fall'; litter.count = Math.round(litterN * Math.min(1, .25 + prog)); } };
+  // gold and orange leaves on the ground under the groves in fall (more as fall goes on)
+  let litter = null, litterN = 0;
+  if (A2 && mt.length && !opts.gold) { const lg = new THREE.PlaneGeometry(.16, .12); lg.rotateX(-Math.PI / 2); litter = new THREE.InstancedMesh(lg, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, side: THREE.DoubleSide }), mt.length * 40);
+    const lc = new THREE.Color(), gold = ['#e8a21a', '#f2c21b', '#d8741a', '#c9a12a', '#e0862a'];
+    let ls = 4421; const lr = () => (ls = ls * 16807 % 2147483647) / 2147483647;   // its own random numbers, so nothing else on the run moves
+    for (const t of mt) for (let k = 0; k < 40; k++) { const a = lr() * 6.283, d = .4 + Math.sqrt(lr()) * 3.2, x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d; if (!offRoad(x, z, false)) continue;
+      tmp.position.set(x, ground(x, z) + .03, z); tmp.rotation.set(0, lr() * 6.283, 0); tmp.scale.setScalar(.7 + lr() * .8); tmp.updateMatrix(); litter.setMatrixAt(litterN, tmp.matrix); lc.set(gold[litterN % 5]).offsetHSL(0, 0, (lr() - .5) * .1); litter.setColorAt(litterN, lc); litterN++; }
+    litter.count = litterN; litter.visible = false; litter.receiveShadow = true; group.add(litter); }
+  if (A2 && mt.length) buildA2(opts.gold ? 'fall' : MD.aspenSeasonNow, MD.aspenProgress);
+  else if (mt.length) { const P = MD.get('aspen'); const mat = P.mat.clone(); mat.side = THREE.DoubleSide; mat.alphaTest = .4;
     mat.onBeforeCompile = sh => { sh.uniforms.uT = uT; sh.uniforms.uSeason = seasonU; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         float ph = float(gl_InstanceID) * 1.7; float hh = max(position.y - .25, 0.); transformed.x += sin(uT * 1.3 + ph) * hh * hh * .05; transformed.z += cos(uT * 1.1 + ph) * hh * hh * .035;`);
       sh.fragmentShader = 'uniform float uSeason;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
@@ -74,7 +109,7 @@ export function buildAspens(scene, ground, spots, rnd, offRoad, nearRoad = null)
         list.forEach((t, i) => { tiltQ(t); tmp.position.set(t.x - cx, t.y - .15 - cy, t.z - cz); tmp.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(up, t.ldir * 3.1 + t.x)); const k = t.h * 1.08; tmp.scale.set(k * .8, k, k * .8); tmp.updateMatrix(); im.setMatrixAt(i, tmp.matrix); });
         im.computeBoundingSphere(); im.userData.cull = true; lod.addLevel(im, far); }
       group.add(lod); } }
-  const setSeason = season => { seasonU.value = season === 'winter' ? 2 : season === 'fall' ? 1 : 0;
+  const setSeason = season => { seasonU.value = season === 'winter' ? 2 : season === 'fall' ? 1 : 0; if (A2 && mt.length && !opts.gold && a2.built !== season) buildA2(season, season === MD.aspenSeasonNow ? MD.aspenProgress : .5);
     if (season === 'winter') leaves.visible = false; else if (season === 'fall') { const c = new THREE.Color(), gold = ['#f2c21b', '#e8a21a', '#f4d03a', '#d8741a', '#f2b632']; for (let i = 0; i < leaves.count; i++) { c.set(gold[i % 5]); leaves.setColorAt(i, c); } if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true; } };
   // green undergrowth and yellow wildflowers under the groves
   const bg = new THREE.IcosahedronGeometry(1, 1); const bush = new THREE.InstancedMesh(bg, M({ color: '#ffffff', roughness: 1, flatShading: true }), spots.length * 26); let bi = 0;

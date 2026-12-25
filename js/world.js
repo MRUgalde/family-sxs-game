@@ -762,7 +762,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
         const x = PX[i] + Math.cos(PH[i]) * d * side + (R2() - .5) * 8, z = PZ[i] + Math.sin(PH[i]) * d * side + (R2() - .5) * 8;
         const nn = nearest(x, z); if (nn && nn.d < ROAD_W * .5 + 2) continue; if (townFlat(x, z) > .5 && R2() < .7) continue;
         const a = R2(), b = R2(), e = R2(), r = R2(), cp = R2(), br = R2();   // same six draws as the old bushes
-        const sc = .7 + a * .9; s.set(sc * (1 + b * .35), sc * (.8 + ((a * 7.31 + b * 3.7) % 1) * .4), sc * (1 + e * .35)); p.set(x, ground(x, z) - .05, z); if (inClear(x, z) || (finCreek(x, z)?.dd ?? 9) < 4 || inDraw(x, z) || inCamp(x, z)) s.set(0, 0, 0); q.setFromAxisAngle(up, r * 6); m.compose(p, q, s); inst.setMatrixAt(k, m);
+        const sc = .7 + a * .9; s.set(sc * (1 + b * .35), sc * (.8 + ((a * 7.31 + b * 3.7) % 1) * .4), sc * (1 + e * .35)); p.set(x, ground(x, z) - .05, z); if (inClear(x, z) || (finCreek(x, z)?.dd ?? 9) < 4 || inDraw(x, z) || inCamp(x, z) || finScene?.keepOut?.(x, z)) s.set(0, 0, 0); q.setFromAxisAngle(up, r * 6); m.compose(p, q, s); inst.setMatrixAt(k, m);
         c.set(cp < .5 ? '#c9cdb8' : cp < .8 ? '#b8bd9c' : '#d8d2b4').multiplyScalar(.82 + br * .22); if (((br * 9.17 + cp * 3.3) % 1) < MID.rb) c.set(MID.rbc).multiplyScalar(.85 + br * .2); else c.multiply(MID.st); inst.setColorAt(k, c); k++; made++; } };
     place(rnd, count);
     { let sd = (trail.seed * 7919 + 13) % 2147483647 || 1; place(() => (sd = (sd * 16807) % 2147483647) / 2147483647, extra); }
@@ -777,7 +777,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
         const x = PX[i] + Math.cos(PH[i]) * d * side + (sr() - .5) * 3, z = PZ[i] + Math.sin(PH[i]) * d * side + (sr() - .5) * 3;
         const nn = nearest(x, z); if (!nn || nn.d < ROAD_W * .5 + 1.4 || townFlat(x, z) > .3 || creekAt(x, z) || inClear(x, z) || (finCreek(x, z)?.dd ?? 9) < 4 || inDraw(x, z) || inCamp(x, z)) continue;
         { const ns = nearSpur(x, z), nc = nearShort(x, z); if ((ns && ns.d < 5) || (nc && nc.d < 3.5)) continue; }   // keep the Y and any shortcut open
-        const a = sr(), sc = (.42 + a * .6) * (1 - .25 * ss(30, 0, d)); s3.set(sc * (1 + sr() * .35), sc * (.75 + sr() * .4), sc * (1 + sr() * .35)); p3.set(x, ground(x, z) - .04, z); q.setFromAxisAngle(up, sr() * 6.28);
+        const a = sr(), sc = (.42 + a * .6) * (1 - .25 * ss(30, 0, d)); s3.set(sc * (1 + sr() * .35), sc * (.75 + sr() * .4), sc * (1 + sr() * .35)); p3.set(x, ground(x, z) - .04, z); q.setFromAxisAngle(up, sr() * 6.28); if (finScene?.keepOut?.(x, z)) s3.set(0, 0, 0);   // off the store front, with the same draws so nothing else moves
         m.compose(p3, q, s3); inst.setMatrixAt(k, m); const cp = sr(); c.set(cp < .45 ? '#c3c8b0' : cp < .75 ? '#b2b896' : cp < .9 ? '#a7ad8a' : '#d4cfae').multiplyScalar(.8 + sr() * .25); if (sr() < MID.rb) c.set(MID.rbc).multiplyScalar(.85 + sr() * .2); else c.multiply(MID.st); inst.setColorAt(k, c); k++; }
       if (!k) continue; inst.count = k; inst.castShadow = true; inst.receiveShadow = true; inst.computeBoundingSphere(); inst.userData.cull = true; inst.userData.cullD = 330; scene.add(inst); sageAll.push(inst); } }
   // flatten: an index of every bush by where it stands, so the General can press down the ones under its wheels

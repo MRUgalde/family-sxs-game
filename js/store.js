@@ -48,7 +48,7 @@ export function setSandbox(on) { sandbox = !!on; localStorage.setItem('sxs-test'
 export function resetSandbox() { sb = {}; saveSb(); }
 // Clears every run, time, ghost, badge and unlock from the family board (names stay). For wiping test runs before the family plays.
 export async function clearFamilyRuns() {
-  const secs = ['progress', 'best', 'record', 'ghost', 'badges', 'beaten', 'caches', 'hexes', 'hexlock', 'challenges', 'cup', 'license', 'stats', 'postcards'];
+  const secs = ['progress', 'best', 'record', 'ghost', 'badges', 'beaten', 'caches', 'hexes', 'hexlock', 'challenges', 'cup', 'license', 'stats', 'postcards', 'br'];
   let n = 0;
   for (const sec of secs) {
     if (local.family) delete local.family[sec];
@@ -178,5 +178,8 @@ export async function addRun(slot, trailId, finished, miles) { const p = fam(`st
   if (boxed(p)) { sset(p, st); return st; } lset(p, st);
   const id = queue({ p, delta: { runs: 1, fin: finished ? 1 : 0, miles, tr: { [trailId]: 1 } } }); if (mode === 'online') await send(p, st, id); return st; }
 
+// Bragging Rights (Batch 21): the holder, every past holder, the challenge in play and the last result
+export async function getBR() { return (await rget(fam('br'))) || {}; }
+export async function setBR(v) { await rset(fam('br'), v); }
 export async function getCup() { return (await rget(fam('cup'))) || {}; }
 export async function setCup(key, slot, t) { await rset(fam(`cup/${key}_s${slot}`), { t, at: Date.now() }); }
