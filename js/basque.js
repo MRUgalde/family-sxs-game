@@ -1,6 +1,7 @@
 // Basque Nevada: stone boys on the skylines, sheepherder carvings in the aspens, sheep bands with their dog,
 // and a sheep wagon camp with bread in the dutch oven. Sheep always move off unharmed.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { M, canvasTex } from './world.js?v=20261226-1940';
 import * as MD from './models.js?v=20261226-1940';
 import * as MO from './motion.js?v=20261226-1940';
@@ -135,6 +136,11 @@ export function buildShepherd(scene, ground, T, boys) { const sb = boys[1] || bo
   const rArm = new THREE.Group(); rArm.position.set(.2, 1.43, 0); g.add(rArm); part(new THREE.CylinderGeometry(.05, .045, .55, 6), coat, 0, -.27, 0, rArm);
   const staff = part(new THREE.CylinderGeometry(.018, .022, 1.35, 6), wood, 0, -.3, .05, rArm); staff.rotation.x = .08;   // the makila
   part(new THREE.SphereGeometry(.03, 6, 5), M({ color: '#8f7a52', roughness: .5, metalness: .4 }), 0, .38, .05, rArm);   // its pommel
+  /* the parts of the body, and of each arm, become one mesh each with colours per vertex: a handful of models instead of seventeen, so the run stays in its memory budget */
+  const bake = par => { const ms = par.children.filter(c => c.isMesh); if (ms.length < 2) return; const geos = ms.map(m => { m.updateMatrix(); let q = m.geometry.clone().applyMatrix4(m.matrix); q = q.index ? q.toNonIndexed() : q; if (q.attributes.uv) q.deleteAttribute('uv');
+      const c = m.material.color, n = q.attributes.position.count, cl = new Float32Array(n * 3); for (let k = 0; k < n; k++) cl.set([c.r, c.g, c.b], k * 3); q.setAttribute('color', new THREE.BufferAttribute(cl, 3)); return q; });
+    const one = new THREE.Mesh(mergeGeometries(geos, false), M({ vertexColors: true, roughness: .9 })); one.castShadow = true; ms.forEach(m => { par.remove(m); m.geometry.dispose(); }); geos.forEach(q => q.dispose()); par.add(one); };
+  bake(g); bake(lArm); bake(rArm);
   rArm.rotation.z = .1; g.traverse(o => { o.userData.noCull = true; });   /* far up on the ridge: always drawn, so he's there when you look */
   let t = -1; return { x: sb.x, z: sb.z, g, wave() { if (t < 0) t = 0; }, get busy() { return t >= 0; }, update(dt) { if (t < 0) return; t += dt;
     const up = Math.min(1, t / .6) * (t > 3.6 ? Math.max(0, 1 - (t - 3.6) / .6) : 1); rArm.rotation.z = .1 + up * 2.75 + Math.sin(t * 7) * .35 * up; if (t > 4.3) { t = -1; rArm.rotation.z = .1; } } }; }
