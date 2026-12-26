@@ -656,11 +656,11 @@ export function buildEmpire(scene, ground, place, meshY = ground, env = {}) {
         c.globalCompositeOperation = 'source-over'; }
       c.globalCompositeOperation = 'destination-in'; const ex = c.createLinearGradient(0, 0, W, 0); ex.addColorStop(0, 'rgba(0,0,0,0)'); ex.addColorStop(.06, 'rgba(0,0,0,1)'); ex.addColorStop(.94, 'rgba(0,0,0,1)'); ex.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = ex; c.fillRect(0, 0, W, H); });
     const geo = new THREE.PlaneGeometry(36, 11, 36, 11); geo.rotateX(-Math.PI / 2); geo.rotateY(p.face); const pa = geo.attributes.position;
-    for (let i = 0; i < pa.count; i++) { const x = pa.getX(i) + cx, z = pa.getZ(i) + cz; pa.setXYZ(i, x, ground(x, z) + .07, z); } geo.computeVertexNormals();
+    for (let i = 0; i < pa.count; i++) { const x = pa.getX(i) + cx, z = pa.getZ(i) + cz; pa.setXYZ(i, x, Math.max(ground(x, z), meshY(x, z)) + .07, z); }   // on the ground as drawn too, so its edge at the sidewalk runs straight geo.computeVertexNormals();
     const lot = new THREE.Mesh(geo, M({ map: gt, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); lot.renderOrder = 2; lot.receiveShadow = true; lot.userData.soft = 1; lot.userData.noCull = true; lot.name = 'empireLot'; t.add(lot); }
   // the sidewalk's top: level with the doors, or with the highest ground along the front if that's higher, so it never sinks into the dirt
   const walk = (() => { const p = place(28, -1, 11), gy = ground(p.x, p.z) - .1, c = Math.cos(p.face), sn = Math.sin(p.face); let top = .1;
-    for (let x = -15.3; x <= 15.31; x += 1.53) for (const z of [.25, 1.8, 3.3]) { const wx = p.x + x * c + z * sn, wz = p.z - x * sn + z * c; top = Math.max(top, ground(wx, wz) - gy + .03); } return Math.min(top, .45); })();
+    for (let x = -15.3; x <= 15.31; x += 1.53) for (const z of [.25, 1.8, 3.3]) { const wx = p.x + x * c + z * sn, wz = p.z - x * sn + z * c; top = Math.max(top, Math.max(ground(wx, wz), meshY(wx, wz)) - gy + .12); } return Math.min(top, .45); })();   // a clear curb above the lot all along, so its edge reads as one straight line
   put(empireStore(walk), 28, -1, 11);
   // the store now stands level with the road, so the packed-dirt slopes that hid the sidewalk's edge are gone (they showed as a bare bank in snow)
   put(nowhereStation(), 62, 1, 10); put(nowhereSign(), 50, 1, 2.2, Math.PI / 2);
