@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // head = which way the animal's head points in the file (x, z); the game wants heads at -z.
 // fit = which size to set: 'len' (longest flat side), 'h' (height). size in meters.
 // can-sized things on the road need no bigger pictures than a hand's width of screen (Dec 26, phone memory)
+const FAR_TEX = { normalMap: 512, roughnessMap: 512 }, SMALL_TEX = { map: 512, normalMap: 512, roughnessMap: 512 };   /* SMALL: animals seen from the road or across a pasture */
 const AH_TEX = { map: 512, emissiveMap: 512, normalMap: 256, roughnessMap: 256 };
 const CFG = {
   // Michael's approved, cleaned-up aspens (Dec 21, ledger B07): a single tree and a clump, each in summer green, fall gold and winter bare.
@@ -19,11 +20,11 @@ const CFG = {
   burro: { head: [-.45, .9], fit: 'len', size: 1.8 }, muledeer: { head: [1, 0], fit: 'len', size: 1.9 }, pronghorn: { head: [0, 1], fit: 'len', size: 1.4 },
   coyote: { head: [.55, .85], fit: 'len', size: 1.2 }, jackrabbit: { head: [.8, .6], fit: 'h', size: .55 }, jackalope: { head: [0, 1], fit: 'h', size: .6 },
   rattlesnake: { head: [0, 1], fit: 'len', size: .5 },
-  aspen: { fit: 'h', size: 1, metal: 0 }, juniper: { fit: 'h', size: 1, metal: 0 }, mahogany: { fit: 'h', size: 1, metal: 0 },
+  aspen: { fit: 'h', size: 1, metal: 0, tex: { normalMap: 512, roughnessMap: 512 } }, juniper: { fit: 'h', size: 1, metal: 0 }, mahogany: { fit: 'h', size: 1, metal: 0 },
   outcrop: { fit: 'len', size: 1, metal: 0 }, rimrock: { fit: 'len', size: 1, metal: 0 },
-  watertower: { fit: 'h', size: 12 }, jaliscos: { fit: 'len', size: 12, lazy: 'old' }, jaliscos3: { scene: true, tex: { normalMap: 512, roughnessMap: 512 } },   /* Michael's approved Jalisco's building (Dec 21), sized in the game */ empirestore: { fit: 'len', size: 25 }, countryhearth: { fit: 'len', size: 14 }, stockadecabin: { fit: 'len', size: 5 },
+  watertower: { fit: 'h', size: 12, tex: { normalMap: 512, roughnessMap: 512 } }, jaliscos: { fit: 'len', size: 12, lazy: 'old' }, jaliscos3: { scene: true, tex: { normalMap: 512, roughnessMap: 512 } },   /* Michael's approved Jalisco's building (Dec 21), sized in the game */ empirestore: { fit: 'len', size: 25 }, countryhearth: { fit: 'len', size: 14 }, stockadecabin: { fit: 'len', size: 5 },
   'riders/michael': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 }, 'riders/irene': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 }, 'riders/payton': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 }, 'riders/landon': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 },
-  'vehicles/truck': { head: [-1, 0], fit: 'len', size: 6.75, tex: { normalMap: 1024 } }, 'vehicles/expedition': { head: [0, 1], fit: 'len', size: 5.0, lazy: true }, 'vehicles/old-ford': { head: [0, 1], fit: 'len', size: 5.4, lazy: true }, 'scenery/ugalde-crest': { scene: true, lazy: 'room' }, 'vehicles/trailer': { scene: true },
+  'vehicles/truck': { head: [-1, 0], fit: 'len', size: 6.75, tex: { normalMap: 1024 } }, 'vehicles/expedition': { head: [0, 1], fit: 'len', size: 5.0, lazy: true }, 'vehicles/old-ford': { head: [0, 1], fit: 'len', size: 5.4, lazy: true }, 'scenery/ugalde-crest': { scene: true, lazy: 'room' }, 'vehicles/trailer': { scene: true, tex: { normalMap: 512, roughnessMap: 512 } },
   'props/arrowhead-white': { fit: 'len', size: .6, metal: 0, tex: AH_TEX }, 'props/arrowhead-red': { fit: 'len', size: .6, metal: 0, tex: AH_TEX }, 'props/arrowhead-dark': { fit: 'len', size: .6, metal: 0, tex: AH_TEX },
   'barrett-standing': { head: [0, 1], fit: 'len', size: 1.46 },
   'scenery/high-rock-hilton': { scene: true },
@@ -31,11 +32,11 @@ const CFG = {
   'willows/willow-young': { scene: true }, 'willows/willow-tall': { scene: true }, 'willows/willow-wide': { scene: true },   // Red Mountain finish (Meshy, Dec 22), real size in meters
   // ranch and valley pieces (Meshy, Dec 22): loaded only when the drive that uses them starts. Real-size buildings; animals front toward +z in the file
   'scenery/ranch-house': { scene: true, lazy: true }, 'scenery/ranch-barn': { scene: true, lazy: true }, 'scenery/ranch-garage': { scene: true, lazy: true },
-  bison: { head: [0, 1], fit: 'len', size: 2.9, lazy: true }, elk: { head: [0, 1], fit: 'len', size: 2.4, lazy: true }, wolf: { head: [0, 1], fit: 'len', size: 1.55, lazy: true },
-  'highland-cow': { head: [0, 1], fit: 'len', size: 2.1, lazy: true }, 'highland-calf': { head: [0, 1], fit: 'len', size: 1.15, lazy: true },
-  brownbear: { head: [0, 1], fit: 'len', size: 2.1, lazy: true }, bearcub: { head: [0, 1], fit: 'len', size: 1, lazy: true },
+  bison: { head: [0, 1], fit: 'len', size: 2.9, lazy: true, tex: SMALL_TEX }, elk: { head: [0, 1], fit: 'len', size: 2.4, lazy: true, tex: SMALL_TEX }, wolf: { head: [0, 1], fit: 'len', size: 1.55, lazy: true, tex: SMALL_TEX },
+  'highland-cow': { head: [0, 1], fit: 'len', size: 2.1, lazy: true, tex: SMALL_TEX }, 'highland-calf': { head: [0, 1], fit: 'len', size: 1.15, lazy: true, tex: SMALL_TEX },
+  brownbear: { head: [0, 1], fit: 'len', size: 2.1, lazy: true, tex: SMALL_TEX }, bearcub: { head: [0, 1], fit: 'len', size: 1, lazy: true, tex: SMALL_TEX },
   // still props for the ranch (Michael's own Meshy downloads, Dec 24, Batch 14), cut down to about 20k triangles for the phones
-  'scenery/hen': { head: [0, 1], fit: 'h', size: .42, lazy: true }, 'scenery/horse-standing': { head: [0, 1], fit: 'len', size: 2.3, lazy: true },
+  'scenery/hen': { head: [0, 1], fit: 'h', size: .42, lazy: true, tex: SMALL_TEX }, 'scenery/horse-standing': { head: [0, 1], fit: 'len', size: 2.3, lazy: true, tex: SMALL_TEX },
   // Batch 24: Michael's approved moving-part animals, Barrett and riders (Dec 21, ledger J08 J09): the same models split at the legs,
   // head and tail so they can move. Same size and facing as the still ones; js/motion.js moves the parts.
   ...Object.fromEntries(['cattle', 'horse', 'blackhorse', 'burro', 'muledeer', 'pronghorn', 'coyote', 'jackrabbit', 'jackalope'].map(k => ['moving/' + k, { rigOf: k }])),
@@ -68,7 +69,6 @@ function slim(mat, rule) { if (!rule || !mat) return; for (const k in rule) { co
     const nt = t.clone(); nt.image = cv; nt.needsUpdate = true; t.dispose(); for (const j of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) if (mat[j] === t) mat[j] = nt; }
   mat.needsUpdate = true; }
 // the last run's own models (animals, the ranch's vehicles and horses) keep their color pictures, with smaller bump pictures (Dec 26, phone memory)
-const FAR_TEX = { normalMap: 512, roughnessMap: 512 };
 function prep(name, gltf, lo, mid = null) { const rule = CFG[name]?.tex || (CFG[name]?.lazy === true && !CFG[name].aspen2 ? FAR_TEX : null); if (rule) gltf.scene.traverse(o => { if (o.isMesh) [].concat(o.material).forEach(m => slim(m, rule)); });
   let src = null; gltf.scene.traverse(o => { if (o.isMesh && !src) src = o; }); if (!src) return null;
   const c = CFG[name], geo = src.geometry.clone(); src.updateWorldMatrix(true, false); geo.applyMatrix4(src.matrixWorld); if (lo) lo.applyMatrix4(src.matrixWorld); if (mid) mid.applyMatrix4(src.matrixWorld);
@@ -114,7 +114,7 @@ const MID = new Set(['aspen2/single-summer', 'aspen2/single-fall', 'aspen2/clump
 function loadOne(name) {
   const mid = MID.has(name) ? fetch(new URL('mid/' + name + '.bin', base).href).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && loGeo(b)).catch(() => null) : Promise.resolve(null);
   const lo = LO.has(name) ? fetch(new URL('lo/' + name + '.bin', base).href).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && loGeo(b)).catch(() => null) : Promise.resolve(null);
-  return Promise.all([loader.loadAsync(new URL(name + '.glb', base).href), lo, mid]).then(([g, l, md]) => { if (CFG[name].scene && CFG[name].tex) g.scene.traverse(o => { if (o.isMesh) [].concat(o.material).forEach(m => slim(m, CFG[name].tex)); }); if (CFG[name].rigOf) { store[name] = prepRig(name, g); return; } if (CFG[name].scene) { g.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material.side = THREE.DoubleSide; o.material.metalness = Math.min(o.material.metalness, .3); } }); store[name] = { scene: g.scene }; return; } const p = prep(name, g, l, md); if (p) store[name] = p; }).catch(e => console.warn('model', name, e?.message || e));
+  return Promise.all([loader.loadAsync(new URL(name + '.glb', base).href), lo, mid]).then(([g, l, md]) => { { const rule = CFG[name].tex || (CFG[name].lazy === true && !CFG[name].aspen2 ? FAR_TEX : null); if (CFG[name].scene && rule) g.scene.traverse(o => { if (o.isMesh) [].concat(o.material).forEach(m => slim(m, rule)); }); } if (CFG[name].rigOf) { store[name] = prepRig(name, g); return; } if (CFG[name].scene) { g.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material.side = THREE.DoubleSide; o.material.metalness = Math.min(o.material.metalness, .3); } }); store[name] = { scene: g.scene }; return; } const p = prep(name, g, l, md); if (p) store[name] = p; }).catch(e => console.warn('model', name, e?.message || e));
 }
 // the General and Barrett first (every run), then the rest
 // (Batch 24: the moving model first; its still twin is made from it, and the old still file is fetched only if the moving one fails)

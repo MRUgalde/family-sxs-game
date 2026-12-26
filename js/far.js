@@ -1,6 +1,7 @@
 // The last run: built only when it is opened. Everything here is placed along the road the world builder lays out.
 import * as THREE from 'three';
-import * as MD from './models.js?v=20261226-0905';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as MD from './models.js?v=20261226-1033';
 
 const C = h => new THREE.Color(h), M = o => new THREE.MeshStandardMaterial(o);
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -671,7 +672,16 @@ function build(scene, api, F, P) {
     const m = new THREE.Mesh(drape(api, p.r * 2.5, p.x, p.z, .05, 64), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .18, metalness: .05, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); m.renderOrder = 2; m.receiveShadow = true; m.userData.noCull = true; scene.add(m);
     // Batch 22: the basin's other pools get the same hand-drawn look as the springs by the road: wandering edges, a crusty white rim and
     // colored mats that fade into the ground, in place of perfect circles with hard rings
-    for (const q of F.pools) roadSpring(scene, api, q.rs ? q : { ...q, kind: q.hue < .5 ? 'blue' : 'green', seed: 4100 + Math.floor(q.hue * 9973) }); }
+    // Dec 26 (phone memory): the basin's pools share one ground sheet (their pictures side by side on one canvas) and one water layer, so the phone
+    // holds two pieces in place of thirty-eight; each pool is drawn exactly as before
+    { const ps = F.pools, cols = Math.ceil(Math.sqrt(ps.length || 1)), rows = Math.ceil(ps.length / cols), T = 512, G = 8, cv = document.createElement('canvas');
+      cv.width = cols * (T + G); cv.height = rows * (T + G); const bt = { ctx: cv.getContext('2d'), T, G, cols, W: cv.width, H: cv.height, i: 0, dec: [], wat: [] };
+      for (const q of F.pools) roadSpring(scene, api, q.rs ? q : { ...q, kind: q.hue < .5 ? 'blue' : 'green', seed: 4100 + Math.floor(q.hue * 9973) }, bt);
+      if (bt.dec.length) { const at = new THREE.CanvasTexture(cv); at.colorSpace = THREE.SRGBColorSpace; at.anisotropy = 8;
+        const dec = new THREE.Mesh(mergeGeometries(bt.dec), new THREE.MeshStandardMaterial({ map: at, transparent: true, roughness: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -4, vertexColors: true }));
+        dec.renderOrder = 2; dec.receiveShadow = true; dec.userData.noCull = true; scene.add(dec);
+        const w = new THREE.Mesh(mergeGeometries(bt.wat), new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: .28, roughness: .04, metalness: .6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+        w.renderOrder = 3; w.userData.noCull = true; scene.add(w); bt.dec.forEach(g => g.dispose()); bt.wat.forEach(g => g.dispose()); } } }
   // rivers: moving water down the channels
   out.rivers = []; for (const [Ln, w] of [[F.river, 9], [F.vly, 8]]) { const pos = [], uv = [], idx = []; let n = 0; for (let k = 0; k < Ln.X.length; k++) { const k0 = Math.max(0, k - 1), k1 = Math.min(Ln.X.length - 1, k + 1), hd = Math.atan2(Ln.X[k1] - Ln.X[k0], -(Ln.Z[k1] - Ln.Z[k0])); const y = Ln.Y[k] - 1.15;
       // each edge of the water stops where its own bank rises out of it, so the shore wanders with the bank (Michael, Batch 16: no straight lines)
@@ -985,7 +995,7 @@ export function drawWall(room, d) { const x = room.cv.getContext('2d'), W = 2048
 // and never sinks under the terrain or floats over it (Batch 11)
 function drape(api, size, x0, z0, off, seg = 40) { const g = new THREE.PlaneGeometry(size, size, seg, seg); g.rotateX(-Math.PI / 2); const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i) + x0, z = p.getZ(i) + z0; p.setXYZ(i, x, api.topY(x, z) + off, z); } g.computeVertexNormals(); g.computeBoundingSphere(); return g; }
-function roadSpring(scene, api, q) { const R = lcg(q.seed), S = 512, OUT = q.r * 2.3, k = S / 2 / OUT, cx = S / 2, cy = S / 2;
+function roadSpring(scene, api, q, bt = null) { const R = lcg(q.seed), S = 512, OUT = q.r * 2.3, k = S / 2 / OUT, cx = S / 2, cy = S / 2;
   const wob = []; for (let j = 0; j < 5; j++) wob.push([1 + Math.floor(R() * 5), R() * 6.28, .04 + R() * .09]);
   const rad = (a, base) => base * (1 + wob.reduce((t, [f, ph, amp]) => t + Math.sin(a * f + ph) * amp, 0));
   const blob = (c, base, jit = 0) => { c.beginPath(); for (let j = 0; j <= 96; j++) { const a = j / 96 * 6.283, rr = rad(a, base) * (1 + (jit ? (R() - .5) * jit : 0)); const x = cx + Math.cos(a) * rr * k, y = cy + Math.sin(a) * rr * k; j ? c.lineTo(x, y) : c.moveTo(x, y); } c.closePath(); };
@@ -1007,16 +1017,19 @@ function roadSpring(scene, api, q) { const R = lcg(q.seed), S = 512, OUT = q.r *
     // Batch 22: the colored mats fade out well before the edge of the decal, so no outline ever shows on the ground
     c.globalCompositeOperation = 'destination-in'; const fm = c.createRadialGradient(cx, cy, S * .3, cx, cy, S * .5); fm.addColorStop(0, 'rgba(0,0,0,1)'); fm.addColorStop(.55, 'rgba(0,0,0,.55)'); fm.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = fm; c.fillRect(0, 0, S, S); c.globalCompositeOperation = 'source-over'; });
   const y = api.topY(q.x, q.z);
-  const dec = new THREE.Mesh(drape(api, OUT * 2, q.x, q.z, .05, 48), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -4 }));
+  // shared sheet: this pool's picture goes into its own spot on the shared canvas, and its ground sheet points there
+  let tile = null; if (bt) { const ix = bt.i % bt.cols, iy = Math.floor(bt.i / bt.cols); bt.i++; tile = { x: ix * (bt.T + bt.G) + bt.G / 2, y: iy * (bt.T + bt.G) + bt.G / 2 }; bt.ctx.drawImage(t.image, tile.x, tile.y, bt.T, bt.T); t.dispose(); }
+  const dec = new THREE.Mesh(drape(api, OUT * 2, q.x, q.z, .05, 48), bt ? null : new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -4 }));
+  if (bt) { const uv = dec.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (tile.x + uv.getX(i) * bt.T) / bt.W, 1 - (tile.y + bt.T) / bt.H + uv.getY(i) * bt.T / bt.H); }
   // the road comes first (Michael, Batch 12): where the colored mats reach the two-track they feather away to nothing,
   // and the pool itself stays exactly where it is
   { const gg = dec.geometry, pp = gg.attributes.position, cl = new Float32Array(pp.count * 4); for (let i = 0; i < pp.count; i++) { const x = pp.getX(i), z = pp.getZ(i), n = api.nearest(x, z, 3), rd = n ? n.d : 99, dc = Math.hypot(x - q.x, z - q.z);
-      const keep = ss(q.r * 1.3, q.r * 1.45, dc); cl.set([1, 1, 1, 1 - keep * (1 - ss(4.4, 7.6, rd))], i * 4); } gg.setAttribute('color', new THREE.BufferAttribute(cl, 4)); dec.material.vertexColors = true; }
-  dec.renderOrder = 2; dec.receiveShadow = true; dec.userData.noCull = true; scene.add(dec);
+      const keep = ss(q.r * 1.3, q.r * 1.45, dc); cl.set([1, 1, 1, 1 - keep * (1 - ss(4.4, 7.6, rd))], i * 4); } gg.setAttribute('color', new THREE.BufferAttribute(cl, 4)); if (!bt) dec.material.vertexColors = true; }
+  if (bt) bt.dec.push(dec.geometry); else { dec.renderOrder = 2; dec.receiveShadow = true; dec.userData.noCull = true; scene.add(dec); }
   // the glossy water layer catches the sky
   const shp = new THREE.Shape(); for (let j = 0; j <= 64; j++) { const aa = j / 64 * 6.283, rr = rad(aa, q.r) * .97; const x = Math.cos(aa) * rr, z = Math.sin(aa) * rr; j ? shp.lineTo(x, -z) : shp.moveTo(x, -z); }
   const wg = new THREE.ShapeGeometry(shp, 64); wg.rotateX(-Math.PI / 2); const wm = new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: .28, roughness: .04, metalness: .6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
-  const w = new THREE.Mesh(wg, wm); w.position.set(q.x, y + .08, q.z); w.renderOrder = 3; w.userData.noCull = true; scene.add(w);
+  if (bt) { wm.dispose(); wg.translate(q.x, y + .08, q.z); bt.wat.push(wg); } else { const w = new THREE.Mesh(wg, wm); w.position.set(q.x, y + .08, q.z); w.renderOrder = 3; w.userData.noCull = true; scene.add(w); }
   // orange runoff draining away from the road
   if (q.run) { const L = 10 + R() * 16, Wd = 2.4 + R() * 2.4, rt = tex(128, 512, c => { const RR = lcg(q.seed + 7); c.clearRect(0, 0, 128, 512); for (let j = 0; j < 7; j++) { let x = 64 + (RR() - .5) * 30; c.lineCap = 'round';
         for (let yy = 0; yy < 512; yy += 16) { const nx = x + (RR() - .5) * 18; const fade = 1 - yy / 512; c.strokeStyle = `rgba(${RR() < .5 ? '222,150,60' : '230,196,90'},${(.35 + RR() * .3) * fade})`; c.lineWidth = (10 + RR() * 14) * (1 - yy / 700); c.beginPath(); c.moveTo(x, yy); c.lineTo(nx, yy + 16); c.stroke(); x = Math.max(12, Math.min(116, nx)); } } });
