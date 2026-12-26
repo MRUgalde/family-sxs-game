@@ -632,7 +632,7 @@ body.tut .alert{top:var(--bandB)}
 .wx-night .wxtint{background:rgba(6,12,32,.72)}
 .wx-overcast .wxtint{background:rgba(120,126,136,.38)}
 .wx-rain .wxtint{background:linear-gradient(180deg,rgba(60,68,80,.6),rgba(80,88,96,.35))}
-.wx-snow .wxtint{background:linear-gradient(180deg,rgba(220,226,232,.55),rgba(240,244,248,.42))}
+.wx-snow .wxtint{background:none}
 .wx-dust .wxtint{background:rgba(196,158,110,.62)}
 .wx-wind .wxtint{background:rgba(210,214,206,.18)}
 .wx-midday .wxtint{background:rgba(255,246,220,.12)}
@@ -710,6 +710,23 @@ header.top>div{min-width:0}header.top>.btn,.beaten .go,.cup .go{flex:none;white-
 .startpin small{font:800 15px var(--hd);letter-spacing:.12em}.startpin b{font:600 14px var(--bd);opacity:.9}
 @keyframes pinIn{from{opacity:0;transform:translateY(8px)}}
 @media (orientation:landscape) and (max-height:500px){.startpin{bottom:calc(56px + var(--sab))}}
+
+/* One driver per phone (Batch 22) */
+#whoTiles{margin:14px 0 6px}
+.tile.taken{opacity:.45;cursor:default}.tile small{font:600 11px var(--bd);letter-spacing:.02em;color:var(--sand);text-transform:none}
+.drvchip:disabled{cursor:default;opacity:1}
+.phonelist{margin-top:12px;display:grid;gap:8px}.phonelist .kick{display:block}
+.phrow{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r2);padding:8px 10px}
+.phrow .face{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:800 14px var(--hd);color:#fff;flex:none}.phrow b{flex:1;font:700 16px var(--hd);letter-spacing:.03em}
+
+/* Batch 22: the movie-style title as you roll in past the stone boys */
+.ftitle{position:fixed;left:0;right:0;top:24%;display:grid;justify-items:center;gap:10px;text-align:center;pointer-events:none;z-index:40;animation:ftIn 4.2s ease forwards}
+.ftitle small{font:600 12px var(--bd);letter-spacing:.62em;color:#efe2c8;padding-left:.62em;text-shadow:0 2px 10px rgba(0,0,0,.8)}
+.ftitle b{font:400 clamp(34px,10.5vw,64px)/1 Georgia,"Times New Roman",serif;letter-spacing:.16em;padding-left:.16em;text-transform:uppercase;color:#fff;text-shadow:0 3px 24px rgba(0,0,0,.75)}
+.ftitle i{display:block;height:1px;width:0;background:linear-gradient(90deg,transparent,#d9b45a,transparent);animation:ftLine 4.2s ease forwards}
+@keyframes ftIn{0%{opacity:0;transform:translateY(6px)}22%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
+@keyframes ftLine{0%{width:0}35%{width:min(62vw,320px)}100%{width:min(62vw,320px)}}
+@media (prefers-reduced-motion:reduce){.ftitle,.ftitle i{animation:none}.ftitle{opacity:1}.ftitle i{width:min(62vw,320px)}}
 /* Test drive touch check: dots where the game registers each finger, and the screen measurements */
 .touchchk{position:fixed;inset:0;z-index:9999;pointer-events:none}
 .touchchk pre{position:absolute;left:auto;right:6px;top:calc(var(--sat) + 4px);max-width:62%;margin:0;padding:5px 7px;background:rgba(0,0,0,.62);color:#9fffb0;font:9px/1.3 ui-monospace,Menlo,monospace;white-space:pre-wrap;border-radius:6px}

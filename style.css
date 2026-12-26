@@ -632,7 +632,7 @@ body.tut .alert{top:var(--bandB)}
 .wx-night .wxtint{background:rgba(6,12,32,.72)}
 .wx-overcast .wxtint{background:rgba(120,126,136,.38)}
 .wx-rain .wxtint{background:linear-gradient(180deg,rgba(60,68,80,.6),rgba(80,88,96,.35))}
-.wx-snow .wxtint{background:linear-gradient(180deg,rgba(220,226,232,.55),rgba(240,244,248,.42))}
+.wx-snow .wxtint{background:none}
 .wx-dust .wxtint{background:rgba(196,158,110,.62)}
 .wx-wind .wxtint{background:rgba(210,214,206,.18)}
 .wx-midday .wxtint{background:rgba(255,246,220,.12)}

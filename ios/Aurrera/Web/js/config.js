@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261226-0657';
+export const VERSION = '20261226-0746';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -25,7 +25,7 @@ export const TRAILS = [
   // Michael's order, easiest to hardest (Dec 20). Lengths set Dec 22 (Batch 5) so run times step up evenly in this order:
   // Empire about 1:00, each run about 14 s longer, Alturas the longest at about 3:30 in a clean test drive, so a real drive stays under 4:00.
   { id: 'empire',    name: 'Empire',            len: 1500, seed: 37, side: -1, hills: .5, shortcut: true },
-  { id: 'granite',   name: 'Granite Mountain',  len: 1715, relaid: true, seed: 11, side: -1, hills: .6, creeks: [.32, .68], shortcut: 'Doobie Lane', secrets: ['fishin', 'campfire'], fork: 'R' },
+  { id: 'granite',   name: 'Granite Mountain',  len: 1715, relaid: true, seed: 11, side: -1, hills: .6, climb: .07, creeks: [.32, .68], shortcut: 'Doobie Lane', secrets: ['fishin', 'campfire'], fork: 'R' },
   { id: 'red',       name: 'Red Mountain',      len: 2285, relaid: true, seed: 23, side: 1,  hills: .8, creeks: [.5], secrets: ['mustang'], fork: 'R' },
   { id: 'squaw',     name: 'Squaw Reservoir',   len: 2635, relaid: true, seed: 53, side: -1, hills: .7, creeks: [.45], shortcut: true, lake: 'lava', fork: 'L', overcast: .35 },
   { id: 'stockade',  name: 'Stockade',          len: 2565, relaid: true, seed: 83, side: 1,  hills: .8, fork: 'L' },
@@ -107,6 +107,14 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'One driver per phone: pick yourself once, and a name someone else has taken can\'t be picked. Michael or Irene can free a driver, and its times and badges stay.',
+    'Every Nevada run now finishes between two stone boys, with a wood sign, a lantern and the place\'s name on screen, in place of the banner.',
+    'Granite Mountain climbs gently the whole way, so you feel the mountain.',
+    'Gerlach: the blue historical marker now has the real shape of Nevada.',
+    'Jalisco\'s on Main Street is the tan building, with all its old signs. Honk at night and the neon lights up like the old photo.',
+    'Wind no longer moves the General while it\'s stopped.',
+    'The trail cards show a picture of each finish.' ] },
+  { v: '20261226-0657', items: [
     'Smoother driving: the dash and the bar at the top look the same but take much less work for the phone to draw.',
     'Test drive, Options: a new Speed check button parks the General on Granite and times what slows your phone the most, all on one screen.' ] },
   { v: '20261226-0550', items: [

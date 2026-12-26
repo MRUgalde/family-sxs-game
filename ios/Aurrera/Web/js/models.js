@@ -18,7 +18,7 @@ const CFG = {
   rattlesnake: { head: [0, 1], fit: 'len', size: .5 },
   aspen: { fit: 'h', size: 1, metal: 0 }, juniper: { fit: 'h', size: 1, metal: 0 }, mahogany: { fit: 'h', size: 1, metal: 0 },
   outcrop: { fit: 'len', size: 1, metal: 0 }, rimrock: { fit: 'len', size: 1, metal: 0 },
-  watertower: { fit: 'h', size: 12 }, jaliscos: { fit: 'len', size: 12 }, empirestore: { fit: 'len', size: 25 }, countryhearth: { fit: 'len', size: 14 }, stockadecabin: { fit: 'len', size: 5 },
+  watertower: { fit: 'h', size: 12 }, jaliscos: { fit: 'len', size: 12 }, jaliscos3: { scene: true },   /* Michael's approved Jalisco's building (Dec 21), sized in the game */ empirestore: { fit: 'len', size: 25 }, countryhearth: { fit: 'len', size: 14 }, stockadecabin: { fit: 'len', size: 5 },
   'riders/michael': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 }, 'riders/irene': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 }, 'riders/payton': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 }, 'riders/landon': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 },
   'vehicles/truck': { head: [-1, 0], fit: 'len', size: 6.75 }, 'vehicles/expedition': { head: [0, 1], fit: 'len', size: 5.0, lazy: true }, 'vehicles/trailer': { scene: true },
   'props/arrowhead-white': { fit: 'len', size: .6, metal: 0 }, 'props/arrowhead-red': { fit: 'len', size: .6, metal: 0 }, 'props/arrowhead-dark': { fit: 'len', size: .6, metal: 0 },
@@ -34,6 +34,8 @@ const CFG = {
   // still props for the ranch (Michael's own Meshy downloads, Dec 24, Batch 14), cut down to about 20k triangles for the phones
   'scenery/hen': { head: [0, 1], fit: 'h', size: .42, lazy: true }, 'scenery/horse-standing': { head: [0, 1], fit: 'len', size: 2.3, lazy: true },
   fence: { fit: 'len', size: 6 }, cattleguard: { fit: 'len', size: 5 }, sheepwagon: { fit: 'len', size: 4 }, stoneboys: { fit: 'h', size: 2 },
+  // the five approved stone boys (Dec 21, ledger B10): two stand either side of every Nevada finish (Batch 22). Fetched per run.
+  ...Object.fromEntries(['capped', 'lumpy', 'squat', 'tall', 'tapered'].map(k => ['stoneboys2/stoneboy-' + k, { fit: 'h', size: 1, metal: 0, lazy: 'fin' }])),
 };
 const store = {};
 const params = new URLSearchParams(location.search);
@@ -81,7 +83,7 @@ let done = false; ready.then(() => { done = true; });
 export const isReady = () => done;
 // the models only one drive needs, fetched when it starts (never longer than ms)
 // the aspens load only for the run and season that show them (Granite, the ranch drive), not at start-up: six of them held about 100 MB of pictures on every run (Dec 25)
-export function loadLazy(ms = 20000) { const p = Promise.all(Object.keys(CFG).filter(n => CFG[n].lazy && !CFG[n].aspen2 && !store[n]).map(loadOne)); return Promise.race([p, new Promise(r => setTimeout(r, ms))]); }
+export function loadLazy(ms = 20000) { const p = Promise.all(Object.keys(CFG).filter(n => CFG[n].lazy === true && !CFG[n].aspen2 && !store[n]).map(loadOne)); return Promise.race([p, new Promise(r => setTimeout(r, ms))]); }
 // wait for the models, but never longer than ms
 export function waitReady(ms = 8000) { return Promise.race([ready, new Promise(r => setTimeout(r, ms))]); }
 export const has = n => !!store[n];

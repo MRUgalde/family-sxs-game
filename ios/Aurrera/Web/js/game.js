@@ -1,17 +1,17 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261226-0657';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261226-0657';
-import * as M3 from './models.js?v=20261226-0657';
-import * as FAR from './far.js?v=20261226-0657';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle } from './world.js?v=20261226-0657';
-import * as S from './store.js?v=20261226-0657';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261226-0657';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261226-0657';
-import * as A from './audio.js?v=20261226-0657';
-import { licenseFront, licenseBack } from './license.js?v=20261226-0657';
-import * as BR from './brand.js?v=20261226-0657';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261226-0657';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261226-0746';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261226-0746';
+import * as M3 from './models.js?v=20261226-0746';
+import * as FAR from './far.js?v=20261226-0746';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys } from './world.js?v=20261226-0746';
+import * as S from './store.js?v=20261226-0746';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261226-0746';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261226-0746';
+import * as A from './audio.js?v=20261226-0746';
+import { licenseFront, licenseBack } from './license.js?v=20261226-0746';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261226-0746';
+import * as BR from './brand.js?v=20261226-0746';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -168,7 +168,7 @@ const farOpen = () => allDone(app.progress) || (S.sandbox && (app.driver === 1 |
 const LIST = () => farOpen() ? [...TRAILS, FAR.T, ...(app.badges?.[FAR.BADGE.id] ? [FAR.RANCH] : [])] : TRAILS;
 const BL = () => farOpen() ? [...BADGES, FAR.BADGE, FAR.SPOT, FAR.FAITH] : BADGES;
 const WARP = 3.4;
-const app = { cup: {}, challenges: [], caches: {}, hexes: {}, hexLocks: {}, ghostPick: localStorage.getItem('sxs-ghost') || 'record', beaten: [], badges: {}, allBadges: {}, players: {}, driver: +localStorage.getItem('sxs-driver') || 1, trail: localStorage.getItem('sxs-trail') || TRAILS[0].id, progress: {}, bests: {}, lastWx: '', nextWx: {} };
+const app = { cup: {}, challenges: [], caches: {}, hexes: {}, hexLocks: {}, ghostPick: localStorage.getItem('sxs-ghost') || 'record', beaten: [], badges: {}, allBadges: {}, players: {}, driver: +localStorage.getItem('sxs-driver') || 1, me: +localStorage.getItem('sxs-me') || 0, trail: localStorage.getItem('sxs-trail') || TRAILS[0].id, progress: {}, bests: {}, lastWx: '', nextWx: {} };
 
 // ---------- screens ----------
 function show(id) { if (id === 'home' || id === 'family' || id === 'code') { window.__booted = true; const bf = document.getElementById('bootFail'); if (bf) { bf.hidden = true; bf.style.display = 'none'; } }   // the start-up safety net in index.html stands down
@@ -214,7 +214,43 @@ async function afterJoin() {
   app.players = await S.getPlayers().catch(() => ({}));
   const missing = SLOTS.some(s => !app.players['s' + s.slot]?.name);
   if (missing) { buildFamilyForm(); show('family'); return; }
+  if (!(await phoneCheck())) return;
   await home();
+}
+// ---------- One driver per phone (Batch 22) ----------
+// The first time a phone opens the game it asks who plays on it, and keeps that driver. Only Michael's or Irene's phone can free
+// another phone (it then asks again the next time it opens); freeing never touches times, badges or licenses.
+// Michael and Irene can still switch drivers inside Test drive, which never saves to the family board.
+const FREE = TEST && !params.has('lock');   // automated tests keep switching drivers
+const parentOf = slot => slot === 1 || slot === 2;
+const canSwitch = () => FREE || (S.sandbox && parentOf(app.me));
+async function phoneCheck() {
+  if (FREE) { if (!app.me) app.me = app.driver; return true; }
+  if (app.me) {
+    const ph = await S.getPhones().catch(() => ({})); const mine = ph[S.phoneId()];
+    if (mine?.reset) { app.me = 0; localStorage.removeItem('sxs-me'); await S.forgetPhone().catch(() => {}); }
+    else { if (S.mode === 'online' && (!mine || mine.slot !== app.me)) S.claimPhone(app.me).catch(() => {}); app.driver = app.me; localStorage.setItem('sxs-driver', app.me); return true; }
+  }
+  await drawWho(); show('whoScreen'); return false;
+}
+async function drawWho() {
+  const ph = await S.getPhones().catch(() => ({})), me = S.phoneId();
+  const taken = new Set(Object.entries(ph).filter(([id, v]) => id !== me && v && !v.reset && v.slot).map(([, v]) => v.slot));
+  $('whoParents').textContent = `${realOf(1)} or ${realOf(2)}`;
+  $('whoTiles').innerHTML = SLOTS.map(s => `<button class="tile${taken.has(s.slot) ? ' taken' : ''}" data-slot="${s.slot}"${taken.has(s.slot) ? ' disabled aria-disabled="true"' : ''}><span class="face" style="background:${FACE[s.slot]}">${esc(realOf(s.slot)).charAt(0)}</span>${esc(realOf(s.slot))}${taken.has(s.slot) ? '<small>On another phone</small>' : ''}</button>`).join('');
+  document.querySelectorAll('#whoTiles .tile:not([disabled])').forEach(b => b.onclick = async () => { const slot = +b.dataset.slot;
+    if (!confirm(`Is this ${realOf(slot)}'s phone? Once it's set, only ${realOf(1)} or ${realOf(2)} can change it.`)) return;
+    app.me = app.driver = slot; localStorage.setItem('sxs-me', slot); localStorage.setItem('sxs-driver', slot);
+    await S.claimPhone(slot).catch(() => {}); G.seat?.(slot); await home(); });
+}
+async function drawPhones() {
+  const box = $('phoneList'); if (!box) return; box.hidden = !parentOf(app.me) || FREE; if (box.hidden) return;
+  const ph = await S.getPhones().catch(() => ({})), me = S.phoneId();
+  const rows = Object.entries(ph).filter(([id, v]) => id !== me && v && !v.reset && v.slot).sort((a, b) => a[1].slot - b[1].slot);
+  box.innerHTML = `<small class="kick">PHONES</small>` + (rows.length ? rows.map(([id, v]) => `<div class="phrow"><span class="face" style="background:${FACE[v.slot]}">${esc(realOf(v.slot)).charAt(0)}</span><b>${esc(realOf(v.slot))}'s phone</b><button class="btn sm secondary" data-free="${id}">Free</button></div>`).join('') + `<p class="muted small">Freeing a phone keeps every time, badge and license. It asks who's playing the next time it opens.</p>` : `<p class="muted small">${S.mode === 'online' ? 'No other phones yet.' : 'Other phones show here when there\'s signal.'}</p>`);
+  box.querySelectorAll('[data-free]').forEach(b => b.onclick = async () => { const v = ph[b.dataset.free];
+    if (!confirm(`Free ${realOf(v.slot)}'s phone? Their times, badges and license stay. It asks who's playing the next time it opens.`)) return;
+    await S.freePhone(b.dataset.free).catch(() => {}); toast('Phone freed', `${realOf(v.slot)}'s phone asks who's playing next time it opens`); drawPhones(); });
 }
 
 // family code
@@ -245,6 +281,7 @@ $('famSave').onclick = async () => {
 async function home() {
   A.music('theme');
   stopRun(); $('hud').hidden = true;
+  if (app.me && !canSwitch() && app.driver !== app.me) { app.driver = app.me; localStorage.setItem('sxs-driver', app.me); G.seat?.(app.me); }
   $('netTag').textContent = S.sandbox ? 'Test drive: not saved' : S.mode === 'online' ? 'Family board online' : 'Offline: times stay on this phone';
   document.body.classList.toggle('sandbox', S.sandbox); $('testBanner').hidden = !S.sandbox; $('tbOn').hidden = S.sandbox; footDots(); window.touchCheck?.(); $('tbWipe').hidden = !S.sandbox || S.mode !== 'online' || app.driver !== 1;   // only Michael can clear the family board
   app.progress = await S.getProgress(app.driver).catch(() => ({})); app.realProgress = S.sandbox ? await S.getRealProgress(app.driver).catch(() => ({})) : app.progress;
@@ -380,7 +417,8 @@ $('badgeRow').onclick = () => { drawBadges(); drawCaches(); show('badgeScreen');
 function showOpenFL(at = 'nearest') { requestAnimationFrame(() => { const el = document.querySelector('#trails .trailopen'); if (el) el.scrollIntoView({ block: at, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }); }
 function drawHome() {
   { const ch = $('drvChip'); $('drvFace').textContent = nameOf(app.driver).charAt(0); $('drvFace').style.background = FACE[app.driver]; $('drvName').textContent = nameOf(app.driver);
-    ch.onclick = () => { const sh = $('drvSheet'), open = sh.hidden; sh.hidden = !open; ch.setAttribute('aria-expanded', open); }; }
+    const sw = canSwitch(), par = parentOf(app.me) && !FREE; $('drvSw').hidden = !sw && !par; $('drvSw').textContent = sw ? 'Switch' : 'Phones'; $('drivers').hidden = !sw; ch.disabled = !sw && !par;
+    ch.onclick = () => { if (ch.disabled) return; const sh = $('drvSheet'), open = sh.hidden; sh.hidden = !open; ch.setAttribute('aria-expanded', open); if (open) drawPhones(); }; }
   $('drivers').innerHTML = SLOTS.map(s => `<button class="tile" data-slot="${s.slot}" aria-pressed="${s.slot === app.driver}"><span class="face" style="background:${FACE[s.slot]}">${esc(nameOf(s.slot)).charAt(0)}</span>${esc(nameOf(s.slot))}</button>`).join('');
   { const ik = ikOK(app.driver), bb = bbOK(app.driver), hx = heldBy(app.driver).length > 0, pr = $('paintRow'); pr.hidden = !(ik || bb || hx); const cur = paintFor(app.driver); let h = '';
     if (ik || bb) h += `<div class="xrow"><span>Paint</span><button class="btn sm secondary" data-p="stock" aria-pressed="${cur === 'stock'}">Stock</button>${ik ? `<button class="btn sm ik" data-p="ikurrina" aria-pressed="${cur === 'ikurrina'}">Ikurriña</button>` : ''}${bb ? `<button class="btn sm bb" data-p="battleborn" aria-pressed="${cur === 'battleborn'}">Battle Born</button>` : ''}</div>`;
@@ -396,7 +434,7 @@ function drawHome() {
   const mine = app.bests[`${t.id}_s${app.driver}`]?.t; let rec = null; for (const sl of SLOTS) { const v = app.bests[`${t.id}_s${sl.slot}`]?.t; if (v && (!rec || v < rec.t)) rec = { t: v, s: sl.slot }; }
   $('heroStats').innerHTML = t.far ? `<div class="stat"><small>${t.roam ? 'PACE' : 'DISTANCE'}</small><b>${t.roam ? 'Easy' : (t.len / 1609).toFixed(1) + ' mi'}</b></div><div class="stat"><small>CLOCK</small><b>Off</b></div>` : `<div class="stat"><small>DISTANCE</small><b>${(t.len / 1609).toFixed(1)} mi</b></div><div class="stat"><small>YOUR BEST</small><b>${fmt(mine)}</b></div><div class="stat"><small>RECORD</small><b>${rec ? fmt(rec.t) : '–'}</b></div>`;
   // the finish picture and this run's forecast (Batch 10)
-  { const fw = forecast(t), [tod, sky] = WX_CARD[fw] || [WEATHER[fw]?.label || '', '']; const pic = $('heroPic'), src = t.far ? '' : `img/finish/${t.id}.jpg`;
+  { const fw = forecast(t), [tod, sky] = WX_CARD[fw] || [WEATHER[fw]?.label || '', '']; const pic = $('heroPic'), src = t.far ? '' : `img/finish/${t.id}${fw === 'snow' ? '-snow' : ''}.jpg`;   // snow days have their own picture of the finish, in snow
     pic.className = 'finpic wx-' + fw + (src ? '' : ' noimg'); const im = $('heroImg'); if (src && !im.src.endsWith(src)) im.src = src; im.alt = src ? `The finish at ${t.name}` : '';
     $('heroWx').innerHTML = `<span class="wxchip">${WX_ICON[fw === 'night' || fw === 'dusk' ? 'moon' : fw === 'sunset' || fw === 'morning' ? 'sunlow' : 'sun']}${tod}</span>${sky ? `<span class="wxchip">${WX_ICON[{ overcast: 'cloud', rain: 'rain', snow: 'snow', dust: 'dust', wind: 'wind' }[fw] || 'clear']}${sky}</span>` : ''}`; }
   const tags = []; if (t.fork === 'L' || t.fork === 'R') tags.push(t.fork === 'L' ? 'Left at the Y' : 'Right at the Y'); if (t.creeks) tags.push(t.creeks.length > 1 ? `${t.creeks.length} creek crossings` : 'Creek crossing'); if (t.shortcut) tags.push('Rumored shortcut'); if (t.secrets) tags.push(`${t.secrets.length} hidden ${t.secrets.length > 1 ? 'secrets' : 'secret'}`);
@@ -670,7 +708,7 @@ async function startRun(trail, opts = {}) {
   // the trail card already showed this run's weather and time of day (Batch 10): use that forecast, then roll a new one for next time
   const fc = !opts.replay && !opts.wx && !params.get('wx') && !trail.far && !firstGlow && !opts.cup ? app.nextWx[trail.id] : null; delete app.nextWx[trail.id];
   const wx = opts.replay?.wx || opts.wx || params.get('wx') || (trail.far ? 'sunset' : null) || (firstGlow ? 'dusk' : null) || (fc && fc.season === season ? fc.wx : rollWx(trail, season)); if (!opts.replay) app.lastWx = wx;
-  await M3.waitReady(9000); if (trail.far) await Promise.all([M3.loadLazy(20000), M3.need('aspen2/single-fall')]); useModels();
+  await M3.waitReady(9000); if (trail.far) await Promise.all([M3.loadLazy(20000), M3.need('aspen2/single-fall')]); else await Promise.race([Promise.all(finStoneBoys(trail.id).map(k => M3.need('stoneboys2/stoneboy-' + k))), new Promise(r => setTimeout(r, 9000))]); useModels();
   // Granite's and Fox Mountain's aspens load now, only the season this run shows (they used to load at start-up for every run)
   if (trail.id === 'granite' || trail.id === 'fox') { const V = season === 'winter' ? ['winter'] : season === 'fall' ? ['summer', 'fall', 'winter'] : ['summer'];
     await Promise.race([Promise.all(V.flatMap(v => ['single', 'clump'].map(k => M3.need(`aspen2/${k}-${v}`)))), new Promise(r => setTimeout(r, 20000))]); }
@@ -706,6 +744,7 @@ async function startRun(trail, opts = {}) {
     if (Math.random() < .6) blackHorse = { at: trail.len * (.25 + Math.random() * .45), a: null, t: 0, paint }; }
   // The Country Hearth opens only for someone ahead of the family record when they pull into the lot
   let hearthT = null;
+  w.town?.jal?.setNight?.(!!WEATHER[wx].night); w.town?.jal?.set?.(0); w.finDecor?.setDark(!!(WEATHER[wx].night || WEATHER[wx].golden));
   if (w.cedar) { w.cedar.hearth.setOpen(false); w.cedar.hearth.setNight(!!(WEATHER[wx].night || WEATHER[wx].golden)); let rg = app.ghostPick === 'record' ? ghostRun : null;
     if (!rg) { try { const g = await S.getGhost(trail.id); if (g?.d) rg = { t: g.t, s: S.unpackGhost(g.d) }; } catch {} }
     if (rg) { const i = rg.s.findIndex(p => w.info(p[0], p[1]).s >= w.cedar.lotS - 8); hearthT = i >= 0 ? i * .1 : rg.t; } }
@@ -744,7 +783,7 @@ async function startRun(trail, opts = {}) {
   setTimeout(() => tc.hidden = true, 2800); }
   last = performance.now(); raf = requestAnimationFrame(loop);
 }
-function stopRun() { cancelAnimationFrame(raf); A.mute(); A.score(false); A.musicDuck(false); if (run) run = null; clearRunUI(); }
+function stopRun() { woK = 0; A.soften?.(0); cancelAnimationFrame(raf); A.mute(); A.score(false); A.musicDuck(false); if (run) run = null; clearRunUI(); }
 // every way out of a run (quit, restart, replay exit, training exit, the trailer intro) clears what the run put on screen, so nothing is left on the menu
 function clearRunUI() { for (const id of ['count', 'split', 'gTag', 'flash', 'titleCard', 'flatMini', 'earnMini', 'earn', 'toast', 'coach', 'finRep', 'credits']) { const e = $(id); if (e) e.hidden = true; }
   $('toast')?.classList.remove('badge'); $('backArrow')?.classList.remove('show'); $('aurrera')?.remove(); $('finRep')?.classList.remove('on'); const al = $('alert'); if (al) al.textContent = ''; clearTimeout(alertMsg.h);
@@ -918,12 +957,11 @@ function step(dt) {
   if (go) R.t += dt;
   // --- driving ---
   const inf = w.info(R.x, R.z); const offroad = !inf.onShort && !inf.onSpur && inf.d > ROAD_W / 2 + .6;
-  // the far run: at the Y the road runs into the swirl; the tunnel covers the screen, then the General comes out on the far stretch
+  // the far run: at the Y a wall of playa dust rolls over the General; inside it the General moves to the far stretch
   if (w.farScene && go) { const F = w.farScene;
-    if (!R.warp && R.x < FAR.XB * .5 && R.z < FAR.PORTAL_Z + 6) { R.warp = { t: 0, jumped: false }; A.whoosh?.(); haptic('medium'); scene.traverse(o => { if (o.isLight) o.layers.enable(1); }); G.car.traverse(o => o.layers.enable(1)); }
-    if (R.warp && R.warp.t < WARP) { R.warp.t += dt; R.v = Math.max(R.v, 16);
-      if (!R.warp.jumped && (R.warp.t > .3 || R.z < FAR.PORTAL_Z - 6)) { R.warp.jumped = true; R.x += F.jump.dx; R.z += F.jump.dz; R.yaw = 0; R.head = 0; }
-      if (R.warp.jumped) { let d = inf.head - R.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); R.yaw += d * Math.min(1, dt * 3); } } }
+    // Batch 22: deep in the whiteout, with nothing outside to see, the General moves to the far stretch. Both stretches run due north,
+    // so speed, steering, the line on the road and the camera all carry straight on
+    if (!R.warp && R.x < FAR.XB * .5 && R.z < FAR.PORTAL_Z) { R.x += F.jump.dx; R.z += F.jump.dz; G.car.position.x += F.jump.dx; G.car.position.z += F.jump.dz; R.warp = { t: WARP, jumped: true }; } }
   // the Y north of Gerlach: a heads-up on the way out, and a closed gate at the end of the wrong arm
   if (R.trail.fork && go) { /* no hint at the Y: the driver knows the way (Michael, Dec 21); the gate on the wrong arm stays */
     if (inf.onSpur) { if (inf.spurU > .3) alertMsg('Wrong fork! Turn back');
@@ -959,7 +997,10 @@ function step(dt) {
   R.drift = dh;
   fwd.set(Math.sin(R.head), 0, -Math.cos(R.head));
   // wind gusts push the General sideways
-  if (wx.wind > .5 && go) { const gust = wx.wind * (.5 + .5 * Math.sin(R.t * .8) * Math.sin(R.t * .23 + 1)); R.x += gust * 1.1 * dt; if (gust > .75) alertMsg('Gusts!'); }
+  // (Michael, Dec 25: "The General should be stationary in the wind while not moving": stopped, wind never moves it. The push fades in
+  // over the first few miles an hour, so it never jumps; at driving speed it is exactly the push it had live.)
+  if (wx.wind > .5 && go) { const gust = wx.wind * (.5 + .5 * Math.sin(R.t * .8) * Math.sin(R.t * .23 + 1)), mv = Math.min(1, Math.max(0, (Math.abs(R.v) - .3) / 2.5));
+    R.x += gust * 1.1 * dt * mv; if (gust > .75) alertMsg('Gusts!'); }
   const moved = R.v * dt; R.x += fwd.x * moved; R.z += fwd.z * moved; if (go && moved > 0) R.dist += moved;
   fwd.set(Math.sin(R.yaw), 0, -Math.cos(R.yaw));
   // fuel and water
@@ -1035,10 +1076,10 @@ function step(dt) {
     w.fire.flame.scale.set(1 + Math.sin(R.t * 11) * .08, 2.1 + Math.sin(R.t * 9) * .25, 1 + Math.cos(R.t * 10) * .08); }
   if (w.trout) { const tr = w.trout; tr.t += dt; const p = tr.t % 5; tr.g.visible = p < .9; if (p < .9) { const u = p / .9; tr.g.position.set(tr.base.x, tr.base.y + Math.sin(u * Math.PI) * 1.1, tr.base.z - u * 1.2); tr.g.rotation.x = (u - .5) * 2.2; } }
   for (const wt of w.waters) wt.offset.y -= dt * .35;
-  w.town.jal.flicker(R.t); if (w.aspens) w.aspens.update(R.t + (wx.wind || .3) * R.t * .6); if (w.short?.decor) w.short.decor.update(R.t, wx.wind || .2); if (w.geyser) w.geyser.update(R.t); if (w.lakeDecor) w.lakeDecor.update(R.t); if (w.finScene?.update) w.finScene.update(R.t, !!(wx.night || wx.golden));
+  w.town.jal.flicker(R.t); w.finDecor?.flicker(R.t); if (w.aspens) w.aspens.update(R.t + (wx.wind || .3) * R.t * .6); if (w.short?.decor) w.short.decor.update(R.t, wx.wind || .2); if (w.geyser) w.geyser.update(R.t); if (w.lakeDecor) w.lakeDecor.update(R.t); if (w.finScene?.update) w.finScene.update(R.t, !!(wx.night || wx.golden));
   // --- dust devils ---
   for (const d of R.devils) { d.t += dt; const i = d.roadI; d.x += Math.cos(w.PH[i]) * d.dir * 2.2 * dt + Math.sin(d.t * .7) * .5 * dt; d.z += Math.sin(w.PH[i]) * d.dir * 2.2 * dt;
-    const dd = Math.hypot(R.x - d.x, R.z - d.z); if (dd < 9 && go) { const k = (9 - dd) / 9; R.x += (R.x - d.x) / dd * 5 * k * dt + Math.cos(R.t * 9) * 2 * k * dt; R.slip += (Math.random() - .5) * 2 * k * dt; R.bar -= 4 * k * dt; R.shake = Math.max(R.shake, .25 * k); alertMsg('Dust devil!'); } }
+    const dd = Math.hypot(R.x - d.x, R.z - d.z); if (dd < 9 && go) { const k = (9 - dd) / 9, mv = Math.min(1, Math.max(0, (Math.abs(R.v) - .3) / 2.5)); R.x += ((R.x - d.x) / dd * 5 * k * dt + Math.cos(R.t * 9) * 2 * k * dt) * mv; R.slip += (Math.random() - .5) * 2 * k * dt * mv;   /* stopped, a dust devil never moves the General (Michael, Dec 25) */ R.bar -= 4 * k * dt; R.shake = Math.max(R.shake, .25 * k); alertMsg('Dust devil!'); } }
   if (R.trail.far) { R.dmg = 0; R.bar = 100; R.fuel = 100; R.water = 100; R.thrown = false; }
   // Barrett warnings and the hop-out
   if (go && R.bar < 45 && R.barkCool <= 0) { A.bark('warn'); R.barkCool = 2.4; alertMsg("Ease off, Barrett's slipping"); }
@@ -1071,7 +1112,7 @@ function step(dt) {
   // suspension (Michael, Dec 20: "suspension that bounces over bumps"): the body squats on the gas, dives on the brake and leans out in turns,
   // and each wheel follows the ground under it, so the General works over ruts and rocks
   { const tp = brk && R.v > 1 ? .055 : thr ? -.03 : 0; R.bPitch = (R.bPitch || 0) + (tp - (R.bPitch || 0)) * Math.min(1, dt * 6);
-    const tr = -R.steer * Math.min(1, Math.abs(R.v) / 22) * .045; R.bRoll = (R.bRoll || 0) + (tr - (R.bRoll || 0)) * Math.min(1, dt * 5);
+    const tr = -R.steer * Math.min(1, Math.abs(R.v) / 22) * .045 ; R.bRoll = (R.bRoll || 0) + (tr - (R.bRoll || 0)) * Math.min(1, dt * 5);
     G.body.rotation.x = -R.bPitch; G.body.rotation.z = R.bRoll; G.body.position.y = R.bob * .3;
     G.wheels.forEach((wh, k) => { const [lx, lz, hx] = H[k];
       const off = Math.max(-.13, Math.min(.13, hx - plane(lx, lz) - lift + (offroad ? Math.sin(R.t * 31 + lx * 7 + lz * 3) * .02 * Math.min(1, R.v / 10) : 0)));
@@ -1141,7 +1182,7 @@ function step(dt) {
   setM('mDamage', R.dmg); setM('mBarrett', R.bar); setM('mFuel', R.fuel); setM('mWater', R.water);
   { const yN = G.car.position.y; let vy = dt > 0 && R.sndY != null ? (yN - R.sndY) / dt : 0; if (Math.abs(vy) > 12) vy = 0;   /* a jump back to the trail isn't a landing */ R.sndY = yN; R.sndVy = (R.sndVy || 0) + (vy - (R.sndVy || 0)) * Math.min(1, dt * 20);   // Batch 20: what's under the tires and how the General moves, for the sound
     const sk = R.surf || (w.surfaceAt && !R.trail.far ? w.surfaceAt(R.x, R.z, inf).k : null), onRd = inf.d != null && inf.d <= 4.1, wash = onRd && w.washAt && inf.i != null ? w.washAt(inf.i) : 0;
-    A.update(Math.abs(R.v), thr, offroad, wx.wind, R.state !== 'lost' || R.lostT < 1, Math.abs(R.drift || 0) + (offroad ? .04 : 0),
+    A.update(Math.abs(R.v), thr, offroad, Math.max(wx.wind, woK * .9), R.state !== 'lost' || R.lostT < 1, Math.abs(R.drift || 0) + (offroad ? .04 : 0),
       { surf: sk, wash, creek: !!inf.inCreek, vy: R.sndVy, wx: { rain: wx.precip === 'rain' || !!wx.wet, snow: wx.precip === 'snow', dust: !!wx.dust, night: !!wx.night } }); }
   // the world dust follows the camera
   // the dust in the air blows across the ground the same way the wind pushes the General (+x in the world), whatever way you face (Batch 22 fix:
@@ -1167,9 +1208,13 @@ function step(dt) {
   if (R.school) R.school.update(dt);
   { const b = R.ball; b.update(R.t); if (!b.taken && R.state === 'go' && Math.hypot(R.x - b.x, R.z - b.z) < 2.3) { b.taken = true; b.g.visible = false; A.bark(); haptic('success'); R.bar = Math.min(100, R.bar + 20); toast('Fetch!', "Barrett's got his tennis ball"); } }
   if (w.farScene && R.state !== 'replay') farSky(w, Math.min(1, Math.max(0, (inf.s - 300) / (R.trail.len - 450))));
-  if (w.farScene) { if (go && !R.scoreOn) { R.scoreOn = true; A.score(true); } while (w.farScene.sfx?.length) { const q = w.farScene.sfx.shift(); A[q.kind]?.(q.v); } A.amb?.(w.farScene.amb && !R.paused ? w.farScene.amb : null); { if (!R.warp && (R.state === 'go' || R.state === 'replay') && Math.abs(R.v) > .8) R.pGo = true;   // the wormhole appears only once you start driving
-    if (R.pGo) { const dp = Math.hypot(R.x, R.z - FAR.PORTAL_Z); if (R.pd0 == null) R.pd0 = Math.max(60, dp); R.pT = (R.pT || 0) + dt; const pr = Math.max(0, Math.min(1, (R.pd0 - dp) / (R.pd0 - 35)));   // a faint shimmer first, then it opens up the closer you get
-      R.pA = Math.max(R.pA || 0, Math.min(R.pT * .2, .2 + .8 * pr)); } w.farScene.portalA = R.warp ? 1 : (R.pA || 0); }
+  if (w.farScene) { if (go && !R.scoreOn) { R.scoreOn = true; A.score(true); } while (w.farScene.sfx?.length) { const q = w.farScene.sfx.shift(); A[q.kind]?.(q.v); } A.amb?.(w.farScene.amb && !R.paused ? w.farScene.amb : null); { if (!R.warp && (R.state === 'go' || R.state === 'replay') && Math.abs(R.v) > .8) R.pGo = true;   // the dust wall appears only once you start driving (Batch 12)
+      const sm = (e0, e1, x) => { const u = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return u * u * (3 - 2 * u); };
+      let Wk = 0, WT = 0, tint = 0, wa = 0, wz = FAR.PORTAL_Z - 330; const jumped = R.x > FAR.XB * .5;
+      if (!jumped) { if (R.pGo) R.pT = (R.pT || 0) + dt; const zc = FAR.PORTAL_Z + 45, k = Math.min(1, Math.max(0, (2 - R.z) / (2 - zc))), D = 640 * Math.pow(1 - k, 1.6);
+        wz = R.z - D; wa = Math.min(1, (R.pT || 0) * .3) * sm(4, 26, D); Wk = R.pGo ? 1 - sm(0, 170, D) : 0; tint = .55 * sm(zc, FAR.PORTAL_Z, R.z); }
+      else { const sNow = w.info(R.x, R.z).s; if (R.sJ == null) R.sJ = sNow; const db = sNow - R.sJ; WT = R.cred == null ? sm(18, 230, db) : 1; Wk = WT < 1 ? 1 : 0; tint = .55 + .45 * sm(0, 14, db); }
+      w.farScene.wall = { a: wa, x: R.x, z: wz, y: w.ground(R.x, R.z) - 3 }; whiteout(Wk, tint, WT); }
     w.farScene.update(performance.now() / 1000, dt, R, camera, renderer.domElement.height); if (w.farScene.spotted && !R.spotDone && go) { R.spotDone = true; award(FAR.SPOT.id); } if (w.farScene.faithful && !R.faithDone && go) { R.faithDone = true; setTimeout(() => award(FAR.FAITH.id), 2500); } }
   { const T = w.treats; if (T) { T.update(R.t); if (R.state === 'go' && !R.tut) for (const q of T) if (!q.taken && Math.hypot(R.x - q.x, R.z - q.z) < 2.3) { q.taken = true; q.g.visible = false; A.pickup('treat'); haptic('light'); R.bar = Math.min(100, R.bar + 8); toast('Treat!', 'Barrett +8'); } } }   // Barrett's bone treats (Dec 22)
   { const F = R.flags; F.update(R.t); if (R.state === 'go' && !R.tut) for (const f of F.flags) if (!f.taken && Math.hypot(R.x - f.x, R.z - f.z) < 2.4) { f.taken = true; f.g.visible = false; F.got++; A.click(); haptic('light');
@@ -1369,13 +1414,19 @@ function render(dt) {
   if (R.shake > 0) { camera.position.x += (Math.random() - .5) * R.shake; camera.position.y += (Math.random() - .5) * R.shake * .5; R.shake = Math.max(0, R.shake - dt * 2); }
   const look = c.position.clone().addScaledVector(fwd, (portrait ? 13 : 12) * k); look.y += 1.5; camera.lookAt(look); ghostTag(R);
   tmpS.copy(c.position).addScaledVector(fwd, 10); sun.position.copy(tmpS).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(tmpS);   /* the shadow box sits a little ahead, where the camera looks (Dec 25) */
-  renderer.render(scene, camera); if (R.warp && R.warp.t < WARP) drawTunnel(R);
+  renderer.render(scene, camera);
+  if (woK > .004) { if (!woFx) woFx = FAR.makeWhiteout(); const U = woFx.U; U.k.value = Math.min(1, woOv * 1.05); U.thin.value = woThin; { const v = G.car.position.clone(); v.y += 1; v.project(camera); U.car.value.set(v.x * .5 + .5, v.y * .5 + .5); } U.col.value.copy(_woC).convertLinearToSRGB(); U.steam.value = Math.max(0, (woTint - .55) / .45); U.t.value = performance.now() / 1000; U.asp.value = innerWidth / innerHeight;
+    renderer.autoClear = false; renderer.render(woFx.scene, woFx.cam); renderer.autoClear = true; }
 }
-// the ride through the wormhole: the tunnel over the world, the General drawn on top of it
-let tun = null;
-function drawTunnel(R) { if (!tun) tun = FAR.makeTunnel(); const t = R.warp.t, U = tun.U; const sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
-  U.t.value = t; U.a.value = sm(0, .3, t) * (1 - sm(2.6, WARP, t)); U.w.value = sm(1.8, 2.55, t); U.asp.value = innerWidth / innerHeight; if (U.a.value <= .001) return;
-  renderer.autoClear = false; renderer.render(tun.scene, tun.cam); if (U.a.value > .02 && U.w.value < .98) { renderer.clearDepth(); camera.layers.set(1); renderer.render(scene, camera); camera.layers.set(0); } renderer.autoClear = true; }
+// Batch 22: the whiteout over the screen and in the air. k = how thick (0 to 1), tint from playa tan (0) to hot spring steam white (1)
+const _woA = new THREE.Color('#c9a77c'), _woB = new THREE.Color('#eeece6'), _woC = new THREE.Color(); let woK = 0;
+let woFx = null, woTint = 0, woThin = 0, woOv = 0;
+// thin: after the move, how far the steam has cleared, from near to far (0 = still full)
+function whiteout(k, tint, thin = 0) { woThin = thin; woOv = k; k = k * (1 - thin * thin * .6); if (k < .004) { if (woK) { woK = 0; A.soften?.(0); G.spots.forEach(sp => { if (sp.userData.wo) { sp.intensity = sp.userData.wo0; sp.userData.wo = 0; } }); } return; }
+  woK = k; woTint = tint; _woC.copy(_woA).lerp(_woB, tint); A.soften?.(k * .9);
+  if (scene?.fog) { scene.fog.near += (1.5 - scene.fog.near) * k; scene.fog.far += (19 - scene.fog.far) * k; scene.fog.color.lerp(_woC, k); }
+  // the General's lamps come up in the murk, so the only things you see are the General, a little road and your lights
+  G.spots.forEach((sp, i) => { if (i === 2) return; if (!sp.userData.wo) { sp.userData.wo = 1; sp.userData.wo0 = sp.intensity; } sp.intensity = Math.max(sp.userData.wo0, [40, 40, 0, 10][i] * k); }); G.headMat.emissiveIntensity = Math.max(G.headMat.emissiveIntensity, 2.5 * k); }
 // the last run's light: warm afternoon at the start, golden sunset by the time you pull in
 const AFTERNOON = { ...WEATHER.morning, zen: '#3a72c0', hor: '#d6dde0', gnd: '#7a7258', sun: [-.42, .5, -.6], sunCol: '#fff0d4', sunI: 2.8, hemi: 1, fog: '#ced6d8', fogN: 500, fogF: 3200, glow: 1, mid: '#e8dcc8', midAmt: .1, cloud: .3, cloudCol: '#8a8c96', cloudLit: '#f2eadc', hemiSky: '#cfe2ff', hemiGnd: '#7a6a50' };
 const _c1 = new THREE.Color(), _c2 = new THREE.Color();
@@ -1515,7 +1566,10 @@ function finRec(R, dt) { R.clk = (R.clk || 0) + dt; if (R.state !== 'go' && R.st
   B.push([R.clk, c.position.x, c.position.y, c.position.z, c.quaternion.x, c.quaternion.y, c.quaternion.z, c.quaternion.w, G.body.rotation.x, G.body.rotation.z, G.body.position.y, Math.abs(R.v), ...G.wheels.flatMap(wh => [wh.spin.rotation.x, wh.w.position.y, wh.w.rotation.y])]);
   while (B.length > 2 && B[0][0] < R.clk - 7) B.shift();
   const F = R.frp; if (F && F.phase === 'wait' && R.clk >= R.finClk + .8) finRepStart(R); }
-function finishReplay(R, cb) { if (R.tut || R.finClk == null || !R.fbuf || R.fbuf.length < 20 || params.get('norep')) { setTimeout(cb, 600); return; }
+// Batch 22: a movie-style title, the place name with Ongi etorri, while the General rolls in past the stone boys
+function finTitle(R) { const el = $('finTitle'); if (TEST) window.__ftWhy = [!!R.tut, !!R.trail?.far, !!W?.finDecor, R.state]; if (R.tut || R.trail?.far || !W?.finDecor) return () => {}; $('ftName').textContent = R.hearth ? 'The Country Hearth' : R.trail.name; el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+  el.querySelectorAll('i').forEach(i => { i.style.animation = 'none'; void i.offsetWidth; i.style.animation = ''; }); const t = setTimeout(() => el.hidden = true, 4300); const off = () => { clearTimeout(t); el.hidden = true; }; off.on = true; return off; }
+function finishReplay(R, cb) { const off = finTitle(R), cb0 = cb; cb = () => { off(); cb0(); }; if (R.tut || R.finClk == null || !R.fbuf || R.fbuf.length < 20 || params.get('norep')) { setTimeout(cb, off.on ? 2800 : 600); return; }
   R.frp = { phase: 'wait', cb }; if (R.clk >= R.finClk + .8) finRepStart(R); }
 const _fq = new THREE.Quaternion(), _fq2 = new THREE.Quaternion();
 function finRepStart(R) { const F = R.frp, B = R.fbuf, w = W; F.t0 = Math.max(B[0][0], R.finClk - 1.5); F.t1 = Math.min(B.at(-1)[0], R.finClk + .3); F.pt = F.t0; F.live = B.at(-1);
@@ -1533,7 +1587,7 @@ function finRepStart(R) { const F = R.frp, B = R.fbuf, w = W; F.t0 = Math.max(B[
   for (const sd of [1, -1]) for (const dist of [4.4, 6, 8, 10]) for (const ah of [-3, 1, 5, 9, 13]) { const cx = car.x + r.x * sd * dist + f.x * ah, cz = car.z + r.z * sd * dist + f.z * ah; let cy = w.ground(cx, cz) + 1, bad = 0;
     for (const q of samp) for (let k = 1; k < 8; k++) { const u = k / 8, x = cx + (q.x - cx) * u, z = cz + (q.z - cz) * u, ly = cy + (q.y - cy) * u; const g = w.ground(x, z); if (g > ly - .25) cy += g - ly + .35; }
     _o.set(cx, cy, cz); for (const q of samp) { if (blocked(_o, q)) bad += 2; if (blocked(q, _o)) bad += 2; }
-    { const fh = w.finish.head; for (const pq of [-5.4, 5.4]) { const px = w.finish.x + Math.cos(fh) * pq, pz = w.finish.z + Math.sin(fh) * pq; if (Math.hypot(cx - px, cz - pz) < 3.2) bad += 3;   // not beside a finish post,
+    { const fh = w.finish.head; for (const pq of (w.finDecor ? w.finDecor.sbs.map(b => b.sd * Math.hypot(b.x - w.finish.x, b.z - w.finish.z)) : [-5.4, 5.4])) { const px = w.finish.x + Math.cos(fh) * pq, pz = w.finish.z + Math.sin(fh) * pq; if (Math.hypot(cx - px, cz - pz) < 3.2) bad += 3;   // not beside a finish post,
       for (const q of samp) { const ex = q.x - cx, ez = q.z - cz, L2 = ex * ex + ez * ez || 1, u = Math.max(0, Math.min(1, ((px - cx) * ex + (pz - cz) * ez) / L2)); if (Math.hypot(cx + ex * u - px, cz + ez * u - pz) < 1.3) bad += 1; } } }   // nor with one standing in the shot
     const sc = bad + Math.max(0, cy - w.ground(cx, cz) - 1) * 1.5 + Math.abs(dist - 7) * .12 + Math.abs(ah - 5) * .06; if (!best || sc < best.sc) best = { sc, pos: new THREE.Vector3(cx, cy, cz), f, sd, dist, ah, bad }; }
   F.cam = best; F.phase = 'play'; $('hud').hidden = true; $('finRep').hidden = false; requestAnimationFrame(() => $('finRep').classList.add('on'));

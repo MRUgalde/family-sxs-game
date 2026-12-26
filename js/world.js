@@ -2,11 +2,11 @@
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as MD from './models.js?v=20261225-2148';
-import * as FAR from './far.js?v=20261225-2148';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp, stoneBoy } from './basque.js?v=20261225-2148';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261225-2148';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261225-2148';
+import * as MD from './models.js?v=20261226-0746';
+import * as FAR from './far.js?v=20261226-0746';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp, stoneBoy } from './basque.js?v=20261226-0746';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261226-0746';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261226-0746';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -778,7 +778,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       for (let k = 0; k < 3; k++) { c.fillStyle = 'rgba(30,20,12,.55)'; c.fillRect(0, (k + 1) * h / 3 - 2, w, 3); }
       for (let k = 0; k < 90; k++) { c.strokeStyle = `rgba(40,28,18,${.05 + Math.random() * .12})`; c.lineWidth = 1 + Math.random() * 2; c.beginPath(); const y = Math.random() * h; c.moveTo(0, y); c.bezierCurveTo(w * .3, y + (Math.random() - .5) * 8, w * .7, y + (Math.random() - .5) * 8, w, y + (Math.random() - .5) * 6); c.stroke(); }
       c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#f1e6d2'; c.font = 'italic 700 40px Georgia,serif'; c.fillText('Ongi etorri', w / 2, 62);
-      let fs = 62; do { c.font = `800 ${fs}px Georgia,serif`; } while (c.measureText(trail.name.toUpperCase()).width > w - 60 && --fs > 24); c.fillText(trail.name.toUpperCase(), w / 2, 150);
+      let fs = 62; do { c.font = `800 ${fs}px Georgia,serif`; } while (c.measureText(trail.name.toUpperCase()).width > w - 124 && --fs > 24); c.fillText(trail.name.toUpperCase(), w / 2, 150);
       for (const [nx, ny] of [[22, 22], [w - 22, 22], [22, h - 22], [w - 22, h - 22]]) { c.fillStyle = '#2a2420'; c.beginPath(); c.arc(nx, ny, 6, 0, 7); c.fill(); } });
     const faceM = M({ map: signT, roughness: .95 }), edgeM = M({ color: '#5f4b37', roughness: 1 });
     const board = new THREE.Mesh(new THREE.BoxGeometry(1.45, .62, .06), [edgeM, edgeM, edgeM, edgeM, faceM, faceM]); board.position.y = 1.18; board.castShadow = true; sign.add(board);

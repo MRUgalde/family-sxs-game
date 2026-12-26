@@ -51,7 +51,7 @@ export function build(c) {
   // the mix: a soft ceiling, so nothing ever clips however much stacks up (a curve that's straight up to 0.6, then bends smoothly under 1).
   // No compressor: Safari and Chrome add their own make-up loudness to one, and the family's music has to sit comfortably under the drive.
   const ceil = ctx.createWaveShaper(); { const k = new Float32Array(2048); for (let i = 0; i < k.length; i++) { const x = i / 1023.5 - 1, a = Math.abs(x); k[i] = Math.sign(x) * (a < .6 ? a : .6 + .38 * Math.tanh((a - .6) / .38)); } ceil.curve = k; }
-  comp = ceil; master = gain(.9); chain(master, ceil, ctx.destination);
+  comp = ceil; master = gain(.9); softF = filt('lowpass', 20000, .5); chain(master, softF, ceil, ctx.destination);
   runBus = gain(0, master); fxBus = gain(1, master); worldBus = gain(0, master); engBus = gain(1, runBus);
   buildEngine(); buildGround(); buildWeather();
   if (REC.idle || REC.rev) recEngine();
@@ -266,6 +266,9 @@ export function aurrera() { tr('aurrera', []); if (!ctx || !REC.aurrera.length) 
 export function split(ahead) { tr('split', [ahead]);   // a short two-note chime at each checkpoint: rising when you're ahead of the ghost, falling when behind
   if (!ctx) return; const notes = ahead ? [660, 990] : [620, 410]; notes.forEach((f, k) => tone('triangle', f, k * .11, .2, .11, fxBus));
 }
+// Batch 22: inside the whiteout at the Y everything goes soft and muffled (k from 0 to 1), then opens back up
+let softF = null, softK = 0;
+export function soften(k) { if (!ctx || !softF || Math.abs(k - softK) < .01) return; softK = k; const t = now(); softF.frequency.setTargetAtTime(20000 * Math.pow(1 - k, 2) + 650 * k, t, .15); master.gain.setTargetAtTime(.9 * (1 - .3 * k), t, .15); }
 export function whoosh() { tr('whoosh', []);   // a long rush of air that rises and fades, for the ride through at the Y
   if (!ctx) return; const t = now(); const n = ctx.createBufferSource(); n.buffer = WHITE; n.loop = true; const f = filt('bandpass', 220, 1.2); f.frequency.setValueAtTime(220, t); f.frequency.exponentialRampToValueAtTime(1800, t + 1.6); f.frequency.exponentialRampToValueAtTime(500, t + 3.4);
   const g = gain(0, fxBus); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.2, t + .5); g.gain.setValueAtTime(.2, t + 2.2); g.gain.linearRampToValueAtTime(0, t + 3.5);

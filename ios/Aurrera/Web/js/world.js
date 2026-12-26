@@ -2,11 +2,11 @@
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as MD from './models.js?v=20261226-0657';
-import * as FAR from './far.js?v=20261226-0657';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261226-0657';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261226-0657';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261226-0657';
+import * as MD from './models.js?v=20261226-0746';
+import * as FAR from './far.js?v=20261226-0746';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp, stoneBoy } from './basque.js?v=20261226-0746';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261226-0746';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261226-0746';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -31,6 +31,11 @@ const vnoise = (x, z) => { const xi = Math.floor(x), zi = Math.floor(z), xf = x 
 export const fbm = (x, z, o = 4) => { let s = 0, a = .5, f = 1, n = 0; for (let i = 0; i < o; i++) { s += a * vnoise(x * f, z * f); n += a; a *= .5; f *= 2.03; } return s / n; };
 
 export const ROAD_W = 7;
+// Batch 22 finish: which two of the five approved stone boys stand at each Nevada finish, and their heights in meters
+export const SB_H = { tall: 2.6, capped: 2.25, lumpy: 2.0, tapered: 2.2, squat: 1.7 };
+const SB_PAIRS = { red: ['tall', 'capped'], empire: ['lumpy', 'tapered'], granite: ['capped', 'tall'], squaw: ['tapered', 'squat'], stockade: ['lumpy', 'tall'], fox: ['capped', 'lumpy'],
+  hole: ['squat', 'tall'], boulder: ['tapered', 'capped'], highrock: ['tall', 'lumpy'], vya: ['capped', 'squat'], cedarville: ['tall', 'tapered'], alturas: ['lumpy', 'capped'] };
+export const finStoneBoys = id => SB_PAIRS[id] || ['tall', 'capped'];
 const _bg = {};
 // ---------- creekside plants: crossed cards with painted willow, cottonwood and rush foliage (Michael, Dec 21: "improve the green trees by the water") ----------
 const _fol = {};
@@ -227,8 +232,15 @@ export function buildWorld(scene, trail, rnd, env = {}) {
 
   // ---------- height ----------
   const sideM = trail.side;
+  // Batch 22: Granite Mountain climbs. Past the Y the whole country tilts gently up toward the finish (trail.climb is the grade),
+  // so the road keeps gaining height and the land falls away behind you. It eases in over about 120 m, so Gerlach and the Y stay as they are.
+  const CL = trail.climb ? (() => { const a = Math.min(pts.length - 1, i0 + Math.round(320 / (total / N))), b = finishI; const dx = PX[b] - PX[a], dz = PZ[b] - PZ[a], n = Math.hypot(dx, dz) || 1;
+    return { x: PX[a], z: PZ[a], ux: dx / n, uz: dz / n, g: trail.climb }; })() : null;
+  // review, Dec 25: in pitches (Michael, Dec 25: "A little steeper": the grade went from .055 to .07), steeper climbs of about 12% with easier, nearly flat benches between them, every 150 m or so
+  const tilt = (x, z) => { if (!CL) return 0; const t = (x - CL.x) * CL.ux + (z - CL.z) * CL.uz; const base = t <= -60 ? 0 : t >= 60 ? t : (t + 60) * (t + 60) / 240;
+    const w = t <= 0 ? 0 : t >= 160 ? 1 : (t / 160) * (t / 160) * (3 - 2 * t / 160); return CL.g * (base - w * .78 * 150 / 6.2832 * Math.sin(t * 6.2832 / 150)); };
   function raw(x, z) {
-    let h = (fbm(x * .012 + off, z * .012, 4) - .5) * 26 * trail.hills * (.7 + D * .6);
+    let h = tilt(x, z) + (fbm(x * .012 + off, z * .012, 4) - .5) * 26 * trail.hills * (.7 + D * .6);
     h += (fbm(x * .05 + off, z * .05, 3) - .5) * 3;
     return h;
   }
@@ -729,13 +741,48 @@ export function buildWorld(scene, trail, rnd, env = {}) {
 
   // ---------- finish line ----------
   const fin = { x: PX[finishI], z: PZ[finishI], head: PH[finishI], s: PS[finishI] };
-  if (!far) { const flagTex = canvasTex(1024, 160, (g, w, h) => { for (let x = 0; x < 32; x++) for (let y = 0; y < 5; y++) { g.fillStyle = (x + y) % 2 ? '#111' : '#f2f2ee'; g.fillRect(x * 32, y * 32, 32, 32); }
-      g.fillStyle = 'rgba(232,98,28,.96)'; g.fillRect(150, 22, 724, 116); g.fillStyle = '#fff'; g.font = '900 60px Arial Black,Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(trail.name.toUpperCase(), 512, 92); g.font = '800 24px Arial'; g.fillText('ONGI ETORRI', 512, 42); });
-    const gfin = new THREE.Group(); gfin.position.set(fin.x, ground(fin.x, fin.z), fin.z); gfin.rotation.y = -fin.head; scene.add(gfin);
-    const pm = M({ color: '#5a4634', roughness: 1 }); for (const x of [-5.4, 5.4]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.14, .16, 5.6, 8), pm); p.position.set(x, 2.8, 0); p.castShadow = true; gfin.add(p); }
-    const ban = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.6), M({ map: flagTex, side: THREE.DoubleSide, roughness: .9, emissive: '#ffffff', emissiveMap: flagTex, emissiveIntensity: .15 })); ban.position.set(0, 4.7, 0); gfin.add(ban);
-    const line = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W, 1.2), new THREE.MeshBasicMaterial({ map: canvasTex(256, 32, (g) => { for (let x = 0; x < 16; x++) for (let y = 0; y < 2; y++) { g.fillStyle = (x + y) % 2 ? '#111' : '#eee'; g.fillRect(x * 16, y * 16, 16, 16); } }), polygonOffset: true, polygonOffsetFactor: -4 }));
-    line.rotation.x = -Math.PI / 2; line.position.y = .12; gfin.add(line); }
+  // Batch 22: no banner and no checkered strip. Two of the five approved stone boys stand either side of the road and you drive
+  // between them; a lantern on a shepherd's hook beside the right one (lit at dusk and night), and a small wooden sign on the left
+  // with Ongi etorri and the place name. Holiday lights wind around the stone boys (holidays.js). The ranch keeps its gate.
+  let finDecor = null;
+  if (!far) { const SBN = finStoneBoys(trail.id), off0 = ROAD_W / 2 + .35;
+    const fh = fin.head, ax = Math.cos(fh), az = Math.sin(fh);   // across the road, to the driver's right
+    const sbs = [], rr = (() => { let q = 977 + trail.seed * 31; return () => (q = q * 16807 % 2147483647) / 2147483647; })();
+    [-1, 1].forEach((sd, k) => { const nm = 'stoneboys2/stoneboy-' + SBN[k], H = SB_H[SBN[k]] * 2; let m = MD.mesh(nm, H), half = 1.1;   // big enough to read from well back (review, Dec 25)
+      if (m) { const d = MD.dims(nm, H); half = Math.min(d.x, d.z) / 2 + .1; m.rotation.y = rr() * Math.PI * 2; } else { m = stoneBoy(rr); m.scale.setScalar(1.3); }
+      const off = off0 + half, x = fin.x + ax * sd * off, z = fin.z + az * sd * off, gy = Math.min(ground(x, z), ground(x - ax * sd * half, z - az * sd * half));
+      const holder = new THREE.Group(); holder.position.set(x, gy - .08, z); holder.add(m); holder.userData.solidBox = [Math.max(.45, half * .8), Math.max(.45, half * .8)]; holder.rotation.y = -fh; scene.add(holder);
+      m.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.material && !o.material.userData?.lift) { o.material = o.material.clone(); o.material.userData.lift = 1; o.material.emissiveMap = o.material.map; o.material.emissive = new THREE.Color('#4a4642'); } } }); sbs.push({ x, z, y: gy, sd, half, h: H }); });
+    // the lantern: a shepherd's hook of dark iron, the lantern hanging from it, outboard of the right stone boy
+    // it stands just before the right stone boy on the approach side, so it shows from down the road (review, Dec 25)
+    const fi0 = Math.max(0, finishI - 2), fi1 = Math.min(PX.length - 1, finishI + 2), fwl = Math.hypot(PX[fi1] - PX[fi0], PZ[fi1] - PZ[fi0]) || 1, fwx = (PX[fi1] - PX[fi0]) / fwl, fwz = (PZ[fi1] - PZ[fi0]) / fwl;
+    const R = sbs[1], lo = off0 + R.half * .9 + .3, lx = fin.x + ax * lo - fwx * (R.half + 1.6), lz = fin.z + az * lo - fwz * (R.half + 1.6), ly = ground(lx, lz);
+    const lan = new THREE.Group(); lan.position.set(lx, ly, lz); lan.scale.setScalar(1.6); lan.userData.solidBox = [.14, .14]; lan.rotation.y = -fh; scene.add(lan); const iron = M({ color: '#1d1c1b', roughness: .55, metalness: .6 });
+    { const pole = new THREE.Mesh(new THREE.CylinderGeometry(.03, .035, 2.1, 8), iron); pole.position.y = 1.05; lan.add(pole);
+      const hook = new THREE.Mesh(new THREE.TorusGeometry(.22, .022, 6, 18, Math.PI), iron); hook.position.set(-.22, 2.1, 0); lan.add(hook); }
+    const glassM = new THREE.MeshStandardMaterial({ color: '#f3dfb0', emissive: '#ffb347', emissiveIntensity: 0, transparent: true, opacity: .85, roughness: .2 });
+    const cage = new THREE.Group(); cage.position.set(-.44, 1.72, 0); lan.add(cage);
+    { const top = new THREE.Mesh(new THREE.ConeGeometry(.15, .14, 4), iron); top.position.y = .24; top.rotation.y = Math.PI / 4; cage.add(top);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(.2, .04, .2), iron); base.position.y = -.14; cage.add(base);
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(.17, .26, .17), glassM); glass.position.y = .03; cage.add(glass);
+      for (const [cx, cz] of [[.09, .09], [-.09, .09], [.09, -.09], [-.09, -.09]]) { const bar = new THREE.Mesh(new THREE.BoxGeometry(.015, .3, .015), iron); bar.position.set(cx, .03, cz); cage.add(bar); }
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(.04, .01, 5, 10), iron); ring.position.y = .34; cage.add(ring); }
+    const flame = new THREE.PointLight(0xffb05a, 0, 22, 1.4); flame.position.set(-.44, 1.75, 0); lan.add(flame);
+    // a soft halo round the lantern at dusk and night, so it reads from far down the road
+    const haloM = new THREE.SpriteMaterial({ map: canvasTex(64, 64, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); }), color: '#ffb35a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }); const halo = new THREE.Sprite(haloM); halo.scale.setScalar(2.8); halo.position.set(-.44, 1.75, 0); lan.add(halo);
+    // the sign: weathered planks on two stakes, outboard of the left stone boy, facing the road
+    const Lsb = sbs[0], sx = fin.x - ax * (Lsb.half * 2 + off0 + 1.2), sz = fin.z - az * (Lsb.half * 2 + off0 + 1.2), sy = ground(sx, sz);
+    const sign = new THREE.Group(); sign.position.set(sx, sy, sz); sign.scale.setScalar(1.35); sign.rotation.y = -fh; scene.add(sign); const wood = M({ color: '#6b5640', roughness: 1 });
+    for (const px of [-.62, .62]) { const st = new THREE.Mesh(new THREE.BoxGeometry(.09, 1.55, .09), wood); st.position.set(px, .77, 0); sign.add(st); }
+    const signT = canvasTex(512, 220, (c, w, h) => { const gr = c.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#7a6249'); gr.addColorStop(.5, '#8a7055'); gr.addColorStop(1, '#6f5842'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+      for (let k = 0; k < 3; k++) { c.fillStyle = 'rgba(30,20,12,.55)'; c.fillRect(0, (k + 1) * h / 3 - 2, w, 3); }
+      for (let k = 0; k < 90; k++) { c.strokeStyle = `rgba(40,28,18,${.05 + Math.random() * .12})`; c.lineWidth = 1 + Math.random() * 2; c.beginPath(); const y = Math.random() * h; c.moveTo(0, y); c.bezierCurveTo(w * .3, y + (Math.random() - .5) * 8, w * .7, y + (Math.random() - .5) * 8, w, y + (Math.random() - .5) * 6); c.stroke(); }
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#f1e6d2'; c.font = 'italic 700 40px Georgia,serif'; c.fillText('Ongi etorri', w / 2, 62);
+      let fs = 62; do { c.font = `800 ${fs}px Georgia,serif`; } while (c.measureText(trail.name.toUpperCase()).width > w - 124 && --fs > 24); c.fillText(trail.name.toUpperCase(), w / 2, 150);
+      for (const [nx, ny] of [[22, 22], [w - 22, 22], [22, h - 22], [w - 22, h - 22]]) { c.fillStyle = '#2a2420'; c.beginPath(); c.arc(nx, ny, 6, 0, 7); c.fill(); } });
+    const faceM = M({ map: signT, roughness: .95 }), edgeM = M({ color: '#5f4b37', roughness: 1 });
+    const board = new THREE.Mesh(new THREE.BoxGeometry(1.45, .62, .06), [edgeM, edgeM, edgeM, edgeM, faceM, faceM]); board.position.y = 1.18; board.castShadow = true; sign.add(board);
+    finDecor = { sbs, sign: { x: sx, y: sy, z: sz, rot: -fh }, lantern: lan, setDark(d) { glassM.emissiveIntensity = d ? 2.4 : 0; flame.intensity = d ? 12 : 0; haloM.opacity = d ? .7 : 0; }, flicker(t) { if (flame.intensity) { const f = 1 + Math.sin(t * 23) * .06 + Math.sin(t * 7.1) * .05; flame.intensity = 12 * f; haloM.opacity = .7 * f; glassM.emissiveIntensity = 2.4 * f; } } }; }
   const lakeDecor = lake ? buildLake(scene, ground, lake, rnd) : null;
   // Cedarville's Main Street lines the last stretch of its trail, with The Country Hearth's hidden finish
   let cedar = null;
@@ -917,7 +964,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     if (env.wet && (creekAt(x, z)?.dd ?? 99) < 12) return { k: 'mud', grip: .86, drag: .95 };
     if (sandy && fbm(x * .018 + 31, z * .018 - 7, 2) > .6) return { k: 'sand', grip: .9, drag: .97 };
     return { k: 'dirt', grip: .97, drag: 1 }; }
-  return { surfaceAt, flattenAt, grain, boosts, creeks: creeks.map(c => ({ cx: c.cx, cz: c.cz, ux: c.ux, uz: c.uz, nx: c.nx, nz: c.nz })), clrCreek: clr ? { cx: clr.ck.cx, cz: clr.ck.cz, ux: clr.ck.ux, uz: clr.ck.uz, nx: clr.ck.nx, nz: clr.ck.nz } : null, wbFrac: wbAll().frac || 0, farScene, campStop: camp ? { kind: camp.kind, stopS: camp.stopS, sx: camp.sx, sz: camp.sz, fx: camp.fx, fz: camp.fz, rx: camp.rx, rz: camp.rz, fire: campScene?.fire, shack: campScene?.shack } : null, trunks, redDraw: rdr ? { stopS: rdr.stopS, sx: rdr.sx, sz: rdr.sz, fx: rdr.fx, fz: rdr.fz, rx: rdr.rx, rz: rdr.rz, wall: finScene?.wall } : null, clearing: clr ? { stopS: clr.stopS, x: clr.x, z: clr.z, sx: clr.sx, sz: clr.sz, fx: clr.fx, fz: clr.fz, rx: clr.rx, rz: clr.rz, fire: clearing?.fire, creek: clr.ck } : null, clearedOnShort: clearedOnShort.n, clearedList: clearedOnShort.list, solids, crawdad, stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, washAt: i => WB[Math.max(0, Math.min(WB.length - 1, i))] || 0, ground, meshY, surf, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, treats, animals, town, creeks, short, arrows, secrets, fire, trout, waters, roadU, waterU };
+  return { finDecor, surfaceAt, flattenAt, grain, boosts, creeks: creeks.map(c => ({ cx: c.cx, cz: c.cz, ux: c.ux, uz: c.uz, nx: c.nx, nz: c.nz })), clrCreek: clr ? { cx: clr.ck.cx, cz: clr.ck.cz, ux: clr.ck.ux, uz: clr.ck.uz, nx: clr.ck.nx, nz: clr.ck.nz } : null, wbFrac: wbAll().frac || 0, farScene, campStop: camp ? { kind: camp.kind, stopS: camp.stopS, sx: camp.sx, sz: camp.sz, fx: camp.fx, fz: camp.fz, rx: camp.rx, rz: camp.rz, fire: campScene?.fire, shack: campScene?.shack } : null, trunks, redDraw: rdr ? { stopS: rdr.stopS, sx: rdr.sx, sz: rdr.sz, fx: rdr.fx, fz: rdr.fz, rx: rdr.rx, rz: rdr.rz, wall: finScene?.wall } : null, clearing: clr ? { stopS: clr.stopS, x: clr.x, z: clr.z, sx: clr.sx, sz: clr.sz, fx: clr.fx, fz: clr.fz, rx: clr.rx, rz: clr.rz, fire: clearing?.fire, creek: clr.ck } : null, clearedOnShort: clearedOnShort.n, clearedList: clearedOnShort.list, solids, crawdad, stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, washAt: i => WB[Math.max(0, Math.min(WB.length - 1, i))] || 0, ground, meshY, surf, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, treats, animals, town, creeks, short, arrows, secrets, fire, trout, waters, roadU, waterU };
 }
 
 // ---------- Gerlach ----------
@@ -997,6 +1044,7 @@ function buildJaliscos(ground) {
     } else { // warm light in the windows and door glass
       c.fillStyle = 'rgba(255,170,120,.5)'; c.fillRect(X(-4.3), Y(2.4), 3.1 * k, 1.5 * k); c.fillRect(X(1.2), Y(2.4), 3.1 * k, 1.5 * k);
       // the right window has no bulb, only the warm light (Michael, Dec 21)
+      // (Michael, Dec 25: the night front stays exactly as it was live before Batch 22: the window light is the live one again)
       c.fillStyle = 'rgba(255,240,220,.9)'; for (const [cx, cy] of [[-3.4, 1.7]]) { c.beginPath(); c.arc(X(cx), Y(cy), .28 * k, 0, 7); c.fill(); }
       c.fillStyle = 'rgba(255,170,120,.5)'; c.fillRect(X(-.4), Y(2.1), .8 * k, 1.9 * k); }
     // neon: the big gable outline, double tube, red with a yellow inner line
@@ -1021,12 +1069,130 @@ function buildJaliscos(ground) {
   // the old false-front parapet behind the sign boards
   const par = new THREE.Mesh(new THREE.BoxGeometry(.3, 1.8, W), red); par.position.set(-.16, H + .9, 0); par.castShadow = true; g.add(par);
   // the Meshy building (Dec 21) behind the painted false front and its neon
-  { const mj = MD.mesh('jaliscos', D + .4); if (mj) { body.visible = roof.visible = par.visible = false; const sz = MD.dims('jaliscos', D + .4); mj.rotation.y = Math.PI / 2; mj.scale.x *= Math.min(1.25, (W + .6) / sz.x); mj.position.set(-sz.z / 2 - .25, -.05, 0); g.add(mj); } }
+  { const mj = MD.mesh('jaliscos', D + .4); if (mj) { body.visible = roof.visible = par.visible = false; const sz = MD.dims('jaliscos', D + .4); mj.rotation.y = Math.PI / 2; mj.scale.x *= Math.min(1.25, (W + .6) / sz.x); mj.position.set(-sz.z / 2 - .25, -.05, 0); mj.userData.oldJal = true; g.add(mj); } }
+  const liveVis = new Map(g.children.map(o => [o, o.visible]));   // the live night front, exactly as it stood before Batch 22 (Michael, Dec 25)
+  // Batch 22: by day it's the approved building as it stands today, plain, with no red wall and no signs. The old neon front
+  // only stands in front of it at night. A daytime honk turns the lights on inside and lights a small OPEN sign in the left window.
+  const day = new THREE.Group(); g.add(day); let night = false, bld = null;
+  { const sc = MD.scene('jaliscos3'); if (sc) { const bb = new THREE.Box3().setFromObject(sc), sz = bb.getSize(new THREE.Vector3()), k = 14 / Math.max(sz.x, sz.z);
+      bld = new THREE.Group(); sc.scale.setScalar(k);
+      // the approved light tan front and pale yellow sides (clean-corner.png): no metal sheen, softer grain, and lifted in shade so
+      // the colors read the same in game light as in the approved picture
+      sc.traverse(o => { if (!o.isMesh) return; const m = o.material = o.material.clone(), side = /side/i.test(m.name || '');
+        m.metalness = 0; m.metalnessMap = null; m.roughness = 1; if (m.normalScale) m.normalScale.setScalar(.35); m.emissiveMap = m.map; m.emissive = new THREE.Color(side ? '#6e6440' : '#7e6446'); m.emissiveIntensity = 1;
+        if (side) m.color = new THREE.Color('#fff6d0'); m.needsUpdate = true; }); sc.position.set(-(bb.min.x + bb.max.x) / 2 * k, -bb.min.y * k, -(bb.min.z + bb.max.z) / 2 * k); bld.add(sc);
+      bld.rotation.y = Math.PI / 2; bld.position.set(-sz.z * k / 2 - .12, -.05, 0); g.add(bld); g.children.forEach(o => { if (o.userData?.oldJal) o.visible = false; }); body.visible = roof.visible = par.visible = false; g.children.forEach(o => { if (o.isMesh && o.geometry?.type !== 'PlaneGeometry' && o !== body && o !== roof && o !== par && o.parent === g && o !== bld) o.visible = false; });
+      const fw = sz.x * k; g.userData.frontW = fw; bld.userData.frontHalfW = sz.z * k / 2;   /* half the width of its front, across the street face */
+      const warm = new THREE.MeshBasicMaterial({ color: '#ffb46a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+      for (const cx of [-fw * .251, fw * .252]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(fw * .29, fw * .14), warm); p.rotation.y = Math.PI / 2; p.position.set(-1.0, fw * .2, cx); day.add(p); }
+      day.userData = { warm }; } }
+  const dayVis = new Map(g.children.map(o => [o, o.visible]));
+  // Michael, Dec 25: at night Jalisco's is exactly the live lit-up look (the old front with its own building behind the sign, so no sky
+  // shows through it); only by day is it the approved tan building
+  // Michael, Dec 25: "I didn't want that look changed, just the look of the building itself." At night the approved tan building stays,
+  // wearing the live lit front: the same painted front and neon, sized to the tan building's front and standing flush on it, with only the
+  // old false front pressed into a thin panel behind the sign boards (where live showed red, not sky). The old building itself never draws.
+  // Michael, Dec 25: "Does the lit Jalisco match identically to the reference pic I supplied? It needs to match. Use the building I approved
+  // and redraw the whole neon lit up front if you need to." The whole lit front is redrawn from his night photo (source-jaliscos-night.jpg):
+  // every tube, board and letter is placed where it stands in the photo (measured on a 1100 x 760 crop of it, with the photo's slight tilt
+  // taken out), sized to the approved tan building's front, and stands flush on it. No old building behind it, so no sky can show through.
+  // The right window has a warm glow and no ball of light (Michael, Dec 21).
+  let photo = null, pfM = null, phM = null; const frontMats = [];
+  if (bld) { const Wf = g.userData.frontW * .934, PX = Wf / 980, CW = 1100, CH = 760;   // 980 photo px = the building's brick front (its full width less the small eaves at each side)
+    const front = (mode) => canvasTex(CW, CH, (c) => { const lit = mode === true, dayF = mode === 'day';   /* by day only the signs: the tan building's own windows and door show */
+      if (lit) { c.fillStyle = '#000'; c.fillRect(0, 0, CW, CH); const wg = c.createLinearGradient(0, 446, 0, 720); wg.addColorStop(0, 'rgba(150,40,20,.18)'); wg.addColorStop(1, 'rgba(110,24,10,.12)'); c.fillStyle = wg; c.fillRect(25, 446, 980, 274); }   // the neon's soft red wash down the wall
+      c.lineJoin = 'round'; c.lineCap = 'round';
+      // the photo's tubes: thin, warm yellow, a pale core and a soft red-orange halo; k sets how bright (JALISCO brightest, the side triangles a little dimmer)
+      const glow = (draw, w, k = 1, halo = '#ff6a2a', core = '#ffd982', pale = '#fff0cc') => {
+        if (dayF) { const green = halo === '#2cff5e'; c.save(); c.translate(2, 3); draw(); c.strokeStyle = 'rgba(40,24,16,.28)'; c.lineWidth = w * 1.25; c.stroke(); c.restore();   /* by day: the pale glass tube, a little see-through, its small shadow on the board */
+          draw(); c.strokeStyle = green ? 'rgba(218,226,210,.8)' : 'rgba(228,214,194,.8)'; c.lineWidth = w * 1.05; c.stroke(); c.strokeStyle = 'rgba(255,252,244,.7)'; c.lineWidth = w * .32; c.stroke(); return; }
+        if (!lit) { draw(); c.strokeStyle = 'rgba(150,120,104,.95)'; c.lineWidth = w * 1.3; c.stroke(); c.strokeStyle = 'rgba(236,226,204,.55)'; c.lineWidth = w * .5; c.stroke(); return; }   /* the glass tube itself, so its whole glow shows when lit */
+        draw(); c.globalAlpha = Math.min(1, .5 * k); c.shadowColor = halo; c.shadowBlur = 14; c.strokeStyle = halo; c.lineWidth = w * 2.2; c.stroke();
+        c.globalAlpha = k; c.shadowBlur = 5; c.shadowColor = core; c.strokeStyle = core; c.lineWidth = w; c.stroke();
+        c.shadowBlur = 0; c.strokeStyle = pale; c.lineWidth = w * .5; c.stroke(); c.globalAlpha = 1; };
+      const poly = (pts, close = true) => () => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); if (close) c.closePath(); };
+      // bent-tube letters: each letter a single stroke path in a 0..1 box (y down), drawn on the photo's spots
+      const G = { J: [['M', .78, 0], ['L', .78, .7], ['C', .78, 1.02, .1, 1.05, .06, .72]], A: [['M', 0, 1], ['L', .5, 0], ['L', 1, 1], ['M', .2, .62], ['L', .8, .62]], L: [['M', .12, 0], ['L', .12, 1], ['L', .9, 1]], I: [['M', .5, 0], ['L', .5, 1]],
+        S: [['M', .9, .16], ['C', .78, -.06, .08, -.04, .12, .26], ['C', .16, .5, .88, .44, .9, .72], ['C', .92, 1.06, .18, 1.06, .08, .82]], C: [['E', .55, .5, .47, .5, .8, 5.48, 0]], O: [['E', .5, .5, .46, .5, 0, 6.29, 0]],
+        F: [['M', .88, 0], ['L', .12, 0], ['L', .12, 1], ['M', .12, .48], ['L', .72, .48]], E: [['M', .88, 0], ['L', .12, 0], ['L', .12, 1], ['L', .88, 1], ['M', .12, .48], ['L', .72, .48]],
+        B: [['M', .12, 1], ['L', .12, 0], ['L', .52, 0], ['C', .86, 0, .86, .47, .52, .47], ['L', .12, .47], ['M', .52, .47], ['C', .94, .47, .94, 1, .52, 1], ['L', .12, 1]],
+        R: [['M', .12, 1], ['L', .12, 0], ['L', .55, 0], ['C', .9, 0, .9, .5, .55, .5], ['L', .12, .5], ['M', .5, .5], ['L', .92, 1]] };
+      const word = (s, x0, y0, h, lw, gap, k) => { let x = x0; for (const ch of s) { const w = ch === 'I' ? h * .25 : h * .66, P = G[ch];
+          glow(() => { c.beginPath(); for (const q of P) { const X = v => x + v * w, Y = v => y0 + v * h;
+            if (q[0] === 'M') c.moveTo(X(q[1]), Y(q[2])); else if (q[0] === 'L') c.lineTo(X(q[1]), Y(q[2])); else if (q[0] === 'C') c.bezierCurveTo(X(q[1]), Y(q[2]), X(q[3]), Y(q[4]), X(q[5]), Y(q[6]));
+            else { c.moveTo(X(q[1]) + Math.cos(q[5]) * q[3] * w, Y(q[2]) + Math.sin(q[5]) * q[4] * h); c.ellipse(X(q[1]), Y(q[2]), q[3] * w, q[4] * h, 0, q[5], q[6], !!q[7]); } } }, lw, k);
+          x += w + gap; } };
+      const star = (x, y, r, k) => { const p = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .42 : r; p.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]); } glow(poly(p), 4.2, k, '#ffb070', '#fffaf0', '#ffffff'); };
+      // the windows: dim, dark red curtains in soft folds, a mullion, a warm glow low behind them. The left keeps its circle of light (approved); the right has none (Michael, Dec 21)
+      if (!dayF) for (const [x0, x1, disc] of [[60, 402, 1], [622, 972, 0]]) { const y0 = 436, y1 = 604, w = x1 - x0, hgt = y1 - y0;
+        c.save(); c.beginPath(); c.rect(x0, y0, w, hgt); c.clip();
+        c.fillStyle = lit ? 'rgba(80,12,8,.9)' : '#24100c'; c.fillRect(x0, y0, w, hgt);
+        if (lit) { const lo = c.createLinearGradient(0, y1, 0, y0); lo.addColorStop(0, 'rgba(255,150,80,.42)'); lo.addColorStop(.4, 'rgba(220,80,44,.14)'); lo.addColorStop(1, 'rgba(160,30,20,0)'); c.fillStyle = lo; c.fillRect(x0, y0, w, hgt); }
+        { let fx = x0; const fw = [.09, .06, .11, .07, .05, .1, .08, .06, .12, .07, .09, .1]; for (let f = 0; fx < x1; f++) { const fw2 = fw[f % fw.length] * w, g2 = c.createLinearGradient(fx, 0, fx + fw2, 0);   // soft, uneven curtain folds
+            g2.addColorStop(0, 'rgba(20,2,0,.25)'); g2.addColorStop(.5, lit ? 'rgba(255,140,110,.12)' : 'rgba(90,30,22,.45)'); g2.addColorStop(1, 'rgba(20,2,0,.25)'); c.fillStyle = g2; c.fillRect(fx, y0, fw2, hgt); fx += fw2; } }
+        if (disc && lit) { const dx = x0 + w * .29, dy = y0 + hgt * .47, r = w * .09; const rg = c.createRadialGradient(dx, dy, 0, dx, dy, r * 2.2); rg.addColorStop(0, 'rgba(255,248,232,.95)'); rg.addColorStop(.42, 'rgba(255,236,210,.8)'); rg.addColorStop(.5, 'rgba(255,200,160,.35)'); rg.addColorStop(1, 'rgba(255,160,120,0)'); c.fillStyle = rg; c.fillRect(dx - r * 2.2, dy - r * 2.2, r * 4.4, r * 4.4); }
+        c.fillStyle = lit ? 'rgba(40,6,4,.85)' : '#3a1410'; c.fillRect(x0 + w * .5 - 3, y0, 6, hgt); c.restore(); }
+      if (dayF) { } else if (!lit) { c.fillStyle = '#1c0e0a'; c.fillRect(451, 447, 116, 252); c.strokeStyle = '#8a5a48'; c.lineWidth = 4; c.strokeRect(455, 451, 108, 244); c.beginPath(); c.moveTo(455, 600); c.lineTo(563, 600); c.stroke(); }   // the dark door behind its screen door
+      else { c.strokeStyle = 'rgba(255,150,110,.3)'; c.lineWidth = 3; c.strokeRect(455, 451, 108, 244); }
+      // the sign boards: red paint, see-through enough that the building's boards show in the gable and the triangles, as in the photo
+      const board = (pts, a) => { poly(pts)(); c.fillStyle = lit ? `rgba(130,26,12,${a * .28})` : dayF ? `rgba(166,84,64,${Math.min(.92, a + .25)})` : `rgba(150,30,20,${a})`; c.fill();
+        if (dayF) { c.save(); poly(pts)(); c.clip(); for (let k = 0; k < 90; k++) { const x = (k * 97.3) % CW, y = (k * 53.7) % CH; c.fillStyle = k % 3 ? 'rgba(232,196,170,.10)' : 'rgba(90,40,30,.08)'; c.fillRect(x, y, 40 + (k * 13) % 60, 3 + k % 4); } c.restore(); } };   /* sun-faded paint, streaked by weather */
+      const gable = [[42, 446], [42, 430], [518, 176], [993, 430], [993, 446]], cafeT = [[55, 158], [405, 164], [62, 339]], barT = [[652, 169], [990, 170], [986, 345]], gam = [[372, 47], [680, 47], [680, 143], [372, 143]];
+      board(gable, .55); board(cafeT, .6); board(barT, .6); { poly(gam)(); c.fillStyle = lit ? 'rgba(210,110,40,.4)' : dayF ? 'rgba(206,140,92,.95)' : 'rgba(196,98,44,.95)'; c.fill(); } board([[815, 191], [962, 191], [962, 243], [815, 243]], .8);
+      if (dayF) for (const [x, y] of [[60, 432], [200, 357], [360, 273], [518, 192], [676, 273], [836, 357], [976, 432], [70, 170], [395, 166], [665, 171], [978, 172], [386, 60], [666, 60], [386, 130], [666, 130]]) { c.fillStyle = 'rgba(52,44,40,.85)'; c.fillRect(x - 2.5, y - 2.5, 5, 7); }   /* the odd bracket */
+      glow(poly(gable), 5.2, .95); glow(poly([[60, 437], [60, 426], [518, 192], [976, 426], [976, 437]]), 4.2, .9);
+      glow(poly(cafeT), 4, .8, '#ff8a4a', '#ffe196'); glow(poly(barT), 4, .8, '#ff8a4a', '#ffe196');
+      glow(poly(gam), 4, .9); glow(poly([[386, 60], [666, 60], [666, 130], [386, 130]]), 2.4, .8);
+      word('JALISCO', 397, 288, 46, 6.4, 8, 1.25);   // the brightest sign, tight above Club
+      word('CAFE', 88, 182, 38, 3.4, 9, .8); star(275, 200, 30, 1);
+      word('BAR', 822, 199, 38, 3.4, 9, .8); star(782, 204, 28, 1);
+      // GAMING: outlined block letters in the photo, kept as a thin-stroked word
+      { c.font = '700 46px "Arial Narrow","Helvetica Neue",Arial,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; if ('letterSpacing' in c) c.letterSpacing = '5px';
+        if (lit) { c.shadowColor = '#ff8a3a'; c.shadowBlur = 12; c.strokeStyle = '#ffe2a0'; c.lineWidth = 2.6; c.strokeText('GAMING', 527, 97); c.shadowBlur = 0; c.fillStyle = 'rgba(255,214,150,.25)'; c.fillText('GAMING', 527, 97); }
+        else if (dayF) { c.strokeStyle = 'rgba(40,24,16,.3)'; c.lineWidth = 2.6; c.strokeText('GAMING', 529, 100); c.strokeStyle = 'rgba(240,230,210,.85)'; c.lineWidth = 2.4; c.strokeText('GAMING', 527, 97); }
+        else { c.strokeStyle = 'rgba(232,224,200,.45)'; c.lineWidth = 1.6; c.strokeText('GAMING', 527, 97); } if ('letterSpacing' in c) c.letterSpacing = '0px'; }
+      star(598, 168, 24, 1.3);
+      // Club: one flowing green-white script tube that runs on into the glass
+      { const GR = ['#2cff5e', '#8dffa6', '#e6ffea'];   /* green-white, as in his photo: a white core turns yellow under the red wash */   // Club: a thick brush script, the C open on the right, then the l's own tall loop, u and b joined, the b's bowl clear, the tail into the glass
+        glow(() => { c.beginPath(); c.moveTo(423, 366); c.bezierCurveTo(414, 344, 372, 348, 370, 384); c.bezierCurveTo(368, 412, 392, 425, 412, 413); }, 11, 1.1, ...GR);
+        glow(() => { c.beginPath(); c.moveTo(422, 414); c.bezierCurveTo(436, 398, 447, 372, 449, 352); c.bezierCurveTo(451, 336, 435, 336, 435, 354); c.bezierCurveTo(435, 380, 436, 405, 446, 414);
+          c.bezierCurveTo(454, 421, 462, 408, 464, 392); c.bezierCurveTo(463, 408, 466, 421, 476, 416); c.bezierCurveTo(482, 412, 485, 402, 486, 392); c.bezierCurveTo(485, 406, 487, 419, 495, 416);
+          c.bezierCurveTo(502, 411, 505, 388, 509, 352); c.bezierCurveTo(511, 338, 499, 338, 499, 354); c.bezierCurveTo(498, 382, 499, 406, 506, 414);
+          c.bezierCurveTo(514, 421, 532, 416, 532, 401); c.bezierCurveTo(532, 389, 517, 386, 507, 396); }, 8.5, 1.1, ...GR);
+        glow(() => { c.beginPath(); c.moveTo(532, 403); c.bezierCurveTo(538, 401, 546, 398, 553, 394); }, 6, 1, ...GR); }
+      { const gx = 590; if (lit) { c.shadowColor = '#ffffff'; c.shadowBlur = 18; } c.fillStyle = lit ? 'rgba(255,252,244,.95)' : dayF ? 'rgba(236,230,214,.72)' : 'rgba(232,224,200,.5)';   // the white glass beside "Club"
+        c.beginPath(); c.ellipse(gx, 352, 40, 28, 0, 0, Math.PI); c.closePath(); c.fill(); c.fillRect(gx - 3.5, 378, 7, 42); c.beginPath(); c.ellipse(gx, 423, 22, 5.5, 0, 0, 7); c.fill(); c.shadowBlur = 0; }
+    });
+    const mapT = front(false), glowT = front(true), dayT = front('day');
+    pfM = new THREE.MeshStandardMaterial({ map: mapT, emissive: '#ffffff', emissiveMap: glowT, emissiveIntensity: 0, transparent: true, alphaTest: .02, roughness: .8, side: THREE.DoubleSide });
+    phM = new THREE.MeshBasicMaterial({ map: glowT, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    photo = new THREE.Group(); g.add(photo); const off = (550 - 515) * PX, cy = (720 - 380) * PX;
+    const pf = new THREE.Mesh(new THREE.PlaneGeometry(CW * PX, CH * PX), pfM); pf.rotation.y = Math.PI / 2; pf.position.set(-.84, cy, -off); /* flush on the wall, which stands about a meter behind the front step */ photo.add(pf);
+    const ph = new THREE.Mesh(new THREE.PlaneGeometry(CW * PX, CH * PX), phM); ph.rotation.y = Math.PI / 2; ph.position.set(-.82, cy, -off); photo.add(ph);
+    // the small red blade sign on the right front corner, standing out toward the street (in the photo it is seen from the side)
+    { const bt = canvasTex(160, 230, (c, w, h) => { c.fillStyle = '#5a120c'; c.fillRect(0, 0, w, h); c.strokeStyle = '#ff4a2a'; c.shadowColor = '#ff4a2a'; c.shadowBlur = 16; c.lineWidth = 9; c.strokeRect(14, 14, w - 28, h - 28); c.lineWidth = 4; c.strokeRect(34, 34, w - 68, h - 68); });
+      const bm = new THREE.MeshStandardMaterial({ color: '#7a1a12', emissive: '#ffffff', emissiveMap: bt, emissiveIntensity: .04, roughness: .7 }); frontMats.push(bm);
+      const bl = new THREE.Mesh(new THREE.BoxGeometry(75 * PX, 110 * PX, .1), bm); bl.position.set(75 * PX / 2 - .86, (720 - 238) * PX, -(1003 - 515) * PX); photo.add(bl); photo.userData.blade = bm; }
+    // at night the neon washes the tan front red, as in the photo
+    bld.traverse(o => { if (o.isMesh && !frontMats.includes(o.material)) { o.material.userData.jalSide = /side/i.test(o.material.name || ''); frontMats.push(o.material); } });
+    for (const m of frontMats) { m.userData.jalE = [m.emissive.clone(), m.emissiveIntensity]; m.userData.jalC = m.color.clone(); m.userData.jalR = m.roughnessMap; }
+    photo.userData.nightT = mapT; photo.userData.dayT = dayT; photo.visible = false; }
+  // at night the building drops its daytime glow, so it sits dark until the honk; then the neon washes the front red and the sides a little, as in the photo
+  const redWash = v => { for (const m of frontMats) { if (m === photo?.userData.blade) { m.emissiveIntensity = .04 + 1.1 * v; continue; } const [e, i] = m.userData.jalE, sd = m.userData.jalSide;
+      if (night) { m.emissive.set(sd ? '#3a0806' : '#7a0e0a'); m.emissiveIntensity = (sd ? .06 : .1) + (sd ? .22 : .5) * v; m.color.copy(m.userData.jalC).lerp(new THREE.Color(sd ? '#3a1410' : '#a8402a'), sd ? .6 + .2 * v : .45 + .3 * v); if (m.roughnessMap) { m.roughnessMap = null; m.needsUpdate = true; } /* no glassy shine on the windows at night: it read as a lamp */ }
+      else { m.emissive.copy(e); m.emissiveIntensity = i; m.color.copy(m.userData.jalC); if (m.userData.jalR && m.roughnessMap !== m.userData.jalR) { m.roughnessMap = m.userData.jalR; m.needsUpdate = true; } } } };
+  const showNight = n => { night = n; if (bld) { for (const [o, v] of dayVis) if (!o.userData?.oldJal) o.visible = v; g.children.forEach(o => { if (o.userData?.oldJal) o.visible = false; }); bld.visible = true; photo.visible = true; pfM.map = n ? photo.userData.nightT : photo.userData.dayT; day.visible = !n; face.visible = halo.visible = false; redWash(lit); lightUp(lit); return; }
+    face.visible = halo.visible = true; day.visible = false; };
+  let lit = 0;
+  const lightUp = (v, f = 1) => { if (!pfM) return; pfM.emissiveIntensity = 1.05 * v * f;   /* nothing glows before the honk, day or night */ phM.opacity = (night ? .55 : .14) * v * f; };   /* by day the tubes light but give off far less glow */
+  showNight(false);
   const light = new THREE.PointLight(0xff4a2a, 0, 34, 1.4); light.position.set(4, 4.5, 0); g.add(light);
   const light2 = new THREE.PointLight(0xffc070, 0, 12, 1.6); light2.position.set(1.5, 1.6, 0); g.add(light2);
-  let lit = 0;
-  return { group: g, x, z, set(v) { lit = v; faceM.emissiveIntensity = .04 + 1.2 * v; haloM.opacity = .9 * v; light.intensity = 30 * v; light2.intensity = 6 * v; },
-    flicker(t) { if (!lit) return; const f = 1 + Math.sin(t * 37) * .03 + (Math.sin(t * 5.3) > .97 ? -.18 : 0); faceM.emissiveIntensity = (.04 + 1.2 * lit) * f; haloM.opacity = .9 * lit * f; light.intensity = 30 * lit * f; }, get lit() { return lit; } };
+  // the neon glow layer: as live it sits a little in front and a little bigger, which doubles some letters; clean puts it right on the face
+  const letters = clean => { halo.scale.setScalar(clean ? 1 / 1.04 : 1); halo.position.x = clean ? .045 : .12; };
+  return { group: g, x, z, setNight: showNight, letters, set(v) { lit = v; faceM.emissiveIntensity = .04 + 1.2 * v; haloM.opacity = .9 * v; if (pfM) { lightUp(v); redWash(v); } light.intensity = (night ? 30 : 0) * v; light2.intensity = (night ? 6 : 0) * v;
+      if (day.userData.warm) day.userData.warm.opacity = .3 * v; },
+    flicker(t) { if (!lit) return; const f = 1 + Math.sin(t * 37) * .03 + (Math.sin(t * 5.3) > .97 ? -.18 : 0); if (!night) { lightUp(lit, f); return; } faceM.emissiveIntensity = (.04 + 1.2 * lit) * f; haloM.opacity = .9 * lit * f; lightUp(lit, f); light.intensity = 30 * lit * f; }, get lit() { return lit; } };
 }
 
 // ---------- cattle guard (Michael's photos): local x runs across the road, z along it ----------

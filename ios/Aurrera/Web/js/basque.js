@@ -1,11 +1,11 @@
 // Basque Nevada: stone boys on the skylines, sheepherder carvings in the aspens, sheep bands with their dog,
 // and a sheep wagon camp with bread in the dutch oven. Sheep always move off unharmed.
 import * as THREE from 'three';
-import { M, canvasTex } from './world.js?v=20261226-0657';
-import * as MD from './models.js?v=20261226-0657';
+import { M, canvasTex } from './world.js?v=20261226-0746';
+import * as MD from './models.js?v=20261226-0746';
 
 // ---------- stone boys (harri mutilak): tall stacked-rock cairns on the high ground ----------
-function stoneBoy(rnd) {
+export function stoneBoy(rnd) {
   const g = new THREE.Group(); const geo = new THREE.DodecahedronGeometry(1, 0); const mats = ['#7d756c', '#8a8178', '#6c645c'].map(c => M({ color: c, roughness: 1, flatShading: true }));
   let y = 0; const H = 2.6 + rnd() * 1.2; while (y < H) { const r = .75 - (y / H) * .4 + (rnd() - .5) * .12; const s = new THREE.Mesh(geo, mats[Math.floor(rnd() * 3)]); s.scale.set(r, .22 + rnd() * .08, r * (.8 + rnd() * .3)); s.position.set((rnd() - .5) * .12, y + .2, (rnd() - .5) * .12); s.rotation.y = rnd() * 6; s.castShadow = true; g.add(s); y += .34; }
   const cap = new THREE.Mesh(geo, mats[0]); cap.scale.set(.3, .28, .3); cap.position.y = y + .2; g.add(cap);

@@ -2,8 +2,8 @@
 // Weather follows the season. For two weeks before each holiday and on the day itself, themed critters cross the road,
 // themed pickups lie on the trail, and the General and the finish line get decorated. Every critter always gets away unharmed.
 import * as THREE from 'three';
-import { M, canvasTex, ROAD_W, glint, twinkle } from './world.js?v=20261226-0657';
-import * as MD from './models.js?v=20261226-0657';
+import { M, canvasTex, ROAD_W, glint, twinkle } from './world.js?v=20261226-0746';
+import * as MD from './models.js?v=20261226-0746';
 
 const DAY = 864e5;
 export const SEASONS = { winter: 'Winter', spring: 'Spring', summer: 'Summer', fall: 'Fall' };
@@ -98,6 +98,11 @@ export function buildHolidays(scene, w, ids, rnd = Math.random) {
     o.position.set(a.x, w.ground(a.x, a.z) + 1, a.z); glint(o, .45, .5); g.add(o); out.pickups.push({ kind: pk, o, x: a.x, z: a.z, taken: false }); }
   // decorations by the finish line and at the start
   const fin = at(L, 0), start = at(14, 0); const ys = (p, off) => w.ground(p.x + p.rx * off, p.z + p.rz * off);
+  // Batch 22: the finish is two stone boys with no banner, so lights and flags wind around the stone boys instead of hanging across the road
+  const SB = w.finDecor?.sbs;
+  const sbWrap = (make, n = 16) => { const out = []; for (const b of SB) for (let k = 0; k < n; k++) { const u = k / (n - 1), y = b.y + .3 + u * (b.h * .8 - .3), a = k * 1.2 + (b.sd > 0 ? 0 : 1.7), r = b.half * (1 - u * .4) + .04;
+      const o = make(k); o.position.set(b.x + Math.cos(a) * r, y, b.z + Math.sin(a) * r); o.rotation.y = -a; g.add(o); out.push(o); } return out; };
+  const flagWrap = cols => { const grp = new THREE.Group(); sbWrap(k => { const f = new THREE.Mesh(new THREE.ConeGeometry(.13, .26, 3), M({ color: cols[k % cols.length], side: THREE.DoubleSide })); f.rotation.z = Math.PI; f.scale.z = .1; return f; }, 14).forEach(f => grp.add(f)); g.add(grp); return grp; };
   const bunting = (p, cols, off = ROAD_W / 2 + 1.4) => { const strand = new THREE.Group(); const pts = []; for (let k = 0; k <= 16; k++) { const u = k / 16, sag = Math.sin(u * Math.PI) * .9; pts.push([-off + u * off * 2, 5.4 - sag]); }
     for (let k = 0; k < pts.length - 1; k++) { const f = new THREE.Mesh(new THREE.ConeGeometry(.22, .45, 3), M({ color: cols[k % cols.length], side: THREE.DoubleSide })); f.rotation.z = Math.PI; f.scale.z = .1; f.position.set((pts[k][0] + pts[k + 1][0]) / 2, (pts[k][1] + pts[k + 1][1]) / 2 - .28, 0); strand.add(f); }
     strand.position.set(p.x, w.ground(p.x, p.z), p.z); strand.rotation.y = Math.atan2(p.rx, p.rz) - Math.PI / 2; g.add(strand); return strand; };
@@ -105,7 +110,7 @@ export function buildHolidays(scene, w, ids, rnd = Math.random) {
     else if (kind === 'nv') { c.fillStyle = '#16368a'; c.fillRect(0, 0, 192, 120); c.fillStyle = '#f2f2f2'; c.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 7 : 16, a = k * Math.PI / 5 - Math.PI / 2; c.lineTo(36 + Math.cos(a) * r, 34 + Math.sin(a) * r); } c.fill(); c.font = '800 11px Arial'; c.fillStyle = '#f2c21b'; c.textAlign = 'center'; c.fillText('BATTLE BORN', 36, 64); c.fillStyle = '#fff'; c.font = '800 15px Arial'; c.fillText('NEVADA', 36, 82); }
     else { c.fillStyle = '#d52b1e'; c.fillRect(0, 0, 192, 120); c.strokeStyle = '#009b48'; c.lineWidth = 18; c.beginPath(); c.moveTo(0, 0); c.lineTo(192, 120); c.moveTo(192, 0); c.lineTo(0, 120); c.stroke(); c.strokeStyle = '#fff'; c.lineWidth = 16; c.beginPath(); c.moveTo(96, 0); c.lineTo(96, 120); c.moveTo(0, 60); c.lineTo(192, 60); c.stroke(); } });
   out.flagTex = flagTex;
-  if (has('xmas')) { const bulbs = []; for (const p of [fin]) {   // the start banner is gone (Michael, Dec 21), so the lights hang at the finish only
+  if (has('xmas')) { const bulbs = []; if (SB) bulbs.push(...sbWrap(k => ball(.07, M({ color: '#222', emissive: ['#ff3030', '#30ff60', '#ffd030', '#3070ff'][k % 4], emissiveIntensity: 1.5 })), 22)); for (const p of (SB ? [] : [fin])) {   // the start banner is gone (Michael, Dec 21), so the lights hang at the finish only
  for (const sd of [-1, 1]) for (let k = 0; k < 14; k++) { const y = .4 + k * .34, b = ball(.09, M({ color: '#222', emissive: ['#ff3030', '#30ff60', '#ffd030', '#3070ff'][k % 4], emissiveIntensity: 1.5 })); const q = { x: p.x + p.rx * sd * (ROAD_W / 2 + 1.5), z: p.z + p.rz * sd * (ROAD_W / 2 + 1.5) }; b.position.set(q.x, w.ground(q.x, q.z) + y, q.z); g.add(b); bulbs.push(b); }
       for (let k = 0; k < 22; k++) { const u = k / 21, off = -(ROAD_W / 2 + 1.5) + u * (ROAD_W + 3), b = ball(.1, M({ color: '#222', emissive: ['#ff3030', '#30ff60', '#ffd030', '#3070ff'][k % 4], emissiveIntensity: 1.5 })); b.position.set(p.x + p.rx * off, ys(p, 0) + 5.1 - Math.sin(u * Math.PI) * .6, p.z + p.rz * off); g.add(b); bulbs.push(b); } }
     out.lit.push(t => bulbs.forEach((b, k) => b.material.emissiveIntensity = (Math.sin(t * 3 + k * 1.7) > 0 ? 1.8 : .5)));
@@ -113,17 +118,23 @@ export function buildHolidays(scene, w, ids, rnd = Math.random) {
     const sm = new THREE.Group(); const snowM = M({ color: '#f4f6f8', roughness: .9 }); [[.6, .55], [.44, 1.4], [.3, 2.05]].forEach(([r, y]) => { const b = ball(r, snowM); b.position.y = y; sm.add(b); }); const carrot = new THREE.Mesh(new THREE.ConeGeometry(.05, .3, 6), M({ color: '#e8761c' })); carrot.rotation.x = -Math.PI / 2; carrot.position.set(0, 2.05, -.35); sm.add(carrot);
     const scarf = new THREE.Mesh(new THREE.TorusGeometry(.32, .07, 6, 16), M({ color: '#c42a2a' })); scarf.rotation.x = Math.PI / 2; scarf.position.y = 1.72; sm.add(scarf); const hat = new THREE.Mesh(new THREE.CylinderGeometry(.2, .22, .32, 12), M({ color: '#1a1a1a' })); hat.position.y = 2.45; sm.add(hat);
     const sp = at(30, ROAD_W / 2 + 4); sm.position.set(sp.x, w.ground(sp.x, sp.z), sp.z); g.add(sm); }
-  if (has('july4')) { bunting(fin, ['#b22234', '#ffffff', '#3c3b6e']); }
-  if (has('basque')) { bunting(fin, ['#d52b1e', '#009b48', '#ffffff']); }
+  if (has('july4')) { (SB ? flagWrap : cl => bunting(fin, cl))(['#b22234', '#ffffff', '#3c3b6e']); }
+  if (has('basque')) { (SB ? flagWrap : cl => bunting(fin, cl))(['#d52b1e', '#009b48', '#ffffff']); }
   if (has('valentine')) { for (let k = 0; k < 18; k++) { const sd = k % 2 ? 1 : -1, q = { x: fin.x + fin.rx * sd * (ROAD_W / 2 + 1 + Math.random()), z: fin.z + fin.rz * sd * (ROAD_W / 2 + 1 + Math.random()) }; const b = ball(.35, M({ color: ['#e8263a', '#f48aa8', '#ffffff'][k % 3], roughness: .3 })); b.scale.y = 1.2; const y = 3 + Math.random() * 2.5; b.position.set(q.x + (Math.random() - .5), w.ground(q.x, q.z) + y, q.z + (Math.random() - .5)); g.add(b);
       const str = new THREE.Mesh(new THREE.CylinderGeometry(.005, .005, y, 3), M({ color: '#ddd' })); str.position.set(b.position.x, w.ground(q.x, q.z) + y / 2, b.position.z); g.add(str); } }
   if (has('halloween')) { const lanterns = []; for (let k = 0; k < 10; k++) { const s = L - 10 - k * 9, sd = k % 2 ? 1 : -1, a = at(s, sd * (ROAD_W / 2 + 1.2)); const p = pumpkin(true); p.g.position.set(a.x, w.ground(a.x, a.z), a.z); p.g.rotation.y = Math.atan2(-a.rx * sd, -a.rz * sd); p.g.scale.setScalar(.9 + Math.random() * .4); g.add(p.g); lanterns.push(p); }
     out.lanterns = lanterns; }
-  if (has('muertos')) { const cols = ['#ff8a1a', '#f2c21b', '#e8263a', '#c83ab0', '#2aa8d8', '#3ac85a']; const pic = bunting(fin, cols); pic.children.forEach(f => { f.geometry = new THREE.PlaneGeometry(.5, .42); f.rotation.z = 0; f.scale.z = 1; f.material.side = THREE.DoubleSide; });
+  if (has('muertos')) { const cols = ['#ff8a1a', '#f2c21b', '#e8263a', '#c83ab0', '#2aa8d8', '#3ac85a']; const pic = SB ? flagWrap(cols) : bunting(fin, cols); pic.children.forEach(f => { f.geometry = new THREE.PlaneGeometry(.5, .42); f.rotation.z = 0; f.scale.z = 1; f.material.side = THREE.DoubleSide; });
     const mg = new THREE.SphereGeometry(.12, 6, 5), mm = M({ color: '#ff9a1a', roughness: .8 }); const n = 160; const im = new THREE.InstancedMesh(mg, mm, n); const o = new THREE.Object3D(); for (let k = 0; k < n; k++) { const sd = k % 2 ? 1 : -1, s = L - 4 - Math.random() * 40, a = at(s, sd * (ROAD_W / 2 + .6 + Math.random() * 1.2)); o.position.set(a.x, w.ground(a.x, a.z) + .1, a.z); o.scale.setScalar(.8 + Math.random() * .6); o.updateMatrix(); im.setMatrixAt(k, o.matrix); } g.add(im);
     const candles = []; for (let k = 0; k < 12; k++) { const sd = k % 2 ? 1 : -1, a = at(L - 2 - k * 2.5, sd * (ROAD_W / 2 + 1.1)); const c = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, .25, 8), M({ color: '#f4ead2' })); c.position.set(a.x, w.ground(a.x, a.z) + .13, a.z); g.add(c); const fl = ball(.05, new THREE.MeshBasicMaterial({ color: '#ffcf5a' })); fl.position.set(a.x, w.ground(a.x, a.z) + .32, a.z); g.add(fl); candles.push(fl); }
     out.lit.push(t => candles.forEach((c, k) => c.scale.setScalar(.8 + Math.sin(t * 12 + k) * .25))); }
-  if (has('newyear')) { const ban = new THREE.Mesh(new THREE.PlaneGeometry(4.4, .9), M({ map: canvasTex(512, 104, c => { c.fillStyle = '#141018'; c.fillRect(0, 0, 512, 104); let fs = 54; do { c.font = `900 ${fs}px Georgia,serif`; } while (c.measureText('HAPPY NEW YEAR').width > 468 && --fs > 20); c.fillStyle = '#f2c21b'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('HAPPY NEW YEAR', 256, 54);   /* the words used to run off both ends of the banner */ }), side: THREE.DoubleSide, emissive: '#ffffff', emissiveIntensity: .25 }));
+  if (has('newyear') && SB) { const nyB = sbWrap(k => ball(.06, M({ color: '#222', emissive: k % 3 ? '#ffd770' : '#ffffff', emissiveIntensity: 1.6 })), 24); out.lit.push(t => nyB.forEach((b, k) => b.material.emissiveIntensity = .5 + 1.5 * Math.max(0, Math.sin(t * 2.2 + k * 2.39))));
+    const sg = w.finDecor.sign, bd = new THREE.Group(); bd.position.set(sg.x, sg.y, sg.z); bd.rotation.y = sg.rot; g.add(bd);
+    const nt = canvasTex(512, 110, c => { c.fillStyle = '#16121c'; c.fillRect(0, 0, 512, 110); c.strokeStyle = '#c9a23a'; c.lineWidth = 6; c.strokeRect(6, 6, 500, 98); let fs = 52; do { c.font = `900 ${fs}px Georgia,serif`; } while (c.measureText('HAPPY NEW YEAR').width > 460 && --fs > 20); c.fillStyle = '#f2c21b'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('HAPPY NEW YEAR', 256, 58); });
+    const fm = M({ map: nt, emissive: '#ffffff', emissiveMap: nt, emissiveIntensity: .35, roughness: .6 }), em = M({ color: '#16121c' });
+    const nb = new THREE.Mesh(new THREE.BoxGeometry(1.25, .27, .04), [em, em, em, em, fm, fm]); nb.position.y = .62; bd.add(nb);
+    for (const px of [-.5, .5]) { const ch = new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, .17, 4), M({ color: '#3a3530', metalness: .6 })); ch.position.set(px, .8, 0); bd.add(ch); } }
+  else if (has('newyear')) { const ban = new THREE.Mesh(new THREE.PlaneGeometry(4.4, .9), M({ map: canvasTex(512, 104, c => { c.fillStyle = '#141018'; c.fillRect(0, 0, 512, 104); let fs = 54; do { c.font = `900 ${fs}px Georgia,serif`; } while (c.measureText('HAPPY NEW YEAR').width > 468 && --fs > 20); c.fillStyle = '#f2c21b'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('HAPPY NEW YEAR', 256, 54);   /* the words used to run off both ends of the banner */ }), side: THREE.DoubleSide, emissive: '#ffffff', emissiveIntensity: .25 }));
     ban.position.set(fin.x, ys(fin, 0) + 6.4, fin.z); ban.rotation.y = Math.atan2(fin.rx, fin.rz) - Math.PI / 2; g.add(ban); ban.material.emissiveMap = ban.material.map; }
   if (has('stpat')) { const cols = ['#e8263a', '#ff8a1a', '#f2d23a', '#3ac85a', '#2a8ad8', '#6a3ab8']; const rb = new THREE.Group(); cols.forEach((c, k) => { const t = new THREE.Mesh(new THREE.TorusGeometry(260 - k * 9, 4.5, 6, 48, Math.PI), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .35, depthWrite: false, fog: false })); rb.add(t); });
     const p = at(L * .6, 600); rb.position.set(p.x, w.ground(p.x, p.z) - 20, p.z); rb.rotation.y = Math.atan2(p.tx, p.tz); g.add(rb); }

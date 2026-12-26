@@ -1,6 +1,6 @@
 // Family data: Firebase Realtime Database behind the family code, with a local
 // fallback so the game still plays if the phone is offline.
-import { firebaseConfig, LAYOUT_AT, TRAILS } from './config.js?v=20261226-0657';
+import { firebaseConfig, LAYOUT_AT, TRAILS } from './config.js?v=20261226-0746';
 
 const V = '10.12.2';
 let fb = null, db = null, auth = null, uid = null;
@@ -77,6 +77,14 @@ let stalled = false;   // set when the board stops answering; cleared the moment
 async function send(p, v, id) { const w = fb.set(ref(p), v).then(() => { stalled = false; unqueue(id); }, e => { unqueue(id); throw e; });
   if (stalled) { w.catch(() => {}); return; } const r = await Promise.race([w, late(2500)]); if (r === LATE) { stalled = true; w.catch(() => {}); } }
 async function rset(p, v) { if (boxed(p)) { sset(p, v); return; } lset(p, v); const id = queue({ p, v }); if (mode === 'online') await send(p, v, id); }
+// One driver per phone (Batch 22). Each phone keeps who it belongs to; the family board lists which phone holds which driver,
+// so a driver can only be on one phone, and only Michael or Irene can free a phone. Never boxed by Test drive, and never touches times or badges.
+async function rsetReal(p, v) { lset(p, v); const id = queue({ p, v }); if (mode === 'online') await send(p, v, id); }
+export function phoneId() { let id = localStorage.getItem('sxs-phone'); if (!id) { id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); localStorage.setItem('sxs-phone', id); } return id; }
+export async function getPhones() { return (await rget(fam('phones'), true)) || {}; }
+export async function claimPhone(slot) { await rsetReal(fam(`phones/${phoneId()}`), { slot, at: Date.now() }); }
+export async function freePhone(id) { await rsetReal(fam(`phones/${id}`), { reset: true, at: Date.now() }); }
+export async function forgetPhone() { await rsetReal(fam(`phones/${phoneId()}`), null); }
 export function pendingCount() { return outbox.length; }
 // Send what was saved with no signal. Times only replace a slower time, unlocks and badges add up, run counts add up.
 export async function flushOutbox() {

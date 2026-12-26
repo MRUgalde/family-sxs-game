@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261226-0657';
+export const VERSION = '20261226-0746';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -107,6 +107,14 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'One driver per phone: pick yourself once, and a name someone else has taken can\'t be picked. Michael or Irene can free a driver, and its times and badges stay.',
+    'Every Nevada run now finishes between two stone boys, with a wood sign, a lantern and the place\'s name on screen, in place of the banner.',
+    'Granite Mountain climbs gently the whole way, so you feel the mountain.',
+    'Gerlach: the blue historical marker now has the real shape of Nevada.',
+    'Jalisco\'s on Main Street is the tan building, with all its old signs. Honk at night and the neon lights up like the old photo.',
+    'Wind no longer moves the General while it\'s stopped.',
+    'The trail cards show a picture of each finish.' ] },
+  { v: '20261226-0657', items: [
     'Smoother driving: the dash and the bar at the top look the same but take much less work for the phone to draw.',
     'Test drive, Options: a new Speed check button parks the General on Granite and times what slows your phone the most, all on one screen.' ] },
   { v: '20261226-0550', items: [
