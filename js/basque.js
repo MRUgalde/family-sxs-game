@@ -117,12 +117,15 @@ export function buildShepherd(scene, ground, T, boys) { const sb = boys[1] || bo
   const i = T.atS(sb.s), dx = sb.x - T.PX[i], dz = sb.z - T.PZ[i], d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
   let best = null; for (let k = 0; k < 9; k++) { const a = (k - 4) * .12, r = 55 + (k % 3) * 18; const ca = Math.cos(a), sa = Math.sin(a);
     const x = sb.x + (ux * ca - uz * sa) * r, z = sb.z + (ux * sa + uz * ca) * r, h = ground(x, z); if (!best || h > best.h) best = { x, z, h }; }
-  const coat = M({ color: '#2b2622', roughness: .95 }), dark = M({ color: '#141210', roughness: .9 }), skin = M({ color: '#9b6b4e', roughness: .8 }), wood = M({ color: '#5a4030', roughness: .8 });
+  const coat = M({ color: '#6a4f36', roughness: .95 }), dark = M({ color: '#141210', roughness: .9 }), skin = M({ color: '#9b6b4e', roughness: .8 }), wood = M({ color: '#5a4030', roughness: .8 });
   const g = new THREE.Group(); g.position.set(best.x, best.h - .05, best.z); g.rotation.y = Math.atan2(-ux, -uz); g.scale.setScalar(1.35); scene.add(g);
   const part = (geo, mat, x, y, z, par = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; par.add(m); return m; };
-  { const pts = [[.0, 0], [.27, .02], [.24, .35], [.2, .7], [.18, 1.0], [.2, 1.18], [.19, 1.36], [.12, 1.48], [.06, 1.52]].map(([r, y]) => new THREE.Vector2(r, y + .12));
-    const c = new THREE.Mesh(new THREE.LatheGeometry(pts, 14), coat); c.scale.z = .72; c.castShadow = true; g.add(c); }   // long coat, narrow at the waist, a shepherd's sheepskin cut
+  { const pts = [[.0, .42], [.24, .44], [.21, .62], [.18, .9], [.19, 1.0], [.2, 1.18], [.19, 1.36], [.12, 1.48], [.06, 1.52]].map(([r, y]) => new THREE.Vector2(r, y + .12));
+    const c = new THREE.Mesh(new THREE.LatheGeometry(pts, 14), coat); c.scale.z = .72; c.castShadow = true; g.add(c); }   // a knee-length sheepskin coat, narrow at the waist
   for (const sx of [-.09, .09]) part(new THREE.CylinderGeometry(.055, .06, .26, 8), dark, sx, .13, .02);   // boots below the coat
+  for (const sx of [-.09, .09]) part(new THREE.CylinderGeometry(.068, .062, .5, 8), M({ color: '#3b3a3e', roughness: .95 }), sx, .5, .01);   /* trousers: the coat stops at the knee */
+  { const sash = part(new THREE.TorusGeometry(.2, .04, 6, 18), M({ color: '#a8231e', roughness: .85 }), 0, .98, 0); sash.rotation.x = Math.PI / 2; sash.scale.set(1, .72, 1); }   /* Batch 25: a red gerriko sash at the waist and a white shirt collar, so he reads as a Basque shepherd and not a dark shape */
+  { const col = part(new THREE.CylinderGeometry(.075, .11, .07, 10), M({ color: '#ece6da', roughness: .9 }), 0, 1.5, .01); col.scale.z = .85; }
   for (const sx of [-.17, .17]) { const sh = part(new THREE.SphereGeometry(.085, 10, 8), coat, sx, 1.43, 0); sh.scale.set(1, .8, .9); }   // shoulders
   part(new THREE.CylinderGeometry(.05, .06, .1, 8), skin, 0, 1.53, 0);   // neck
   { const hd = part(new THREE.SphereGeometry(.105, 14, 12), skin, 0, 1.65, .01); hd.scale.set(.9, 1.08, .95); }   // head
