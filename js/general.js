@@ -276,6 +276,25 @@ function setRewards(o={}){
  const D=RW.pose||{band:[-.25,1.49,-.02],gog:[-.39,1.63,.1],whip:[-.66,1.92,1.86],ry:-.785};RW.gog.scale.setScalar(1.35);RW.band.position.set(...D.band);RW.gog.position.set(...D.gog);RW.whip.position.set(...D.whip);RW.band.rotation.y=RW.gog.rotation.y=D.ry;
  // Batch 24: Barrett's head turns now, so the goggles ride on it (put in place on the still pose first, then handed to the head)
  if(RW.head){barrett.updateMatrixWorld(true);RW.head.attach(RW.gog)}
+ // Batch 25, Family Cup: the Cup flag on last week's winner's rack, and the rubber chicken on the light bar of whoever lost a call-out
+ if(!RW.cupflag){const g=new THREE.Group();const p=new THREE.Mesh(new THREE.CylinderGeometry(.008,.011,1.25,6),rwMat.pole);p.position.y=.62;g.add(p);
+  const cv=document.createElement('canvas');cv.width=256;cv.height=160;const c=cv.getContext('2d');const gr=c.createLinearGradient(0,0,256,160);gr.addColorStop(0,'#fff1c0');gr.addColorStop(.45,'#e9b949');gr.addColorStop(1,'#b07a22');c.fillStyle=gr;c.fillRect(0,0,256,160);
+  c.fillStyle='#3a2410';c.beginPath();c.moveTo(96,30);c.lineTo(160,30);c.lineTo(156,70);c.quadraticCurveTo(128,98,100,70);c.closePath();c.fill();c.fillRect(121,90,14,20);c.fillRect(104,110,48,12);
+  c.lineWidth=8;c.strokeStyle='#3a2410';c.beginPath();c.arc(94,48,13,Math.PI*.5,Math.PI*1.5);c.stroke();c.beginPath();c.arc(162,48,13,-Math.PI*.5,Math.PI*.5);c.stroke();c.strokeStyle='#7a4e14';c.lineWidth=8;c.strokeRect(4,4,248,152);
+  const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;const fm=new THREE.MeshStandardMaterial({map:t,roughness:.55,metalness:.15,side:THREE.DoubleSide});
+  const f=new THREE.Mesh(new THREE.PlaneGeometry(.52,.325),fm);f.position.set(0,1.04,.27);f.rotation.y=Math.PI/2;g.add(f);car.add(g);RW.cupflag=g}
+ if(!RW.chicken){const g=new THREE.Group();const yl=M({color:'#f2d335',roughness:.38}),rd=M({color:'#d8231f',roughness:.45}),og=M({color:'#f0821c',roughness:.45}),ey=M({color:'#141414',roughness:.3});
+  const b=new THREE.Mesh(new THREE.SphereGeometry(.09,14,10),yl);b.scale.set(.85,.7,1.35);g.add(b);
+  const n=new THREE.Mesh(new THREE.CylinderGeometry(.026,.036,.2,10),yl);n.position.set(0,.1,-.11);n.rotation.x=-.5;g.add(n);
+  const h=new THREE.Mesh(new THREE.SphereGeometry(.045,12,10),yl);h.position.set(0,.2,-.17);h.scale.set(.85,1,1.15);g.add(h);
+  const bk=new THREE.Mesh(new THREE.ConeGeometry(.024,.09,8),og);bk.position.set(0,.19,-.24);bk.rotation.x=-Math.PI/2;g.add(bk);
+  for(const k of [0,1,2]){const cm=new THREE.Mesh(new THREE.SphereGeometry(.018,8,6),rd);cm.position.set(0,.25+k*.004,-.19+k*.025);g.add(cm)}
+  const wt=new THREE.Mesh(new THREE.SphereGeometry(.015,8,6),rd);wt.position.set(0,.155,-.22);wt.scale.set(1,1.6,1);g.add(wt);
+  for(const sx of [-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.009,6,5),ey);e.position.set(sx*.032,.215,-.19);g.add(e);const w=new THREE.Mesh(new THREE.SphereGeometry(.05,10,8),yl);w.scale.set(.25,.6,1.1);w.position.set(sx*.07,.01,.01);g.add(w);
+   const l=new THREE.Mesh(new THREE.CylinderGeometry(.008,.008,.09,6),og);l.position.set(sx*.03,-.06,.04);l.rotation.x=1.1;g.add(l)}
+  const tl=new THREE.Mesh(new THREE.ConeGeometry(.035,.08,8),yl);tl.position.set(0,.05,.14);tl.rotation.x=-1.1;g.add(tl);
+  g.traverse(m=>{if(m.isMesh)m.castShadow=true});g.position.set(.3,2.07,-.7);g.rotation.y=.25;g.scale.setScalar(1.05);car.add(g);RW.chicken=g}
+ RW.cupflag.position.set(.66,1.92,1.86);RW.cupflag.visible=!!o.cupflag;RW.chicken.visible=!!o.chicken;
  paintU.uStripe.value=o.stripe?1:0;RW.band.visible=!!o.bandana;RW.gog.visible=!!o.goggles;RW.whip.visible=!!o.whip}
 const G0={car,body,wheels,steerWheel,glows,spots,tailGlow,barMat,ledMat,headMat,roofMat,barrett,seat,paint,upgrade,setRiders,setDirt,setRewards,RW,get dirt(){return dirtU.uDirt.value},get meshy(){return meshy},wheelR:()=>meshy?.42:.385};
 return G0;

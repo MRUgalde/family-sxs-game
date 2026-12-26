@@ -908,3 +908,21 @@ button.tl{cursor:pointer}
 .wallcrown{position:relative;display:grid;justify-items:center;margin:0 auto -6px;z-index:2}.wallcrown .medal{width:112px;height:125px;filter:drop-shadow(0 10px 14px rgba(0,0,0,.65))}
 @keyframes tileflip{0%{transform:translateZ(0) rotateY(0)}45%{transform:translateZ(46px) rotateY(80deg)}100%{transform:translateZ(0) rotateY(180deg)}}
 .tl.turn{z-index:5}.tl.turn .flip{animation:tileflip .9s cubic-bezier(.3,.1,.2,1) both}
+
+/* Batch 25, Family Cup: the season table under the trophies, and the podium after a Cup week ends */
+.season{margin-top:10px;padding:12px 14px;border-radius:var(--r2);border:1px solid var(--line);background:var(--panel)}
+.season .shead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}.season .shead b{font:800 15px var(--hd);letter-spacing:.04em;text-transform:uppercase}.season .shead small{color:var(--mut);font-size:12px}
+.season .srow{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}.season .srow.me span{color:var(--ink);font-weight:700}.season .srow b{font:800 16px var(--hd)}
+.season .snote{margin:6px 0 0;color:var(--mut);font-size:13px}
+.podium{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:24px;background:radial-gradient(120% 70% at 50% 30%,rgba(60,42,20,.94),rgba(12,10,8,.97))}
+.podium .pbox{width:100%;max-width:380px;text-align:center}
+.podium small{display:block;color:#f0c95e;font:800 12px var(--hd);letter-spacing:.18em;text-transform:uppercase}
+.podium h2{margin:6px 0 2px;font:800 30px var(--hd);text-transform:uppercase;letter-spacing:.03em;color:var(--ink)}
+.podium .sub{margin:0 0 18px;color:var(--mut);font-size:14px}
+.podium .steps{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:end;gap:6px;margin:0 0 14px}
+.podium .st{display:grid;justify-items:center;gap:6px}.podium .st b{font:800 16px var(--hd);color:var(--ink)}.podium .st span{color:var(--mut);font-size:12px}
+.podium .blk{width:100%;border-radius:8px 8px 2px 2px;display:grid;place-items:center;font:800 28px var(--hd);color:rgba(20,16,12,.85);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 10px 24px rgba(0,0,0,.45)}
+.podium .p1 .blk{height:120px;background:linear-gradient(180deg,#f7dc8a,#c8902c)}.podium .p2 .blk{height:86px;background:linear-gradient(180deg,#e9edf2,#9aa3ad)}.podium .p3 .blk{height:62px;background:linear-gradient(180deg,#e3a877,#99592c)}
+.podium .p1 .cupic{width:54px;height:54px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.5))}
+.podium .fourth{margin:0 0 16px;color:var(--mut);font-size:14px}
+.podium .flagnote{margin:0 0 18px;color:var(--ink);font-size:14px}
