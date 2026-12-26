@@ -988,13 +988,14 @@ export function buildWorld(scene, trail, rnd, env = {}) {
      through. 1 on a short run, up to 3 on a long one. Placed without touching rnd(), clear of everything else on the road. */
   const pairs = [];
   if (!far) { const want = L < 1600 ? 1 : L < 3200 ? 2 : 3, kinds = ['pronghorn', 'mule deer', 'burros', 'cattle'];
-    const ok = sv => { const i = atS(sv), x0 = PX[i], z0 = PZ[i]; return roomAt(x0, z0) && !creekAt(x0, z0) && !boosts.some(b => Math.abs(b.s - sv) < 80) && !animals.some(an => an.sAt > 0 && Math.abs(an.sAt - sv) < 70) && !pairs.some(p => Math.abs(p.s - sv) < L / (want + 1) * .7); };
+    const ok = sv => { const i = atS(sv), x0 = PX[i], z0 = PZ[i]; return roomAt(x0, z0) && !obstacles.some(q => Math.hypot(q.x - x0, q.z - z0) < 45) && !creekAt(x0, z0) && !boosts.some(b => Math.abs(b.s - sv) < 80) && !animals.some(an => an.sAt > 0 && Math.abs(an.sAt - sv) < 70) && !pairs.some(p => Math.abs(p.s - sv) < L / (want + 1) * .7); };
     for (let k = 0; k < want; k++) { const aim = L * (.15 + .75 * ((k + .2 + .6 * JOE_ODDS(L, 40 + k)) / want)); let sv = -1;
       for (let d = 0; d < L * .4 && sv < 0; d += 6) for (const c of [aim + d, aim - d]) if (sv < 0 && c > 240 && c < L - 140 && ok(c)) sv = c;
       if (sv < 0) continue; const i = atS(sv), x0 = PX[i], z0 = PZ[i];
       const kind = kinds[Math.floor(JOE_ODDS(L, 60 + k) * kinds.length)], two = [];
       for (const sd of [-1, 1]) { const lat = sd * 2.7, x = x0 + Math.cos(PH[i]) * lat, z = z0 + Math.sin(PH[i]) * lat;
-        const a = makeAnimal(scene, kind, x, z, ground(x, z), PH[i], -sd, sv, () => .5); a.state = 'pair'; a.role = 'pair'; a.sAt = sv; a.side = sd; two.push(a); animals.push(a); }
+        const a = makeAnimal(scene, kind, x, z, ground(x, z), PH[i], -sd, sv, () => .5); a.state = 'pair'; a.role = 'pair'; a.sAt = sv; a.side = sd; two.push(a); animals.push(a);
+          { const l2 = sd * ((a.r || .6) + 1.1 + 1.3), x2 = x0 + Math.cos(PH[i]) * l2, z2 = z0 + Math.sin(PH[i]) * l2; a.x = x2; a.z = z2; a.y = ground(x2, z2); a.g.position.set(x2, a.y, z2); }   /* each stands far enough out for its size that the lane between them is 2.6 m clear: cattle had left under a metre */ }
       pairs.push({ s: sv, x: x0, z: z0, a: two[0], b: two[1] }); taken.push({ x: x0, z: z0 }); } }
   /* Grandad Joe's Brand (Batch 25): out in cattle country one small herd grazes off the road, two cows and their calf, all carrying his
      brand on the left hip. Placed without touching rnd(), so the rest of the trail stays the same. */

@@ -2103,6 +2103,7 @@ async function speedCheck() { if (!S.sandbox || SPD.on) return; const tr = TRAIL
 { const b = $('tbSpeed'); if (b) b.onclick = () => speedCheck(); }
 let autoDrive = false;
 function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, inf.i + 8); let tx = w.PX[i], tz = w.PZ[i];
+  { const p = (w.pairs || []).find(q => !q.done && q.s - R.s > 0 && q.s - R.s < 50); if (p) { tx = p.x; tz = p.z; } }   /* test autopilot only: line up on the gap between a Thread the Needle pair */
   { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); let best = null; for (const o of w.obstacles) { const ox = o.x - R.x, oz = o.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 40 && Math.abs(lat) < o.r + 2 && (!best || ah < best.ah)) best = { ah, lat, o }; }
     if (best) { const sd = best.lat > 0 ? -1 : 1, k = best.o.r + 2.6; tx = best.o.x + fz * sd * k + fx * 4; tz = best.o.z - fx * sd * k + fz * 4; R._av = (R._av || 0) + 1; } }   // test autopilot only: swerve around rocks
   const want = Math.atan2(tx - R.x, -(tz - R.z));
