@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261226-1833';
+export const VERSION = '20261226-2114';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -107,6 +107,9 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'Smoother driving: the driving picture is drawn with 44% fewer dots (sharpness C, your pick). Menus, the dash and the license cards stay just as sharp.',
+    'Speed check (Test drive): the heading shows the sharpness the game really draws.' ] },
+  { v: '20261226-1833', items: [
     'Smoother driving: shadows take a quarter of the work to draw, and the dash bars only redraw when they move. Nothing looks different.',
     'The black spike above the front seats is gone: the middle side posts now end at the seat backs.',
     'Speed check (Test drive): Aspens off and Sagebrush off now hide every tree and bush.' ] },
