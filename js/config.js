@@ -107,6 +107,10 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'Smoother driving: shadows take a quarter of the work to draw, and the dash bars only redraw when they move. Nothing looks different.',
+    'The black spike above the front seats is gone: the middle side posts now end at the seat backs.',
+    'Speed check (Test drive): Aspens off and Sagebrush off now hide every tree and bush.' ] },
+  { v: '20261226-1704', items: [
     'Smoother driving: shadows from trees and sagebrush take far less work, and the stretch out of Gerlach is ready before the run starts.',
     'Faraway aspens stand full height now instead of sitting half sunk in the ground.',
     'Speed check (Test drive) times the full picture between parts, so a hot phone shows up as drift instead of skewing the rows.' ] },

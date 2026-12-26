@@ -227,6 +227,7 @@ function upgrade(p,dogMesh,dogRig){if(meshy||!p)return false;RW.head=dogRig?.hea
   const x=(a.z+b.z+c.z)/3,y=(a.y+b.y+c.y)/3,z=-(a.x+b.x+c.x)/3,nx=n.z,ny=n.y;
   if(((x+.71)**2+(y+.38)**2<.0441||(x-.70)**2+(y+.38)**2<.0441)&&Math.abs(z)>.255)continue;   // wheels
   if(y>.29&&x>-.38&&x<.55)continue;                                                       // cab roof
+  if(x>.02&&x<.2&&Math.max(a.y,b.y,c.y)>.13&&Math.abs(z)>.25)continue;                     /* the middle side posts, cut off where the roof was, stood up as a black spike above the seats: they now end at the seat backs */
   if(x>-.5&&x<-.27&&y>-.01&&y<.36&&Math.abs(z)<.33&&Math.abs(nx)>.45)continue;            // upright windshield
   if(x>-.52&&x<-.25&&y>.02&&y<.4&&Math.abs(z)>.28&&Math.abs(z)<.45)continue;               // its upright A-pillars (the game's raked posts carry the locked pane)
   if(x<-.48&&y>.03)continue;                                                               // whip antenna
