@@ -902,7 +902,7 @@ export function buildRedFinish(scene, o) {
   const C0 = at(L - 30, 0), cx = C0.x, cz = C0.z, cy = ground(cx, cz);   // every merged mesh here is built around this spot, so far-scenery trimming sees where it is
   const loc = (geo, x, y, z) => { geo.translate(x - cx, y - cy, z - cz); return geo; };
   const place = mm => { mm.position.set(cx, cy, cz); g.add(mm); return mm; };
-  const wd = t => -3.5 + Math.sin(t * .08 + 1) * .6 + Math.sin(t * .23 + 2) * .3;   // the creek runs just left of the tracks, between the road and the left bank; Batch 25: it wanders more, so it reads as a creek and not a path
+  const wd = t => -4.2 + Math.sin(t * .055 + 1) * 1.1 + Math.sin(t * .19 + 2) * .4;   // the creek runs just left of the tracks, between the road and the left bank; Batch 25: it wanders more, so it reads as a creek and not a path
   // the rock wall: broken columns of dark-brown rock standing in a long jagged face, with a taller row behind
   { const geos = [], pal = ['#84604a', '#95705a', '#76584a', '#a07e64', '#6a5244', '#a8866a'], c = new THREE.Color(), dk = new THREE.Color('#3a2a20'), li = new THREE.Color('#a89a88');
     const column = (x, z, y0, h, r, tilt, base) => { let y = y0; const segs = 2 + Math.floor(rnd() * 3); let ox = 0, oz = 0;
@@ -953,19 +953,20 @@ export function buildRedFinish(scene, o) {
   { const geos = stems.map(([x, y, z, s]) => { const sg = new THREE.CylinderGeometry(.015, .035, s * 1.9, 4); sg.rotateZ((rnd() - .5) * 1.3); sg.rotateX((rnd() - .5) * 1.3); return loc(sg, x, y + s * .7, z); });
     if (geos.length) { const m = place(new THREE.Mesh(mergeGeometries(geos, false), M({ color: '#b3aba0', roughness: 1 }))); m.castShadow = true; geos.forEach(q => q.dispose()); } }
   // the creek: a narrow ribbon of clear water over the cobbles, just left of the tracks
-  if (o.waterMat) { const pos = [], idx = []; let n = 0;
-    for (let t = L - 86; t <= L + 20; t += 1) { const fade = Math.min(1, (t - (L - 86)) / 8, (L + 20 - t) / 6), hw = .75 * fade + .05;
-      for (const sd of [-1, 1]) { const p = at(t, wd(t) + sd * (hw + fade * (.32 * Math.sin(t * .29 + sd * 2.3) + .14 * Math.sin(t * 1.07 + sd * 5.1)))); pos.push(p.x - cx, topY(p.x, p.z) + .05 - cy, p.z - cz); }
+  if (o.waterMat) { const pos = [], uv = [], idx = []; let n = 0;
+    for (let t = L - 86; t <= L + 20; t += 1) { const fade = Math.min(1, (t - (L - 86)) / 8, (L + 20 - t) / 6), hw = (.75 + .25 * Math.sin(t * .11 + 1.7)) * fade + .05;
+      for (const sd of [-1, 1]) { const p = at(t, wd(t) + sd * (hw + fade * (.32 * Math.sin(t * .29 + sd * 2.3) + .14 * Math.sin(t * 1.07 + sd * 5.1)))); pos.push(p.x - cx, topY(p.x, p.z) + .05 - cy, p.z - cz); uv.push(sd < 0 ? 0 : 1, t / 12); }
       if (n) { const a = (n - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } n++; }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    /* Batch 25: the water had no texture coordinates, so the whole ribbon drew as the pale foam of a bank edge and read as a path; now ripples in the middle and foam only at the edges, like the other creeks */
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
     const wm = place(new THREE.Mesh(geo, o.waterMat)); wm.renderOrder = 2; wm.name = 'redCreekWater'; }
   // grassy banks: a mottled green carpet on both sides of the tracks, fading out up the slopes
-  { const tex = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#8a8656'; c.fillRect(0, 0, w, h);   /* Batch 25: dry high-desert grass with dirt showing, not a green lawn */
-      for (let k = 0; k < 2600; k++) { const x = rnd() * w, y = rnd() * h, r = 1 + rnd() * 5; c.fillStyle = ['#a39a66', '#6e7a44', '#9a9a5e', '#8a7a58', '#b2a274', '#66713c'][k % 6]; c.globalAlpha = .35 + rnd() * .5; c.beginPath(); c.arc(x, y, r, 0, 6.3); c.fill(); }
+  { const tex = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#9c8a62'; c.fillRect(0, 0, w, h);   /* Batch 25: dry high-desert grass with dirt showing, not a green lawn */
+      for (let k = 0; k < 2600; k++) { const x = rnd() * w, y = rnd() * h, r = 1 + rnd() * 5; c.fillStyle = ['#b09a6a', '#7a7c4c', '#a89868', '#8a7458', '#bca878', '#94885a'][k % 6]; c.globalAlpha = .35 + rnd() * .5; c.beginPath(); c.arc(x, y, r, 0, 6.3); c.fill(); }
       c.globalAlpha = 1; });
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     const mat = M({ map: tex, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, vertexColors: true, side: THREE.DoubleSide });
-    for (const [d0, d1] of [[2.5, 10], [-2.5, -12]]) { const pos = [], uv = [], cl = [], idx = []; let n = 0; const S = 6;
+    for (const [d0, d1] of [[2.5, 15], [-2.5, -13]]) { const pos = [], uv = [], cl = [], idx = []; let n = 0; const S = 6;
       for (let t = L - 90; t <= L + 30; t += 1.5) { const fade = Math.min(1, (t - (L - 90)) / 18);
         for (let j = 0; j <= S; j++) { const d = d0 + (d1 - d0) * j / S, p = at(t, d); pos.push(p.x - cx, topY(p.x, p.z) + .06 - cy, p.z - cz); uv.push(d / 4, t / 4);
           const a = fade * Math.min(1, j / 1.2) * (1 - Math.max(0, (j - S + 2) / 2)); cl.push(1, 1, 1, a); }
@@ -986,7 +987,7 @@ export function buildRedFinish(scene, o) {
     const N = 1400, grass = new THREE.InstancedMesh(blade, M({ color: '#ffffff', roughness: 1 }), N), ob = new THREE.Object3D(), col = new THREE.Color(); let k = 0;
     for (let j = 0; j < N; j++) { const t = L - 86 + rnd() * 104, u = rnd(); const d = u < .5 ? wd(t) + (rnd() < .5 ? -1 : 1) * (.8 + rnd() * .9) : u < .8 ? 2.1 + rnd() * 2.8 : wd(t) - 2 - rnd() * 4;
       const p = at(t, d); ob.position.set(p.x, topY(p.x, p.z) - .02, p.z); const sc = .8 + rnd() * 1.1; ob.scale.set(sc, sc * (.8 + rnd() * .5), sc); ob.rotation.y = rnd() * 6; ob.updateMatrix(); grass.setMatrixAt(k, ob.matrix);
-      grass.setColorAt(k++, col.set(['#71863c', '#8a9a4e', '#9a9258', '#a89a62'][Math.floor(rnd() * 4)]).multiplyScalar(.85 + rnd() * .3)); }
+      grass.setColorAt(k++, col.set(['#8a8a52', '#9a9258', '#a89a62', '#b4a26c'][Math.floor(rnd() * 4)]).multiplyScalar(.85 + rnd() * .3)); }
     grass.count = k; grass.receiveShadow = true; g.add(grass); }
   // a few junipers out on the sage hillside to the left, and along the rim above the wall
   for (let k = 0; k < 14; k++) { const left = k < 10, t = L - 90 + rnd() * 130, p = at(t, left ? -(18 + rnd() * 34) : 24 + rnd() * 20); const j = juniper(3 + rnd() * 2.5, rnd); j.position.set(p.x, ground(p.x, p.z), p.z); j.rotation.y = rnd() * 6; g.add(j); }
