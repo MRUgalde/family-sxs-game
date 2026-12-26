@@ -1,18 +1,18 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261226-2240';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261226-2240';
-import * as NAT from './nature.js?v=20261226-2240';
-import * as M3 from './models.js?v=20261226-2240';
-import * as FAR from './far.js?v=20261226-2240';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys } from './world.js?v=20261226-2240';
-import * as S from './store.js?v=20261226-2240';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261226-2240';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261226-2240';
-import * as A from './audio.js?v=20261226-2240';
-import { licenseFront, licenseBack } from './license.js?v=20261226-2240';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261226-2240';
-import * as BR from './brand.js?v=20261226-2240';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261226-2312';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261226-2312';
+import * as NAT from './nature.js?v=20261226-2312';
+import * as M3 from './models.js?v=20261226-2312';
+import * as FAR from './far.js?v=20261226-2312';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys } from './world.js?v=20261226-2312';
+import * as S from './store.js?v=20261226-2312';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261226-2312';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261226-2312';
+import * as A from './audio.js?v=20261226-2312';
+import { licenseFront, licenseBack } from './license.js?v=20261226-2312';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261226-2312';
+import * as BR from './brand.js?v=20261226-2312';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -799,6 +799,7 @@ async function startRun(trail, opts = {}) {
   $('tGhost').textContent = ghostRun ? `vs ${nameOf(ghostRun.slot)} ${fmt(ghostRun.t)}` : (record ? `Record ${fmt(record.t)}` : 'No record yet'); $('tGap').hidden = true; $('gTag').hidden = true;
   const tc = $('titleCard'); if (opts.quick) { tc.hidden = true; } else { $('tcName').textContent = opts.tutorial ? 'Driver training' : trail.name; $('tcSky').textContent = WEATHER[wx].label + (hols.length ? ' · ' + HOLIDAYS.find(h => h.id === hols[0]).name : ''); tc.hidden = false; tc.style.animation = 'none'; tc.offsetHeight; tc.style.animation = '';
   setTimeout(() => tc.hidden = true, 2800); }
+  if (!opts.replay) A.startUp();
   last = performance.now(); raf = requestAnimationFrame(loop);
 }
 /* smoothness (Dec 26): before the run starts, draw once everything within WARM_R of the start, onto the game's own screen (the
@@ -1119,7 +1120,7 @@ function step(dt) {
   if (go && R.bar < 45 && R.barkCool <= 0) { A.bark('warn'); R.barkCool = 2.4; alertMsg("Ease off, Barrett's slipping"); }
   $('mBarrett').classList.toggle('warn', R.bar < 45); $('mFuel').classList.toggle('warn', R.fuel < 25); $('mWater').classList.toggle('warn', R.water < 25); $('mDamage').classList.toggle('warn', R.dmg > 70);
   if (R.thrown && !R.tut) R.bar = 0;   // one big hit: nothing settles him back in
-  if (go && R.bar <= 0 && !R.tut) { R.bar = 0; R.state = 'lost'; R.lostT = 0; barrettHopsOut(); A.bark('out'); haptic('error'); }
+  if (go && R.bar <= 0 && !R.tut) { R.bar = 0; R.state = 'lost'; R.lostT = 0; barrettHopsOut(); A.bark('out'); if (!R.replay) A.shutOff(.9, true); haptic('error'); }
   if (R.state === 'lost') { R.lostT += dt; R.v *= Math.pow(.2, dt); if (R.lostT > 2.6 && !R.cardShown) { R.cardShown = true; endRun(false); } }
   // --- ground follow, pitch and roll ---
   // Michael, Dec 21: "General is not following terrain properly." Each tire now finds the ground it sits on, as drawn
@@ -1216,7 +1217,7 @@ function step(dt) {
   setM('mDamage', R.dmg); setM('mBarrett', R.bar); setM('mFuel', R.fuel); setM('mWater', R.water);
   { const yN = G.car.position.y; let vy = dt > 0 && R.sndY != null ? (yN - R.sndY) / dt : 0; if (Math.abs(vy) > 12) vy = 0;   /* a jump back to the trail isn't a landing */ R.sndY = yN; R.sndVy = (R.sndVy || 0) + (vy - (R.sndVy || 0)) * Math.min(1, dt * 20);   // Batch 20: what's under the tires and how the General moves, for the sound
     const sk = R.surf || (w.surfaceAt && !R.trail.far ? w.surfaceAt(R.x, R.z, inf).k : null), onRd = inf.d != null && inf.d <= 4.1, wash = onRd && w.washAt && inf.i != null ? w.washAt(inf.i) : 0;
-    A.update(Math.abs(R.v), thr, offroad, Math.max(wx.wind, woK * .9), R.state !== 'lost' || R.lostT < 1, Math.abs(R.drift || 0) + (offroad ? .04 : 0),
+    A.update(Math.abs(R.v), R.state === 'count' ? input.g : thr, offroad, Math.max(wx.wind, woK * .9), R.state !== 'lost' || R.lostT < 2.3, Math.abs(R.drift || 0) + (offroad ? .04 : 0),
       { surf: sk, wash, creek: !!inf.inCreek, vy: R.sndVy, wx: { rain: wx.precip === 'rain' || !!wx.wet, snow: wx.precip === 'snow', dust: !!wx.dust, night: !!wx.night } }); }
   // the world dust follows the camera
   // the dust in the air blows across the ground the same way the wind pushes the General (+x in the world), whatever way you face (Batch 22 fix:
@@ -1658,7 +1659,7 @@ async function endRun(finished) {
   const R = run; if (R.tut) return;
   if (!R.trail.far) { if (finished && !R.replay) A.musicSting(); else A.music(null); }   // the finish sting (Batch 17)
   { const q = R.newBadges || []; R.newBadges = null; $('earnMini').hidden = true; $('flatMini').hidden = true; q.forEach((b, k) => setTimeout(() => { if (run === R) badgeFull(b); }, 1200 + k * 3500)); }
-  S.addRun(app.driver, R.trail.id, !!finished, (finished ? R.trail.len : Math.max(0, R.s || 0)) / 1609).then(st => { app.stats['s' + app.driver] = st; }).catch(() => {}); A.mute(); $('count').hidden = true;
+  S.addRun(app.driver, R.trail.id, !!finished, (finished ? R.trail.len : Math.max(0, R.s || 0)) / 1609).then(st => { app.stats['s' + app.driver] = st; }).catch(() => {}); A.mute(); $('count').hidden = true; if (finished && !R.replay && !R.trail.far) A.shutOff(A.musicOn() ? 5.9 : 2);   // she shuts off once the finish tune is over
   const base = R.trail, t = R.hearth ? { id: 'hearth', name: 'The Country Hearth' } : base; const wasAll = allDone(app.progress); const slot = app.driver; const idx = TRAILS.findIndex(x => x.id === t.id);
   $('fAgain').onclick = () => { A.unlock(); startRun(base, { quick: true }); };
   $('fHome').onclick = () => home();
