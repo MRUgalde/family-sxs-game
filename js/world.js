@@ -973,6 +973,18 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   const hexSpot = (() => { const i = atS(L * .55); const sd = rnd() < .5 ? -1 : 1; const lat = (ROAD_W / 2 - 1.2) * sd; return { x: PX[i] + Math.cos(PH[i]) * lat, z: PZ[i] + Math.sin(PH[i]) * lat }; })();
   prof('before 6');
   for (const sc of secrets) if (sc.herd) animals.push(...sc.herd);
+  /* Thread the Needle (Batch 25): now and then two animals stand in the road, one each side, with a fair gap between them to drive
+     through. 1 on a short run, up to 3 on a long one. Placed without touching rnd(), clear of everything else on the road. */
+  const pairs = [];
+  if (!far) { const want = L < 1600 ? 1 : L < 3200 ? 2 : 3, kinds = ['pronghorn', 'mule deer', 'burros', 'cattle'];
+    const ok = sv => { const i = atS(sv), x0 = PX[i], z0 = PZ[i]; return roomAt(x0, z0) && !creekAt(x0, z0) && !boosts.some(b => Math.abs(b.s - sv) < 80) && !animals.some(an => an.sAt > 0 && Math.abs(an.sAt - sv) < 70) && !pairs.some(p => Math.abs(p.s - sv) < L / (want + 1) * .7); };
+    for (let k = 0; k < want; k++) { const aim = L * (.15 + .75 * ((k + .2 + .6 * JOE_ODDS(L, 40 + k)) / want)); let sv = -1;
+      for (let d = 0; d < L * .4 && sv < 0; d += 6) for (const c of [aim + d, aim - d]) if (sv < 0 && c > 240 && c < L - 140 && ok(c)) sv = c;
+      if (sv < 0) continue; const i = atS(sv), x0 = PX[i], z0 = PZ[i];
+      const kind = kinds[Math.floor(JOE_ODDS(L, 60 + k) * kinds.length)], two = [];
+      for (const sd of [-1, 1]) { const lat = sd * 2.7, x = x0 + Math.cos(PH[i]) * lat, z = z0 + Math.sin(PH[i]) * lat;
+        const a = makeAnimal(scene, kind, x, z, ground(x, z), PH[i], -sd, sv, () => .5); a.state = 'pair'; a.role = 'pair'; a.sAt = sv; a.side = sd; two.push(a); animals.push(a); }
+      pairs.push({ s: sv, x: x0, z: z0, a: two[0], b: two[1] }); taken.push({ x: x0, z: z0 }); } }
   /* Grandad Joe's Brand (Batch 25): out in cattle country one small herd grazes off the road, two cows and their calf, all carrying his
      brand on the left hip. Placed without touching rnd(), so the rest of the trail stays the same. */
   if (!far && JOE_TRAILS.includes(trail.id)) { const h1 = JOE_ODDS(L, 1), h2 = JOE_ODDS(L, 2), sd = h2 < .5 ? -1 : 1; const s0 = L * (.3 + .4 * h1);
@@ -1011,7 +1023,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     if (env.wet && (creekAt(x, z)?.dd ?? 99) < 12) return { k: 'mud', grip: .86, drag: .95 };
     if (sandy && fbm(x * .018 + 31, z * .018 - 7, 2) > .6) return { k: 'sand', grip: .9, drag: .97 };
     return { k: 'dirt', grip: .97, drag: 1 }; }
-  return { shepherd, finDecor, surfaceAt, flattenAt, grain, boosts, creeks: creeks.map(c => ({ cx: c.cx, cz: c.cz, ux: c.ux, uz: c.uz, nx: c.nx, nz: c.nz })), clrCreek: clr ? { cx: clr.ck.cx, cz: clr.ck.cz, ux: clr.ck.ux, uz: clr.ck.uz, nx: clr.ck.nx, nz: clr.ck.nz } : null, wbFrac: wbAll().frac || 0, farScene, campStop: camp ? { kind: camp.kind, stopS: camp.stopS, sx: camp.sx, sz: camp.sz, fx: camp.fx, fz: camp.fz, rx: camp.rx, rz: camp.rz, fire: campScene?.fire, shack: campScene?.shack } : null, trunks, redDraw: rdr ? { stopS: rdr.stopS, sx: rdr.sx, sz: rdr.sz, fx: rdr.fx, fz: rdr.fz, rx: rdr.rx, rz: rdr.rz, wall: finScene?.wall } : null, clearing: clr ? { stopS: clr.stopS, x: clr.x, z: clr.z, sx: clr.sx, sz: clr.sz, fx: clr.fx, fz: clr.fz, rx: clr.rx, rz: clr.rz, fire: clearing?.fire, creek: clr.ck } : null, clearedOnShort: clearedOnShort.n, clearedList: clearedOnShort.list, solids, crawdad, stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, washAt: i => WB[Math.max(0, Math.min(WB.length - 1, i))] || 0, ground, meshY, surf, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, treats, animals, town, creeks, short, arrows, secrets, fire, trout, waters, roadU, waterU };
+  return { pairs, shepherd, finDecor, surfaceAt, flattenAt, grain, boosts, creeks: creeks.map(c => ({ cx: c.cx, cz: c.cz, ux: c.ux, uz: c.uz, nx: c.nx, nz: c.nz })), clrCreek: clr ? { cx: clr.ck.cx, cz: clr.ck.cz, ux: clr.ck.ux, uz: clr.ck.uz, nx: clr.ck.nx, nz: clr.ck.nz } : null, wbFrac: wbAll().frac || 0, farScene, campStop: camp ? { kind: camp.kind, stopS: camp.stopS, sx: camp.sx, sz: camp.sz, fx: camp.fx, fz: camp.fz, rx: camp.rx, rz: camp.rz, fire: campScene?.fire, shack: campScene?.shack } : null, trunks, redDraw: rdr ? { stopS: rdr.stopS, sx: rdr.sx, sz: rdr.sz, fx: rdr.fx, fz: rdr.fz, rx: rdr.rx, rz: rdr.rz, wall: finScene?.wall } : null, clearing: clr ? { stopS: clr.stopS, x: clr.x, z: clr.z, sx: clr.sx, sz: clr.sz, fx: clr.fx, fz: clr.fz, rx: clr.rx, rz: clr.rz, fire: clearing?.fire, creek: clr.ck } : null, clearedOnShort: clearedOnShort.n, clearedList: clearedOnShort.list, solids, crawdad, stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, washAt: i => WB[Math.max(0, Math.min(WB.length - 1, i))] || 0, ground, meshY, surf, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, treats, animals, town, creeks, short, arrows, secrets, fire, trout, waters, roadU, waterU };
 }
 
 // ---------- Gerlach ----------

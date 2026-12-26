@@ -1531,6 +1531,16 @@ function paceHorse(R, w, dt, go) { const B = R.blackHorse; if (!B || !go) return
   const sp = mv / Math.max(dt, .001); const sw = Math.sin(R.t * Math.max(4, sp * .9)) * .8; a.legs.forEach((l, i) => l.rotation.x = (i % 2 ? sw : -sw));
   if (B.t > 20) { g.visible = false; R.blackHorse = null; } }
 const isOn = v => v > .55 ? 1 : v < -.55 ? -1 : 0;
+// Thread the Needle (Batch 25): drive between the two animals standing in the road with the gas held the whole way in (coasting never
+// counts), at 25 mph or more, touching neither, Barrett still aboard. A split second of slow motion when you make it.
+function needleStep(R, w) { const thr = input.g;
+  for (const p of w.pairs) { if (p.done) continue; const ahead = p.s - R.s;
+    if (ahead < 45 && ahead > 0) { p.in = true; if (!thr) p.fail = true; }
+    if (p.in && ahead <= 0) { p.done = true; const A0 = p.a.g.position, B0 = p.b.g.position, ux = B0.x - A0.x, uz = B0.z - A0.z, L2 = ux * ux + uz * uz;
+      const t = L2 ? ((R.x - A0.x) * ux + (R.z - A0.z) * uz) / L2 : -1, between = t > .12 && t < .88;
+      if (between && !p.fail && R.v >= 11.2 && p.a.state === 'pair' && p.b.state === 'pair' && R.state === 'go') { R.slow = .55; addCount('needle'); }
+      for (const a of [p.a, p.b]) if (a.state === 'pair') { a.state = 'flee'; a.t = 0; a.fleeDir = Math.atan2(a.g.position.x - R.x, -(a.g.position.z - R.z)); } }
+    else if (p.in && ahead < -30) p.done = true; } }
 function basqueStep(R, w, dt, go) {
   if (!go || R.tut) return;
   // stone boys: count each one you drive within sight of
@@ -1550,6 +1560,7 @@ function basqueStep(R, w, dt, go) {
       if (d < 30 && d > 5 && Math.abs(R.v) < 10) { R.herd = (R.herd || []).filter(t => R.t - t < 10); if (sgn && sgn !== R.herdSgn) { if (R.herdSgn) R.herd.push(R.t); R.herdSgn = sgn; }
         if (R.herd.length >= 6 && !R.dogged) { R.dogged = true; band.hurry = 8; earn('sheepdog', R.bk.sheepHit ? 1 : 3); } } } }
   if (w.shepherd) w.shepherd.update(dt);
+  if (w.pairs?.length && go && !R.tut) needleStep(R, w);
   if (w.sheepCamp) w.sheepCamp.update(R.t, !!(WEATHER[R.wx].night || WEATHER[R.wx].golden));
 }
 async function markTrail(prefix, trailId, badge, goal) { if (run?.tut) return; const key = prefix + trailId, b4 = BX[badge] ? lvOf(badge) : 0; if (!app.badges[key]) { app.badges[key] = Date.now(); await saveBadges(); }
@@ -1614,7 +1625,7 @@ function animal(a, dt, R) {
     g.position.y = W.surf(g.position.x, g.position.z); g.rotation.y = -dir;
     const sw = Math.sin(performance.now() / 1000 * sp * 2.2) * .7; a.legs.forEach((l, i) => l.rotation.x = (i % 2 ? sw : -sw)); }
   if (a.state !== 'flee' && Math.hypot(R.x - g.position.x, R.z - g.position.z) < a.r + 1.1 && Math.abs(R.v) > 1) {
-    a.state = 'flee'; a.t = 0; a.fleeDir = Math.atan2(g.position.x - R.x, -(g.position.z - R.z));       // they always run off unharmed
+    a.touched = true; a.state = 'flee'; a.t = 0; a.fleeDir = Math.atan2(g.position.x - R.x, -(g.position.z - R.z));       // they always run off unharmed
     if (R.hitCool <= 0) { if (hasPow(R, 'turquoise') && !R.turqUsed) { R.turqUsed = true; R.hitCool = .6; toast('Turquoise Stone', `You slipped past the ${a.kind}`); } else { hit(Math.abs(R.v) * (a.r > .8 ? 1 : .4), 'animal'); R.v *= .55; alertMsg(a.kind === 'cattle' ? 'Watch the cattle!' : 'Look out!'); } } }
 }
 
@@ -2008,7 +2019,7 @@ function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, in
     if (best) { const sd = best.lat > 0 ? -1 : 1, k = best.o.r + 2.6; tx = best.o.x + fz * sd * k + fx * 4; tz = best.o.z - fx * sd * k + fz * 4; R._av = (R._av || 0) + 1; } }   // test autopilot only: swerve around rocks
   const want = Math.atan2(tx - R.x, -(tz - R.z));
   let d = want - R.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); input.l = d < -.03 ? 1 : 0; input.r = d > .03 ? 1 : 0; input.g = 1; input.b = 0;
-  { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of w.animals) { if (a.gone || a.r < .8 || a.kind === 'rattlesnake') continue; const ox = a.g.position.x - R.x, oz = a.g.position.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 30 && Math.abs(lat) < 4) { if (R.v > 9) { input.g = 0; input.b = 1; } if (!R._hk || R.t - R._hk > 2) { R._hk = R.t; honk(); } } } } }   // test autopilot only: brake for big animals
+  { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of w.animals) { if (a.gone || a.r < .8 || a.kind === 'rattlesnake' || a.role === 'pair') continue; const ox = a.g.position.x - R.x, oz = a.g.position.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 30 && Math.abs(lat) < 4) { if (R.v > 9) { input.g = 0; input.b = 1; } if (!R._hk || R.t - R._hk > 2) { R._hk = R.t; honk(); } } } } }   // test autopilot only: brake for big animals
 if (TEST) { window.__game = { roll() { if (run) rollCredits(run, () => {}); }, badgeSet(o, slot) { if (slot) app.driver = slot; app.badges = o; app.allBadges['s' + app.driver] = o; drawBadges(); show('badgeScreen'); }, badgeCard: id => badgeCard(id), celebrate(id, lv) { const b = BX[id]; badgeFull({ ...b, lvl: lv, name: b.tiered ? `${b.name} · ${LVN[lv]}` : b.name }); }, lvOf: (id, m) => lvOf(id, m), stepOnly(dt) { if (run) step(dt); }, get shift() { return SHIFT; }, get shlog() { return SHLOG; }, audio: A, badgeDemo(n) { app.badges = app.badges || {}; BL().slice(0, n).forEach(b => app.badges[b.id] = 1); drawBadges(); show('badgeScreen'); }, get ghost() { return ghost; }, get rinfo() { return { ...renderer.info.render }; }, toast: (a, b) => toast(a, b), earnMini: id => badgeMini(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), earnFull: id => badgeFull(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) { step(.05); MO.tick(.05); } if (run) run.camPos = null; }, frame(dt = .05) { if (!run) return; if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } render(dt); }, get camera() { return camera; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun([...TRAILS, FAR.T, FAR.RANCH].find(t => t.id === id) || TRAILS[0], o || {}), FAR, input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, medal, fillWall, BADGES, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
 
 BR.dress(); boot().catch(e => { console.error(e); $('bootMsg').textContent = "The General won't start. Pull down to reload."; });
