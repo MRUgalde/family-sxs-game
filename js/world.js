@@ -832,7 +832,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
         c.set(cp < .5 ? '#c9cdb8' : cp < .8 ? '#b8bd9c' : '#d8d2b4').multiplyScalar(.82 + br * .22); if (((br * 9.17 + cp * 3.3) % 1) < MID.rb) c.set(MID.rbc).multiplyScalar(.85 + br * .2); else c.multiply(MID.st); inst.setColorAt(k, c); k++; made++; } };
     place(rnd, count);
     { let sd = (trail.seed * 7919 + 13) % 2147483647 || 1; place(() => (sd = (sd * 16807) % 2147483647) / 2147483647, extra); }
-    inst.count = k; inst.castShadow = true; inst.receiveShadow = true; scene.add(inst); sageAll.push(inst);
+    inst.count = k; inst.castShadow = true; inst.receiveShadow = true; inst.userData.sage = true; scene.add(inst); sageAll.push(inst);
     /* smoothness (Dec 26): this one group spans the whole run, so its shadow was drawn for every bush on every frame. Its shadow now
        comes from hidden copies cut into 64 m squares, drawn only while shadows are made, so only the squares near the General count */
     if (!globalThis.__fullSageShadow) { inst.castShadow = false; const cells = new Map(), mm = new THREE.Matrix4(), twin = new Array(k);

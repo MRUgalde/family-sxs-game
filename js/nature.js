@@ -29,7 +29,7 @@ export function buildAspens(scene, ground, spots, rnd, offRoad, nearRoad = null,
   // the hand-built white trunks, so the carvings sit on real bark. Every random draw below stays the same either way.
   if (MD.has('aspen')) { const carve = new Set(); if (nearRoad) { const picks = trees.filter(t => { const d = nearRoad(t.x, t.z); return d > 4.5 && d < 11 && Math.abs(t.lean) < .3; }); const st = Math.max(1, Math.floor(picks.length / 6)); for (let k = 0; k < picks.length && carve.size < 6; k += st) carve.add(picks[k]); }
     for (const t of trees) t.model = !t.leanSpot && !carve.has(t); }
-  const group = new THREE.Group(); scene.add(group);
+  const group = new THREE.Group(); group.userData.aspens = true; scene.add(group);
   const tmp = new THREE.Object3D(), q = new THREE.Quaternion(), axis = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), col = new THREE.Color();
   const tiltQ = t => { axis.set(Math.cos(t.ldir), 0, -Math.sin(t.ldir)); return q.setFromAxisAngle(axis, t.lean); };
   // trunks

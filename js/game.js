@@ -27,6 +27,16 @@ $('newsBack').onclick = () => show('home');
 document.title = TITLE; document.querySelectorAll('.title').forEach(e => e.textContent = TITLE);
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');            // used by automated screenshots
+/* smoothness (Dec 26, round 2): the soft shadow look-up took 16 samples of the shadow map for every pixel that can be in shade, and
+   Michael's speed check showed that look-up, not drawing the shadow map, was the cost. SH4 takes 4 samples blended smoothly instead.
+   Side by side at phone size the shadows look the same, so it's on; ?sh16 on a test brings the old look-up back to compare. */
+const SH4 = !(TEST && params.has('sh16')) && localStorage.getItem('sxs-sh4') !== '0';
+if (SH4) { const C = THREE.ShaderChunk, a = C.shadowmap_pars_fragment.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )'), b = C.shadowmap_pars_fragment.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', a);
+  if (a > 0 && b > a) C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.slice(0, a) + `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
+			vec2 texelSize = vec2( 1.0 ) / shadowMapSize; vec2 uv = shadowCoord.xy * shadowMapSize - 0.5; vec2 f = fract( uv ); uv = ( floor( uv ) + 0.5 ) * texelSize;
+			shadow = mix( mix( texture2DCompare( shadowMap, uv, shadowCoord.z ), texture2DCompare( shadowMap, uv + vec2( texelSize.x, 0.0 ), shadowCoord.z ), f.x ),
+				mix( texture2DCompare( shadowMap, uv + vec2( 0.0, texelSize.y ), shadowCoord.z ), texture2DCompare( shadowMap, uv + texelSize, shadowCoord.z ), f.x ), f.y );
+		` + C.shadowmap_pars_fragment.slice(b); }
 // ---------- no page zoom (Michael, Dec 20: the page zoomed in mid-run and pushed the pedals off screen) ----------
 // Safari ignores user-scalable=no. Steering with one thumb while holding gas with the other looks like a pinch to it, so block every zoom gesture,
 // and if the page does end up zoomed, snap it back.
@@ -706,7 +716,7 @@ const WX_ICON = (() => { const S2 = (d) => `<svg viewBox="0 0 24 24" fill="none"
 const WX_CARD = { morning: ['Morning', 'Clear'], overcast: ['Daytime', 'Overcast'], midday: ['Midday', 'Hot and clear'], sunset: ['Sunset', 'Clear'], dusk: ['Dusk', 'Clear'], night: ['Night', 'Clear'], dust: ['Afternoon', 'Dust storm'], snow: ['Daytime', 'Snow'], rain: ['Daytime', 'Rain'], wind: ['Afternoon', 'High wind'] };
 async function startRun(trail, opts = {}) {
   A.music(trail.far ? null : 'drive'); A.musicDuck(false);   // the last run keeps its own quiet score
-  cancelAnimationFrame(raf); clearRunUI(); renderer.setPixelRatio(BASE_PR * QL[QG.lv]); resize(); $('hud').hidden = true; $('replayBar').hidden = true; if (opts.quick) { show(null); await new Promise(r => setTimeout(r, 0)); } else await loading(opts.replay ? 'Loading the replay…' : `Heading to ${trail.name}…`); disposeScene(scene);
+  cancelAnimationFrame(raf); clearRunUI(); for (const k in mShown) delete mShown[k]; renderer.setPixelRatio(BASE_PR * QL[QG.lv]); resize(); $('hud').hidden = true; $('replayBar').hidden = true; if (opts.quick) { show(null); await new Promise(r => setTimeout(r, 0)); } else await loading(opts.replay ? 'Loading the replay…' : `Heading to ${trail.name}…`); disposeScene(scene);
   const now = new Date(); const prevS = S.sandbox || TEST ? (params.get('season') || localStorage.getItem('sxs-prev-season') || '') : '', prevH = S.sandbox || TEST ? (params.get('holiday') || localStorage.getItem('sxs-prev-holiday') || '') : '';
   const season = trail.far ? 'summer' : SEASONS[prevS] ? prevS : seasonOf(now); const hols = prevH === 'none' || prevH === 'bday' ? [] : HOLIDAYS.some(h => h.id === prevH) ? [prevH] : holidaysOn(now);
   const yk = 'sxs-yg' + app.driver, firstGlow = !trail.far && !opts.replay && !opts.tutorial && farOpen() && localStorage.getItem(yk) === '1'; if (firstGlow) localStorage.setItem(yk, '2');
@@ -1313,7 +1323,10 @@ function splash(R) { if (!splashPts) return; const pa = splashPts.geometry.attri
 // the dash speed gauge: an orange sweep from 0 to 60 mph around the ring
 function mphArc(mph) { const f = Math.min(1, mph / 60); if (f < .01) return ''; const a0 = -120 * Math.PI / 180, a1 = a0 + f * 240 * Math.PI / 180, r = 43.5;
   const p = a => `${(50 + Math.sin(a) * r).toFixed(2)} ${(50 - Math.cos(a) * r).toFixed(2)}`; return `M${p(a0)} A${r} ${r} 0 ${f * 240 > 180 ? 1 : 0} 1 ${p(a1)}`; }
-function setM(id, v) { const i = $(id).firstElementChild.nextElementSibling; i.style.width = Math.max(0, Math.min(100, id === 'mDamage' ? 100 - v : v)) + '%'; }
+/* smoothness (Dec 26, round 2): the four bars were rewritten every frame, and the fuel bar drains a little every frame, so the dash
+   was laid out and repainted every frame. A bar is now rewritten only when it moves a quarter of a percent, which is under a pixel. */
+const mShown = {};
+function setM(id, v) { const w = Math.round(Math.max(0, Math.min(100, id === 'mDamage' ? 100 - v : v)) * 4) / 4; if (mShown[id] === w && !FX.old) return; mShown[id] = w; const i = $(id).firstElementChild.nextElementSibling; i.style.width = w + '%'; }
 
 function hit(power, what) { haptic('hit', power / 25); if (TEST) (run.hits = run.hits || []).push([what, +power.toFixed(1), +run.t.toFixed(1), run._av || 0, W.obstacles.map(o => [+(o.x - run.x).toFixed(1), +(o.z - run.z).toFixed(1), o.r]).filter(a => Math.hypot(a[0], a[1]) < 6), +run.yaw.toFixed(2)]);
   const R = run; R.hitCool = .6; R.dmg = Math.min(100, R.dmg + (2 + power * .6) * (hasPow(R, 'horseshoe') ? .75 : 1));
@@ -1698,7 +1711,8 @@ async function speedCheck() { if (!S.sandbox || SPD.on) return; const tr = TRAIL
     R.x = w.PX[bi]; R.z = w.PZ[bi]; R.yaw = R.head = Math.atan2(w.PX[j] - w.PX[bi], -(w.PZ[j] - w.PZ[bi])); R.v = 0; R.camPos = null; };
   park(); const msg = t => { const m = $('spdMsg'); if (m) m.textContent = t; };
   const hide = []; const vis = (list, v) => list.forEach(o => { o.visible = v; });
-  const sage = [], asp = []; scene.traverse(o => { if (o.userData?.cullWide) sage.push(o); }); if (w.aspens?.group) asp.push(w.aspens.group);
+  const sage = [], asp = []; scene.traverse(o => { if (o.userData?.aspens) asp.push(o); });   /* every aspen grove (it used to hide only the creek groves) */
+  scene.traverse(o => { if (o.userData?.cullWide || o.userData?.sage) sage.push(o); });   /* the roadside band and the run-wide sagebrush */
   const setOld = v => { FX.old = v; document.documentElement.classList.toggle('fxold', v); $('pBar').style.width = ''; $('pBar').style.transform = ''; $('pGhost').style.left = ''; $('pGhost').style.transform = ''; R.pbF = -1; R.pgX = -1; };
   const prSet = k => { renderer.setPixelRatio(BASE_PR * k); resize(); };
   const TESTS = [
