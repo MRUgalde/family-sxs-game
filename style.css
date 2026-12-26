@@ -197,7 +197,7 @@ body.sandbox .hudbar::after{content:'Test drive · not saved';position:absolute;
 .bcell b{font:800 14px/1.05 var(--hd);letter-spacing:.04em;text-transform:uppercase;text-align:center}
 .bcell small{font:600 11px var(--bd);color:var(--mut)}
 .bcell.lock b{color:var(--mut)}
-.bdetail{position:fixed;z-index:30;left:0;right:0;bottom:0;padding:18px calc(18px + var(--sar)) calc(22px + var(--sab)) calc(18px + var(--sal));background:linear-gradient(180deg,#2a2018,#17120e);border-top:1px solid var(--line);border-radius:22px 22px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.5);display:grid;grid-template-columns:96px 1fr;gap:6px 16px;align-items:start;max-width:none}
+.bdetail{position:fixed;z-index:30;transform:translateZ(0);left:0;right:0;bottom:0;padding:18px calc(18px + var(--sar)) calc(22px + var(--sab)) calc(18px + var(--sal));background:linear-gradient(180deg,#2a2018,#17120e);border-top:1px solid var(--line);border-radius:22px 22px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.5);display:grid;grid-template-columns:96px 1fr;gap:6px 16px;align-items:start;max-width:none}
 .bdetail .medal{width:96px;height:108px;grid-row:span 4}
 .bdetail h3{font-size:28px;text-transform:uppercase;line-height:1}
 .bdetail p{margin:0;color:var(--sand);font-style:italic}
