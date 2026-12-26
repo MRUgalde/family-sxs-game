@@ -1,6 +1,6 @@
 // The last run: built only when it is opened. Everything here is placed along the road the world builder lays out.
 import * as THREE from 'three';
-import * as MD from './models.js?v=20261226-0657';
+import * as MD from './models.js?v=20261226-0740';
 
 const C = h => new THREE.Color(h), M = o => new THREE.MeshStandardMaterial(o);
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -40,9 +40,11 @@ export function init(P) {
   const b0 = P.PS[P.JB], S = b => b0 + b, L = P.L;
   const at = (b, lat) => { const i = P.atS(S(b)), a = P.PH[i]; return { x: P.PX[i] + Math.cos(a) * lat, z: P.PZ[i] + Math.sin(a) * lat, y: P.PY[i], head: a, i }; };
   const F = { b0, S, at };
-  F.signB = 125;
+  F.signB = 290;   // ahead of you as the steam thins (review, Dec 25)
   // the geyser basin: flat white sinter ground, the big geyser on the left, the big rainbow hot spring on the right
   F.basin = [460, 700, 930, 1160, 1330].map(b => ({ ...at(b, 0), r: 175 }));
+  // Batch 22: the steam clears onto the white basin right where you come out, hot springs on both sides by the park sign
+  F.basin.unshift(...[30, 190, 330].map(b => ({ ...at(b, 0), r: 165 })));
   F.cone = at(760, -46); F.pull = at(762, -8.5); F.prism = { ...at(1150, 82), r: 44 };
   { const pr = lcg(901); F.pools = []; for (let k = 0; k < 9; k++) { const b = 420 + pr() * 940, sd = pr() < .5 ? -1 : 1, lat = sd * (26 + pr() * 90); const p = at(b, lat);
       if (Math.hypot(p.x - F.cone.x, p.z - F.cone.z) < 30 || Math.hypot(p.x - F.prism.x, p.z - F.prism.z) < F.prism.r + 20) continue; F.pools.push({ ...p, r: 2.6 + pr() * 3.6, hue: pr() }); } }
@@ -51,6 +53,9 @@ export function init(P) {
   { const pr = lcg(5507); let b = 360, sd = pr() < .5 ? -1 : 1; while (b < 1360) { const r = 3 + pr() * 3.4, lat = sd * (3.5 + r * 1.35 + 1.5 + pr() * 5), p = at(b, lat);
       if (Math.hypot(p.x - F.cone.x, p.z - F.cone.z) > 26 && Math.hypot(p.x - F.prism.x, p.z - F.prism.z) > F.prism.r + 12) F.pools.push({ ...p, y: P.PY[p.i], r, hue: pr(), rs: true, kind: pr() < .58 ? 'blue' : 'green', side: sd, run: pr() < .65, seed: Math.floor(pr() * 1e6) });
       b += 36 + pr() * 28; sd = pr() < .72 ? -sd : sd; } }
+  // the springs the steam comes from, right at the way out: steaming pools close on both sides, clear of the park sign
+  { const pr = lcg(2212), sg = at(F.signB, 11.5); for (const [b, sd] of [[18, -1], [34, 1], [62, -1], [78, 1], [104, -1], [150, 1], [172, -1], [205, 1], [228, -1], [262, 1], [290, -1], [322, 1]]) { const r = 3 + pr() * 3, lat = sd * (3.5 + r * 1.35 + 1.5 + pr() * 4), p = at(b, lat);
+      if (Math.hypot(p.x - sg.x, p.z - sg.z) < r * 2.5 + 9) continue; F.pools.push({ ...p, y: P.PY[p.i], r, hue: pr(), rs: true, kind: pr() < .55 ? 'blue' : 'green', side: sd, run: pr() < .6, seed: Math.floor(pr() * 1e6), ex: 1 }); } }
   // the river valley, then the meadows, then the wide valley
   F.river = line(P, S(1420), S(2380), s => -(50 + 20 * Math.sin((s - b0) * .006)));
   // the meadows (Michael, Dec 22, his four photos): rolling bright green grass, dark pine groves at the edges, rail and wire fences,
@@ -179,64 +184,32 @@ function steamSystem(scene) { const NP = 2400, pos = new Float32Array(NP * 3).fi
       geo.attributes.position.needsUpdate = geo.attributes.sz.needsUpdate = geo.attributes.al.needsUpdate = true; } };
   return S; }
 
-// ---------- the wormhole at the Y ----------
-function swirlMat(outer) { return new THREE.ShaderMaterial({ uniforms: { t: { value: 0 }, open: { value: 1 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+// ---------- the whiteout at the Y (Batch 22, Michael's pick; it replaces the wormhole) ----------
+// A wall of playa dust stands on the horizon in the low sun once you start rolling out of Gerlach, rolls toward you and swallows
+// the General near the Y. The game moves the General to the far stretch while nothing outside can be seen; the dust turns white
+// and becomes hot spring steam, which thins to show the springs and the park sign.
+function dustWallMat(seed) { return new THREE.ShaderMaterial({ uniforms: { t: { value: 0 }, a: { value: 0 }, base: { value: new THREE.Color('#b9a084') }, shade: { value: new THREE.Color('#86725c') }, lit: { value: new THREE.Color('#f2d3a0') } },
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
-  fragmentShader: `varying vec2 vUv; uniform float t; uniform float open;
+  fragmentShader: `varying vec2 vUv; uniform float t, a; uniform vec3 base, shade, lit;
     float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
     float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
-    float fb(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 4; i++){ s += a * n(p); p *= 2.07; a *= .5; } return s; }
-    void main(){ vec2 p = vUv * 2. - 1.; float r = length(p); if (r > 1.) discard; float ang = atan(p.y, p.x);
-      float sp = ang + ${outer ? '1.6' : '3.2'} * log(r + .03) * -1. + t * ${outer ? '.35' : '1.1'};
-      float c = fb(vec2(sp * 2.2, r * ${outer ? '3.' : '5.'} - t * .6)); float arms = .5 + .5 * sin(sp * ${outer ? '3.' : '5.'} + c * 4.);
-      vec3 deep = vec3(.06,.08,.28), blue = vec3(.16,.32,.78), red = vec3(.86,.22,.20), orange = vec3(1.,.55,.18), cream = vec3(1.,.9,.72);
-      vec3 col = mix(deep, blue, c); col = mix(col, red, smoothstep(.45, .8, arms) * (1. - r * .4)); col = mix(col, orange, smoothstep(.7, .95, arms * c * 1.6));
-      ${outer ? `float a = (1. - smoothstep(.35, 1., r)) * .62 * (.6 + .4 * c) * open; col = mix(col, vec3(.5,.55,.7), .25);` :
-      `float core = 1. - smoothstep(.0, .32, r); col = mix(col, cream, core * .9); float ring = exp(-pow((r - .93) / .045, 2.)); col += vec3(1.,.78,.5) * ring * 1.4; col += vec3(.75,.85,1.) * exp(-pow((r - .55) / .03, 2.)) * .35 * (.5 + .5 * sin(ang * 9. + t * 3.));
-      float a = (smoothstep(1., .9, r)) * open;`}
-      gl_FragColor = vec4(col, a); }` }); }
-function buildPortal(scene, api) { const g = new THREE.Group(); const y0 = api.ground(0, PORTAL_Z); g.position.set(0, y0, PORTAL_Z - 2); scene.add(g); g.userData.keep = true;
-  const inner = swirlMat(false), outer = swirlMat(true);
-  const disk = new THREE.Mesh(new THREE.CircleGeometry(15, 72), inner); disk.position.y = 10.2; disk.renderOrder = 6; g.add(disk);
-  const sky = new THREE.Mesh(new THREE.CircleGeometry(58, 72), outer); sky.position.set(0, 26, -14); sky.renderOrder = 4; g.add(sky);
-  // a soft glow on the road and the dirt in front of it
-  const gl = new THREE.Mesh(new THREE.PlaneGeometry(46, 30), new THREE.MeshBasicMaterial({ map: softTex(), color: '#ffb070', transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
-  gl.rotation.x = -Math.PI / 2; gl.position.set(0, .25, 8); gl.renderOrder = 3; g.add(gl);
-  // sparks drawn in toward the middle
-  const NS = 260, sp = new Float32Array(NS * 3), sd = []; const R = lcg(55); for (let k = 0; k < NS; k++) sd.push({ a: R() * 6.28, r: 3 + R() * 24, v: .3 + R() * .8, y: (R() - .5) * 2 });
-  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
-  const sm = new THREE.PointsMaterial({ map: softTex(), color: '#ffd9a0', size: .7, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }); const spark = new THREE.Points(sg, sm); spark.position.y = 10.2; spark.frustumCulled = false; g.add(spark);
-  // Gerlach looks just as it always does at first; once the General starts rolling the swirl shimmers in out of nothing,
-  // grows and spins up as you close on it (Michael, Batch 12). a = 0 hidden, 1 fully open.
-  let lt = 0, lastT = null;
-  return { g, update(t, a = 1) { const dt = lastT == null ? 0 : Math.min(.1, Math.max(0, t - lastT)); lastT = t; g.visible = a > .002; if (!g.visible) return;
-    const e = a * a * (3 - 2 * a); lt += dt * (.15 + .85 * e); inner.uniforms.t.value = outer.uniforms.t.value = lt;
-    inner.uniforms.open.value = e; outer.uniforms.open.value = e * e; disk.scale.setScalar(.12 + .88 * e); sky.scale.setScalar(.35 + .65 * e);
-    const sv = .15 + .85 * e; for (let k = 0; k < NS; k++) { const q = sd[k]; q.a += q.v * .02 * sv * (30 / (q.r + 2)); q.r -= q.v * .05 * sv; if (q.r < 1.5) q.r = 22 + R() * 8; sp[k * 3] = Math.cos(q.a) * q.r * (.3 + .7 * e); sp[k * 3 + 1] = Math.sin(q.a) * q.r * .95 * (.3 + .7 * e); sp[k * 3 + 2] = q.y + (q.r - 10) * -.15; }
-    sg.attributes.position.needsUpdate = true; sm.opacity = ss(.35, .8, a); gl.material.opacity = (.45 + .1 * Math.sin(t * 2)) * ss(.2, 1, a); } }; }
+    float fb(vec2 p){ float s = 0., q = .5; for (int i = 0; i < 5; i++){ s += q * n(p); p *= 2.03; q *= .5; } return s; }
+    void main(){ vec2 p = vUv; float sd = ${seed.toFixed(1)};
+      float b1 = fb(vec2(p.x * 10. + t * .04 + sd, p.y * 3.2 - t * .1)), b2 = fb(vec2(p.x * 26. - t * .07 + sd, p.y * 8. - t * .22));
+      float top = .5 + .38 * fb(vec2(p.x * 3.4 + sd + t * .02, sd + t * .03));
+      float body = smoothstep(top + .02, top - .2, p.y + (b2 - .5) * .14);
+      float ends = smoothstep(0., .16, p.x) * smoothstep(1., .84, p.x);
+      float al = body * ends * (.72 + .28 * b1) * a * smoothstep(0., .2, p.y);   // soft foot, no hard line where it meets the ground
+      float sunlit = smoothstep(.25, .95, p.y / max(top, .2)) * (.55 + .45 * b2);
+      vec3 col = mix(shade, base, b1 * 1.2); col = mix(col, lit, sunlit * .65);
+      gl_FragColor = vec4(col, al); }` }); }
+function buildDustWall(scene, api, layers = [[0, 95, 1, .95], [-35, 125, 2, .8], [-90, 160, 3, .65]]) { const g = new THREE.Group(); scene.add(g); g.userData.keep = true; g.visible = false;
+  const parts = layers.map(([dz, hgt, seed, op], k) => { const m = dustWallMat(seed); const p = new THREE.Mesh(new THREE.PlaneGeometry(1100, hgt), m); p.position.set(0, hgt / 2 - 8, dz); p.renderOrder = 6 - k; p.frustumCulled = false; g.add(p); return { p, m, op }; });
+  // a warm haze along its foot where it meets the ground
+  const foot = new THREE.Mesh(new THREE.PlaneGeometry(1100, 40), new THREE.MeshBasicMaterial({ map: softTex(), color: '#e8c08a', transparent: true, opacity: 0, depthWrite: false, fog: false })); foot.position.set(0, 6, 8); foot.renderOrder = 7; g.add(foot);
+  return { g, update(t, a, x, z, y) { g.visible = a > .003; if (!g.visible) return; g.position.set(x, y, z); for (const q of parts) { q.m.uniforms.t.value = t; q.m.uniforms.a.value = a * q.op; } foot.material.opacity = .14 * a; } }; }
 
-// the ride through: drawn over the screen for a few seconds, a tunnel of stars and colored light with a bright way out
-export function makeTunnel() { const U = { t: { value: 0 }, a: { value: 0 }, w: { value: 0 }, asp: { value: 1 } };
-  const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthTest: false, depthWrite: false,
-    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
-    fragmentShader: `varying vec2 vUv; uniform float t, a, w, asp;
-      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
-      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
-      void main(){ vec2 p = (vUv - vec2(.5, .53)) * vec2(asp, 1.) * 2.; float r = length(p) + 1e-3, ang = atan(p.y, p.x);
-        float z = .35 / r + t * 1.6;                                  // depth down the tunnel
-        float u = ang / 6.2832 + .5 + t * .05 + .08 / r;               // a slow twist
-        float neb = n(vec2(u * 9., z * 1.3)) * .6 + n(vec2(u * 23., z * 3.1)) * .4;
-        vec3 col = mix(vec3(.08,.03,.18), vec3(.45,.12,.48), neb); col = mix(col, vec3(.95,.38,.55), smoothstep(.62, .9, neb)); col = mix(col, vec3(.25,.45,.95), smoothstep(.55, .8, n(vec2(u * 6. + 3., z * .9))) * .6);
-        float star = step(.985, h(floor(vec2(u * 140., z * 18.)))) * (.6 + .4 * sin(t * 9. + u * 50.)); col += vec3(1.) * star * smoothstep(.15, .5, r);
-        float lane = floor(u * 64.); float st = step(.78, h(vec2(lane, 3.))) * smoothstep(.2, 1., fract(z * .8 + h(vec2(lane, 7.)))) * smoothstep(.25, .9, r);
-        col += mix(vec3(1.,.55,.25), vec3(.45,.75,1.), h(vec2(lane, 9.))) * st * 1.2;
-        float ring = exp(-pow((r - .17) / .05, 2.)) * (.7 + .3 * sin(ang * 6. + t * 5.)); col += vec3(1.,.85,.95) * ring;
-        float core = 1. - smoothstep(.0, .2, r); col = mix(col, vec3(1.,.97,.92), core);
-        col *= smoothstep(1.9, .6, r) * .5 + .5;
-        col = mix(col, vec3(1., .98, .94), w);                       // the way out: soft white
-        gl_FragColor = vec4(col, a); }` });
-  const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); q.frustumCulled = false; const sc = new THREE.Scene(); sc.add(q);
-  return { scene: sc, cam: new THREE.Camera(), U }; }
 
 // ---------- signs ----------
 function routed(g, text, x, y, size, font = 'Georgia, "Times New Roman", serif', spacing = 0, maxW = 0) { g.textAlign = 'center'; g.textBaseline = 'middle'; if ('letterSpacing' in g) g.letterSpacing = spacing + 'px'; g.font = `700 ${size}px ${font}`;
@@ -498,7 +471,9 @@ function buildHome(scene, api, F, out) { const H = F.home, P = H.P, ry = -H.a; c
     const tr = MD.scene('vehicles/trailer'), tk = MD.mesh('vehicles/truck'); if (tr && tk) { const s = 6.4 / 1.905; const T = new THREE.Group(); T.add(tr); T.scale.setScalar(s); const p = P(f1 + 6, r1 - 5), gy = api.ground(p.x, p.z); T.position.set(p.x, gy + .4457 * s, p.z); T.rotation.y = ry; T.userData.solid = 'all'; solids.add(T);
       const q = P((f0 + f1) / 2, r1 + 1.4 + 3.37); tk.position.set(q.x, api.ground(q.x, q.z), q.z); tk.rotation.y = ry - Math.PI / 2; tk.userData.solid = 'all'; solids.add(tk); out.truck = tk; }
     // Irene's Expedition, backed in beside the truck at the next door (Michael, Dec 22, Batch 9)
-    const ex = MD.has('vehicles/expedition') ? MD.mesh('vehicles/expedition') : null; if (ex) { const q = P((f0 + f1) / 2 - (f1 - f0) * .2, r1 + 1.4 + 2.5); ex.position.set(q.x, api.ground(q.x, q.z), q.z); ex.rotation.y = ry - Math.PI / 2; ex.userData.solid = 'all'; solids.add(ex); out.exp = ex; } }
+    const ex = MD.has('vehicles/expedition') ? MD.mesh('vehicles/expedition') : null; if (ex) { const q = P((f0 + f1) / 2 - (f1 - f0) * .2, r1 + 1.4 + 2.5); ex.position.set(q.x, api.ground(q.x, q.z), q.z); ex.rotation.y = ry - Math.PI / 2; ex.userData.solid = 'all'; solids.add(ex); out.exp = ex; }
+    // the old Ford with its camper shell, backed in on the truck's other side (Michael, Dec 25: "park it at the barndominium")
+    const of = MD.has('vehicles/old-ford') ? MD.mesh('vehicles/old-ford') : null; if (of) { const q = P((f0 + f1) / 2 + (f1 - f0) * .2, r1 + 1.4 + 2.7); of.position.set(q.x, api.ground(q.x, q.z), q.z); of.rotation.y = ry - Math.PI / 2; of.userData.solid = 'all'; solids.add(of); out.ford = of; } }
   // the corral: big, stacked log rails, a braced gate on the drive side; four horses inside
   const cf = 34, cr = 42, hw = 22, hd = 16; const c = (f, r) => P(cf + f, cr + r);
   logFence(scene, solids, api, [c(-hd, -hw + 6), c(-hd, -hw), c(hd, -hw), c(hd, hw), c(-hd, hw), c(-hd, -hw + 10)], { seed: 31 });
@@ -643,7 +618,7 @@ function buildBackdrop() { const g = new THREE.Group();
     const forR = C('#2a4430'), rock = C('#7b7670'), rock2 = C('#5c5852'), snow = C('#f4f6f8');
     for (let i = 0; i < rp.count; i++) { const x = rp.getX(i), z = rp.getZ(i); const rd = 1 - Math.abs(fbm(x * .0011 + 2, z * .0011 + 5, 5) * 2 - 1), big = fbm(x * .0004 + 7, 1, 2);
       const notch = .25 + .75 * ss(380, 900, Math.abs(x)), edge = ss(-3650, -3900, z) * (1 - ss(-4800, -4950, z)); const y = edge * notch * (100 + 640 * Math.pow(rd, 1.6) * (.45 + .8 * big));
-      rp.setY(i, y); const n = fbm(x * .015, z * .015, 3), gully = fbm(x * .03, z * .004 + 3, 3), tl = 260 + n * 120, sl = 560 + (n - .5) * 120 - gully * 110;
+      rp.setY(i, y); const n = fbm(x * .0042, z * .0042, 3), gully = fbm(x * .0062, z * .0035 + 3, 3),   /* Batch 22: slower noise than the grid's 30-50 m spacing, so the snow line no longer breaks into speckles and stripes */ tl = 260 + n * 120, sl = 560 + (n - .5) * 120 - gully * 110;
       col.copy(forR).lerp(C('#3b5a3a'), n * .6); tq.copy(rock).lerp(rock2, gully); col.lerp(tq, ss(tl - 50, tl + 70, y)); col.lerp(snow, ss(sl - 30, sl + 50, y) * (.7 + .3 * gully)); rc.push(col.r, col.g, col.b); }
     shade(rg, rc, () => .2); range.add(new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }))); }
   range.renderOrder = -2; range.visible = false; g.add(range);
@@ -658,7 +633,7 @@ function riverMat(api, col = '#2c5f6a') { if (!_rm) { const nw = api.newWaterMat
 // ---------- everything above, put together ----------
 function build(scene, api, F, P) {
   const out = { winMats: [], t: 0 }; const R = lcg(7331);
-  out.portal = buildPortal(scene, api);
+  out.portal = buildDustWall(scene, api);
   // what an animal can't walk through out here (Michael, Batch 12: elk walked through the rail fence): fence lines and tree trunks,
   // in a grid so a check is cheap. The world's own solids (buildings, corrals, rocks) are checked by the game as well.
   out.blockedAt = (x, z, r = .6) => { const G = F.bgrid || (F.bgrid = (() => { const m = new Map(), C = 12, put = (cx, cz, it) => { const k = cx + ',' + cz; let a = m.get(k); if (!a) m.set(k, a = []); a.push(it); };
@@ -694,8 +669,9 @@ function build(scene, api, F, P) {
       const Rr = lcg(5); for (let k = 0; k < 260; k++) { const a = Rr() * 6.283, r0 = R2 * (.8 + Rr() * .1), r1 = R2 * (.95 + Rr() * .05); c.strokeStyle = `rgba(${Rr() < .5 ? '200,96,40' : '214,150,60'},${.25 + Rr() * .3})`; c.lineWidth = 2 + Rr() * 5; c.beginPath(); c.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); c.lineTo(cx + Math.cos(a + (Rr() - .5) * .05) * r1, cy + Math.sin(a + (Rr() - .5) * .05) * r1); c.stroke(); }
       const sh = c.createRadialGradient(cx - R2 * .2, cy - R2 * .2, 0, cx, cy, R2 * .5); sh.addColorStop(0, 'rgba(255,255,255,.18)'); sh.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = sh; c.fillRect(0, 0, W, H); });
     const m = new THREE.Mesh(drape(api, p.r * 2.5, p.x, p.z, .05, 64), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .18, metalness: .05, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); m.renderOrder = 2; m.receiveShadow = true; m.userData.noCull = true; scene.add(m);
-    for (const q of F.pools) if (q.rs) roadSpring(scene, api, q); else { const tq = tex(128, 128, (c, W, H) => { const gr = c.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, '#1f78b0'); gr.addColorStop(.5, '#3fb0c4'); gr.addColorStop(.7, q.hue < .5 ? '#d9c24a' : '#9ac06c'); gr.addColorStop(.86, '#d1782e'); gr.addColorStop(1, 'rgba(160,90,40,0)'); c.fillStyle = gr; c.fillRect(0, 0, W, H); });
-      const pm = new THREE.Mesh(drape(api, q.r * 2.6, q.x, q.z, .06, 24), new THREE.MeshStandardMaterial({ map: tq, transparent: true, roughness: .2, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); pm.renderOrder = 2; pm.userData.noCull = true; scene.add(pm); } }
+    // Batch 22: the basin's other pools get the same hand-drawn look as the springs by the road: wandering edges, a crusty white rim and
+    // colored mats that fade into the ground, in place of perfect circles with hard rings
+    for (const q of F.pools) roadSpring(scene, api, q.rs ? q : { ...q, kind: q.hue < .5 ? 'blue' : 'green', seed: 4100 + Math.floor(q.hue * 9973) }); }
   // rivers: moving water down the channels
   out.rivers = []; for (const [Ln, w] of [[F.river, 9], [F.vly, 8]]) { const pos = [], uv = [], idx = []; let n = 0; for (let k = 0; k < Ln.X.length; k++) { const k0 = Math.max(0, k - 1), k1 = Math.min(Ln.X.length - 1, k + 1), hd = Math.atan2(Ln.X[k1] - Ln.X[k0], -(Ln.Z[k1] - Ln.Z[k0])); const y = Ln.Y[k] - 1.15;
       // each edge of the water stops where its own bank rises out of it, so the shore wanders with the bank (Michael, Batch 16: no straight lines)
@@ -761,7 +737,7 @@ function build(scene, api, F, P) {
         const env = ss(D0, D0 + 600, dd) * (1 - ss(D1 - 700, D1, dd)) * ss(B0, B0 + 350, b) * (1 - ss(B1 - 350, B1, b));
         const y = -260 + 240 * ss(0, .25, env) + env * (130 + 720 * Math.pow(rd, 1.7) * (.35 + .9 * big)) + (fbm(x * .01, z * .01, 2) - .5) * 30 * env;
         pos.push(x, y, z);
-        const n = fbm(x * .02, z * .02, 3), gully = fbm(x * .03 + 5, z * .006, 3), tl = 330 + n * 120, sl = 540 + (n - .5) * 150 - gully * 130;
+        const n = fbm(x * .0055, z * .0055, 3), gully = fbm(x * .0075 + 5, z * .0035, 3), tl = 330 + n * 120, sl = 540 + (n - .5) * 150 - gully * 130;
         col.copy(forC).lerp(forC2, fbm(x * .008, z * .008, 2) * .7); tq.copy(rockC).lerp(rockC2, n); col.lerp(tq, ss(tl - 60, tl + 80, y)); col.lerp(snowC, ss(sl - 40, sl + 60, y) * (.75 + .25 * gully));
         cols.push(col.r, col.g, col.b);
         if (u < NU && v < NV) { const a0 = v * (NU + 1) + u, a1 = a0 + 1, c0 = a0 + NU + 1, c1 = c0 + 1; if (sd > 0) idx.push(a0, c0, a1, a1, c0, c1); else idx.push(a0, a1, c0, a1, c1, c0); } }
@@ -810,7 +786,7 @@ function build(scene, api, F, P) {
   // pull over beside the big geyser and honk: she wakes up (any time she is resting), and the first time earns her badge
   out.honk = (x, z, v) => { const G = out.geyser; if (G.on || Math.abs(v) > 3.5 || Math.hypot(x - G.x, z - G.z) > 75) return false; G.on = 1; G.t = 0; G.acc = 0; out.faithful = true; return true; };
   // vents: little steam sources around the basin, the spring and the terraces
-  out.vents = []; for (const p of F.pools) out.vents.push({ x: p.x, y: api.ground(p.x, p.z) + .2, z: p.z, r: p.r * .6, rate: p.rs ? .9 : 1.4, sz: p.rs ? 2.4 : 3, a: p.rs ? .34 : undefined });
+  out.vents = []; for (const p of F.pools) out.vents.push({ x: p.x, y: api.ground(p.x, p.z) + .2, z: p.z, r: p.r * .6, rate: p.ex ? 2.6 : p.rs ? .9 : 1.4, sz: p.ex ? 3.4 : p.rs ? 2.4 : 3, a: p.rs ? .34 : undefined });
   for (let k = 0; k < 14; k++) { const b = 420 + R() * 940, lat = (R() < .5 ? -1 : 1) * (18 + R() * 120); const p = F.at(b, lat); out.vents.push({ x: p.x, y: api.ground(p.x, p.z) + .1, z: p.z, r: .6, rate: .7, sz: 2.2 }); }
   out.vents.push({ x: F.prism.x, y: F.prism.y, z: F.prism.z, r: F.prism.r * .7, rate: 7, sz: 9, a: .32 }); for (const t of out.terraces) if (R() < .5) out.vents.push({ x: t.x, y: t.y, z: t.z, r: 2, rate: .5, sz: 3 });
   out.vents.push({ x: F.cone.x, y: out.geyser.y + .15, z: F.cone.z, r: .4, rate: 1.2, sz: 2.5 });
@@ -820,7 +796,7 @@ function build(scene, api, F, P) {
 
 const _v = new THREE.Vector3();
 function update(o, t, dt, R, cam, pxH, api) { o.t += dt; const F = o.F;
-  o.portal.update(t, o.portalA ?? 1);
+  { const P = o.wall || {}; o.portal.update(t, P.a || 0, P.x || 0, P.z ?? PORTAL_Z - 300, P.y || 0); }
   if (o.life && cam) { o.life.windU.value = t; const cp = cam.position; for (const c of o.life.chunks) { const v = Math.hypot(c.c.x - cp.x, c.c.z - cp.z) < 300; for (const m of c.meshes) m.visible = v; } }
   // steam
   const S = o.steam; S.U.scale.value = pxH / (2 * Math.tan(cam.fov * Math.PI / 360)); if (cam.parent === null && R) { }
@@ -863,14 +839,38 @@ function update(o, t, dt, R, cam, pxH, api) { o.t += dt; const F = o.F;
   extrasUpdate(o, dt, R, api);
 }
 
-// ---------- the sky over the Y once the last trail is done: a slow swirl, no words ----------
-export function glow(scene, k = 1) { const m = swirlMat(true); m.uniforms.open.value = k; const d = new THREE.Mesh(new THREE.CircleGeometry(95, 72), m); d.position.set(0, 120, -330); d.renderOrder = 4; d.frustumCulled = false; scene.add(d);
-  const h = new THREE.Mesh(new THREE.PlaneGeometry(260, 140), new THREE.MeshBasicMaterial({ map: softTex(), color: '#ff9a5c', transparent: true, opacity: .32 * k, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); h.position.set(0, 60, -340); h.renderOrder = 3; scene.add(h);
-  // vis 0..1: the swirl belongs over the Y; it fades out once the General is well past it and stays out of finish replays (Michael, Dec 25)
-  const op = h.material.opacity; let lastV = 1;
-  return { update(t, cam, vis = 1) { const v = Math.max(0, Math.min(1, vis)); d.visible = h.visible = v > .01; if (!d.visible) return;
-    if (v !== lastV) { m.uniforms.open.value = k * v; h.material.opacity = op * v; lastV = v; }
-    m.uniforms.t.value = t * .6; d.lookAt(cam.position); h.lookAt(cam.position.x, h.position.y, cam.position.z); } }; }
+// the whiteout drawn over the view: thickest across the sky and the edges, thinner low in the middle where the General is,
+// with billows of dust drifting across (tan), which turn to rising hot spring steam (white)
+export function makeWhiteout() { const U = { t: { value: 0 }, k: { value: 0 }, thin: { value: 0 }, col: { value: new THREE.Color() }, steam: { value: 0 }, asp: { value: 1 }, car: { value: new THREE.Vector2(.5, .4) } };
+  const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthTest: false, depthWrite: false,
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
+    fragmentShader: `varying vec2 vUv; uniform float t, k, thin, steam, asp; uniform vec3 col; uniform vec2 car;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
+      float fb(vec2 p){ float s = 0., q = .5; for (int i = 0; i < 4; i++){ s += q * n(p); p *= 2.02; q *= .5; } return s; }
+      void main(){ vec2 p = vUv; vec2 q = vec2((p.x - .5) * asp, p.y);
+        vec2 drift = mix(vec2(t * .09, t * .015), vec2(t * .02, -t * .07), steam);   // dust blows across, steam rises
+        float b = fb(q * 2.6 + drift) * .65 + fb(q * 6.5 + drift * 1.7 + 3.1) * .35;
+        // while it rolls in: thickest across the sky and the edges first
+        float sky = smoothstep(.42, .9, p.y), edge = smoothstep(.25, .62, abs(p.x - .5) * 1.25 + abs(p.y - .3) * .55);
+        float a0 = clamp(.30 + .62 * sky + .28 * edge + (b - .5) * .55, 0., 1.) * k;
+        // fully in: one even sheet over the whole view; only a faint shape of the General and its lamps right where it sits
+        float full = smoothstep(.55, .9, k), win = 1. - .16 * smoothstep(.2, .0, length(vec2((p.x - car.x) * asp * .9, (p.y - car.y) * 1.4)));
+        float a = mix(a0, win, full);
+        // thinning: the steam clears from near (the bottom of the view) to far (the sky), in soft billows
+        float front = thin * 1.5 - .25 + (b - .5) * .22;
+        a *= smoothstep(front - .05, front + .28, p.y);
+        vec3 c = col * (.9 + .2 * b);
+        gl_FragColor = vec4(c, clamp(a, 0., 1.)); }` });
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); q.frustumCulled = false; const sc = new THREE.Scene(); sc.add(q);
+  return { scene: sc, cam: new THREE.Camera(), U }; }
+// ---------- over the Y once the last trail is done: the same glowing dust wall standing far off on the northern horizon, no words ----------
+export function glow(scene, k = 1) { const W = buildDustWall(scene, null, [[0, 170, 4, .85], [-60, 220, 5, .6]]); W.g.renderOrder = 4;
+  const h = new THREE.Mesh(new THREE.PlaneGeometry(900, 160), new THREE.MeshBasicMaterial({ map: softTex(), color: '#ffb46a', transparent: true, opacity: .35 * Math.max(.6, k), depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); h.position.set(0, 60, -700); h.renderOrder = 3; scene.add(h);
+  W.g.children.forEach(m => { if (m.material?.uniforms?.base) { m.material.uniforms.base.value.set('#cdb08a'); m.material.uniforms.shade.value.set('#9a7f62'); m.material.uniforms.lit.value.set('#ffe2a6'); } });
+  // vis 0..1: it belongs over the Y; it fades out once the General is well past it and stays out of finish replays (Michael, Dec 25)
+  return { update(t, cam, vis = 1) { const v = Math.max(0, Math.min(1, vis)); W.g.visible = h.visible = v > .01; if (!W.g.visible) return; h.material.opacity = .35 * Math.max(.6, k) * v;
+    W.update(t * .6, Math.min(1.3, .6 + .7 * k) * v, 0, -640, -2); } }; }
 
 // ---------- extras: the bison jam, the valley's sounds, the welcomes at home, the rod on the dock, the yard fire, the trophy room ----------
 function extras(scene, api, F, P, out) { const R = lcg(4242), H = F.home;
@@ -1003,7 +1003,9 @@ function roadSpring(scene, api, q) { const R = lcg(q.seed), S = 512, OUT = q.r *
     else { g.addColorStop(0, '#1e7f86'); g.addColorStop(.35, '#2e9a7c'); g.addColorStop(.6, '#4fae5a'); g.addColorStop(.8, '#b5b745'); g.addColorStop(.93, '#d89a3c'); g.addColorStop(1, '#b8743a'); }
     c.fillStyle = g; c.fillRect(0, 0, S, S);
     for (let j = 0; j < 14; j++) { c.strokeStyle = `rgba(${blue ? '230,250,250' : '20,60,50'},${.08 + R() * .1})`; c.lineWidth = 2 + R() * 4; c.beginPath(); const a0 = R() * 6.28, d0 = q.r * (.3 + R() * .5) * k; c.arc(cx, cy, d0, a0, a0 + .5 + R()); c.stroke(); }
-    c.restore(); blob(c, q.r); c.strokeStyle = 'rgba(120,110,95,.45)'; c.lineWidth = 3; c.stroke(); });
+    c.restore(); blob(c, q.r); c.strokeStyle = 'rgba(120,110,95,.45)'; c.lineWidth = 3; c.stroke();
+    // Batch 22: the colored mats fade out well before the edge of the decal, so no outline ever shows on the ground
+    c.globalCompositeOperation = 'destination-in'; const fm = c.createRadialGradient(cx, cy, S * .3, cx, cy, S * .5); fm.addColorStop(0, 'rgba(0,0,0,1)'); fm.addColorStop(.55, 'rgba(0,0,0,.55)'); fm.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = fm; c.fillRect(0, 0, S, S); c.globalCompositeOperation = 'source-over'; });
   const y = api.topY(q.x, q.z);
   const dec = new THREE.Mesh(drape(api, OUT * 2, q.x, q.z, .05, 48), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -4 }));
   // the road comes first (Michael, Batch 12): where the colored mats reach the two-track they feather away to nothing,

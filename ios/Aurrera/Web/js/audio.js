@@ -51,7 +51,7 @@ export function build(c) {
   // the mix: a soft ceiling, so nothing ever clips however much stacks up (a curve that's straight up to 0.6, then bends smoothly under 1).
   // No compressor: Safari and Chrome add their own make-up loudness to one, and the family's music has to sit comfortably under the drive.
   const ceil = ctx.createWaveShaper(); { const k = new Float32Array(2048); for (let i = 0; i < k.length; i++) { const x = i / 1023.5 - 1, a = Math.abs(x); k[i] = Math.sign(x) * (a < .6 ? a : .6 + .38 * Math.tanh((a - .6) / .38)); } ceil.curve = k; }
-  comp = ceil; master = gain(.9); chain(master, ceil, ctx.destination);
+  comp = ceil; master = gain(.9); softF = filt('lowpass', 20000, .5); chain(master, softF, ceil, ctx.destination);
   runBus = gain(0, master); fxBus = gain(1, master); worldBus = gain(0, master); engBus = gain(1, runBus);
   buildEngine(); buildGround(); buildWeather();
   if (REC.idle || REC.rev) recEngine();
@@ -192,11 +192,22 @@ export function mute() { tr('mute', []); if (!ctx) return; const t = now(); runB
 function duck(depth = .55, sec = .45) { const t = now(); engBus.gain.cancelScheduledValues(t); engBus.gain.setTargetAtTime(depth, t, .02); engBus.gain.setTargetAtTime(1, t + sec, .15); }
 
 // ---------- one-shots ----------
-export function horn() { tr('horn', []);
-  if (!ctx) return; const t = now(); const g = gain(0, fxBus), f = filt('lowpass', 1800); duck(.6, .6);
+export function horn(kind) { tr('horn', [kind || '']);
+  if (!ctx) return; if (kind === 'moo' || kind === 'bell' || kind === 'whistle') return hornAlt(kind); const t = now(); const g = gain(0, fxBus), f = filt('lowpass', 1800); duck(.6, .6);
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.12, t + .02); g.gain.setValueAtTime(.12, t + .45); g.gain.linearRampToValueAtTime(0, t + .55); f.connect(g);
   for (const fr of [392, 494]) { const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = fr; o.connect(f); o.start(t); o.stop(t + .6); }
 }
+// Batch 23 rewards for the horn: a cow's moo (Cattle Drive), the lead ewe's bell (Sheep Band) and a sheepdog whistle (Sheepdog)
+function hornAlt(kind) { const t = now(); duck(.6, .9);
+  if (kind === 'moo') { const g = gain(0, fxBus), f = filt('lowpass', 900), f2 = filt('bandpass', 520); f2.Q.value = 2.5; f.connect(g); f2.connect(g);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.2, t + .12); g.gain.setValueAtTime(.2, t + .7); g.gain.linearRampToValueAtTime(0, t + 1.05);
+    for (const [fr, to] of [[150, 118], [151.5, 119]]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(fr * .92, t); o.frequency.linearRampToValueAtTime(fr, t + .25); o.frequency.exponentialRampToValueAtTime(to, t + 1); o.connect(f); o.connect(f2); o.start(t); o.stop(t + 1.1); }
+    return; }
+  if (kind === 'bell') { for (const [fr, pk, d] of [[620, .13, 1.6], [1488, .06, 1.1], [2346, .035, .7], [3410, .02, .45]]) for (const k of [0, .42]) { const g = gain(0, fxBus), o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = fr;
+      g.gain.setValueAtTime(0, t + k); g.gain.linearRampToValueAtTime(pk, t + k + .005); g.gain.exponentialRampToValueAtTime(.0005, t + k + d); o.connect(g); o.start(t + k); o.stop(t + k + d + .05); }
+    return; }
+  if (kind === 'whistle') { for (const [a, b, at, d] of [[1650, 2650, 0, .32], [2650, 1900, .42, .5]]) { const g = gain(0, fxBus), o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(a, t + at); o.frequency.exponentialRampToValueAtTime(b, t + at + d * .8);
+      g.gain.setValueAtTime(0, t + at); g.gain.linearRampToValueAtTime(.09, t + at + .03); g.gain.setValueAtTime(.09, t + at + d * .8); g.gain.linearRampToValueAtTime(0, t + at + d); o.connect(g); o.start(t + at); o.stop(t + at + d + .05); } } }
 // Barrett: a big shepherd's woof, a throaty tone and a puff of breath through two mouth shapes. kind: 'happy' (a ball, a rabbit),
 // 'warn' (he's slipping: two sharp woofs and a whine), 'out' (he hopped out). This one only plays until his real barks have loaded.
 // his three: urgent and excited, normal, and his most normal (calm). The files come down when the game opens and are ready before the first run.
@@ -266,6 +277,9 @@ export function aurrera() { tr('aurrera', []); if (!ctx || !REC.aurrera.length) 
 export function split(ahead) { tr('split', [ahead]);   // a short two-note chime at each checkpoint: rising when you're ahead of the ghost, falling when behind
   if (!ctx) return; const notes = ahead ? [660, 990] : [620, 410]; notes.forEach((f, k) => tone('triangle', f, k * .11, .2, .11, fxBus));
 }
+// Batch 22: inside the whiteout at the Y everything goes soft and muffled (k from 0 to 1), then opens back up
+let softF = null, softK = 0;
+export function soften(k) { if (!ctx || !softF || Math.abs(k - softK) < .01) return; softK = k; const t = now(); softF.frequency.setTargetAtTime(20000 * Math.pow(1 - k, 2) + 650 * k, t, .15); master.gain.setTargetAtTime(.9 * (1 - .3 * k), t, .15); }
 export function whoosh() { tr('whoosh', []);   // a long rush of air that rises and fades, for the ride through at the Y
   if (!ctx) return; const t = now(); const n = ctx.createBufferSource(); n.buffer = WHITE; n.loop = true; const f = filt('bandpass', 220, 1.2); f.frequency.setValueAtTime(220, t); f.frequency.exponentialRampToValueAtTime(1800, t + 1.6); f.frequency.exponentialRampToValueAtTime(500, t + 3.4);
   const g = gain(0, fxBus); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.2, t + .5); g.gain.setValueAtTime(.2, t + 2.2); g.gain.linearRampToValueAtTime(0, t + 3.5);

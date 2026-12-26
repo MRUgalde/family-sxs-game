@@ -1,6 +1,6 @@
 // The last run: built only when it is opened. Everything here is placed along the road the world builder lays out.
 import * as THREE from 'three';
-import * as MD from './models.js?v=20261226-0657';
+import * as MD from './models.js?v=20261226-0740';
 
 const C = h => new THREE.Color(h), M = o => new THREE.MeshStandardMaterial(o);
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -471,7 +471,9 @@ function buildHome(scene, api, F, out) { const H = F.home, P = H.P, ry = -H.a; c
     const tr = MD.scene('vehicles/trailer'), tk = MD.mesh('vehicles/truck'); if (tr && tk) { const s = 6.4 / 1.905; const T = new THREE.Group(); T.add(tr); T.scale.setScalar(s); const p = P(f1 + 6, r1 - 5), gy = api.ground(p.x, p.z); T.position.set(p.x, gy + .4457 * s, p.z); T.rotation.y = ry; T.userData.solid = 'all'; solids.add(T);
       const q = P((f0 + f1) / 2, r1 + 1.4 + 3.37); tk.position.set(q.x, api.ground(q.x, q.z), q.z); tk.rotation.y = ry - Math.PI / 2; tk.userData.solid = 'all'; solids.add(tk); out.truck = tk; }
     // Irene's Expedition, backed in beside the truck at the next door (Michael, Dec 22, Batch 9)
-    const ex = MD.has('vehicles/expedition') ? MD.mesh('vehicles/expedition') : null; if (ex) { const q = P((f0 + f1) / 2 - (f1 - f0) * .2, r1 + 1.4 + 2.5); ex.position.set(q.x, api.ground(q.x, q.z), q.z); ex.rotation.y = ry - Math.PI / 2; ex.userData.solid = 'all'; solids.add(ex); out.exp = ex; } }
+    const ex = MD.has('vehicles/expedition') ? MD.mesh('vehicles/expedition') : null; if (ex) { const q = P((f0 + f1) / 2 - (f1 - f0) * .2, r1 + 1.4 + 2.5); ex.position.set(q.x, api.ground(q.x, q.z), q.z); ex.rotation.y = ry - Math.PI / 2; ex.userData.solid = 'all'; solids.add(ex); out.exp = ex; }
+    // the old Ford with its camper shell, backed in on the truck's other side (Michael, Dec 25: "park it at the barndominium")
+    const of = MD.has('vehicles/old-ford') ? MD.mesh('vehicles/old-ford') : null; if (of) { const q = P((f0 + f1) / 2 + (f1 - f0) * .2, r1 + 1.4 + 2.7); of.position.set(q.x, api.ground(q.x, q.z), q.z); of.rotation.y = ry - Math.PI / 2; of.userData.solid = 'all'; solids.add(of); out.ford = of; } }
   // the corral: big, stacked log rails, a braced gate on the drive side; four horses inside
   const cf = 34, cr = 42, hw = 22, hd = 16; const c = (f, r) => P(cf + f, cr + r);
   logFence(scene, solids, api, [c(-hd, -hw + 6), c(-hd, -hw), c(hd, -hw), c(hd, hw), c(-hd, hw), c(-hd, -hw + 10)], { seed: 31 });

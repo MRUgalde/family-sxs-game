@@ -3,6 +3,7 @@
 // (or fails) keeps the game's own hand-built version, so a slow connection never stops a run.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // head = which way the animal's head points in the file (x, z); the game wants heads at -z.
 // fit = which size to set: 'len' (longest flat side), 'h' (height). size in meters.
@@ -18,9 +19,9 @@ const CFG = {
   rattlesnake: { head: [0, 1], fit: 'len', size: .5 },
   aspen: { fit: 'h', size: 1, metal: 0 }, juniper: { fit: 'h', size: 1, metal: 0 }, mahogany: { fit: 'h', size: 1, metal: 0 },
   outcrop: { fit: 'len', size: 1, metal: 0 }, rimrock: { fit: 'len', size: 1, metal: 0 },
-  watertower: { fit: 'h', size: 12 }, jaliscos: { fit: 'len', size: 12 }, empirestore: { fit: 'len', size: 25 }, countryhearth: { fit: 'len', size: 14 }, stockadecabin: { fit: 'len', size: 5 },
+  watertower: { fit: 'h', size: 12 }, jaliscos: { fit: 'len', size: 12 }, jaliscos3: { scene: true },   /* Michael's approved Jalisco's building (Dec 21), sized in the game */ empirestore: { fit: 'len', size: 25 }, countryhearth: { fit: 'len', size: 14 }, stockadecabin: { fit: 'len', size: 5 },
   'riders/michael': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 }, 'riders/irene': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 }, 'riders/payton': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 }, 'riders/landon': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 },
-  'vehicles/truck': { head: [-1, 0], fit: 'len', size: 6.75 }, 'vehicles/expedition': { head: [0, 1], fit: 'len', size: 5.0, lazy: true }, 'vehicles/trailer': { scene: true },
+  'vehicles/truck': { head: [-1, 0], fit: 'len', size: 6.75 }, 'vehicles/expedition': { head: [0, 1], fit: 'len', size: 5.0, lazy: true }, 'vehicles/old-ford': { head: [0, 1], fit: 'len', size: 5.4, lazy: true }, 'scenery/ugalde-crest': { scene: true, lazy: 'room' }, 'vehicles/trailer': { scene: true },
   'props/arrowhead-white': { fit: 'len', size: .6, metal: 0 }, 'props/arrowhead-red': { fit: 'len', size: .6, metal: 0 }, 'props/arrowhead-dark': { fit: 'len', size: .6, metal: 0 },
   'barrett-standing': { head: [0, 1], fit: 'len', size: 1.46 },
   'scenery/high-rock-hilton': { scene: true },
@@ -33,7 +34,19 @@ const CFG = {
   brownbear: { head: [0, 1], fit: 'len', size: 2.1, lazy: true }, bearcub: { head: [0, 1], fit: 'len', size: 1, lazy: true },
   // still props for the ranch (Michael's own Meshy downloads, Dec 24, Batch 14), cut down to about 20k triangles for the phones
   'scenery/hen': { head: [0, 1], fit: 'h', size: .42, lazy: true }, 'scenery/horse-standing': { head: [0, 1], fit: 'len', size: 2.3, lazy: true },
+  // Batch 24: Michael's approved moving-part animals, Barrett and riders (Dec 21, ledger J08 J09): the same models split at the legs,
+  // head and tail so they can move. Same size and facing as the still ones; js/motion.js moves the parts.
+  ...Object.fromEntries(['cattle', 'horse', 'blackhorse', 'burro', 'muledeer', 'pronghorn', 'coyote', 'jackrabbit', 'jackalope'].map(k => ['moving/' + k, { rigOf: k }])),
+  'moving/sheep': { rigOf: 'sheep', head: [.69, .72], fit: 'h', size: 1.0 }, 'moving/barrett': { rigOf: 'barrett' },
+  ...Object.fromEntries(['michael', 'irene', 'payton', 'landon'].map(k => ['riders/moving/' + k, { rigOf: 'riders/' + k }])),
+  // Batch 24: approved props never put in (Dec 21, ledger B06, J07): cans, campfire ring, Fly Geyser, plank shed, creek grass and willows, and four road edge pieces
+  'props/can': { fit: 'h', size: .45, metal: .3 }, 'props/can-white': { fit: 'h', size: .45, metal: .3 }, 'props/campfire': { fit: 'len', size: 1.5, metal: 0 },
+  'props/flygeyser': { fit: 'len', size: 10, metal: 0 }, 'props/shed': { fit: 'len', size: 3, metal: 0 },
+  'props/creekgrass': { fit: 'len', size: .6, metal: 0 }, 'props/willow': { fit: 'len', size: 3, metal: 0 },
+  'edges/gravel': { fit: 'len', size: 2, metal: 0 }, 'edges/rockpile': { fit: 'len', size: 1.5, metal: 0 }, 'edges/berm': { fit: 'len', size: 4, metal: 0 }, 'edges/drygrass': { fit: 'len', size: .5, metal: 0 },
   fence: { fit: 'len', size: 6 }, cattleguard: { fit: 'len', size: 5 }, sheepwagon: { fit: 'len', size: 4 }, stoneboys: { fit: 'h', size: 2 },
+  // the five approved stone boys (Dec 21, ledger B10): two stand either side of every Nevada finish (Batch 22). Fetched per run.
+  ...Object.fromEntries(['capped', 'lumpy', 'squat', 'tall', 'tapered'].map(k => ['stoneboys2/stoneboy-' + k, { fit: 'h', size: 1, metal: 0, lazy: 'fin' }])),
 };
 const store = {};
 const params = new URLSearchParams(location.search);
@@ -68,20 +81,40 @@ const LO = new Set(['juniper', 'mahogany', 'rimrock', 'outcrop', 'aspen', 'aspen
 function loGeo(buf) { const dv = new DataView(buf), nv = dv.getUint32(0, true), ni = dv.getUint32(4, true); const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buf, 8, nv * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(buf, 8 + nv * 12, nv * 3), 3));
   g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(buf, 8 + nv * 24, nv * 2), 2)); if (ni) g.setIndex(new THREE.BufferAttribute(nv > 65535 ? new Uint32Array(buf, 8 + nv * 32, ni) : new Uint16Array(buf, 8 + nv * 32, ni), 1)); return g; }
+// a plain copy of a geometry (position, normal, uv), the attributes un-interleaved so copies can be joined
+function flat(src) { const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv']) { const a = src.getAttribute(k); if (!a) continue;
+  const n = a.count, sz = a.itemSize, arr = new Float32Array(n * sz); for (let i = 0; i < n; i++) for (let c = 0; c < sz; c++) arr[i * sz + c] = a.getComponent ? a.getComponent(i, c) : [a.getX(i), a.getY(i), a.getZ(i)][c]; g.setAttribute(k, new THREE.BufferAttribute(arr, sz)); }
+  if (src.index) g.setIndex(new THREE.BufferAttribute(src.index.array.slice(), 1)); return g; }
+// a model whose parts move (Batch 24): the whole file is kept, turned head to -z, set on the ground and sized like its still twin
+function prepRig(name, gltf) { const c0 = CFG[name], c = { ...(CFG[c0.rigOf] || {}), ...c0 };
+  gltf.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; const m = o.material; m.side = THREE.DoubleSide; m.shadowSide = THREE.FrontSide;
+    m.metalness = c.metal !== undefined ? c.metal : Math.min(m.metalness, .25); m.roughness = Math.max(m.roughness, .55); for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) if (m[k]) m[k].anisotropy = 4; } });
+  const fix = new THREE.Group(); fix.add(gltf.scene); if (c.head) fix.rotation.y = Math.PI - Math.atan2(c.head[0], c.head[1]);
+  fix.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(fix), sz = b.getSize(new THREE.Vector3());
+  const k = c.size / ((c.fit === 'h' ? sz.y : Math.max(sz.x, sz.z)) || 1); fix.scale.setScalar(k); fix.position.set(-(b.min.x + b.max.x) / 2 * k, -b.min.y * k, -(b.min.z + b.max.z) / 2 * k);
+  fix.updateMatrixWorld(true);
+  // its still twin comes from the same file (all the parts in their rest pose, joined), so the still uses need no second download
+  if (!store[c0.rigOf]) { const gs = [], ms = []; fix.traverse(o => { if (o.isMesh) { const g = flat(o.geometry).applyMatrix4(o.matrixWorld); gs.push(g); ms.push(o.material); } });
+    const one = ms.every(m => m === ms[0]), geo = gs.length ? mergeGeometries(gs, !one) : null;
+    if (geo) { geo.computeBoundingBox(); geo.computeBoundingSphere(); store[c0.rigOf] = { geo, lo: null, mat: one ? ms[0] : ms, size: geo.boundingBox.getSize(new THREE.Vector3()), twin: name }; } }
+  return { rig: fix, fit: c.fit, base: c.size, size: sz.multiplyScalar(k), fileH: sz.y, fileL: Math.max(sz.x, sz.z) }; }
 // a middle copy of the approved aspens (about a third of the triangles) for 30 to 70 m, so a grove you drive through costs far less (Dec 25)
 const MID = new Set(['aspen2/single-summer', 'aspen2/single-fall', 'aspen2/clump-summer', 'aspen2/clump-fall']);
 function loadOne(name) {
   const mid = MID.has(name) ? fetch(new URL('mid/' + name + '.bin', base).href).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && loGeo(b)).catch(() => null) : Promise.resolve(null);
   const lo = LO.has(name) ? fetch(new URL('lo/' + name + '.bin', base).href).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && loGeo(b)).catch(() => null) : Promise.resolve(null);
-  return Promise.all([loader.loadAsync(new URL(name + '.glb', base).href), lo, mid]).then(([g, l, md]) => { if (CFG[name].scene) { g.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material.side = THREE.DoubleSide; o.material.metalness = Math.min(o.material.metalness, .3); } }); store[name] = { scene: g.scene }; return; } const p = prep(name, g, l, md); if (p) store[name] = p; }).catch(e => console.warn('model', name, e?.message || e));
+  return Promise.all([loader.loadAsync(new URL(name + '.glb', base).href), lo, mid]).then(([g, l, md]) => { if (CFG[name].rigOf) { store[name] = prepRig(name, g); return; } if (CFG[name].scene) { g.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material.side = THREE.DoubleSide; o.material.metalness = Math.min(o.material.metalness, .3); } }); store[name] = { scene: g.scene }; return; } const p = prep(name, g, l, md); if (p) store[name] = p; }).catch(e => console.warn('model', name, e?.message || e));
 }
 // the General and Barrett first (every run), then the rest
-export const ready = OFF ? Promise.resolve() : loadOne('general').then(() => loadOne('barrett')).then(() => Promise.all(['michael', 'irene', 'payton', 'landon'].map(n => loadOne('riders/' + n)))).then(() => Promise.all(Object.keys(CFG).filter(n => !store[n] && !CFG[n].lazy && (!CFG[n].aspen2 || ASPEN_SETS.some(k => n.endsWith('-' + k))) && n !== 'general' && n !== 'barrett' && !n.startsWith('riders/')).map(loadOne)));
+// (Batch 24: the moving model first; its still twin is made from it, and the old still file is fetched only if the moving one fails)
+const viaRig = n => { const r = Object.keys(CFG).find(k => CFG[k].rigOf === n); return r ? loadOne(r).then(() => store[n] ? null : loadOne(n)) : loadOne(n); };
+const RIGGED = new Set(Object.values(CFG).map(c => c.rigOf).filter(Boolean));
+export const ready = OFF ? Promise.resolve() : loadOne('general').then(() => viaRig('barrett')).then(() => Promise.all(['michael', 'irene', 'payton', 'landon'].map(n => viaRig('riders/' + n)))).then(() => Promise.all(Object.keys(CFG).filter(n => !store[n] && !CFG[n].lazy && (!CFG[n].rigOf || !CFG[CFG[n].rigOf]) && (!CFG[n].aspen2 || ASPEN_SETS.some(k => n.endsWith('-' + k))) && n !== 'general' && n !== 'barrett' && !n.startsWith('riders/')).map(n => RIGGED.has(n) ? viaRig(n) : loadOne(n))));
 let done = false; ready.then(() => { done = true; });
 export const isReady = () => done;
 // the models only one drive needs, fetched when it starts (never longer than ms)
 // the aspens load only for the run and season that show them (Granite, the ranch drive), not at start-up: six of them held about 100 MB of pictures on every run (Dec 25)
-export function loadLazy(ms = 20000) { const p = Promise.all(Object.keys(CFG).filter(n => CFG[n].lazy && !CFG[n].aspen2 && !store[n]).map(loadOne)); return Promise.race([p, new Promise(r => setTimeout(r, ms))]); }
+export function loadLazy(ms = 20000) { const p = Promise.all(Object.keys(CFG).filter(n => CFG[n].lazy === true && !CFG[n].aspen2 && !store[n]).map(loadOne)); return Promise.race([p, new Promise(r => setTimeout(r, ms))]); }
 // wait for the models, but never longer than ms
 export function waitReady(ms = 8000) { return Promise.race([ready, new Promise(r => setTimeout(r, ms))]); }
 export const has = n => !!store[n];
@@ -89,6 +122,9 @@ export const has = n => !!store[n];
 const pending = {};
 export function need(n) { if (OFF || !CFG[n]) return Promise.resolve(null); if (store[n]) return Promise.resolve(store[n]); return pending[n] || (pending[n] = loadOne(n).then(() => store[n] || null).catch(() => null)); }
 export const get = n => store[n] || null;
+// let go of a model that only one moment needs (its file, geometry and pictures), so it holds no phone memory after
+export function drop(n) { const p = store[n]; if (!p) return; const seen = new Set(); const free = o => { if (!o.isMesh) return; o.geometry?.dispose(); for (const m of [].concat(o.material)) { if (!m || seen.has(m)) continue; seen.add(m); for (const k in m) if (m[k]?.isTexture) m[k].dispose(); m.dispose(); } };
+  if (p.scene) p.scene.traverse(free); else { p.geo?.dispose(); } delete store[n]; delete pending[n]; }
 // a whole file (several parts that move, like the trailer and its ramp door), in the file's own units
 export const scene = n => store[n]?.scene ? store[n].scene.clone(true) : null;
 // a mesh of the model, base on the ground at the origin, head toward -z, scaled to `size` meters (or the default)
@@ -98,5 +134,14 @@ export function mesh(n, size) { const p = store[n]; if (!p) return null; const m
 export function lod(n, size, far = 80) { const m = mesh(n, size); if (!m) return null; const p = store[n]; if (!p.lo) return m;
   const l = new THREE.LOD(); l.scale.copy(m.scale); m.scale.set(1, 1, 1); m.userData.model = null; const lm = new THREE.Mesh(p.lo, p.mat); lm.receiveShadow = true;
   l.addLevel(m, 0); l.addLevel(lm, far); l.userData.model = n; return l; }
+// a fresh copy of a moving model (Batch 24), base on the ground at the origin, head toward -z, `size` meters (or the default).
+// Returns { root, body, head, tail, legs: [FL, FR, BL, BR], front, axis, H, L } with the parts in the file's own frame.
+export function rig(n, size) { const p = store[n]; if (!p?.rig) return null; const root = new THREE.Group(); const fix = p.rig.clone(true); root.add(fix); root.userData.model = n;
+  if (size) root.scale.setScalar(size / p.base);
+  const by = k => fix.getObjectByName(k) || null; const body = by('Body'); if (!body) return null;
+  const f = body.userData?.front || [0, 0, 1]; const front = new THREE.Vector3(f[0], 0, f[2]).normalize(), axis = new THREE.Vector3().crossVectors(front, new THREE.Vector3(0, 1, 0)).normalize();
+  const legs = ['LegFL', 'LegFR', 'LegBL', 'LegBR'].map(by); const parts = [body, by('Head'), by('Tail'), ...legs].filter(Boolean);
+  for (const o of parts) { o.userData.q0 = o.quaternion.clone(); o.userData.p0 = o.position.clone(); }
+  return { root, fix, body, head: by('Head'), tail: by('Tail'), legs: legs[0] ? legs : [], front, axis, H: p.fileH, L: p.fileL, name: n, meters: (size || p.base) * (p.fit === 'h' ? 1 : p.size.y / p.base) }; }
 // size of the model at a given fit size
 export function dims(n, size) { const p = store[n]; if (!p) return null; const c = CFG[n]; const k = size ? size / (c.fit === 'h' ? p.size.y : Math.max(p.size.x, p.size.z)) : 1; return p.size.clone().multiplyScalar(k); }

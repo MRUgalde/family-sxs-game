@@ -1,6 +1,6 @@
 // Family data: Firebase Realtime Database behind the family code, with a local
 // fallback so the game still plays if the phone is offline.
-import { firebaseConfig, LAYOUT_AT, TRAILS } from './config.js?v=20261226-0657';
+import { firebaseConfig, LAYOUT_AT, TRAILS } from './config.js?v=20261226-0740';
 
 const V = '10.12.2';
 let fb = null, db = null, auth = null, uid = null;
@@ -48,7 +48,7 @@ export function setSandbox(on) { sandbox = !!on; localStorage.setItem('sxs-test'
 export function resetSandbox() { sb = {}; saveSb(); }
 // Clears every run, time, ghost, badge and unlock from the family board (names stay). For wiping test runs before the family plays.
 export async function clearFamilyRuns() {
-  const secs = ['progress', 'best', 'record', 'ghost', 'badges', 'beaten', 'caches', 'hexes', 'hexlock', 'challenges', 'cup', 'license', 'stats', 'postcards'];
+  const secs = ['progress', 'best', 'record', 'ghost', 'badges', 'beaten', 'caches', 'hexes', 'hexlock', 'challenges', 'cup', 'license', 'stats', 'postcards', 'br'];
   let n = 0;
   for (const sec of secs) {
     if (local.family) delete local.family[sec];
@@ -77,6 +77,14 @@ let stalled = false;   // set when the board stops answering; cleared the moment
 async function send(p, v, id) { const w = fb.set(ref(p), v).then(() => { stalled = false; unqueue(id); }, e => { unqueue(id); throw e; });
   if (stalled) { w.catch(() => {}); return; } const r = await Promise.race([w, late(2500)]); if (r === LATE) { stalled = true; w.catch(() => {}); } }
 async function rset(p, v) { if (boxed(p)) { sset(p, v); return; } lset(p, v); const id = queue({ p, v }); if (mode === 'online') await send(p, v, id); }
+// One driver per phone (Batch 22). Each phone keeps who it belongs to; the family board lists which phone holds which driver,
+// so a driver can only be on one phone, and only Michael or Irene can free a phone. Never boxed by Test drive, and never touches times or badges.
+async function rsetReal(p, v) { lset(p, v); const id = queue({ p, v }); if (mode === 'online') await send(p, v, id); }
+export function phoneId() { let id = localStorage.getItem('sxs-phone'); if (!id) { id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); localStorage.setItem('sxs-phone', id); } return id; }
+export async function getPhones() { return (await rget(fam('phones'), true)) || {}; }
+export async function claimPhone(slot) { await rsetReal(fam(`phones/${phoneId()}`), { slot, at: Date.now() }); }
+export async function freePhone(id) { await rsetReal(fam(`phones/${id}`), { reset: true, at: Date.now() }); }
+export async function forgetPhone() { await rsetReal(fam(`phones/${phoneId()}`), null); }
 export function pendingCount() { return outbox.length; }
 // Send what was saved with no signal. Times only replace a slower time, unlocks and badges add up, run counts add up.
 export async function flushOutbox() {
@@ -145,6 +153,10 @@ export function unpackGhost(str) {
 // Trail Badges, per family member: family/badges/s<slot> = { badgeId: time, sc_<trail>: time }
 export async function getBadges(slot) { return (await rget(fam(`badges/s${slot}`))) || {}; }
 export async function getAllBadges() { return (await rget(fam('badges'))) || {}; }
+// Batch 23: a badge's level (lv_<id>), a count (n_<id>) or another number kept beside the badges
+export async function setBadgeVal(slot, key, val) { const b = await getBadges(slot); if (b[key] === val) return; b[key] = val; await rset(fam(`badges/s${slot}`), b); }
+export async function putBadges(slot, obj) { await rset(fam(`badges/s${slot}`), obj); }
+export async function getRecords() { const r = (await rget(fam('record'))) || {}; const o = {}; for (const k of Object.keys(r)) if (r[k] && fresh(k, r[k].at, r[k].lay)) o[k] = r[k]; return o; }
 export async function addBadge(slot, id) { const b = await getBadges(slot); if (b[id]) return false; b[id] = Date.now(); await rset(fam(`badges/s${slot}`), b); return true; }
 
 // "Beaten" notices: when someone beats your best time, you see it on your home screen.
@@ -178,5 +190,8 @@ export async function addRun(slot, trailId, finished, miles) { const p = fam(`st
   if (boxed(p)) { sset(p, st); return st; } lset(p, st);
   const id = queue({ p, delta: { runs: 1, fin: finished ? 1 : 0, miles, tr: { [trailId]: 1 } } }); if (mode === 'online') await send(p, st, id); return st; }
 
+// Bragging Rights (Batch 21): the holder, every past holder, the challenge in play and the last result
+export async function getBR() { return (await rget(fam('br'))) || {}; }
+export async function setBR(v) { await rset(fam('br'), v); }
 export async function getCup() { return (await rget(fam('cup'))) || {}; }
 export async function setCup(key, slot, t) { await rset(fam(`cup/${key}_s${slot}`), { t, at: Date.now() }); }

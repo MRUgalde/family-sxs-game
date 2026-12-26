@@ -2,8 +2,8 @@
 // Cedarville's Main Street with The Country Hearth, and the Gerlach welcome sign at the start.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { M, canvasTex, ROAD_W, foliage, foliageMesh, shrubs, sageGeo, sageMat } from './world.js?v=20261226-0657';
-import * as MD from './models.js?v=20261226-0657';
+import { M, canvasTex, ROAD_W, foliage, foliageMesh, shrubs, sageGeo, sageMat } from './world.js?v=20261226-0740';
+import * as MD from './models.js?v=20261226-0740';
 
 const box = (w, h, d, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.castShadow = m.receiveShadow = true; return m; };
 const plane = (w, h, mat) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
@@ -210,6 +210,16 @@ export function buildWaterTower() {
   const sign = new THREE.Group(); sign.position.set(-7.5, 0, 9); sign.rotation.y = -.7; g.add(sign);
   const base = box(3.4, .5, .7, M({ color: '#a8775a', roughness: .9 })); base.position.y = .25; sign.add(base);
   const face = box(3, 1.5, .25, M({ color: '#5b4232' })); face.position.y = 1.25; sign.add(face); const fp = plane(2.95, 1.45, M({ map: signT, roughness: .8 })); fp.position.set(0, 1.25, .13); sign.add(fp);
+  // Bragging Rights (Batch 21): the holder's name painted big on the tank, on the side facing the road, for as long as they hold it
+  { const nm = globalThis.__sxsTowerName; if (nm) { let r = 3.62, y = 7.1, h = 2.2; const mt = g.children.find(o => o.visible && o.isObject3D && o !== jun && o.userData?.model);
+      { const bb = new THREE.Box3(); g.updateMatrixWorld(true); for (const o of g.children) if (o.visible && o !== jun && o !== jt) bb.expandByObject(o); const H = bb.max.y - bb.min.y;
+        if (H > 4) { const samp = new THREE.Box3(); let wmax = 0; for (const o of g.children) if (o.visible && o !== jun && o !== jt) { samp.setFromObject(o); if (samp.max.y > bb.min.y + H * .55) wmax = Math.max(wmax, Math.min(samp.max.x - samp.min.x, samp.max.z - samp.min.z)); }
+          if (wmax > 2) { r = wmax / 2 * 1.05 + .1; y = bb.min.y + H * .62; h = Math.min(2.6, H * .16); } } }
+      const tex = canvasTex(1024, 256, (c, w, hh) => { c.clearRect(0, 0, w, hh); c.font = '900 168px Georgia, "Times New Roman", serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.lineWidth = 10; c.strokeStyle = 'rgba(60,20,12,.55)'; c.strokeText(String(nm).toUpperCase(), w / 2, hh / 2 + 6); c.fillStyle = '#f3ead8'; c.fillText(String(nm).toUpperCase(), w / 2, hh / 2 + 6);
+        c.globalCompositeOperation = 'destination-out'; for (let k = 0; k < 900; k++) { c.fillStyle = `rgba(0,0,0,${Math.random() * .35})`; c.fillRect(Math.random() * w, Math.random() * hh, 2 + Math.random() * 6, 1 + Math.random() * 3); } });
+      const len = 1.9, band = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 40, 1, true, Math.PI * 1.5 - len / 2, len), M({ map: tex, transparent: true, roughness: .8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+      band.position.y = y; band.name = 'towerName'; band.renderOrder = 2; g.add(band); } }
   return g;
 }
 
@@ -296,21 +306,26 @@ export function buildThrasher() {
 }
 // Nevada State Historical Marker No. 152: blue steel frame in the shape of the state, mesh, plaque and seal
 export function buildMarker() {
-  const g = new THREE.Group(); const blue = M({ color: '#3d6fe0', roughness: .55, metalness: .15 });
-  const s = 1.9; const P = [[-.5, 1], [.32, 1], [.32, -.25], [.52, -.5], [.48, -.62], [.5, -.75], [.42, -.72], [.38, -.8], [-.5, .22]].map(([x, y]) => new THREE.Vector2(x * s, y * s));
-  for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; const len = a.distanceTo(b); const bar = box(len + .06, .07, .07, blue); bar.position.set((a.x + b.x) / 2, (a.y + b.y) / 2 + 2.3, 0); bar.rotation.z = Math.atan2(b.y - a.y, b.x - a.x); g.add(bar); }
+  const g = new THREE.Group(); const blue = M({ color: '#2f63d6', roughness: .55, metalness: .15 });
+  // Batch 22: the frame follows the true outline of Nevada (state border lines, longitude and latitude, east-west squeezed by cos 38.5°):
+  // straight north and east borders, the Colorado River below Lake Mead down to the southern tip, the long diagonal up to Lake Tahoe,
+  // then straight north to the corner. About 2.1 m wide, the tip just off the ground, like the real marker in Michael's photo.
+  const LL = [[-120.0, 42.0], [-114.04, 42.0], [-114.04, 36.19], [-114.12, 36.05], [-114.37, 36.14], [-114.6, 36.13], [-114.74, 36.01], [-114.7, 35.8], [-114.71, 35.6], [-114.65, 35.45], [-114.57, 35.17], [-114.63, 35.0], [-120.0, 39.0]];
+  const cx = Math.cos(38.5 * Math.PI / 180), W = 2.1, K = W / ((120.0 - 114.04) * cx), Y0 = .12, H = 7 * K;
+  const P = LL.map(([lo, la]) => new THREE.Vector2((lo + 120) * cx * K - W * .55, Y0 + (la - 35) * K));
+  for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; const len = a.distanceTo(b); const bar = box(len + .06, .07, .07, blue); bar.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, 0); bar.rotation.z = Math.atan2(b.y - a.y, b.x - a.x); g.add(bar); }
   const meshT = canvasTex(128, 128, g2 => { g2.clearRect(0, 0, 128, 128); g2.strokeStyle = 'rgba(60,100,200,.9)'; g2.lineWidth = 2.5; for (let k = -128; k < 256; k += 14) { g2.beginPath(); g2.moveTo(k, 0); g2.lineTo(k + 128, 128); g2.stroke(); g2.beginPath(); g2.moveTo(k + 128, 0); g2.lineTo(k, 128); g2.stroke(); } });
   meshT.wrapS = meshT.wrapT = THREE.RepeatWrapping; meshT.repeat.set(4, 4);
-  const shape = new THREE.Shape(P); const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), M({ map: meshT, transparent: true, alphaTest: .3, side: THREE.DoubleSide })); mesh.position.y = 2.3;
+  const shape = new THREE.Shape(P); const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), M({ map: meshT, transparent: true, alphaTest: .3, side: THREE.DoubleSide }));
   { const uv = mesh.geometry.attributes.uv, pos = mesh.geometry.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / 2, pos.getY(i) / 2); } g.add(mesh);
-  for (const x of [-.25, .35]) { const p = box(.14, 2.5, .14, blue); p.position.set(x, 1.25, -.05); g.add(p); }
-  const plaque = signBoard(1.3, .95, 400, g2 => { g2.fillStyle = '#d9dcdf'; g2.fillRect(0, 0, 400, 292); g2.strokeStyle = '#666'; g2.lineWidth = 6; g2.strokeRect(4, 4, 392, 284); text(g2, 'GERLACH', 200, 36, 36, '#222', '900', 'Georgia,serif');
+  for (const fx of [.45, .65]) { const x = fx * W - W * .55, top = Y0 + H - .25; const p = box(.14, top, .14, blue); p.position.set(x, top / 2, -.05); g.add(p); }
+  const plaque = signBoard(W * .85, W * .85 * .73, 400, g2 => { g2.fillStyle = '#d9dcdf'; g2.fillRect(0, 0, 400, 292); g2.strokeStyle = '#666'; g2.lineWidth = 6; g2.strokeRect(4, 4, 392, 284); text(g2, 'GERLACH', 200, 36, 36, '#222', '900', 'Georgia,serif');
     ['Between the Black Rock and Smoke Creek', 'deserts, this country was home to', 'people long before the railroad.', 'Emigrant wagons passed close by.', 'The town grew up with the Western', 'Pacific Railroad, 1905 to 1909.'].forEach((l, i) => text(g2, l, 200, 82 + i * 30, 21, '#333', '600', 'Arial', 'center', 370));
     text(g2, 'STATE HISTORICAL MARKER NO. 152', 200, 268, 16, '#444', '700', 'Arial'); });
-  plaque.position.set(-.1, 3.35, .06); g.add(plaque);
+  plaque.position.set(W * .495 - W * .55, Y0 + H - .08 - W * .85 * .73 / 2, .06); g.add(plaque);
   const sealT = canvasTex(128, 128, g2 => { g2.fillStyle = '#c9ccd0'; g2.beginPath(); g2.arc(64, 64, 62, 0, 7); g2.fill(); g2.strokeStyle = '#7a7e84'; g2.lineWidth = 4; g2.beginPath(); g2.arc(64, 64, 56, 0, 7); g2.stroke(); g2.beginPath(); g2.arc(64, 64, 40, 0, 7); g2.stroke();
     g2.fillStyle = '#8a8e94'; g2.beginPath(); g2.moveTo(36, 78); g2.lineTo(54, 52); g2.lineTo(64, 64); g2.lineTo(76, 46); g2.lineTo(94, 78); g2.closePath(); g2.fill(); text(g2, 'NEVADA', 64, 100, 13, '#55595e', '800', 'Arial'); });
-  const seal = new THREE.Mesh(new THREE.CircleGeometry(.3, 28), M({ map: sealT, transparent: true, metalness: .3, roughness: .45 })); seal.position.set(.25, 1.55, .06); g.add(seal);
+  const seal = new THREE.Mesh(new THREE.CircleGeometry(W * .16, 28), M({ map: sealT, transparent: true, metalness: .3, roughness: .45 })); seal.position.set(W * .68 - W * .55, Y0 + H * .37, .06); g.add(seal);
   g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g;
 }
 

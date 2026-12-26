@@ -1,19 +1,19 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261225-2148';
-import { BSET, RING_FIELD, RING_NAME, SPOTS } from './badgeset.js?v=20261225-2148';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261225-2148';
-import * as M3 from './models.js?v=20261225-2148';
-import * as MO from './motion.js?v=20261225-2148';
-import * as FAR from './far.js?v=20261225-2148';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys, swapRig } from './world.js?v=20261225-2148';
-import * as S from './store.js?v=20261225-2148';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261225-2148';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261225-2148';
-import * as A from './audio.js?v=20261225-2148';
-import { licenseFront, licenseBack } from './license.js?v=20261225-2148';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261225-2148';
-import * as BR from './brand.js?v=20261225-2148';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261226-0740';
+import { BSET, RING_FIELD, RING_NAME, SPOTS } from './badgeset.js?v=20261226-0740';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261226-0740';
+import * as M3 from './models.js?v=20261226-0740';
+import * as MO from './motion.js?v=20261226-0740';
+import * as FAR from './far.js?v=20261226-0740';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys, swapRig } from './world.js?v=20261226-0740';
+import * as S from './store.js?v=20261226-0740';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261226-0740';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261226-0740';
+import * as A from './audio.js?v=20261226-0740';
+import { licenseFront, licenseBack } from './license.js?v=20261226-0740';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261226-0740';
+import * as BR from './brand.js?v=20261226-0740';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -1701,7 +1701,7 @@ function creditsCam(R) { const C = R.cred, t = C.t, c = G.car.position, FS = W.f
   // the porch and garage lights come on one by one as the General pulls in (Michael, Dec 22, Batch 9)
   if (FS.lamps) { const L = FS.lamps; L.list.forEach((_, k) => { const t0 = .7 + k * .55, d = t - t0; L.set(k, d < 0 ? 0 : d < .35 ? (Math.sin(d * 60) > 0 ? 1 : .15) : 1); }); const n = L.list.filter(x => x.on > .5).length; L.pl.intensity = n >= 1 ? 9 : 0; L.gl.intensity = n >= 5 ? 9 : 0; }
   if (t > 9.4 && !C.wall && room) { C.wall = true; cut(); room.g.visible = true; }
-  if (t > 14.2 && !C.out) { C.out = true; cut(); if (room) room.g.visible = false; }
+  if (t > 14.2 && !C.out) { C.out = true; cut(); if (room) { room.g.visible = false; dropCrest(room); } }
   const FI = FS.fireScene;
   if (t > 22.6 && !C.night) { C.night = true; C.nt = t;
     if (FI) { (C.riders || []).forEach((q, k) => { const st = FI.seats[k]; if (!q || !st) return; q.m.position.set(st.x, st.y + .02 - .6 * q.sc + .47 - .45, st.z); q.m.rotation.y = st.face + Math.PI; });
@@ -1717,7 +1717,13 @@ function creditsCam(R) { const C = R.cred, t = C.t, c = G.car.position, FS = W.f
   let pos, look; const hp = PO.house, base = { x: hp.x, y: PO.y, z: hp.z }, row = PO.row - 34;
   if (t < 5) { const u = sm3(0, 5, t); pos = P(-10 + 4 * u, 6 + 4 * u, 3 + 1.5 * u); look = P(10 + 6 * u, -2 * u, 1.2); }
   else if (t < 9.4) { const u = sm3(5, 9.4, t); pos = P(row - 16.5 + 1.8 * u, -.6 + .3 * u, 2.1, base); look = P(row, 0, 1.15, base); }   // wide enough for all five, whoever drove
-  else if (t < 14.2 && room) { const u = sm3(9.4, 14.2, t), g = room.g, wy = room.wall.position.y; const px = -room.ww * .37 + room.ww * .74 * u; pos = g.localToWorld(new THREE.Vector3(px, wy - .1, -room.Dp / 2 + Math.min(4.2, room.Dp * .7))); look = g.localToWorld(new THREE.Vector3(px, wy, -room.Dp / 2)); }
+  else if (t < 14.2 && room) { const g = room.wall.parent, wy = room.wall.position.y, cr = room.crest?.c;
+    // it opens on the crest, then turns and slides slowly along the badges (Michael, Dec 25)
+    const u = cr ? sm3(10.9, 14.2, t) : sm3(9.4, 14.2, t), px = -room.ww * .37 + room.ww * .74 * u;
+    const wp = new THREE.Vector3(px, wy - .1, -room.Dp / 2 + Math.min(4.2, room.Dp * .7)), wl = new THREE.Vector3(px, wy, -room.Dp / 2);
+    if (cr) { const k = sm3(10.4, 11.6, t), cy = cr.position.y, push = sm3(9.4, 10.6, t) * .2, cp = new THREE.Vector3(-room.Wd / 2 + Math.min(room.Wd - 1, 2.8) - push, cy - .05, cr.position.z + .3)   /* far enough back that the whole framed crest fits a phone held upright */, cl = new THREE.Vector3(-room.Wd / 2, cy, cr.position.z);
+      wp.lerpVectors(cp, wp, k); wl.lerpVectors(cl, wl, k); }
+    pos = g.localToWorld(wp); look = g.localToWorld(wl); }
   else if (t < 22.6) { const u = sm3(14.2, 22.6, t); pos = P(row - 14.7 - 46 * u, -.3 - 26 * u, 2.1 + 23.4 * u, base); look = P(row + 400 * u, 6 * u, .9 + 80 * u, base); }
   else if (!FI) { const u = sm3(22.6, 30, t), a = H.P(-3, 21), b = H.P(34, -1), gy0 = W.ground(a.x, a.z); pos = new THREE.Vector3(a.x, gy0 + 2.4, a.z); look = new THREE.Vector3(b.x, gy0 + 2.5 + 18 * u, b.z); }
   else { // from the front of the house to the family around the fire, then up into the stars with Gemini in the middle
@@ -1764,7 +1770,16 @@ function gemini() { const S = [[7.58, 31.9, 1.6], [7.76, 28.0, 1.2], [6.63, 16.4
     place(cam, D) { rt.crossVectors(D, up).normalize(); uu.crossVectors(rt, D).normalize(); w.length = 0; xy.forEach(([x, y], i) => { const p = cam.clone().addScaledVector(D, R).addScaledVector(rt, Math.tan(x) * R * 1.35).addScaledVector(uu, Math.tan(y) * R * 1.35); w.push(p); sp[i].position.copy(p); sp[i].scale.setScalar(sp[i].userData.k * .9); });
       const a = lg.attributes.position; E.forEach(([i, j], k) => { const p = w[i].clone().lerp(w[j], .06), q = w[j].clone().lerp(w[i], .06); a.setXYZ(k * 2, p.x, p.y, p.z); a.setXYZ(k * 2 + 1, q.x, q.y, q.z); }); a.needsUpdate = true; } }; }
 // the garage wall: every badge the family has, a postcard from each trail, the records board and the gold frame
-async function fillWall(FS) { if (!FS?.room || FS.room.drawn) return; const load = src => new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = src; });
+// the family crest, large on the room's side wall (Michael, Dec 25: "Large on the side wall"): his file exactly, no tone mapping, no fog, never cropped;
+// it loads with the room and is let go once the room is left
+async function hangCrest(room) { if (!room || room.crest) return; await M3.need('scenery/ugalde-crest'); const c = M3.scene('scenery/ugalde-crest'); if (!c || room.crest) return;
+  c.traverse(o => { if (o.isMesh) { for (const m of [].concat(o.material)) { m.toneMapped = false; m.fog = false; m.side = THREE.FrontSide; m.needsUpdate = true; } o.castShadow = o.receiveShadow = false; } });
+  const s = Math.min(1.75, (room.Ht - .6) / 1.156), z = Math.max(-room.Dp / 2 + .9, Math.min(room.Dp / 2 - .9, -1.2));
+  c.scale.setScalar(s); c.position.set(-room.Wd / 2 + .012, Math.min(room.Ht - .3 - .578 * s, Math.max(.3 + .578 * s, 2.15)), z); c.rotation.y = Math.PI / 2;
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(.976 * s + .5, 1.156 * s + .5), new THREE.MeshBasicMaterial({ map: canvasTex(64, 64, (x, w, h) => { const g = x.createRadialGradient(32, 32, 4, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.6, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); }), color: '#000', transparent: true, opacity: .45, depthWrite: false, fog: false })); sh.position.set(c.position.x + .004, c.position.y - .06, c.position.z); sh.rotation.y = Math.PI / 2;
+  room.g.add(sh, c); room.crest = { c, sh }; }
+function dropCrest(room) { if (!room?.crest) return; const { c, sh } = room.crest; room.g.remove(c, sh); sh.geometry.dispose(); sh.material.map?.dispose(); sh.material.dispose(); room.crest = null; M3.drop('scenery/ugalde-crest'); }
+async function fillWall(FS) { if (!FS?.room) return; hangCrest(FS.room).catch(e => console.warn('crest', e)); if (FS.room.drawn) return; const load = src => new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = src; });
   const all = [...BADGES, FAR.BADGE, FAR.SPOT, FAR.FAITH], when = ts => new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   const got = []; for (const sl of SLOTS) for (const [id, ts] of Object.entries(app.allBadges['s' + sl.slot] || {})) { const b = all.find(x => x.id === id); if (b && typeof ts === 'number') got.push({ b, slot: sl.slot, ts }); }
   got.sort((a, b) => a.ts - b.ts); const svgs = {};
@@ -1955,6 +1970,6 @@ function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, in
   const want = Math.atan2(tx - R.x, -(tz - R.z));
   let d = want - R.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); input.l = d < -.03 ? 1 : 0; input.r = d > .03 ? 1 : 0; input.g = 1; input.b = 0;
   { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of w.animals) { if (a.gone || a.r < .8 || a.kind === 'rattlesnake') continue; const ox = a.g.position.x - R.x, oz = a.g.position.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 30 && Math.abs(lat) < 4) { if (R.v > 9) { input.g = 0; input.b = 1; } if (!R._hk || R.t - R._hk > 2) { R._hk = R.t; honk(); } } } } }   // test autopilot only: brake for big animals
-if (TEST) { window.__game = { badgeSet(o, slot) { if (slot) app.driver = slot; app.badges = o; app.allBadges['s' + app.driver] = o; drawBadges(); show('badgeScreen'); }, badgeCard: id => badgeCard(id), celebrate(id, lv) { const b = BX[id]; badgeFull({ ...b, lvl: lv, name: b.tiered ? `${b.name} · ${LVN[lv]}` : b.name }); }, lvOf: (id, m) => lvOf(id, m), stepOnly(dt) { if (run) step(dt); }, get shift() { return SHIFT; }, get shlog() { return SHLOG; }, audio: A, badgeDemo(n) { app.badges = app.badges || {}; BL().slice(0, n).forEach(b => app.badges[b.id] = 1); drawBadges(); show('badgeScreen'); }, get ghost() { return ghost; }, get rinfo() { return { ...renderer.info.render }; }, toast: (a, b) => toast(a, b), earnMini: id => badgeMini(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), earnFull: id => badgeFull(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) { step(.05); MO.tick(.05); } if (run) run.camPos = null; }, frame(dt = .05) { if (!run) return; if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } render(dt); }, get camera() { return camera; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun([...TRAILS, FAR.T, FAR.RANCH].find(t => t.id === id) || TRAILS[0], o || {}), FAR, input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, medal, fillWall, BADGES, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
+if (TEST) { window.__game = { roll() { if (run) rollCredits(run, () => {}); }, badgeSet(o, slot) { if (slot) app.driver = slot; app.badges = o; app.allBadges['s' + app.driver] = o; drawBadges(); show('badgeScreen'); }, badgeCard: id => badgeCard(id), celebrate(id, lv) { const b = BX[id]; badgeFull({ ...b, lvl: lv, name: b.tiered ? `${b.name} · ${LVN[lv]}` : b.name }); }, lvOf: (id, m) => lvOf(id, m), stepOnly(dt) { if (run) step(dt); }, get shift() { return SHIFT; }, get shlog() { return SHLOG; }, audio: A, badgeDemo(n) { app.badges = app.badges || {}; BL().slice(0, n).forEach(b => app.badges[b.id] = 1); drawBadges(); show('badgeScreen'); }, get ghost() { return ghost; }, get rinfo() { return { ...renderer.info.render }; }, toast: (a, b) => toast(a, b), earnMini: id => badgeMini(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), earnFull: id => badgeFull(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) { step(.05); MO.tick(.05); } if (run) run.camPos = null; }, frame(dt = .05) { if (!run) return; if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } render(dt); }, get camera() { return camera; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun([...TRAILS, FAR.T, FAR.RANCH].find(t => t.id === id) || TRAILS[0], o || {}), FAR, input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, medal, fillWall, BADGES, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
 
 BR.dress(); boot().catch(e => { console.error(e); $('bootMsg').textContent = "The General won't start. Pull down to reload."; });

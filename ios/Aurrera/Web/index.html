@@ -13,7 +13,7 @@
 
 <title>Aurrera!</title>
 <link href="vendor/fonts.css" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261226-0657">
+<link rel="stylesheet" href="style.css?v=20261226-0740">
 </head>
 <body>
 <div id="spdOut" class="spdout" hidden></div>
@@ -67,11 +67,12 @@
   <div class="tabpane" data-pane="drive">
   <button id="cup" class="cup" hidden></button>
   <button id="challenge" class="beaten" hidden></button>
+  <button id="brBar" class="beaten" hidden></button>
   <button id="beaten" class="beaten" hidden></button>
   <button id="licNudge" class="beaten lic-nudge" hidden></button>
   <!-- who's driving, one line; Switch opens the four of you (Batch 17) -->
-  <div class="drvbar"><button id="drvChip" class="drvchip" aria-expanded="false" aria-controls="drvSheet"><span class="face" id="drvFace"></span><span class="who"><small>DRIVING</small><b id="drvName"></b></span><span class="sw">Switch</span></button></div>
-  <div id="drvSheet" class="drvsheet" hidden><div id="drivers" class="drivers" role="group" aria-label="Who's driving"></div></div>
+  <div class="drvbar"><button id="drvChip" class="drvchip" aria-expanded="false" aria-controls="drvSheet"><span class="face" id="drvFace"></span><span class="who"><small>DRIVING</small><b id="drvName"></b></span><span class="sw" id="drvSw">Switch</span></button></div>
+  <div id="drvSheet" class="drvsheet" hidden><div id="drivers" class="drivers" role="group" aria-label="Who's driving"></div><div id="phoneList" class="phonelist" hidden></div></div>
   <h3 class="lbl" id="extrasLbl" hidden>Extras you earned</h3><div id="paintRow" class="paintrow" hidden></div>
   <h3 class="lbl">Finish lines</h3>
   <div id="trails" class="trails"></div>
@@ -155,6 +156,14 @@
   </div>
 </section>
 
+<section id="whoScreen" class="screen overlay">
+  <div class="card intro">
+    <small class="kick">THIS PHONE</small><h2 class="h2">Who plays on this phone?</h2>
+    <p class="muted">Pick yourself. The game keeps you on this phone, so your times and badges are always yours.</p>
+    <div id="whoTiles" class="drivers" role="group" aria-label="Who plays on this phone"></div>
+    <p class="muted small">Only <span id="whoParents">Mom or Dad</span> can change it later.</p>
+  </div>
+</section>
 <section id="tutIntro" class="screen overlay">
   <div class="card intro">
     <small class="kick">NEW DRIVER</small><h2 class="h2" id="tiName">Earn your Trail License</h2>
@@ -219,6 +228,7 @@
 
 <!-- big moments: title card, finish card, pause -->
 <div id="replayBar" class="replaybar" hidden><div><small>REPLAY</small><b id="rpName"></b></div><button id="rpSpeed" class="btn secondary sm">1x</button><button id="rpExit" class="btn primary sm">Done</button></div>
+<div id="finTitle" class="ftitle" hidden><small>ONGI ETORRI</small><i></i><b id="ftName"></b><i></i></div>
 <div id="titleCard" class="tcard" hidden><small id="tcWhere">GERLACH</small><b id="tcName"></b><span id="tcSky"></span></div>
 <div id="count" class="count" hidden></div>
 <!-- Test drive only: shows where the game registers each finger, and the screen measurements, for one screenshot -->
@@ -269,6 +279,6 @@
 })();
 </script>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
-<script type="module" src="js/game.js?v=20261226-0657"></script>
+<script type="module" src="js/game.js?v=20261226-0740"></script>
 </body>
 </html>

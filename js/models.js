@@ -21,7 +21,7 @@ const CFG = {
   outcrop: { fit: 'len', size: 1, metal: 0 }, rimrock: { fit: 'len', size: 1, metal: 0 },
   watertower: { fit: 'h', size: 12 }, jaliscos: { fit: 'len', size: 12 }, jaliscos3: { scene: true },   /* Michael's approved Jalisco's building (Dec 21), sized in the game */ empirestore: { fit: 'len', size: 25 }, countryhearth: { fit: 'len', size: 14 }, stockadecabin: { fit: 'len', size: 5 },
   'riders/michael': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 }, 'riders/irene': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 }, 'riders/payton': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 }, 'riders/landon': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 },
-  'vehicles/truck': { head: [-1, 0], fit: 'len', size: 6.75 }, 'vehicles/expedition': { head: [0, 1], fit: 'len', size: 5.0, lazy: true }, 'vehicles/trailer': { scene: true },
+  'vehicles/truck': { head: [-1, 0], fit: 'len', size: 6.75 }, 'vehicles/expedition': { head: [0, 1], fit: 'len', size: 5.0, lazy: true }, 'vehicles/old-ford': { head: [0, 1], fit: 'len', size: 5.4, lazy: true }, 'scenery/ugalde-crest': { scene: true, lazy: 'room' }, 'vehicles/trailer': { scene: true },
   'props/arrowhead-white': { fit: 'len', size: .6, metal: 0 }, 'props/arrowhead-red': { fit: 'len', size: .6, metal: 0 }, 'props/arrowhead-dark': { fit: 'len', size: .6, metal: 0 },
   'barrett-standing': { head: [0, 1], fit: 'len', size: 1.46 },
   'scenery/high-rock-hilton': { scene: true },
@@ -122,6 +122,9 @@ export const has = n => !!store[n];
 const pending = {};
 export function need(n) { if (OFF || !CFG[n]) return Promise.resolve(null); if (store[n]) return Promise.resolve(store[n]); return pending[n] || (pending[n] = loadOne(n).then(() => store[n] || null).catch(() => null)); }
 export const get = n => store[n] || null;
+// let go of a model that only one moment needs (its file, geometry and pictures), so it holds no phone memory after
+export function drop(n) { const p = store[n]; if (!p) return; const seen = new Set(); const free = o => { if (!o.isMesh) return; o.geometry?.dispose(); for (const m of [].concat(o.material)) { if (!m || seen.has(m)) continue; seen.add(m); for (const k in m) if (m[k]?.isTexture) m[k].dispose(); m.dispose(); } };
+  if (p.scene) p.scene.traverse(free); else { p.geo?.dispose(); } delete store[n]; delete pending[n]; }
 // a whole file (several parts that move, like the trailer and its ramp door), in the file's own units
 export const scene = n => store[n]?.scene ? store[n].scene.clone(true) : null;
 // a mesh of the model, base on the ground at the origin, head toward -z, scaled to `size` meters (or the default)

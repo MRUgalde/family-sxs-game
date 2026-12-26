@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { M, canvasTex, shrubs } from './world.js?v=20261226-0657';
-import * as MD from './models.js?v=20261226-0657';
+import { M, canvasTex, shrubs } from './world.js?v=20261226-0740';
+import * as MD from './models.js?v=20261226-0740';
 
 const barkTex = () => canvasTex(128, 512, g => {
   g.fillStyle = '#e9e6dc'; g.fillRect(0, 0, 128, 512);
@@ -26,6 +26,9 @@ export function buildAspens(scene, ground, spots, rnd, offRoad, nearRoad = null,
   // Meshy aspens (Dec 21) stand in for most trees; the ones leaning over the creek road and the six with sheepherder carvings keep
   // the hand-built white trunks, so the carvings sit on real bark. Every random draw below stays the same either way.
   if (MD.has('aspen')) { const carve = new Set(); if (nearRoad) { const picks = trees.filter(t => { const d = nearRoad(t.x, t.z); return d > 4.5 && d < 11 && Math.abs(t.lean) < .3; }); const st = Math.max(1, Math.floor(picks.length / 6)); for (let k = 0; k < picks.length && carve.size < 6; k += st) carve.add(picks[k]); }
+    // Batch 24: one more hand-built trunk near the road, straight and thick enough, for Michael's real "MU + IU" carving (ledger B05)
+    if (nearRoad && opts.muiu) { const ok = t => !carve.has(t) && !t.leanSpot && Math.abs(t.lean) < .12 && (offRoad ? offRoad(t.x, t.z) : true) && (typeof opts.muiu !== 'function' || opts.muiu(t.x, t.z)) && nearRoad(t.x, t.z) > 4 && nearRoad(t.x, t.z) < 11;
+      const mu = trees.filter(ok).sort((a, b) => b.r - a.r)[0]; if (mu) { carve.add(mu); mu.muiu = true; } }
     for (const t of trees) t.model = !t.leanSpot && !carve.has(t); }
   const group = new THREE.Group(); scene.add(group);
   const tmp = new THREE.Object3D(), q = new THREE.Quaternion(), axis = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), col = new THREE.Color();
@@ -141,6 +144,11 @@ export function buildGraniteCliffs(scene, ground, spots, rnd, clearOf = () => tr
 
 // Fly Geyser (from Michael's photo): orange, red and green mineral cones throwing white arcs of water,
 // standing in a blue pool ringed by mossy green-gold terraces.
+// the tops of the Meshy geyser's mounds, in the group's frame: the highest points that stand at least 1.5 m apart (three of them)
+function geyserTops(m) { const p = m.geometry.attributes.position, k = m.scale.x, cy = Math.cos(m.rotation.y), sy = Math.sin(m.rotation.y); let top = 0; for (let i = 0; i < p.count; i++) top = Math.max(top, p.getY(i));
+  const cand = []; for (let i = 0; i < p.count; i += 2) { const y = p.getY(i); if (y > top * .55) cand.push([p.getX(i), y, p.getZ(i)]); } cand.sort((a, b) => b[1] - a[1]);
+  const out = []; for (const c of cand) { if (out.every(o => Math.hypot(o[0] - c[0], o[2] - c[2]) * k > 1.5)) out.push(c); if (out.length === 3) break; }
+  return out.map(([x, y, z]) => new THREE.Vector3((x * cy + z * sy) * k, y * k - .05, (-x * sy + z * cy) * k)); }
 export function buildFlyGeyser(scene, ground, x, z) {
   const g = new THREE.Group(); const y = ground(x, z); g.position.set(x, y, z); scene.add(g);
   const coneT = canvasTex(64, 256, c => { const gr = c.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#5a1e12'); gr.addColorStop(.18, '#b8381c'); gr.addColorStop(.45, '#e0702a'); gr.addColorStop(.72, '#e9a33a'); gr.addColorStop(.86, '#9aa23a'); gr.addColorStop(1, '#5f7a2a');
@@ -156,9 +164,13 @@ export function buildFlyGeyser(scene, ground, x, z) {
   const pool = new THREE.Mesh(new THREE.CircleGeometry(8.5, 40), M({ color: '#2f86b0', roughness: .08, metalness: .2, transparent: true, opacity: .9 })); pool.rotation.x = -Math.PI / 2; pool.position.y = .08; g.add(pool);
   const tm = M({ color: '#9db13a', roughness: .8, flatShading: true }); const tm2 = M({ color: '#6f8a2a', roughness: .8, flatShading: true });
   for (let k = 0; k < 46; k++) { const a = k / 46 * 6.283 + Math.sin(k * 3.1) * .15, d = 8 + (k % 3) * 1.3 + Math.sin(k * 2.3) * .6; const t = new THREE.Mesh(new THREE.CylinderGeometry(.75 + Math.sin(k) * .25, .9, .22, 10), k % 2 ? tm : tm2); t.position.set(Math.cos(a) * d, .14 - (k % 3) * .06, Math.sin(a) * d); t.scale.z = .6; t.rotation.y = a; g.add(t); }
+  // Batch 24: Michael's approved Meshy Fly Geyser (Dec 21, ledger B06): the mounds and pool terraces from his photos, with white jets
+  // spraying up from the three mound tops (found from the model itself). The hand-built cones stay only if the model didn't load.
+  let jetTips = null; { const fm = MD.mesh('props/flygeyser', 11); if (fm) { for (const c of [...g.children]) c.visible = false; fm.rotation.y = .6; fm.receiveShadow = true; g.add(fm); jetTips = geyserTops(fm); } }
   // jets: particles on arcs from four tips
-  const JN = 4, PN = 220; const pos = new Float32Array(JN * PN * 3); const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const jets = [0, 1, 3, 4].map((ti, j) => ({ o: tips[ti], dir: [ [-.5, .3], [.2, .6], [.6, -.4], [.7, .2] ][j], v: 5.5 + j * .6 }));
+  const JN = jetTips ? jetTips.length : 4, PN = 220; const pos = new Float32Array(JN * PN * 3); const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const jets = jetTips ? jetTips.map((o, j) => { const L = Math.hypot(o.x, o.z) || 1; return { o, dir: [o.x / L * .45 + [.15, -.2, .1][j % 3], o.z / L * .45 + [-.1, .15, .2][j % 3]], v: 6 + j * .7 }; })
+    : [0, 1, 3, 4].map((ti, j) => ({ o: tips[ti], dir: [ [-.5, .3], [.2, .6], [.6, -.4], [.7, .2] ][j], v: 5.5 + j * .6 }));
   const drop = canvasTex(32, 32, c => { const r = c.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = r; c.fillRect(0, 0, 32, 32); });
   const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: '#f4fbff', map: drop, size: .3, transparent: true, opacity: .8, depthWrite: false })); g.add(pts);
   const ph = Float32Array.from({ length: JN * PN }, () => Math.random());

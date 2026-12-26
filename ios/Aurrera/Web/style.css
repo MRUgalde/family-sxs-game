@@ -632,7 +632,7 @@ body.tut .alert{top:var(--bandB)}
 .wx-night .wxtint{background:rgba(6,12,32,.72)}
 .wx-overcast .wxtint{background:rgba(120,126,136,.38)}
 .wx-rain .wxtint{background:linear-gradient(180deg,rgba(60,68,80,.6),rgba(80,88,96,.35))}
-.wx-snow .wxtint{background:linear-gradient(180deg,rgba(220,226,232,.55),rgba(240,244,248,.42))}
+.wx-snow .wxtint{background:none}
 .wx-dust .wxtint{background:rgba(196,158,110,.62)}
 .wx-wind .wxtint{background:rgba(210,214,206,.18)}
 .wx-midday .wxtint{background:rgba(255,246,220,.12)}
@@ -710,6 +710,60 @@ header.top>div{min-width:0}header.top>.btn,.beaten .go,.cup .go{flex:none;white-
 .startpin small{font:800 15px var(--hd);letter-spacing:.12em}.startpin b{font:600 14px var(--bd);opacity:.9}
 @keyframes pinIn{from{opacity:0;transform:translateY(8px)}}
 @media (orientation:landscape) and (max-height:500px){.startpin{bottom:calc(56px + var(--sab))}}
+
+/* Bragging Rights (Batch 21) */
+.bcell.brcell{grid-column:1/-1}.bcell.brcell .medal{width:132px;height:148px}.bcell.brcell b{font-size:17px}
+.btn.gold{background:linear-gradient(180deg,#e6c25a,#9a7420);color:#1c1408}
+.beaten.br{border-color:rgba(240,201,94,.6);background:linear-gradient(90deg,rgba(240,201,94,.22),var(--panel))}.beaten.br .go{color:#f0c95e}
+.brmodal{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(8,6,4,.72);backdrop-filter:blur(6px)}.brmodal[hidden]{display:none}
+.brcard{width:min(440px,100%);max-height:88vh;overflow:auto;background:#14110d;border:1.5px solid #e9b949;border-radius:20px;padding:22px 20px;color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.brcard .kick{display:block;font:800 12px var(--bd);letter-spacing:.2em;text-transform:uppercase;color:#f0c95e}
+.brcard h2{font:800 30px/1.05 var(--hd);margin:8px 0 10px}.brcard p{color:var(--mut);margin:0 0 12px}.brcard .row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.brlist{border-top:1px solid var(--line);margin:6px 0 10px}.brrow{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font:500 15px var(--bd)}.brrow .when{color:var(--mut);white-space:nowrap}
+.brtrails{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.brsun{margin:-22px -20px 14px;padding:22px 20px 16px;border-radius:18px 18px 0 0;background:linear-gradient(180deg,#e8621c 0%,#c2401a 45%,#3a1a10 100%)}.brsun .kick{color:#ffe7b0}.brsun h2{color:#fff;margin:6px 0 0}
+
+/* One driver per phone (Batch 22) */
+#whoTiles{margin:14px 0 6px}
+.tile.taken{opacity:.45;cursor:default}.tile small{font:600 11px var(--bd);letter-spacing:.02em;color:var(--sand);text-transform:none}
+.drvchip:disabled{cursor:default;opacity:1}
+.phonelist{margin-top:12px;display:grid;gap:8px}.phonelist .kick{display:block}
+.phrow{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r2);padding:8px 10px}
+.phrow .face{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:800 14px var(--hd);color:#fff;flex:none}.phrow b{flex:1;font:700 16px var(--hd);letter-spacing:.03em}
+
+/* Batch 22: the movie-style title as you roll in past the stone boys */
+.ftitle{position:fixed;left:0;right:0;top:24%;display:grid;justify-items:center;gap:10px;text-align:center;pointer-events:none;z-index:40;animation:ftIn 4.2s ease forwards}
+.ftitle small{font:600 12px var(--bd);letter-spacing:.62em;color:#efe2c8;padding-left:.62em;text-shadow:0 2px 10px rgba(0,0,0,.8)}
+.ftitle b{font:400 clamp(34px,10.5vw,64px)/1 Georgia,"Times New Roman",serif;letter-spacing:.16em;padding-left:.16em;text-transform:uppercase;color:#fff;text-shadow:0 3px 24px rgba(0,0,0,.75)}
+.ftitle i{display:block;height:1px;width:0;background:linear-gradient(90deg,transparent,#d9b45a,transparent);animation:ftLine 4.2s ease forwards}
+@keyframes ftIn{0%{opacity:0;transform:translateY(6px)}22%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
+@keyframes ftLine{0%{width:0}35%{width:min(62vw,320px)}100%{width:min(62vw,320px)}}
+@media (prefers-reduced-motion:reduce){.ftitle,.ftitle i{animation:none}.ftitle{opacity:1}.ftitle i{width:min(62vw,320px)}}
+
+
+/* Batch 23: Extras rows that wrap (paint colors, earned gear, horns) */
+.paintrow .xrow.wrap{flex-wrap:wrap;gap:6px 6px}.paintrow .xrow.wrap>span{flex:0 0 100%;font:800 12px var(--bd);letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin-top:6px}
+.paintrow .xrow.wrap .btn.sm{flex:0 0 auto;padding:7px 11px}
+
+/* Batch 23: the honeycomb board */
+.bboard{margin-top:10px}
+.bcrown{display:flex;justify-content:center;margin:4px 0 -4px}.bcrown .bcell.brcell{grid-column:auto}
+.hcomb{position:relative;width:min(100%,430px);margin:8px auto 6px}
+.hcell{position:absolute;padding:0;margin:0;border:0;background:none;cursor:pointer;aspect-ratio:100/112}
+.hcell .medal{width:100%;height:100%;display:block;filter:drop-shadow(0 3px 5px rgba(0,0,0,.5))}
+.hcell.lock .medal{opacity:.92}
+.hcell:focus-visible{outline:2px solid #f2b632;outline-offset:2px;border-radius:8px}
+.blist{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin:6px 0 4px}
+.brow2{display:flex;align-items:center;gap:8px;background:none;border:0;padding:4px 2px;color:var(--ink);text-align:left;cursor:pointer;min-width:0}
+.brow2 .medal{flex:0 0 38px;width:38px;height:43px}
+.brow2 span{display:grid;min-width:0}.brow2 b{font:800 13px/1.1 var(--hd);letter-spacing:.03em;text-transform:uppercase;overflow-wrap:anywhere}
+.brow2 small{font:600 12px var(--bd);color:var(--mut)}
+.bdetail .bring{font:700 12px var(--bd);letter-spacing:.12em;text-transform:uppercase;color:#f2b632}
+.bdetail .tiers{font-style:normal;color:var(--ink);font-size:14px}
+.bdetail .reward{font-style:normal;color:var(--mut);font-size:14px}.bdetail .reward b{color:var(--ink)}
+.bdetail .pgt{font:600 12px var(--bd);color:var(--mut)}
+.bdetail .who span.has.lv1{background:rgba(184,115,58,.22);border-color:#b8733a;color:#ffd7b2}
+.bdetail .who span.has.lv2{background:rgba(200,204,210,.18);border-color:#c8ccd2;color:#f2f4f6}
 /* Test drive touch check: dots where the game registers each finger, and the screen measurements */
 .touchchk{position:fixed;inset:0;z-index:9999;pointer-events:none}
 .touchchk pre{position:absolute;left:auto;right:6px;top:calc(var(--sat) + 4px);max-width:62%;margin:0;padding:5px 7px;background:rgba(0,0,0,.62);color:#9fffb0;font:9px/1.3 ui-monospace,Menlo,monospace;white-space:pre-wrap;border-radius:6px}

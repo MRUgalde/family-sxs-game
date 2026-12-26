@@ -1,11 +1,12 @@
 // Basque Nevada: stone boys on the skylines, sheepherder carvings in the aspens, sheep bands with their dog,
 // and a sheep wagon camp with bread in the dutch oven. Sheep always move off unharmed.
 import * as THREE from 'three';
-import { M, canvasTex } from './world.js?v=20261226-0657';
-import * as MD from './models.js?v=20261226-0657';
+import { M, canvasTex } from './world.js?v=20261226-0740';
+import * as MD from './models.js?v=20261226-0740';
+import * as MO from './motion.js?v=20261226-0740';
 
 // ---------- stone boys (harri mutilak): tall stacked-rock cairns on the high ground ----------
-function stoneBoy(rnd) {
+export function stoneBoy(rnd) {
   const g = new THREE.Group(); const geo = new THREE.DodecahedronGeometry(1, 0); const mats = ['#7d756c', '#8a8178', '#6c645c'].map(c => M({ color: c, roughness: 1, flatShading: true }));
   let y = 0; const H = 2.6 + rnd() * 1.2; while (y < H) { const r = .75 - (y / H) * .4 + (rnd() - .5) * .12; const s = new THREE.Mesh(geo, mats[Math.floor(rnd() * 3)]); s.scale.set(r, .22 + rnd() * .08, r * (.8 + rnd() * .3)); s.position.set((rnd() - .5) * .12, y + .2, (rnd() - .5) * .12); s.rotation.y = rnd() * 6; s.castShadow = true; g.add(s); y += .34; }
   const cap = new THREE.Mesh(geo, mats[0]); cap.scale.set(.3, .28, .3); cap.position.y = y + .2; g.add(cap);
@@ -21,7 +22,7 @@ export function buildStoneBoys(scene, ground, T, rnd) {
 
 // ---------- carvings left in the aspen bark by Basque sheepherders ----------
 const CARVE = [['J.B.', '1938'], ['EUSKADI', '♥'], ['M.U.', '1952'], ['ONGI', 'ETORRI'], ['BILBAO', '1927'], ['P.E.', '1946'], ['GERNIKA', ''], ['AITA', '♥']];
-export function buildCarvings(scene, trees, nearRoad, rnd) {
+export function buildCarvings(scene, trees, nearRoad, rnd, dry = () => true) {
   const out = []; const picks = trees.filter(t => { const d = nearRoad(t.x, t.z); return d > 4.5 && d < 11 && Math.abs(t.lean) < .3; });
   const step = Math.max(1, Math.floor(picks.length / 6));
   for (let k = 0; k < picks.length && out.length < 6; k += step) { const t = picks[k]; const [a, b] = CARVE[out.length % CARVE.length];
@@ -31,12 +32,23 @@ export function buildCarvings(scene, trees, nearRoad, rnd) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(.42, .63), new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: .3, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }));
     const toRoad = nearRoad.dir(t.x, t.z); m.position.set(t.x + Math.sin(toRoad) * (t.r + .03), t.y + 1.6, t.z - Math.cos(toRoad) * (t.r + .03)); m.rotation.y = -toRoad + Math.PI; scene.add(m);
     out.push({ x: t.x, z: t.z, seen: false }); }
+  // Batch 24: Michael's real "MU + IU" carving (Dec 21, ledger B05), cut from his photo, on ONE aspen on the Granite run: about 1.5 m up,
+  // facing the trail, about 35 cm wide, curved around the trunk. The tree keeps a hand-built trunk (picked in buildAspens) so the carving
+  // sits right on its bark. It isn't one of the six Aspen Letters finds.
+  { const t = trees.find(t => t.muiu); if (t) { const a = nearRoad.dir(t.x, t.z), dx = Math.sin(a), dz = -Math.cos(a), y = t.y + 1.5, R = t.r * (1 - .2 * 1.7 / (t.h * .92)) + .006;
+      const W = .35, H = W * 309 / 256, th = Math.min(W / R, 2.6), geo = new THREE.CylinderGeometry(R, R, H, 16, 1, true, -th / 2, th);
+      const mat = new THREE.MeshStandardMaterial({ map: new THREE.TextureLoader().load(new URL('../models/props/carving-mu-iu.png', import.meta.url).href, tx => { tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; }), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+      // the trunk leans a little (as buildAspens tilts it), so the carving follows the trunk's own line, 1.7 m up from its foot
+      const tq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.cos(t.ldir), 0, -Math.sin(t.ldir)), t.lean), up = new THREE.Vector3(0, 1.7, 0).applyQuaternion(tq);
+      const m = new THREE.Mesh(geo, mat); m.renderOrder = 3; m.position.set(t.x + up.x, t.y - .2 + up.y, t.z + up.z); m.quaternion.copy(tq).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(dx, dz))); m.name = 'muiu'; scene.add(m); out.muiu = { x: t.x + dx * R, z: t.z + dz * R, y }; } }
   return out;
 }
 
 // ---------- a sheep band crossing the road, with its dog ----------
 let woolM, faceM;
-function sheep() { woolM = woolM || M({ color: '#e9e2d2', roughness: 1, flatShading: true }); faceM = faceM || M({ color: '#2a2622', roughness: .9 }); const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.IcosahedronGeometry(.42, 1), woolM); b.scale.set(.85, .75, 1.2); b.position.y = .62; b.castShadow = true; g.add(b);
+// Batch 24: Michael's approved Meshy sheep (Dec 21, ledger A54 and B06), with moving legs and head (js/motion.js), when it loaded
+function sheep() { const rg = MD.rig('moving/sheep', .92 + Math.random() * .16); if (rg) { const g = new THREE.Group(); g.add(rg.root); MO.animate(rg, 'quad'); return { g, legs: [] }; }
+  woolM = woolM || M({ color: '#e9e2d2', roughness: 1, flatShading: true }); faceM = faceM || M({ color: '#2a2622', roughness: .9 }); const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.IcosahedronGeometry(.42, 1), woolM); b.scale.set(.85, .75, 1.2); b.position.y = .62; b.castShadow = true; g.add(b);
   const h = new THREE.Mesh(new THREE.SphereGeometry(.15, 8, 6), faceM); h.scale.set(.8, .9, 1.3); h.position.set(0, .78, -.55); g.add(h);
   const legs = []; for (const [x, z] of [[-.17, -.3], [.17, -.3], [-.17, .3], [.17, .3]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .4, 5), faceM); l.position.set(x, .2, z); g.add(l); legs.push(l); }
   return { g, legs }; }
@@ -51,7 +63,7 @@ export function buildSheepBand(scene, ground, T, f, rnd) {
   const i = T.atS(T.L * f); const head = T.PH[i]; const cx = T.PX[i], cz = T.PZ[i]; const across = head + Math.PI / 2;   // direction the band walks
   const ux = Math.sin(across), uz = -Math.cos(across); const fx = Math.sin(head), fz = -Math.cos(head);
   const start = -9; const flock = [];
-  for (let k = 0; k < 34; k++) { const s = sheep(); const ox = start - rnd() * 14, oz = (rnd() - .5) * 12; s.ox = ox; s.oz = oz; s.ph = rnd() * 6; s.hop = 0; s.hx = 0; s.hz = 0; scene.add(s.g); flock.push(s); }
+  for (let k = 0, n = MD.has('moving/sheep') ? 28 : 34; k < 34; k++) { const ox = start - rnd() * 14, oz = (rnd() - .5) * 12, ph = rnd() * 6; if (k >= n) continue; const s = sheep(); s.ph = ph; s.ox = ox; s.oz = oz; s.hop = 0; s.hx = 0; s.hz = 0; scene.add(s.g); flock.push(s); }
   const d = dog(); scene.add(d.g);
   const band = { s: T.PS[i], cx, cz, ux, uz, fx, fz, t: 0, prog: 0, speed: 0, state: 'wait', flock, dog: d, hurry: 0,
     pos(s) { const a = band.prog + s.ox, b = s.oz; return [cx + ux * a + fx * b + s.hx, cz + uz * a + fz * b + s.hz]; },
