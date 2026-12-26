@@ -1108,6 +1108,8 @@ function honk() { A.horn(run?.tut ? 'stock' : hornFor(app.driver)); haptic('ligh
   if (!run.jal && Math.hypot(cp.x - jal.x, cp.z - jal.z) < 45) { run.jal = true; jal.set(1); if (app.badges.jalisco) toast("Jalisco's is open", 'You honked out front'); else setTimeout(() => award('jalisco'), 900); }
   const sch = run.school; if (sch && !sch.lit && (WEATHER[run.wx].night || WEATHER[run.wx].lamps) && Math.hypot(cp.x - sch.x, cp.z - sch.z) < 22) { sch.light(true); setTimeout(() => toast('M + I', 'Where it all started'), 900); }
   if (W.farScene?.honk) W.farScene.honk(cp.x, cp.z, run.v);
+  /* Artzaina: honk beside the stone boy below the shepherd and he lifts his makila and waves */
+  { const sh = W.shepherd; if (sh && !run.tut && run.state === 'go' && !sh.busy && Math.hypot(cp.x - sh.x, cp.z - sh.z) < 40) { sh.wave(); const R = run; setTimeout(() => { if (run === R) earn('artzaina'); }, 1800); } }
   /* Howl at the Moon: stopped under a night sky, a honk gets Barrett howling and the coyotes answer (Batch 25) */
   if (!run.tut && !run.trail.far && run.state === 'go' && WEATHER[run.wx].night && Math.abs(run.v) < .4 && !run.howled) { run.howled = true; const R = run;
     MO.howl(3.6); A.barrettHowl().then(d => { if (d && run === R) setTimeout(() => { if (run === R) earn('howl'); }, d * 1000); }); }
@@ -1547,6 +1549,7 @@ function basqueStep(R, w, dt, go) {
     if (band.state === 'cross') { R.bk.sawBand = true; const [cx, cz] = band.center(); const d = Math.hypot(R.x - cx, R.z - cz);
       if (d < 30 && d > 5 && Math.abs(R.v) < 10) { R.herd = (R.herd || []).filter(t => R.t - t < 10); if (sgn && sgn !== R.herdSgn) { if (R.herdSgn) R.herd.push(R.t); R.herdSgn = sgn; }
         if (R.herd.length >= 6 && !R.dogged) { R.dogged = true; band.hurry = 8; earn('sheepdog', R.bk.sheepHit ? 1 : 3); } } } }
+  if (w.shepherd) w.shepherd.update(dt);
   if (w.sheepCamp) w.sheepCamp.update(R.t, !!(WEATHER[R.wx].night || WEATHER[R.wx].golden));
 }
 async function markTrail(prefix, trailId, badge, goal) { if (run?.tut) return; const key = prefix + trailId, b4 = BX[badge] ? lvOf(badge) : 0; if (!app.badges[key]) { app.badges[key] = Date.now(); await saveBadges(); }

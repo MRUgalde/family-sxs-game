@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as MD from './models.js?v=20261226-1033';
 import * as MO from './motion.js?v=20261226-1033';
 import * as FAR from './far.js?v=20261226-1033';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp, stoneBoy } from './basque.js?v=20261226-1033';
+import { buildStoneBoys, buildShepherd, buildCarvings, buildSheepBand, buildSheepCamp, stoneBoy } from './basque.js?v=20261226-1033';
 import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261226-1033';
 import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261226-1033';
 
@@ -737,6 +737,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     if (cs !== undefined) { cgS = cs; const i = atS(cs), lx = Math.cos(PH[i]), lz = Math.sin(PH[i]); const g = buildCattleGuard(); g.position.set(PX[i], ground(PX[i], PZ[i]), PZ[i]); g.rotation.y = -PH[i]; scene.add(g);
       if (MD.has('fence')) for (const sd of [-1, 1]) for (let k = 0; k < 7; k++) { const off = sd * (CG_W / 2 + 3.1 + k * 6), fx = PX[i] + lx * off, fz = PZ[i] + lz * off; const f = MD.mesh('fence', 6.1); f.position.set(fx, ground(fx, fz) - .05, fz); f.rotation.y = -PH[i]; f.userData.solid = 'box'; scene.add(f); } } }
   const stoneBoys = far ? [] : buildStoneBoys(scene, ground, { atS, L, PX, PZ, PH, PS }, rnd);
+  const shepherd = far ? null : buildShepherd(scene, ground, { atS, L, PX, PZ, PH, PS }, stoneBoys);   // Artzaina (Batch 25)
   const sheep = ['granite', 'red', 'stockade', 'fox', 'vya', 'boulder'].includes(trail.id) ? buildSheepBand(scene, ground, { atS, L, PX, PZ, PH, PS }, trail.id === 'granite' ? .2 : .44, rnd) : null;
 
   // ---------- the boosts: gold lauburu medallions on the road (Michael, Batch 17) ----------
@@ -1010,7 +1011,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     if (env.wet && (creekAt(x, z)?.dd ?? 99) < 12) return { k: 'mud', grip: .86, drag: .95 };
     if (sandy && fbm(x * .018 + 31, z * .018 - 7, 2) > .6) return { k: 'sand', grip: .9, drag: .97 };
     return { k: 'dirt', grip: .97, drag: 1 }; }
-  return { finDecor, surfaceAt, flattenAt, grain, boosts, creeks: creeks.map(c => ({ cx: c.cx, cz: c.cz, ux: c.ux, uz: c.uz, nx: c.nx, nz: c.nz })), clrCreek: clr ? { cx: clr.ck.cx, cz: clr.ck.cz, ux: clr.ck.ux, uz: clr.ck.uz, nx: clr.ck.nx, nz: clr.ck.nz } : null, wbFrac: wbAll().frac || 0, farScene, campStop: camp ? { kind: camp.kind, stopS: camp.stopS, sx: camp.sx, sz: camp.sz, fx: camp.fx, fz: camp.fz, rx: camp.rx, rz: camp.rz, fire: campScene?.fire, shack: campScene?.shack } : null, trunks, redDraw: rdr ? { stopS: rdr.stopS, sx: rdr.sx, sz: rdr.sz, fx: rdr.fx, fz: rdr.fz, rx: rdr.rx, rz: rdr.rz, wall: finScene?.wall } : null, clearing: clr ? { stopS: clr.stopS, x: clr.x, z: clr.z, sx: clr.sx, sz: clr.sz, fx: clr.fx, fz: clr.fz, rx: clr.rx, rz: clr.rz, fire: clearing?.fire, creek: clr.ck } : null, clearedOnShort: clearedOnShort.n, clearedList: clearedOnShort.list, solids, crawdad, stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, washAt: i => WB[Math.max(0, Math.min(WB.length - 1, i))] || 0, ground, meshY, surf, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, treats, animals, town, creeks, short, arrows, secrets, fire, trout, waters, roadU, waterU };
+  return { shepherd, finDecor, surfaceAt, flattenAt, grain, boosts, creeks: creeks.map(c => ({ cx: c.cx, cz: c.cz, ux: c.ux, uz: c.uz, nx: c.nx, nz: c.nz })), clrCreek: clr ? { cx: clr.ck.cx, cz: clr.ck.cz, ux: clr.ck.ux, uz: clr.ck.uz, nx: clr.ck.nx, nz: clr.ck.nz } : null, wbFrac: wbAll().frac || 0, farScene, campStop: camp ? { kind: camp.kind, stopS: camp.stopS, sx: camp.sx, sz: camp.sz, fx: camp.fx, fz: camp.fz, rx: camp.rx, rz: camp.rz, fire: campScene?.fire, shack: campScene?.shack } : null, trunks, redDraw: rdr ? { stopS: rdr.stopS, sx: rdr.sx, sz: rdr.sz, fx: rdr.fx, fz: rdr.fz, rx: rdr.rx, rz: rdr.rz, wall: finScene?.wall } : null, clearing: clr ? { stopS: clr.stopS, x: clr.x, z: clr.z, sx: clr.sx, sz: clr.sz, fx: clr.fx, fz: clr.fz, rx: clr.rx, rz: clr.rz, fire: clearing?.fire, creek: clr.ck } : null, clearedOnShort: clearedOnShort.n, clearedList: clearedOnShort.list, solids, crawdad, stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, washAt: i => WB[Math.max(0, Math.min(WB.length - 1, i))] || 0, ground, meshY, surf, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, treats, animals, town, creeks, short, arrows, secrets, fire, trout, waters, roadU, waterU };
 }
 
 // ---------- Gerlach ----------
