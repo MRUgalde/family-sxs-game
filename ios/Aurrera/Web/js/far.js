@@ -1,6 +1,6 @@
 // The last run: built only when it is opened. Everything here is placed along the road the world builder lays out.
 import * as THREE from 'three';
-import * as MD from './models.js?v=20261225-2148';
+import * as MD from './models.js?v=20261226-0657';
 
 const C = h => new THREE.Color(h), M = o => new THREE.MeshStandardMaterial(o);
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -866,7 +866,11 @@ function update(o, t, dt, R, cam, pxH, api) { o.t += dt; const F = o.F;
 // ---------- the sky over the Y once the last trail is done: a slow swirl, no words ----------
 export function glow(scene, k = 1) { const m = swirlMat(true); m.uniforms.open.value = k; const d = new THREE.Mesh(new THREE.CircleGeometry(95, 72), m); d.position.set(0, 120, -330); d.renderOrder = 4; d.frustumCulled = false; scene.add(d);
   const h = new THREE.Mesh(new THREE.PlaneGeometry(260, 140), new THREE.MeshBasicMaterial({ map: softTex(), color: '#ff9a5c', transparent: true, opacity: .32 * k, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); h.position.set(0, 60, -340); h.renderOrder = 3; scene.add(h);
-  return { update(t, cam) { m.uniforms.t.value = t * .6; d.lookAt(cam.position); h.lookAt(cam.position.x, h.position.y, cam.position.z); } }; }
+  // vis 0..1: the swirl belongs over the Y; it fades out once the General is well past it and stays out of finish replays (Michael, Dec 25)
+  const op = h.material.opacity; let lastV = 1;
+  return { update(t, cam, vis = 1) { const v = Math.max(0, Math.min(1, vis)); d.visible = h.visible = v > .01; if (!d.visible) return;
+    if (v !== lastV) { m.uniforms.open.value = k * v; h.material.opacity = op * v; lastV = v; }
+    m.uniforms.t.value = t * .6; d.lookAt(cam.position); h.lookAt(cam.position.x, h.position.y, cam.position.z); } }; }
 
 // ---------- extras: the bison jam, the valley's sounds, the welcomes at home, the rod on the dock, the yard fire, the trophy room ----------
 function extras(scene, api, F, P, out) { const R = lcg(4242), H = F.home;

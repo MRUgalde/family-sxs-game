@@ -1,6 +1,6 @@
 // The last run: built only when it is opened. Everything here is placed along the road the world builder lays out.
 import * as THREE from 'three';
-import * as MD from './models.js?v=20261225-2148';
+import * as MD from './models.js?v=20261226-0657';
 
 const C = h => new THREE.Color(h), M = o => new THREE.MeshStandardMaterial(o);
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -866,7 +866,9 @@ export function makeWhiteout() { const U = { t: { value: 0 }, k: { value: 0 }, t
 export function glow(scene, k = 1) { const W = buildDustWall(scene, null, [[0, 170, 4, .85], [-60, 220, 5, .6]]); W.g.renderOrder = 4;
   const h = new THREE.Mesh(new THREE.PlaneGeometry(900, 160), new THREE.MeshBasicMaterial({ map: softTex(), color: '#ffb46a', transparent: true, opacity: .35 * Math.max(.6, k), depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); h.position.set(0, 60, -700); h.renderOrder = 3; scene.add(h);
   W.g.children.forEach(m => { if (m.material?.uniforms?.base) { m.material.uniforms.base.value.set('#cdb08a'); m.material.uniforms.shade.value.set('#9a7f62'); m.material.uniforms.lit.value.set('#ffe2a6'); } });
-  return { update(t) { W.update(t * .6, Math.min(1.3, .6 + .7 * k), 0, -640, -2); } }; }
+  // vis 0..1: it belongs over the Y; it fades out once the General is well past it and stays out of finish replays (Michael, Dec 25)
+  return { update(t, cam, vis = 1) { const v = Math.max(0, Math.min(1, vis)); W.g.visible = h.visible = v > .01; if (!W.g.visible) return; h.material.opacity = .35 * Math.max(.6, k) * v;
+    W.update(t * .6, Math.min(1.3, .6 + .7 * k) * v, 0, -640, -2); } }; }
 
 // ---------- extras: the bison jam, the valley's sounds, the welcomes at home, the rod on the dock, the yard fire, the trophy room ----------
 function extras(scene, api, F, P, out) { const R = lcg(4242), H = F.home;

@@ -2,7 +2,7 @@
 // the drive stays smooth. The audio session is set to "ambient" where Safari supports it, so the family's own music app can keep playing.
 // Michael's own recordings (the General idling and revving, Barrett, the family yelling "Aurrera!") drop in through REC below: list a
 // file there and it takes over from the made-up sound for that part; with nothing listed, nothing extra is downloaded.
-const REC = { idle: null, rev: null, barks: [], aurrera: [] };   // e.g. idle: { f: 'general-idle.m4a', rpm: 1250 }, barks: ['barrett-1.m4a']
+const REC = { idle: null, rev: null, barks: { urgent: 'urgent.mp3', normal: 'normal.mp3', calm: 'calm.mp3' }, aurrera: [] };   // e.g. idle: { f: 'general-idle.m4a', rpm: 1250 }. barks: Barrett himself, in audio/barrett (Dec 25)
 let ctx = null, master, comp, runBus, fxBus, worldBus, engBus;
 let E = null, G = null, W = null;   // engine, ground and weather voices, built once on the first tap
 let last = { surf: 'graded', creek: false, v: 0, vy: 0 }, jit = 0, jitT = 0, rumbleT = 0, thT = 0, critT = 0, wxNow = {};
@@ -55,6 +55,7 @@ export function build(c) {
   runBus = gain(0, master); fxBus = gain(1, master); worldBus = gain(0, master); engBus = gain(1, runBus);
   buildEngine(); buildGround(); buildWeather();
   if (REC.idle || REC.rev) recEngine();
+  barkLoad();
   return ctx;
 }
 
@@ -197,12 +198,20 @@ export function horn() { tr('horn', []);
   for (const fr of [392, 494]) { const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = fr; o.connect(f); o.start(t); o.stop(t + .6); }
 }
 // Barrett: a big shepherd's woof, a throaty tone and a puff of breath through two mouth shapes. kind: 'happy' (a ball, a rabbit),
-// 'warn' (he's slipping: two sharp woofs and a whine), 'out' (he hopped out). His own barks play instead once they're in REC.
-let barkBufs = null;
+// 'warn' (he's slipping: two sharp woofs and a whine), 'out' (he hopped out). This one only plays until his real barks have loaded.
+// his three: urgent and excited, normal, and his most normal (calm). The files come down when the game opens and are ready before the first run.
+const BARK_RAW = {}, BARK = {};
+function barkGet(k) { return BARK_RAW[k] ||= fetch(new URL(`../audio/barrett/${REC.barks[k]}${new URL(import.meta.url).search}`, import.meta.url)).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null).then(b => { if (!b) BARK_RAW[k] = null; return b; }); }
+function barkLoad() { for (const k in REC.barks || {}) if (!BARK[k]) barkGet(k).then(b => b && ctx && new Promise((ok, no) => ctx.decodeAudioData(b.slice(0), ok, no))).then(buf => { if (!buf) return;
+  const d = buf.getChannelData(0); let i = 0; while (i < d.length && Math.abs(d[i]) < .004) i++; BARK[k] = { buf, on: Math.max(0, i / buf.sampleRate - .002) }; }).catch(() => {}); }
+if (typeof window !== 'undefined') setTimeout(() => { for (const k in REC.barks || {}) barkGet(k); }, 1500);
+const BARK_LV = .44, near = (v, by) => v * (1 + (Math.random() * 2 - 1) * by);   // a little different every time, so it never sounds like a loop
+function woofReal(k, at = 0, lv = 1, rate = 1) { const b = BARK[k], s = ctx.createBufferSource(), g = gain(BARK_LV * near(lv, .1), fxBus); s.buffer = b.buf; s.playbackRate.value = near(rate, .025); s.connect(g); s.start(now() + at, b.on); }
 export function bark(kind = 'happy') { tr('bark', [kind]);
   if (!ctx) return; duck(.45, kind === 'warn' ? .9 : .55);
-  if (REC.barks.length) { if (!barkBufs) { barkBufs = []; REC.barks.forEach(async f => { try { const r = await fetch(new URL('../sounds/' + f, import.meta.url)); if (r.ok) barkBufs.push(await ctx.decodeAudioData(await r.arrayBuffer())); } catch {} }); }
-    if (barkBufs.length) { const b = barkBufs[Math.floor(Math.random() * barkBufs.length)]; shot(b, fxBus, { gain: .5 }); if (kind === 'warn') shot(b, fxBus, { gain: .45, at: .3, rate: 1.05 }); return; } }
+  const pick = kind === 'happy' ? (Math.random() < .75 ? 'calm' : 'normal') : 'urgent', k = BARK[pick] ? pick : null;
+  if (k) { woofReal(k); if (kind === 'warn') woofReal(k, near(.42, .08), .88, 1.03); return; }
+  barkLoad();   // not here yet (no signal): the made-up bark below stands in
   const woof = (at, p, lv) => { const t = now() + at, o = ctx.createOscillator(), f1 = filt('bandpass', 520 * p, 4), f2 = filt('bandpass', 1350 * p, 5), g = gain(0, fxBus);
     o.type = 'sawtooth'; o.frequency.setValueAtTime(330 * p, t); o.frequency.linearRampToValueAtTime(410 * p, t + .03); o.frequency.exponentialRampToValueAtTime(190 * p, t + .16);
     o.connect(f1); o.connect(f2); f1.connect(g); f2.connect(g); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(lv, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + .19); o.start(t); o.stop(t + .22);
@@ -229,7 +238,7 @@ export function flat() { tr('flat', []); if (!ctx) return; const bp = burst(1.3,
 export function splash(power = 1) { if (!ctx) return; burst(.6, 1300, .5, .14 * power, fxBus); burst(.9, 500, .6, .1 * power, fxBus, .04, 'lowpass'); for (let k = 0; k < 6; k++) tone('sine', 700 + Math.random() * 900, .05 + Math.random() * .4, .08, .02 * power, fxBus, 1400 + Math.random() * 800); }
 // buttons and small rewards
 export function click() { tr('click', []);
-  if (!ctx) return; tone('triangle', 880, 0, .12, .07, fxBus); tone('triangle', 1320, .06, .14, .06, fxBus);
+  if (!ctx || Math.abs(now() - lickAt) < .4) return; tone('triangle', 880, 0, .12, .07, fxBus); tone('triangle', 1320, .06, .14, .06, fxBus);
 }
 // good things picked up off the trail, each with its own sound: fuel glugs, water sloshes cool, a treat sparkles, anything else chimes
 export function pickup(kind = 'other') { tr('pickup', [kind]);
@@ -360,8 +369,29 @@ async function musStart(k) { if (!ctx || !musOn || !k) return; if (musCur === k 
 // music('theme' | 'drive' | null): what should be playing now
 export function music(k) { musWant = k; if (!ctx || !MUSIC_LIVE) return; if (!k || !musOn) { if (musSrc) { musFade(musSrc.src, musSrc.g, 0, .8); musSrc = null; musCur = null; } return; } musStart(k); }
 export function musicDuck(on) { musDuck = on ? .35 : 1; if (ctx && musSrc) musFade(null, musSrc.g, MV[musSrc.k] * musDuck, .4); }
-export async function musicSting() { music(null); if (!ctx || !musOn || !MUSIC_LIVE) return; const buf = await musLoad('finish'); if (!buf) return;
+export async function musicSting() { music(null); if (!ctx || !musOn || !MUSIC_LIVE) return; stingAt = now(); if (stingAt - lickAt < 1.7) { lickStop(); badge(); }   // a badge earned right at the line: the finish tune goes first, the guitar follows
+  const buf = await musLoad('finish'); if (!buf) return;
   if (!musG) { musG = ctx.createGain(); musG.connect(master); } const src = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = MV.finish; src.buffer = buf; src.connect(g); g.connect(musG); src.start(); }
+// ---------- the small real sounds (Dec 25, Michael's picks): a guitar lick for a badge, a switch, a camera, a card flicked over ----------
+// Made from scratch by tools/sounds/ui.py in D, the key of the game's music. Before this all four played the same beep.
+const UV = { badge: .42, 'switch-on': .5, 'switch-off': .5, camera: .5, license: .5 }, UA = {}, UB = {};
+let lickAt = -99, lick = null, stingAt = -99;
+const uiGet = k => UA[k] ||= fetch(new URL(`../audio/ui/${k}.mp3${MQ}`, import.meta.url)).then(r => r.ok ? r.arrayBuffer() : null).catch(() => { UA[k] = null; return null; });
+// decoded once, with the silent bit an mp3 starts with skipped, so a switch clicks the moment it's pressed
+const uiLoad = k => UB[k] ||= uiGet(k).then(b => b && new Promise((ok, no) => ctx.decodeAudioData(b.slice(0), ok, no))).then(buf => { if (!buf) { UB[k] = null; return null; } const d = buf.getChannelData(0); let i = 0; while (i < d.length && Math.abs(d[i]) < .004) i++; return { buf, on: Math.max(0, i / buf.sampleRate - .001) }; }).catch(() => { UB[k] = null; return null; });
+export function uiWarm() { for (const k in UV) ctx ? uiLoad(k) : uiGet(k); }
+async function ui(k, wait = 0) { if (!ctx) return null; const t0 = now(), b = await uiLoad(k); if (!b || now() - t0 > .35) return null;   // too late to belong to the tap: skip it
+  const s = ctx.createBufferSource(), g = gain(UV[k], fxBus); s.buffer = b.buf; s.connect(g); s.start(Math.max(now(), t0 + wait), b.on); return { s, g }; }
+export function lightSwitch(on) { tr('lightSwitch', [on]); ui(on ? 'switch-on' : 'switch-off'); }
+export function shutter() { tr('shutter', []); ui('camera'); }
+export function flip() { tr('flip', []); ui('license'); }
+// one lick at a time: a second badge inside a second and a half shares the first one's. After the finish tune it waits its turn.
+// It's guitar, so it follows the Music switch. The engine and the driving music dip under it for a moment.
+export function badge() { tr('badge', []); if (!ctx || !musOn) return; const t = now(), at = Math.max(t, stingAt + 1.7); if (at < lickAt + 1.5) return; lickAt = at;
+  const mine = ui('badge', at - t); lick = mine; if (at === t) duck(.6, .9);
+  if (musG) { musG.gain.cancelScheduledValues(t); musG.gain.setTargetAtTime(.45, at, .04); musG.gain.setTargetAtTime(1, at + 1.3, .35); } }
+function lickStop() { const l = lick; lick = null; lickAt = -99; l?.then(x => { if (x) { x.g.gain.setTargetAtTime(0, now(), .02); try { x.s.stop(now() + .12); } catch {} } }); }
+if (typeof window !== 'undefined') setTimeout(uiWarm, 1500);
 export function musicOn() { return musOn; }
 export function setMusic(on) { musOn = !!on; try { localStorage.setItem('sxs-music', on ? '1' : '0'); } catch {} if (on) { const k = musWant; musWant = null; music(k); } else { const k = musWant; music(null); musWant = k; } }
-export function musicWarm() { if (ctx && MUSIC_LIVE) for (const k of ['theme', 'drive', 'finish']) musLoad(k); }
+export function musicWarm() { uiWarm(); if (ctx && MUSIC_LIVE) for (const k of ['theme', 'drive', 'finish']) musLoad(k); }

@@ -44,8 +44,25 @@ const TEST = params.has('test');            // used by automated screenshots
 
 // ---------- renderer ----------
 const stage = $('stage');
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));   // iPhone 16 Pro / Pro Max (A18 Pro) handle 2x well; 3x would cost frame rate for little gain
+// edge smoothing can be switched off from Test drive to compare on the phone (it can only change when the game reloads); noaa: test pictures
+const renderer = new THREE.WebGLRenderer({ antialias: !((TEST && params.has('noaa')) || localStorage.getItem('sxs-noaa') === '1'), powerPreference: 'high-performance' });
+const BASE_PR = Math.min(devicePixelRatio, 2);   // iPhone 16 Pro / Pro Max (A18 Pro) handle 2x well; 3x would cost frame rate for little gain
+renderer.setPixelRatio(BASE_PR);
+// Steady frames on a warm phone (Dec 25: 24 frames a second on Squaw, 27 on Granite, phone hot): while driving, if frames run long for two
+// seconds the picture steps down a notch (fewer pixels; at the last notch softer shadow detail); once it holds 60 for 8 seconds it tries one notch
+// back up. A step waits 4 s before the next, and a notch that fails right after going up stays down for 30 s, so it never flickers.
+const QL = [1, .87, .75, .65];
+const QG = { lv: 0, acc: 0, n: 0, hold: 0, good: 0, bad: 0, block: 0, up: 0 };
+// the dash's look without the costly page effects (Dec 26); FX.old puts the old effects and the old per-frame writes back, for the Speed check
+const FX = { old: false, pw: 0 };
+// Speed check (Michael's phone, Dec 26): one change at a time at Granite's slow spot, frames a second, main-thread time, draws and triangles
+const SPD = { on: false, hold: false, auto: false, every: 1, fr: 0, acc: null };
+function setQ(lv) { QG.lv = lv; renderer.setPixelRatio(BASE_PR * QL[lv]); if (run) run.qLow = Math.max(run.qLow || 0, lv);
+  if (sun) { const m = lv >= QL.length - 1 ? 1024 : 2048; if (sun.shadow.mapSize.x !== m) { sun.shadow.mapSize.set(m, m); sun.shadow.map?.dispose(); sun.shadow.map = null; } } resize(); }
+function qTick(ms) { if (ms > 250 || SPD.on) return;   // one hitch (a notification, coming back to the game) never counts
+  QG.acc += ms; QG.n++; QG.hold -= ms; if (QG.n < 45) return; const avg = QG.acc / QG.n; QG.acc = 0; QG.n = 0; if (QG.hold > 0) return;
+  if (avg > 19.5) { QG.good = 0; if (++QG.bad >= 2 && QG.lv < QL.length - 1) { if (performance.now() - QG.up < 6000) QG.block = performance.now() + 30000; setQ(QG.lv + 1); QG.hold = 4000; QG.bad = 0; } }
+  else { QG.bad = 0; if (avg < 17.6 && ++QG.good >= 8 && QG.lv > 0 && performance.now() > QG.block) { setQ(QG.lv - 1); QG.hold = 4000; QG.good = 0; QG.up = performance.now(); } } }
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 stage.appendChild(renderer.domElement);
@@ -61,13 +78,41 @@ let GAP = 0;
 const isHomeApp = () => !!(navigator.standalone || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches);
 let FIX = null;
 function readFix() { FIX = null; try { const f = JSON.parse(localStorage.getItem('sxs-touchfix') || 'null'); if (f && isHomeApp() && Math.abs(innerWidth - f.w) <= 2 && Math.abs(innerHeight - f.h) <= 2) FIX = f; } catch {} }
+// The Home Screen app can open with the page shorter than the screen by the height of the status bar (a WebKit bug), leaving an empty strip
+// under the tabs. When the gap matches the status bar, ask for a page that tall (html taller by the top inset) and measure again: if the page
+// grows to the screen, keep it; if it doesn't within half a second, or the gap comes back later, put it back and lay out flush in the short page.
+// It tries again each time the app comes back. Safari in the browser never gets it. (Michael's button check, Dec 25: page 894 on a 956 screen.)
+const STRIP = { state: 'off', at: 0 };
+const safeTop = () => { if (TEST && window.__safeTop != null) return window.__safeTop; const p = document.getElementById('saProbe'); return p ? Math.round(parseFloat(getComputedStyle(p).paddingTop) || 0) : 0; };
 function fillGap() { let g = 0; const sa = navigator.standalone || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
   if (sa && screen.width && screen.height) { const sh = innerWidth < innerHeight ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height); g = Math.round(sh - innerHeight); if (g < 8 || g > 160) g = 0; }
+  { const el = document.documentElement;
+    if (sa && innerWidth < innerHeight) {
+      if (STRIP.state === 'trying' || STRIP.state === 'on') { if (!g) STRIP.state = 'on'; else if (STRIP.state === 'on' || performance.now() - STRIP.at > 500) { STRIP.state = 'no'; el.classList.remove('fillstrip'); } }
+      else if (g && STRIP.state === 'off' && Math.abs(g - safeTop()) <= 6) { STRIP.state = 'trying'; STRIP.at = performance.now(); el.classList.add('fillstrip'); setTimeout(resize, 150); setTimeout(resize, 700); }
+    } else if (STRIP.state !== 'off') { STRIP.state = 'off'; el.classList.remove('fillstrip'); } }
   GAP = g; const st = document.documentElement.style; document.documentElement.classList.toggle('shortpage', g > 0); if (g) st.setProperty('--sab', '0px'); else st.removeProperty('--sab'); }
-function resize() { fillGap(); readFix(); const w = innerWidth, h = innerHeight; curLift = -1; dashPx = 0; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = baseFov = w < h ? 66 : 50; camera.updateProjectionMatrix(); dustScaleU.value = renderer.domElement.height / (2 * Math.tan(baseFov * Math.PI / 360)); }
+// The Home Screen app can also end up with the page taller than the document and everything drawn 62 points above its real place, so taps land
+// on whatever sits higher up (Michael, Dec 25 3:36 PM: page 956, document 894, visual viewport top -62). Keep the document as tall as the page,
+// put the page back whenever it shifts, and if a shift stays, the game's own taps follow the live amount (never a saved one). Safari is left alone.
+let SHIFT = 0; const SHLOG = [];
+function shLog(what) { const vv = window.visualViewport; const e = `${new Date().toTimeString().slice(0, 8)} ${what}: page ${innerHeight} doc ${document.documentElement.clientHeight} top ${vv ? Math.round(vv.offsetTop) : '-'} scroll ${Math.round(scrollY)} gap ${GAP}`;
+  if (SHLOG[0] && SHLOG[0].slice(9) === e.slice(9)) return; SHLOG.unshift(e); SHLOG.length = Math.min(SHLOG.length, 5); }
+function realign(why) { if (!isHomeApp()) { SHIFT = 0; return; } const el = document.documentElement, vv = window.visualViewport, off = () => (vv ? Math.round(vv.offsetTop) : 0) || 0;
+  el.style.height = innerHeight + 'px';
+  if (off() || Math.round(scrollY)) { shLog(why + ', shifted'); scrollTo(0, 0); el.scrollTop = 0; document.body.scrollTop = 0; void el.offsetHeight;
+    requestAnimationFrame(() => { SHIFT = off(); shLog(SHIFT ? 'still shifted, taps follow it' : 'put back'); }); }
+  else { SHIFT = 0; shLog(why); } }
+for (const [t, o] of [['scroll', window], ['scroll', window.visualViewport], ['focusout', document], ['change', document]]) o?.addEventListener(t, e => { if (t === 'scroll' && e.target !== document && e.target !== window && e.target !== window.visualViewport) return; if (isHomeApp()) setTimeout(() => realign(t === 'scroll' ? 'page moved' : 'menu closed'), 60); }, { passive: true, capture: true });
+function resize() { try { if (run) run.pausedDrawn = false; } catch {}   /* resize also runs during start-up, before run exists */ fillGap(); readFix(); realign('size'); const w = innerWidth, h = innerHeight; curLift = -1; dashPx = 0; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = baseFov = w < h ? 66 : 50; camera.updateProjectionMatrix(); dustScaleU.value = renderer.domElement.height / (2 * Math.tan(baseFov * Math.PI / 360)); }
+// if the phone takes the graphics away (short of memory), say so plainly with a way back, instead of a frozen picture (Dec 25)
+renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); if (document.getElementById('gfxLost')) return;
+  const d = document.createElement('div'); d.id = 'gfxLost'; d.className = 'gfxlost'; d.innerHTML = '<div><b>The picture stopped</b><p>The phone ran short of memory for the game. Your driver, times and badges are safe.</p><button class="btn primary big">Back to the menu</button></div>';
+  d.querySelector('button').onclick = () => location.reload(); document.body.appendChild(d); });
+renderer.domElement.addEventListener('webglcontextrestored', () => location.reload());
 addEventListener('resize', resize); addEventListener('pageshow', () => setTimeout(resize, 50)); addEventListener('orientationchange', () => setTimeout(resize, 400));
 // the short page on the Home Screen app comes and goes (after switching apps, rotating): measure again whenever the app comes back or the page changes size
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { setTimeout(resize, 120); setTimeout(resize, 700); } }); window.visualViewport?.addEventListener('resize', () => setTimeout(resize, 60)); resize();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { realign('back to the app'); if (STRIP.state === 'no') STRIP.state = 'off'; setTimeout(resize, 120); setTimeout(resize, 700); } }); window.visualViewport?.addEventListener('resize', () => setTimeout(resize, 60)); resize();
 
 // ---------- the parts that live across runs ----------
 const G = buildGeneral();
@@ -126,7 +171,8 @@ const WARP = 3.4;
 const app = { cup: {}, challenges: [], caches: {}, hexes: {}, hexLocks: {}, ghostPick: localStorage.getItem('sxs-ghost') || 'record', beaten: [], badges: {}, allBadges: {}, players: {}, driver: +localStorage.getItem('sxs-driver') || 1, me: +localStorage.getItem('sxs-me') || 0, trail: localStorage.getItem('sxs-trail') || TRAILS[0].id, progress: {}, bests: {}, lastWx: '', nextWx: {} };
 
 // ---------- screens ----------
-function show(id) { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('show', s.id === id); document.body.classList.toggle('on-home', id === 'home'); }
+function show(id) { if (id === 'home' || id === 'family' || id === 'code') { window.__booted = true; const bf = document.getElementById('bootFail'); if (bf) { bf.hidden = true; bf.style.display = 'none'; } }   // the start-up safety net in index.html stands down
+  for (const s of document.querySelectorAll('.screen')) s.classList.toggle('show', s.id === id); document.body.classList.toggle('on-home', id === 'home'); }
 function tab(name) { document.querySelectorAll('#tabbar .tab').forEach(b => { b.classList.toggle('on', b.dataset.tab === name); b.setAttribute('aria-selected', b.dataset.tab === name); });
   document.querySelectorAll('#home .tabpane').forEach(p => p.hidden = p.dataset.pane !== name); $('home').scrollTop = 0; if (name === 'family') drawPostcards(); }
 document.querySelectorAll('#tabbar .tab').forEach(b => b.onclick = () => tab(b.dataset.tab));
@@ -135,7 +181,7 @@ function aurrera() { A.aurrera(); let el = $('aurrera'); if (!el) { el = documen
 function toast(a, b) { if (run?.tut) return; const t = $('toast'); $('earnMini').hidden = $('flatMini').hidden = true; $('toT1').textContent = a; $('toT2').textContent = b || ''; $('toHex').innerHTML = BR.bannerPic(a, b, ICON) || BR.mark(); $('toHex').classList.toggle('pic', !$('toHex').querySelector('.bmark')); t.hidden = false; t.style.animation = 'none'; t.offsetHeight; t.style.animation = ''; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 3000); }
 async function award(id) { const slot = app.driver; if (app.badges[id] || run?.tut) return; app.badges[id] = Date.now(); haptic('success');
   const b = [...BADGES, FAR.BADGE, FAR.SPOT, FAR.FAITH].find(x => x.id === id); try { await S.addBadge(slot, id); } catch (e) { console.warn(e); }
-  if (b) { badgeToast(b); A.click(); } }
+  if (b) { badgeToast(b); A.badge(); } }
 // Michael, Dec 21: a badge mid-run must not cover the road. While driving it shows as a small strip at the top edge,
 // and the full celebration plays on the finish card.
 function badgeToast(b) { if (run && ['go', 'count', 'lost'].includes(run.state)) { (run.newBadges = run.newBadges || []).push(b); return badgeMini(b); } badgeFull(b); }
@@ -263,7 +309,7 @@ function openLicense(slot, fresh = false) { const lic = app.licenses['s' + slot]
   $('lsTour').hidden = !fresh; $('lsCard').classList.remove('flipped'); lsHint(); const inn = $('lsCard').firstElementChild; inn.classList.remove('issue'); if (fresh) { inn.offsetHeight; inn.classList.add('issue'); }
   show('licScreen'); $('licScreen').scrollTop = 0; }
 const lsHint = () => { const h = $('lsHint'); if (h) h.textContent = $('lsCard').classList.contains('flipped') ? 'Tap the card to flip it back.' : 'Tap the card to flip it and see the driving record.'; };
-$('lsCard').onclick = () => { $('lsCard').classList.toggle('flipped'); lsHint(); A.click(); };
+$('lsCard').onclick = () => { A.unlock(); $('lsCard').classList.toggle('flipped'); lsHint(); A.flip(); };
 $('lsBack').onclick = () => { home().then(() => tab($('lsTour').hidden ? 'family' : 'drive')); };
 function drawLicenses() {
   $('licenses').innerHTML = SLOTS.map(s => { const lic = app.licenses?.['s' + s.slot];
@@ -417,7 +463,7 @@ function drawHome() {
     bb.onclick = () => { localStorage.setItem('sxs-seen-s' + app.driver, Date.now()); app.trail = nb.trail; app.ghostPick = 's' + nb.by; drawHome(); showOpenFL('center'); }; } else bb.hidden = true;
   // Family Cup card
   const cup = cupInfo(); const lead = cupLeader(cup.key); const mineCup = app.cup[`${cup.key}_s${app.driver}`]?.t; const daysLeft = Math.max(0, Math.ceil((cup.ends - Date.now()) / 864e5));
-  $('cup').hidden = false; $('cup').innerHTML = `${CUP_SVG}<span><small>FAMILY CUP · THIS WEEK</small><b>${cup.trail.name} · ${WEATHER[cup.wx].label}</b><span class="sub">${lead ? `Leader: ${esc(nameOf(lead.slot))} ${fmt(lead.t)}` : 'No times yet. Set the first one'}${mineCup ? ` · Yours ${fmt(mineCup)}` : ''} · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left</span></span><span class="go">Run the Cup ›</span>`;
+  $('cup').hidden = false; $('cup').innerHTML = `${CUP_SVG}<span><small>FAMILY CUP · THIS WEEK</small><b>${cup.trail.name}<br>${WEATHER[cup.wx].label}</b><span class="sub">${lead ? `Leader: ${esc(nameOf(lead.slot))} ${fmt(lead.t)}` : 'No times yet. Set the first one'}${mineCup ? ` · Yours ${fmt(mineCup)}` : ''} · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left</span></span><span class="go">Run the Cup ›</span>`;
   $('cup').onclick = () => { A.unlock(); startRun(cup.trail, { cup: cup.key, wx: cup.wx }); };
   // a challenge waiting for this driver
   const ch = (app.challenges || []).at(-1); const cb = $('challenge');
@@ -466,7 +512,7 @@ $('famCancel').onclick = () => { document.activeElement?.blur?.(); show('home');
   ph.innerHTML = `<option value="">By date (${hn})</option><option value="none">No holiday</option>` + HOLIDAYS.map(h => `<option value="${h.id}">${h.name}</option>`).join('') + '<option value="bday">Birthday surprise (preview for the driver)</option>';
   ps.value = localStorage.getItem('sxs-prev-season') || ''; ph.value = localStorage.getItem('sxs-prev-holiday') || '';
   ps.onchange = () => localStorage.setItem('sxs-prev-season', ps.value); ph.onchange = () => localStorage.setItem('sxs-prev-holiday', ph.value); }
-{ const g = $('pvGrip'); if (g) { g.value = localStorage.getItem('sxs-grip') === 'new' ? 'new' : 'old'; g.onchange = () => localStorage.setItem('sxs-grip', g.value); } }
+{ const g = $('pvAA'); if (g) { g.value = localStorage.getItem('sxs-noaa') === '1' ? 'off' : 'on'; g.onchange = () => { if (g.value === 'off') localStorage.setItem('sxs-noaa', '1'); else localStorage.removeItem('sxs-noaa'); location.reload(); }; } }
 // the Test drive box is one line until you tap it; anything not on its normal setting is named on that line
 function drawTestBox() { const g = k => localStorage.getItem('sxs-' + k) || '', h = g('prev-holiday'), set = [];
   if (SEASONS[g('prev-season')]) set.push('Season: ' + SEASONS[g('prev-season')]);
@@ -487,24 +533,26 @@ $('tbOff').onclick = async () => { if (await BR.ask(BR.ASK.testOff)) { S.setSand
     const vv = window.visualViewport, pc = getComputedStyle($('tcProbe')), px = k => Math.round(parseFloat(pc[k]) || 0);
     const home = navigator.standalone ? 'yes (standalone)' : matchMedia('(display-mode: fullscreen)').matches ? 'yes (fullscreen)' : matchMedia('(display-mode: standalone)').matches ? 'yes (standalone)' : 'no (browser)';
     const el = last ? document.elementFromPoint(last.x, last.y) : null, nm = el ? (el.id ? '#' + el.id : el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : el.tagName.toLowerCase()) : '-';
-    info.textContent = [`TOUCH CHECK  ${VERSION}`, `Home Screen app: ${home}`, `page ${innerWidth} x ${innerHeight}   screen ${screen.width} x ${screen.height}   gap ${GAP}`,
+    const inRun = !!run && !$('hud').hidden && getComputedStyle($('hud')).visibility !== 'hidden';
+    // on the menus it sits low and short, clear of Names and the Test drive buttons (Michael's screenshot, Dec 25)
+    info.classList.toggle('menu', !inRun); info.textContent = [`TOUCH CHECK  ${VERSION}`, `Home Screen app: ${home}`, `page ${innerWidth} x ${innerHeight}   screen ${screen.width} x ${screen.height}   gap ${GAP}   strip ${STRIP.state}`,
       `visual viewport ${vv ? Math.round(vv.width) + ' x ' + Math.round(vv.height) + '  top ' + Math.round(vv.offsetTop) : '-'}   doc ${document.documentElement.clientHeight}`,
       `safe area  top ${px('paddingTop')}  bottom ${px('paddingBottom')}  left ${px('paddingLeft')}  right ${px('paddingRight')}`,
       `canvas ${R4(renderer.domElement)}`, `dash ${R4($('dash'))}`, `gas ${R4($('cG'))}`, `brake ${R4($('cB'))}`, `steer ${R4($('steerZone'))}   tabs ${R4($('tabbar'))}`,
-      `last finger ${last ? Math.round(last.x) + ',' + Math.round(last.y) : '-'} on ${nm}`, `tap fix ${FIX ? FIX.dx + ', ' + FIX.dy + ' (for ' + FIX.w + ' x ' + FIX.h + ')' : 'none'}`, `game hears  gas ${input.g ? 'ON' : 'off'}  brake ${input.b ? 'ON' : 'off'}  steer ${input.ax == null ? 'off' : input.ax.toFixed(2)}`].join('\n'); };
+      `last finger ${last ? Math.round(last.x) + ',' + Math.round(last.y) : '-'} on ${nm}`, `tap fix ${FIX ? FIX.dx + ', ' + FIX.dy + ' (for ' + FIX.w + ' x ' + FIX.h + ')' : 'none'}`, `game hears  gas ${input.g ? 'ON' : 'off'}  brake ${input.b ? 'ON' : 'off'}  steer ${input.ax == null ? 'off' : input.ax.toFixed(2)}`, `page shift ${SHIFT}`, ...SHLOG].filter(l => inRun || !/^(canvas|dash|gas|brake|game hears)/.test(l)).map(l => inRun ? l : l.replace(/^steer .*?(tabs)/, '$1')).join('\n'); };
   const touch = e => { if (!on()) return; for (const [k, d] of dots) if (![...e.touches].some(t => 't' + t.identifier === k)) { d.remove(); dots.delete(k); }
     for (const t of e.touches) { const k = 't' + t.identifier; let d = dots.get(k); if (!d) { d = document.createElement('span'); d.className = 'tdot'; d.appendChild(document.createElement('b')); box.appendChild(d); dots.set(k, d); }
       d.style.left = t.clientX + 'px'; d.style.top = t.clientY + 'px'; d.firstChild.textContent = Math.round(t.clientX) + ',' + Math.round(t.clientY); last = { x: t.clientX, y: t.clientY }; } info.classList.toggle('low', !!last && last.y < innerHeight * .3 && last.x > innerWidth * .35);
     draw(); };
   for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) addEventListener(ev, e => setTimeout(() => touch(e), 0), { capture: true, passive: true });
   if (btn) btn.onclick = () => { localStorage.setItem('sxs-touchchk', want() ? '0' : '1'); draw(); };
-  window.touchCheck = draw; draw(); }
+  window.touchCheck = draw; label(); setTimeout(draw, 0); }   // not during start-up: the panel reads things set up further down this file, and drawing it now stopped the game from loading (Michael, Dec 25)
 // browser taps (menus, horn, light bar, pause): while a correction is on, a tap goes to the button drawn under the finger.
 // The game's own copies of the event are not real taps, so a tap is never moved twice; the dash pedals and steering use the corrected touches above
 { const calibOpen = () => !$('calib').hidden;
-  const moved = e => { if (!FIX || !e.isTrusted || calibOpen() || e.pointerType === 'mouse') return; const x = e.clientX - FIX.dx, y = e.clientY - FIX.dy; const el = document.elementFromPoint(x, y); if (!el) return;
+  const moved = e => { if ((!FIX && !SHIFT) || !e.isTrusted || calibOpen() || e.pointerType === 'mouse') return; const x = e.clientX - (FIX ? FIX.dx : 0), y = e.clientY - (FIX ? FIX.dy : 0) - SHIFT; const el = document.elementFromPoint(x, y); if (!el) return;
     const t = e.target; if (el === t || (t.contains && t.contains(el))) return; e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-    if (e.type === 'click') { if (el.matches('select,input,textarea')) { el.focus(); try { el.showPicker?.(); } catch {} } else el.click(); }
+    if (e.type === 'click') { if (el.matches('select,input,textarea')) { el.focus(); try { el.showPicker?.(); } catch {} } else if (el.click) el.click(); else el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y })); }   // an icon inside a button is drawn as SVG, which has no click()
     else el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerType: 'touch', isPrimary: true })); };
   for (const t of ['pointerdown', 'click']) document.addEventListener(t, moved, { capture: true });
   // the button check: five rings, one at a time; a tap anywhere counts for the ring on screen, so it works even when taps are off
@@ -563,7 +611,7 @@ function lightScene(sc, wx) {
   sc.fog = new THREE.Fog(w.fog, w.fogN, w.fogF);
   hemi = new THREE.HemisphereLight(w.hemiSky || (w.night ? 0x334466 : 0xcfe2ff), w.hemiGnd || (w.night ? 0x111111 : 0x8a7458), w.hemi * (w.night ? 1.2 : 1)); sc.add(hemi);
   sun = new THREE.DirectionalLight(w.sunCol, w.sunI); sun.castShadow = !w.night; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 3;
-  Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 240 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; sc.add(sun, sun.target);
+  Object.assign(sun.shadow.camera, { left: -27, right: 27, top: 27, bottom: -27, near: 1, far: 240 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; sc.add(sun, sun.target);
   sun.userData.dir = new THREE.Vector3(w.sun[0], Math.max(w.sun[1], .07), w.sun[2]).normalize();   // a sun just under the horizon still lights from just above it
   const night = w.night, lamps = night ? 1 : (w.lamps || 0);
   G.spots.forEach((s, i) => { s.intensity = lamps && i !== 2 ? [60, 60, 0, 12][i] * lamps : 0; s.castShadow = false; });
@@ -621,10 +669,15 @@ function idleScene() {
   scene = sc; W = w; run = null; cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(idleLoop);
 }
 let idleT = 0;
-function idleLoop(now) { const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = Math.max(last, now); idleT += dt;
+// behind the menus the scene only drifts, so it's drawn 20 times a second, at a lower resolution, and not at all while a full screen covers it (Dec 25: the phone ran hot)
+let idleDrawn = 0; const MENU_PR = Math.min(BASE_PR, 1.25);
+function idleLoop(now) { if (!run) raf = requestAnimationFrame(idleLoop); if (now - idleDrawn < 48) return; idleDrawn = now;
+  if (renderer.getPixelRatio() !== MENU_PR) { renderer.setPixelRatio(MENU_PR); resize(); }
+  const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = Math.max(last, now); idleT += dt;
   setLift(0); const cp = G.car.position; const a = idleT * .12; camera.position.set(cp.x + Math.sin(a) * 11, cp.y + 6.5, cp.z + Math.cos(a) * 11); camera.lookAt(cp.x, cp.y + 1, cp.z);
   sun.position.copy(cp).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(cp);
-  renderer.render(scene, camera); if (!run) raf = requestAnimationFrame(idleLoop); }
+  if (!menuCovered()) renderer.render(scene, camera); }
+const menuCovered = () => [...document.querySelectorAll('.screen.show')].some(e => e.classList.contains('opaque'));
 
 function seeded(s) { s = s % 2147483647 || 1; return () => (s = s * 16807 % 2147483647, (s - 1) / 2147483646); }
 function disposeScene(sc) { if (!sc) return; resetBarrett(); sc.remove(G.car); sc.remove(ghost); sc.remove(sky); sc.remove(stars);
@@ -648,7 +701,7 @@ const WX_ICON = (() => { const S2 = (d) => `<svg viewBox="0 0 24 24" fill="none"
 const WX_CARD = { morning: ['Morning', 'Clear'], overcast: ['Daytime', 'Overcast'], midday: ['Midday', 'Hot and clear'], sunset: ['Sunset', 'Clear'], dusk: ['Dusk', 'Clear'], night: ['Night', 'Clear'], dust: ['Afternoon', 'Dust storm'], snow: ['Daytime', 'Snow'], rain: ['Daytime', 'Rain'], wind: ['Afternoon', 'High wind'] };
 async function startRun(trail, opts = {}) {
   A.music(trail.far ? null : 'drive'); A.musicDuck(false);   // the last run keeps its own quiet score
-  cancelAnimationFrame(raf); clearRunUI(); resize(); $('hud').hidden = true; $('replayBar').hidden = true; if (opts.quick) { show(null); await new Promise(r => setTimeout(r, 0)); } else await loading(opts.replay ? 'Loading the replay…' : `Heading to ${trail.name}…`); disposeScene(scene);
+  cancelAnimationFrame(raf); clearRunUI(); renderer.setPixelRatio(BASE_PR * QL[QG.lv]); resize(); $('hud').hidden = true; $('replayBar').hidden = true; if (opts.quick) { show(null); await new Promise(r => setTimeout(r, 0)); } else await loading(opts.replay ? 'Loading the replay…' : `Heading to ${trail.name}…`); disposeScene(scene);
   const now = new Date(); const prevS = S.sandbox || TEST ? (params.get('season') || localStorage.getItem('sxs-prev-season') || '') : '', prevH = S.sandbox || TEST ? (params.get('holiday') || localStorage.getItem('sxs-prev-holiday') || '') : '';
   const season = trail.far ? 'summer' : SEASONS[prevS] ? prevS : seasonOf(now); const hols = prevH === 'none' || prevH === 'bday' ? [] : HOLIDAYS.some(h => h.id === prevH) ? [prevH] : holidaysOn(now);
   const yk = 'sxs-yg' + app.driver, firstGlow = !trail.far && !opts.replay && !opts.tutorial && farOpen() && localStorage.getItem(yk) === '1'; if (firstGlow) localStorage.setItem(yk, '2');
@@ -656,10 +709,13 @@ async function startRun(trail, opts = {}) {
   const fc = !opts.replay && !opts.wx && !params.get('wx') && !trail.far && !firstGlow && !opts.cup ? app.nextWx[trail.id] : null; delete app.nextWx[trail.id];
   const wx = opts.replay?.wx || opts.wx || params.get('wx') || (trail.far ? 'sunset' : null) || (firstGlow ? 'dusk' : null) || (fc && fc.season === season ? fc.wx : rollWx(trail, season)); if (!opts.replay) app.lastWx = wx;
   await M3.waitReady(9000); if (trail.far) await Promise.all([M3.loadLazy(20000), M3.need('aspen2/single-fall')]); else await Promise.race([Promise.all(finStoneBoys(trail.id).map(k => M3.need('stoneboys2/stoneboy-' + k))), new Promise(r => setTimeout(r, 9000))]); useModels();
+  // Granite's and Fox Mountain's aspens load now, only the season this run shows (they used to load at start-up for every run)
+  if (trail.id === 'granite' || trail.id === 'fox') { const V = season === 'winter' ? ['winter'] : season === 'fall' ? ['summer', 'fall', 'winter'] : ['summer'];
+    await Promise.race([Promise.all(V.flatMap(v => ['single', 'clump'].map(k => M3.need(`aspen2/${k}-${v}`)))), new Promise(r => setTimeout(r, 20000))]); }
   const sc = new THREE.Scene(); const w = buildWorld(sc, trail, seeded(trail.seed * 7919), { snow: WEATHER[wx].precip === 'snow', wet: !!WEATHER[wx].wet });
   if (w.aspens?.setSeason) w.aspens.setSeason(season); else if (w.aspens?.leaves) { if (season === 'winter') w.aspens.leaves.visible = false; else if (season === 'fall') { const c = new THREE.Color(), gold = ['#f2c21b', '#e8a21a', '#f4d03a', '#d8741a', '#f2b632']; for (let i = 0; i < w.aspens.leaves.count; i++) { c.set(gold[i % 5]); w.aspens.leaves.setColorAt(i, c); } w.aspens.leaves.instanceColor.needsUpdate = true; } }
   lightScene(sc, wx); scene = sc; W = w; if (trail.far && !opts.replay) farSky(w, trail.roam ? .55 : 0); A.score(false); A.amb?.(null); $('hud').classList.toggle('far', !!trail.far);
-  const glowFx = !trail.far && !opts.tutorial && farOpen() ? FAR.glow(sc, firstGlow ? 1 : .45) : null;
+  const glowFx = !trail.far && !opts.tutorial && !opts.replay && farOpen() ? FAR.glow(sc, firstGlow ? 1 : .45) : null;
   if (w.lakeDecor?.setCalm) w.lakeDecor.setCalm(!!WEATHER[wx].calm || (WEATHER[wx].wind ?? .3) < .15);
   if (w.waterU) w.waterU.skyCol.value.set(WEATHER[wx].night ? '#0e1420' : WEATHER[wx].golden ? WEATHER[wx].mid : WEATHER[wx].hor); if (w.roadU) w.roadU.snowAmt.value = WEATHER[wx].precip === 'snow' ? .22 : 0;
   if (w.lakeDecor) w.lakeDecor.setSky(WEATHER[wx].golden ? WEATHER[wx].mid : WEATHER[wx].hor, WEATHER[wx].night ? .05 : WEATHER[wx].golden ? .16 : .07);
@@ -719,7 +775,9 @@ async function startRun(trail, opts = {}) {
   $('cPhoto').hidden = !WEATHER[wx].golden || !!opts.tutorial;
   try { unstickAnimals(w); } catch (e) { console.warn('unstick', e); }
   G.setDirt(opts.replay ? .3 : 0, WEATHER[wx].wet ? .7 : 0, WEATHER[wx].precip === 'snow' ? '#8a8072' : DUST_COL[trail.id] || '#bba37e');
-  $('hud').hidden = false; show(null); $('pBar').style.width = '0%'; $('pGhost').style.display = ghostRun ? 'block' : 'none';
+  // build every shader while the loading screen still shows, so the first look at the trail doesn't stall the phone (Granite froze at the start, Dec 25)
+  if (renderer.compileAsync && !opts.replay) { try { await Promise.race([renderer.compileAsync(sc, camera), new Promise(r => setTimeout(r, 6000))]); } catch (e) { console.warn('compile', e); } }
+  $('hud').hidden = false; show(null); $('pBar').style.width = FX.old ? '0%' : ''; $('pBar').style.transform = FX.old ? '' : 'scaleX(0)'; $('pGhost').style.left = ''; $('pGhost').style.transform = ''; FX.pw = 0; setTimeout(() => { FX.pw = $('pBar').parentElement.clientWidth; }, 0); $('pGhost').style.display = ghostRun ? 'block' : 'none';
   $('tGhost').textContent = ghostRun ? `vs ${nameOf(ghostRun.slot)} ${fmt(ghostRun.t)}` : (record ? `Record ${fmt(record.t)}` : 'No record yet'); $('tGap').hidden = true; $('gTag').hidden = true;
   const tc = $('titleCard'); if (opts.quick) { tc.hidden = true; } else { $('tcName').textContent = opts.tutorial ? 'Driver training' : trail.name; $('tcSky').textContent = WEATHER[wx].label + (hols.length ? ' · ' + HOLIDAYS.find(h => h.id === hols[0]).name : ''); tc.hidden = false; tc.style.animation = 'none'; tc.offsetHeight; tc.style.animation = '';
   setTimeout(() => tc.hidden = true, 2800); }
@@ -745,23 +803,24 @@ const kb = { g: 0, b: 0 }, tp = new Map(); let steerId = null, steerX0 = 0;
 { const z = $('steerZone'), knob = $('steerKnob'), fill = $('steerFill'), gas = $('cG'), brake = $('cB'); const range = () => Math.max(40, z.clientWidth * .32);
   if (localStorage.getItem('sxs-steer-used')) z.classList.add('used');
   const set = v => { input.ax = v; knob.style.transform = v == null ? '' : `translateX(${v * range()}px) rotate(${v * 120}deg)`; const px = (v || 0) * range(); fill.style.width = Math.abs(px) + 'px'; fill.style.left = `calc(50% + ${Math.min(0, px)}px)`; };
-  const inR = (el, x, y, m) => { if (!el || !el.offsetParent) return false; const r = el.getBoundingClientRect(); return x >= r.left - m && x <= r.right + m && y >= r.top - m && y <= r.bottom + m; };
+  const inR = (el, x, y, m, mb = m) => { if (!el || !el.offsetParent) return false; const r = el.getBoundingClientRect(); return x >= r.left - m && x <= r.right + m && y >= r.top - m && y <= r.bottom + mb; };
   const hudOn = () => !!run && getComputedStyle($('hud')).visibility !== 'hidden' && !$('hud').hidden;
   // generous pedal areas (Michael, Dec 21: "make it more sensitive to just a light touch"): a thumb resting anywhere from the
   // gap between the pedals out to the screen edge, from a little above the pedal down to the bottom, holds full gas. No pressure needed.
   const zones = () => { const gr = gas.getBoundingClientRect(), br = brake.getBoundingClientRect(), mid = (br.right + gr.left) / 2;
     return { g: { l: mid, r: innerWidth + 40, t: gr.top - 44, b: innerHeight + 40 }, b: { l: br.left - 16, r: mid, t: br.top - 36, b: innerHeight + 40 } }; };
   const inZ = (q, x, y) => x >= q.l && x <= q.r && y >= q.t && y <= q.b;
+  // the dash row takes a thumb that lands low: the steering strip, gas and brake reach down to the bottom edge of the screen, never up over the General (Michael's button check, Dec 25: the dash row was his lowest tap)
   const sync = () => { let g = 0, b = 0; const live = hudOn(); const Z = live && tp.size ? zones() : null;
     if (live) for (const [id, p] of tp) { if (id === steerId) continue; if (inZ(Z.g, p.x, p.y)) g = 1; else if (inZ(Z.b, p.x, p.y)) b = 1; }
-    if (live && steerId == null) for (const [id, p] of tp) if (inR(z, p.x, p.y, 16) && !inR(gas, p.x, p.y, 14) && !inR(brake, p.x, p.y, 12)) { steerId = id; steerX0 = p.x; z.classList.add('on', 'used'); localStorage.setItem('sxs-steer-used', '1'); A.unlock(); break; }
+    if (live && steerId == null) for (const [id, p] of tp) if (inR(z, p.x, p.y, 16, innerHeight) && !inR(gas, p.x, p.y, 14, innerHeight) && !inR(brake, p.x, p.y, 12, innerHeight)) { steerId = id; steerX0 = p.x; z.classList.add('on', 'used'); localStorage.setItem('sxs-steer-used', '1'); A.unlock(); break; }
     if (steerId != null && (!live || !tp.has(steerId))) { steerId = null; z.classList.remove('on'); set(null); }
     if (steerId != null) set(Math.max(-1, Math.min(1, (tp.get(steerId).x - steerX0) / range())));
     input.g = g || kb.g ? 1 : 0; input.b = b || kb.b ? 1 : 0; gas.classList.toggle('on', !!g); brake.classList.toggle('on', !!b); if (g || b) A.unlock(); };
   window.syncTouch = sync;
   // iPhone touches come from touch events, which list every finger on the screen each time, so a finger is never lost;
   // the pointer listeners below are for a mouse or pen.
-  const fromTouches = e => { for (const k of [...tp.keys()]) if (typeof k === 'string') tp.delete(k); for (const t of e.touches) tp.set('t' + t.identifier, { x: t.clientX - (FIX ? FIX.dx : 0), y: t.clientY - (FIX ? FIX.dy : 0) }); sync(); };
+  const fromTouches = e => { for (const k of [...tp.keys()]) if (typeof k === 'string') tp.delete(k); for (const t of e.touches) tp.set('t' + t.identifier, { x: t.clientX - (FIX ? FIX.dx : 0), y: t.clientY - (FIX ? FIX.dy : 0) - SHIFT }); sync(); };
   for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) addEventListener(ev, fromTouches, { capture: true, passive: true });
   // a second thumb on the dash while one steers must never start a page gesture (pinch, zoom, scroll or the press menu):
   // iPhone Safari would cancel every touch to run it, and the gas dropped out while steering (Michael, Dec 21)
@@ -794,7 +853,7 @@ function setBar(on) { barOn = !!on; const { night, lamps } = barWx, k = night ? 
   G.spots[2].intensity = barOn ? 820 * k : 0; G.barMat.emissiveIntensity = barOn ? 3 : 0;
   const gl = G.glows[2]; if (gl) { gl.visible = barOn; gl.material.opacity = night ? .9 : .5; }
   const b = $('cBar'); if (b) { b.classList.toggle('on', barOn); b.setAttribute('aria-pressed', barOn ? 'true' : 'false'); } }
-$('cBar').addEventListener('pointerdown', e => { e.preventDefault(); setBar(!barOn); A.click(); haptic('light'); });
+$('cBar').addEventListener('pointerdown', e => { e.preventDefault(); setBar(!barOn); A.lightSwitch(barOn); haptic('light'); });
 function honk() { A.horn(); haptic('light'); if (run?.tut) run.tut.honked = true; if (!run || !W) return;
   const cp = G.car.position; const jal = W.town.jal;
   if (!run.jal && Math.hypot(cp.x - jal.x, cp.z - jal.z) < 45) { run.jal = true; jal.set(1); if (app.badges.jalisco) toast("Jalisco's is open", 'You honked out front'); else setTimeout(() => award('jalisco'), 900); }
@@ -822,7 +881,7 @@ async function snapPostcard() { const R = run; if (!R || R.state === 'replay' ||
   x.font = '600 12px Barlow, Arial'; x.fillStyle = '#7a6a58'; x.fillText(`AURRERA! · ${nameOf(app.driver).toUpperCase()} · ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase()}`, 23, H - 10);
   const mk = await BR.markImg(); if (mk) x.drawImage(mk, W - 64, H - 54, 42, 46);   // the A! hex, like a stamp
   const img = c.toDataURL('image/jpeg', .74);
-  const f = $('flash'); f.hidden = false; f.style.animation = 'none'; f.offsetHeight; f.style.animation = ''; setTimeout(() => f.hidden = true, 460); A.click(); haptic('medium');
+  const f = $('flash'); f.hidden = false; f.style.animation = 'none'; f.offsetHeight; f.style.animation = ''; setTimeout(() => f.hidden = true, 460); A.shutter(); haptic('medium');
   try { await S.addPostcard(app.driver, R.trail.id, img); toast('Postcard saved', 'Find it in the Family tab'); } catch { toast('Postcard not saved', 'Try again in a moment'); } }
 $('cPhoto').addEventListener('pointerdown', e => { e.preventDefault(); snapPostcard(); });
 let pcList = [], pcCur = null;
@@ -853,15 +912,22 @@ function makeDevil(sc, w, sAt) {
 
 // ---------- main loop ----------
 const fwd = new THREE.Vector3(), tmpV = new THREE.Vector3();
+const cardEl = $('card'), tmpS = new THREE.Vector3();
 function loop(now) {
   // speed check (Michael, Dec 21): every frame time while driving, shown on the finish card of test drives, so his own iPhone gives the real numbers
-  if (run && run.state === 'go' && !run.paused && last) { const ms = now - last; if (ms > 0 && ms < 500) { const F = run.fps || (run.fps = []); if (F.length < 20000) F.push(ms); } }
+  if (run && run.state === 'go' && !run.paused && last) { const ms = now - last; if (ms > 0 && ms < 500) { const F = run.fps || (run.fps = []), FS = run.fpsS || (run.fpsS = []); if (F.length < 20000) { F.push(ms); FS.push(run.s || 0); } qTick(ms); } }
   let dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = Math.max(last, now);
   if (run && run.slow > 0) { run.slow -= dt; dt *= .35; }
   if (run) raf = requestAnimationFrame(loop);   // schedule first, so one bad frame can never freeze a run
   if (tp.size) try { window.syncTouch(); } catch {}   // a thumb resting still when the controls appear still counts
+  if (SPD.hold && run) { run.v = 0; input.g = input.b = input.l = input.r = 0; input.ax = null; }
+  const t0 = SPD.on ? performance.now() : 0;
   try { if (run && !run.paused) { if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } } } catch (e) { console.error('step', e); }
-  try { if (run) render(dt); } catch (e) { console.error('render', e); }
+  const t1 = SPD.on ? performance.now() : 0;
+  // paused: the picture doesn't change, so draw it once; the finish card: the scene behind only drifts, so 20 times a second (Dec 25)
+  try { if (run) { const card = run.state === 'done' && cardEl.classList.contains('show');
+    if (run.paused ? !run.pausedDrawn : !card || now - (run.cardDrawn || 0) > 48) { if (SPD.every > 1) renderer.shadowMap.needsUpdate = (++SPD.fr % SPD.every) === 0; render(dt); if (SPD.on) SPD.fr2 = (SPD.fr2 || 0) + 1; run.pausedDrawn = !!run.paused; if (card) run.cardDrawn = now; } } } catch (e) { console.error('render', e); }
+  if (SPD.acc && run) { const a = SPD.acc, ri = renderer.info.render; a.n++; a.step += t1 - t0; a.rend += performance.now() - t1; a.calls += ri.calls; a.tris += ri.triangles; if (a.last) a.frame += now - a.last; a.last = now; }
 }
 
 // the General rolls out of the trailer: ramp door down, roll down the ramp, ease onto the start line
@@ -911,11 +977,11 @@ function step(dt) {
   dirtStep(R, inf, wx, offroad, dt, go);
   if (go && w.flattenAt && Math.abs(R.v) > .8 && inf.d > ROAD_W / 2 - .2 && !inf.onShort) { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of [-1.2, 1.2]) w.flattenAt(R.x + fx * a, R.z + fz * a, 1.15); }   // bushes go down under the General (Batch 19, looks only)
   if (empty) maxV = Math.min(maxV, 3.2);
-  if (TEST && autoDrive && go) autopilot(R, inf);
+  if (((TEST && autoDrive) || SPD.auto) && go) autopilot(R, inf);
   const thr = go ? input.g : 0, brk = go ? input.b : 0;
   // Granite ends in the aspen clearing and Red Mountain in its willow creek bed: past the finish line the General rolls in and stops right there
   if (R.state === 'done' && (w.clearing || w.redDraw || w.campStop) && R.v > 0) { const left = Math.max(.6, (w.clearing || w.redDraw || w.campStop).stopS - inf.s); R.v = Math.max(0, R.v - Math.max(3, R.v * R.v / (2 * left)) * dt); input.ax = null; }
-  const st = R.warp && R.warp.t < WARP ? 0 : input.ax != null && !(TEST && autoDrive) ? input.ax : (input.r - input.l); R.steer += (st - R.steer) * Math.min(1, dt * 7);
+  const st = R.warp && R.warp.t < WARP ? 0 : input.ax != null && !((TEST && autoDrive) || SPD.auto) ? input.ax : (input.r - input.l); R.steer += (st - R.steer) * Math.min(1, dt * 7);
   if (thr) R.v += (R.lau > 0 ? 15 : R.boost > 0 ? 13 : 10) * dt * Math.max(0, 1 - R.v / maxV); else R.v -= (.7 + Math.abs(R.v) * .03) * dt * Math.sign(R.v);
   if (R.v > maxV) R.v -= 12 * dt;
   if (brk) { if (R.v > .5) R.v -= 22 * dt; else R.v = Math.max(-5, R.v - 6 * dt); }
@@ -1069,10 +1135,10 @@ function step(dt) {
   // --- Basque Nevada ---
   basqueStep(R, w, dt, go); paceHorse(R, w, dt, go);
   if (w.cedar && go && !R.hearthDone && Math.hypot(R.x - w.cedar.lot.x, R.z - w.cedar.lot.z) < 6) { R.hearthDone = true;
-    if (R.hearthT === null || R.t < R.hearthT) { w.cedar.hearth.setOpen(true); award('hearth'); A.click(); R.hearth = true; R.state = 'done'; R.finClk = R.clk; endRun(true); return; }
+    if (R.hearthT === null || R.t < R.hearthT) { w.cedar.hearth.setOpen(true); if (app.badges.hearth) A.click(); else award('hearth'); R.hearth = true; R.state = 'done'; R.finClk = R.clk; endRun(true); return; }
     toast("Sorry, we're closed", 'Beat the family record to the porch and they open up'); }
   R.s = Math.max(R.s, inf.s); const L = w.finish.s;
-  $('pBar').style.width = Math.min(100, Math.max(0, R.s / L * 100)) + '%';
+  { const f = Math.min(1, Math.max(0, R.s / L)); if (FX.old) $('pBar').style.width = f * 100 + '%'; else if (Math.abs(f - (R.pbF ?? -1)) > .0005) { R.pbF = f; $('pBar').style.transform = `scaleX(${f.toFixed(4)})`; } }
   while (go && !R.tut && !R.trail.far && R.cpI < R.cps.length && R.s >= R.cps[R.cpI]) { const k = R.cpI++; const el = $('split'); const g = R.gcp[k];
     if (g != null) { const d = R.t - g; A.split(d <= 0); haptic('light'); el.className = 'split ' + (d <= 0 ? 'ahead' : 'behind'); $('splitLbl').textContent = `Split ${k + 1} vs ${nameOf(R.ghostRun.slot)}`; $('splitVal').textContent = (d <= 0 ? '−' : '+') + Math.abs(d).toFixed(2); }
     else { el.className = 'split'; $('splitLbl').textContent = `Split ${k + 1}`; $('splitVal').textContent = fmt(R.t); }
@@ -1088,11 +1154,11 @@ function step(dt) {
       const yC = (yF + yB) / 2, plane = (lx, lz) => yC + (-lz / 1.48) * (yF - yB) * .5 + (lx / .8) * (yR - yL) * .5; let lift = Math.max(0, w.surf(gx, gz) - yC); for (const [lx, lz, h] of tires) lift = Math.max(lift, h - plane(lx, lz) - .13);
       ghost.position.set(gx, yC + lift, gz); ghost.rotation.set(0, 0, 0); ghost.rotateY(-gy); ghost.rotateX(Math.atan2(yF - yB, 2.96)); ghost.rotateZ(Math.atan2(yR - yL, 1.6)); }
     { const ahead = (gx - R.x) * Math.sin(R.yaw) - (gz - R.z) * Math.cos(R.yaw), dd = Math.hypot(gx - R.x, gz - R.z); ghostMat.opacity = ahead < 0 ? Math.min(.34, .06 + dd / 45) : .34; }
-    const gsI = w.info(gx, gz).s; $('pGhost').style.left = Math.min(100, Math.max(0, gsI / L * 100)) + '%';
+    const gsI = w.info(gx, gz).s, gf = Math.min(1, Math.max(0, gsI / L)); if (FX.old) $('pGhost').style.left = gf * 100 + '%'; else { const px = Math.round(gf * (FX.pw || ($('pBar').parentElement.clientWidth || 300))); if (px !== R.pgX) { R.pgX = px; $('pGhost').style.transform = `translateX(${px}px)`; } }
     // time gap: when did the ghost pass the spot you're at now?
     const gm = R.ghostRun.gms; let lo = 0, hi = gm.length - 1; if (gm[hi] < R.s) lo = hi; else while (lo < hi) { const m = (lo + hi) >> 1; if (gm[m] < R.s) lo = m + 1; else hi = m; }
     const gt = lo > 0 && gm[lo] > gm[lo - 1] ? (lo - 1 + (R.s - gm[lo - 1]) / (gm[lo] - gm[lo - 1])) * .1 : lo * .1; const dGap = R.t - gt; R.gap = dGap;
-    if (R.t > 2) { const el = $('tGap'); el.hidden = false; el.className = 'gap ' + (dGap <= 0 ? 'ahead' : 'behind'); el.textContent = (dGap <= 0 ? '−' : '+') + Math.abs(dGap).toFixed(1) + ' s'; } }
+    if (R.t > 2) { const el = $('tGap'), tx = (dGap <= 0 ? '−' : '+') + Math.abs(dGap).toFixed(1) + ' s', cl = 'gap ' + (dGap <= 0 ? 'ahead' : 'behind'); if (FX.old || el.hidden) el.hidden = false; if (FX.old || el.className !== cl) el.className = cl; if (FX.old || el.textContent !== tx) el.textContent = tx; } }
   // Barrett falling (family friendly: he hops out and sits by the trail, fine)
   const fb = G.barrett.userData.fall; if (fb) { fb.t += dt; const b = G.barrett; fb.vy -= 12 * dt; b.position.x += fb.vx * dt; b.position.z += fb.vz * dt; b.position.y += fb.vy * dt;
     const gy = w.ground(b.position.x, b.position.z) - .15; if (b.position.y < gy) { b.position.y = gy; fb.vy = 0; fb.vx *= .5; fb.vz *= .5; } b.rotation.y += dt * 2 * Math.max(0, 1 - fb.t);
@@ -1105,12 +1171,13 @@ function step(dt) {
   // secret shortcut and around the Y, so it never gives either away
   { const el = $('backArrow'); let show = false, ang = 0;
     if (go && !R.tut && !R.trail.far && !inf.onShort && !inf.onSpur && inf.d > ROAD_W / 2 + 10 && !(R.trail.fork && inf.s < 420)) {
-      let nearSc = false; const sh = w.short; if (sh) for (let k = 0; k < sh.SX.length; k += 3) if (Math.abs(sh.SX[k] - R.x) < 35 && Math.abs(sh.SZ[k] - R.z) < 35 && Math.hypot(sh.SX[k] - R.x, sh.SZ[k] - R.z) < 35) { nearSc = true; break; }
+      /* stay quiet only right beside a shortcut, nearer it than the road; it used to hide anywhere within 35 m of one, so off the road near the Empire shortcut it never showed (Dec 25) */
+      let nearSc = false; const sh = w.short, lim = Math.min(15, inf.d); if (sh) for (let k = 0; k < sh.SX.length; k += 3) if (Math.abs(sh.SX[k] - R.x) < lim && Math.abs(sh.SZ[k] - R.z) < lim && Math.hypot(sh.SX[k] - R.x, sh.SZ[k] - R.z) < lim) { nearSc = true; break; }
       if (!nearSc && inf.i != null) { const j = Math.min(w.PX.length - 1, inf.i + 6), dx = w.PX[j] - R.x, dz = w.PZ[j] - R.z;
         const ahead = dx * Math.sin(R.yaw) - dz * Math.cos(R.yaw), right = dx * Math.cos(R.yaw) + dz * Math.sin(R.yaw); ang = Math.atan2(right, ahead); show = true; } }
     if (show !== el.classList.contains('show')) el.classList.toggle('show', show); if (show) el.firstElementChild.style.transform = `rotate(${ang.toFixed(3)}rad)`; }
   // HUD
-  if (go || R.state === 'count') { $('tTime').textContent = fmt(R.t); }
+  if (go || R.state === 'count') { const tx = fmt(R.t); if (FX.old || tx !== R.ttShown) { R.ttShown = tx; $('tTime').textContent = tx; } }
   { const mph = Math.round(Math.abs(R.v) * 2.237); if (mph !== R.mphShown) { R.mphShown = mph; $('tSpeed').textContent = mph; $('mphArc').setAttribute('d', mphArc(mph)); } }
   setM('mDamage', R.dmg); setM('mBarrett', R.bar); setM('mFuel', R.fuel); setM('mWater', R.water);
   { const yN = G.car.position.y; let vy = dt > 0 && R.sndY != null ? (yN - R.sndY) / dt : 0; if (Math.abs(vy) > 12) vy = 0;   /* a jump back to the trail isn't a landing */ R.sndY = yN; R.sndVy = (R.sndVy || 0) + (vy - (R.sndVy || 0)) * Math.min(1, dt * 20);   // Batch 20: what's under the tires and how the General moves, for the sound
@@ -1174,7 +1241,8 @@ const paintFor = slot => { const c = localStorage.getItem('sxs-paint-' + slot); 
 const ikOK = slot => Object.keys((slot === app.driver ? app.badges : app.allBadges['s' + slot]) || {}).filter(k => k.startsWith('sb_')).length >= BASE_TRAILS.length;
 // earned extras are optional: each driver turns them on in the Extras row on the home screen
 // ground grip (Batch 19): only in Test drive mode for now, behind its own switch, until Michael has driven it and said yes
-const gripOn = () => (S.sandbox && localStorage.getItem('sxs-grip') === 'new') || (TEST && params.has('grip'));
+// Ground grip by ground is on for every run: Michael drove it on 20261225-2351 and liked how it felt (Dec 25, 4:27 PM); the Test drive choice is gone
+const gripOn = () => true;
 const powOn = slot => localStorage.getItem('sxs-hexpow-' + slot) === '1';
 const hasPow = (R, id) => !!(R && R.powers && R.held && R.held.has(id));
 function paceHorse(R, w, dt, go) { const B = R.blackHorse; if (!B || !go) return;
@@ -1291,10 +1359,10 @@ function ghostTag(R) { const el = $('gTag'); if (!R.ghostRun || R.state !== 'go'
 const _cv = new THREE.Vector3();
 function buildCull(sc) { const list = [], skip = new Set([sky, stars, puffs, dust, precip, splashPts].filter(Boolean));
   sc.traverse(o => { if (!(o.isMesh || o.isSprite || o.isLine || o.isPoints) || (o.isInstancedMesh && !o.userData.cull) || skip.has(o) || o.userData.noCull) return; for (let p = o; p; p = p.parent) if (p === G.car || p === ghost) return;
-    if (o.geometry && !o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); o.updateWorldMatrix(true, false); const r = ((o.isInstancedMesh ? o.boundingSphere?.radius : 0) || o.geometry?.boundingSphere?.radius || 1) * o.matrixWorld.getMaxScaleOnAxis(); if (r > 45) return; list.push({ o, d: o.userData.cullD || 260 + r * 32, c: o.isInstancedMesh ? o.boundingSphere.center.clone().applyMatrix4(o.matrixWorld) : null }); });
+    if (o.geometry && !o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); o.updateWorldMatrix(true, false); const r = ((o.isInstancedMesh ? o.boundingSphere?.radius : 0) || o.geometry?.boundingSphere?.radius || 1) * o.matrixWorld.getMaxScaleOnAxis(); if (r > 45 && !o.userData.cullWide) return; list.push({ o, r: o.userData.cullWide ? r : 0, d: o.userData.cullD || 260 + r * 32, c: o.isInstancedMesh ? o.boundingSphere.center.clone().applyMatrix4(o.matrixWorld) : null }); });
   return { list, k: 0 }; }
 function cullStep(R) { if (!R.cull) R.cull = buildCull(scene); const C = R.cull, far = scene.fog?.far || 3000, cp = camera.position; const n = C.list.length, per = Math.ceil(n / 6);
-  for (let j = 0; j < per; j++) { const e = C.list[C.k]; C.k = (C.k + 1) % n; if (e.c) _cv.copy(e.c); else _cv.setFromMatrixPosition(e.o.matrixWorld); const dd = Math.hypot(_cv.x - cp.x, _cv.z - cp.z); const on = dd < Math.min(far * 1.02, e.d); if (on) e.o.layers.enable(0); else e.o.layers.disable(0); } }
+  for (let j = 0; j < per; j++) { const e = C.list[C.k]; C.k = (C.k + 1) % n; if (e.c) _cv.copy(e.c); else _cv.setFromMatrixPosition(e.o.matrixWorld); const dd = Math.hypot(_cv.x - cp.x, _cv.z - cp.z); const near = dd - (e.r || 0); const on = near < Math.min(far * 1.02, e.d); if (e.r) { const cs = near < 60; if (e.o.castShadow !== cs) e.o.castShadow = cs; }   /* a long stretch of sagebrush casts a shadow only when some of it is near; drawing it still goes by distance (Dec 25) */ /* a long stretch of roadside bushes counts from its nearest edge: they were too wide to be culled at all (Dec 25) */ if (on) e.o.layers.enable(0); else e.o.layers.disable(0); } }
 
 // ---------- camera ----------
 // the dash strip covers the bottom of the screen, so the picture is lifted to frame the General in the space above it
@@ -1320,7 +1388,7 @@ function render(dt) {
   if (!dashPx) { dashPx = $('dash').offsetHeight; setBand(); } setLift(dashPx * (innerWidth > innerHeight ? 1.2 : .55));
   const k = 1 + Math.min(1, Math.abs(R.v) / 26) * .1; const portrait = innerWidth < innerHeight;
   R.lauE = (R.lauE || 0) + ((R.lau > 0 ? 1 : 0) - (R.lauE || 0)) * Math.min(1, dt * (R.lau > 0 ? 3 : 1.2));   // the camera eases back a little while the boost runs
-  const wide = (R.trail.far ? 1.24 : 1) * (1 + .13 * R.lauE), back = (portrait ? 8.6 : 7.4) * k * wide, up = (portrait ? 4.6 : 3.7) * k * (R.trail.far ? 1.14 : 1); R.glow?.update(performance.now() / 1000, camera);   // classic chase view, low behind the General (Michael, Dec 20)
+  const wide = (R.trail.far ? 1.24 : 1) * (1 + .13 * R.lauE), back = (portrait ? 8.6 : 7.4) * k * wide, up = (portrait ? 4.6 : 3.7) * k * (R.trail.far ? 1.14 : 1); R.glow?.update(performance.now() / 1000, camera, R.frp || R.state === 'done' ? 0 : 1 - (Math.hypot(R.x, R.z + 330) - 650) / 300);   // classic chase view, low behind the General (Michael, Dec 20)
   tmpV.copy(c.position).addScaledVector(fwd, -back); tmpV.y += up;
   if (R.state === 'count' && !R.tut) {   // every run opens on the driver's side, just ahead, so whoever drives sees themselves at the wheel,
     // then swings around that side to the chase view behind before GO (Michael, Batch 12)
@@ -1345,7 +1413,7 @@ function render(dt) {
   { const gy = W.surf ? W.surf(camera.position.x, camera.position.z) : W.ground(camera.position.x, camera.position.z); if (camera.position.y < gy + 1) camera.position.y = gy + 1; }
   if (R.shake > 0) { camera.position.x += (Math.random() - .5) * R.shake; camera.position.y += (Math.random() - .5) * R.shake * .5; R.shake = Math.max(0, R.shake - dt * 2); }
   const look = c.position.clone().addScaledVector(fwd, (portrait ? 13 : 12) * k); look.y += 1.5; camera.lookAt(look); ghostTag(R);
-  sun.position.copy(c.position).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(c.position);
+  tmpS.copy(c.position).addScaledVector(fwd, 10); sun.position.copy(tmpS).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(tmpS);   /* the shadow box sits a little ahead, where the camera looks (Dec 25) */
   renderer.render(scene, camera);
   if (woK > .004) { if (!woFx) woFx = FAR.makeWhiteout(); const U = woFx.U; U.k.value = Math.min(1, woOv * 1.05); U.thin.value = woThin; { const v = G.car.position.clone(); v.y += 1; v.project(camera); U.car.value.set(v.x * .5 + .5, v.y * .5 + .5); } U.col.value.copy(_woC).convertLinearToSRGB(); U.steam.value = Math.max(0, (woTint - .55) / .45); U.t.value = performance.now() / 1000; U.asp.value = innerWidth / innerHeight;
     renderer.autoClear = false; renderer.render(woFx.scene, woFx.cam); renderer.autoClear = true; }
@@ -1545,7 +1613,10 @@ function finRepEnd(R) { const F = R.frp; if (!F || F.phase !== 'play') return; F
 
 // ---------- end of a run ----------
 function fpsNote(R) { const F = R.fps; if (!S.sandbox || !F || F.length < 60) return ''; const a = [...F].sort((x, y) => x - y), avg = 1000 / (F.reduce((x, y) => x + y, 0) / F.length), low = 1000 / a[Math.floor(a.length * .99)];
-  return ` Smoothness on this phone: ${Math.round(avg)} frames a second on average, ${Math.round(low)} at the slowest moments.`; }
+  // Test drive also names the slowest 3 seconds (how far along the run) and the lowest picture notch reached, so one screenshot tells us more (Dec 25)
+  let worst = 0, at = 0; { let sum = 0, j = 0; for (let i = 0; i < F.length; i++) { sum += F[i]; while (sum > 3000 && j < i) { sum -= F[j]; j++; } const fr = (i - j + 1) / (sum / 1000); if (sum > 2500 && (!worst || fr < worst)) { worst = fr; at = R.fpsS?.[j] || 0; } } }
+  const pct = R.w?.length ? Math.round(100 * at / R.w.length) : 0, notch = ['full', 'notch 1', 'notch 2', 'notch 3'][R.qLow || 0];
+  return ` Smoothness on this phone: ${Math.round(avg)} frames a second on average, ${Math.round(low)} at the slowest moments. Slowest stretch ${Math.round(worst)} at ${pct}% of the run. Picture: ${notch}. ${VERSION}.`; }
 async function endRun(finished) {
   const R = run; if (R.tut) return;
   if (!R.trail.far) { if (finished && !R.replay) A.musicSting(); else A.music(null); }   // the finish sting (Batch 17)
@@ -1571,11 +1642,11 @@ async function endRun(finished) {
   const myBest = app.bests[`${t.id}_s${slot}`]?.t;
   const rec = R.hearth ? await S.getRecord('hearth').catch(() => null) : R.record;
   try {
-    if (!myBest || time < myBest) { await S.setBest(t.id, slot, time, [...R.held]); app.bests[`${t.id}_s${slot}`] = { t: time, hex: [...R.held] }; note = myBest ? `New personal best by ${(myBest - time).toFixed(2)} s.` : 'First finish on this trail.';
+    if (!myBest || time < myBest) { await S.setBest(t.id, slot, time, [...R.held]); app.bests[`${t.id}_s${slot}`] = { t: time, hex: [...R.held] }; note = myBest ? `New personal best by ${(myBest - time).toFixed(2)} s.` : S.sandbox ? 'First Test drive finish on this trail.' : 'First finish on this trail.';
       if (R.rec.length) await S.setGhost(`${t.id}_s${slot}`, slot, time, S.packGhost(R.rec), R.wx);
       for (const sl of SLOTS) { if (sl.slot === slot) continue; const theirs = app.bests[`${t.id}_s${sl.slot}`]?.t; if (theirs && time < theirs && (!myBest || myBest >= theirs)) await S.pushBeaten(sl.slot, { by: slot, trail: t.id, t: time, theirs, at: Date.now() }); } }
     else note = `Your best is ${fmt(myBest)}.`;
-    if (!rec || time < rec.t) { await S.setRecord(t.id, slot, time); if (R.rec.length) await S.setGhost(t.id, slot, time, S.packGhost(R.rec), R.wx); note = `New family record! ${note}`; }
+    if (!rec || time < rec.t) { await S.setRecord(t.id, slot, time); if (R.rec.length) await S.setGhost(t.id, slot, time, S.packGhost(R.rec), R.wx); note = S.sandbox ? `New Test drive record! ${note}` : `New family record! ${note}`; }   // Test drive keeps its own board, which starts empty, so it never claims the family record (Dec 25)
     else note += ` Family record: ${nameOf(rec.slot)} ${fmt(rec.t)}.`;
     const bi = TRAILS.findIndex(x => x.id === base.id);   // the Country Hearth finish counts as finishing the Cedarville run
     if (bi >= 0 && !app.progress[base.id]) { await S.markDone(slot, base.id); app.progress[base.id] = true; const next = TRAILS[bi + 1];
@@ -1591,6 +1662,48 @@ async function endRun(finished) {
 }
 
 // ---------- test hooks (only with ?test) ----------
+// ---------- Speed check (Dec 26): Test drive only. Parks the General at Granite's slow spot (47%), then tries one change at a time
+// against the full picture, about 4 s each, and shows frames a second, main-thread time (step and drawing apart), draws and triangles
+// on one screen, with the version. Nothing is saved. ----------
+async function speedCheck() { if (!S.sandbox || SPD.on) return; const tr = TRAILS.find(t => t.id === 'granite'); if (!tr) return;
+  const out = $('spdOut'); out.hidden = false; out.innerHTML = '<div class="spdbox"><b>Speed check</b><p id="spdMsg">Loading Granite Mountain…</p></div>';
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  await startRun(tr, { wx: 'midday', quick: true }); out.hidden = false;
+  for (let k = 0; k < 200 && !(run && run.state === 'go'); k++) await wait(100);
+  if (!run || run.state !== 'go') { $('spdMsg').textContent = "The run didn't start. Close and try again."; return; }
+  SPD.on = true; SPD.hold = true; const R = run, w = W, lv0 = QG.lv; setQ(0);
+  const park = () => { const s = w.length * .47; let bi = 0; for (let i = 0; i < w.PS.length; i++) if (Math.abs(w.PS[i] - s) < Math.abs(w.PS[bi] - s)) bi = i; const j = Math.min(w.PX.length - 1, bi + 3);
+    R.x = w.PX[bi]; R.z = w.PZ[bi]; R.yaw = R.head = Math.atan2(w.PX[j] - w.PX[bi], -(w.PZ[j] - w.PZ[bi])); R.v = 0; R.camPos = null; };
+  park(); const msg = t => { const m = $('spdMsg'); if (m) m.textContent = t; };
+  const hide = []; const vis = (list, v) => list.forEach(o => { o.visible = v; });
+  const sage = [], asp = []; scene.traverse(o => { if (o.userData?.cullWide) sage.push(o); }); if (w.aspens?.group) asp.push(w.aspens.group);
+  const setOld = v => { FX.old = v; document.documentElement.classList.toggle('fxold', v); $('pBar').style.width = ''; $('pBar').style.transform = ''; $('pGhost').style.left = ''; $('pGhost').style.transform = ''; R.pbF = -1; R.pgX = -1; };
+  const prSet = k => { renderer.setPixelRatio(BASE_PR * k); resize(); };
+  const TESTS = [
+    ['Full picture', () => {}, () => {}],
+    ['Old dash effects', () => setOld(true), () => setOld(false)],
+    ['Dash hidden', () => { $('hud').style.visibility = 'hidden'; }, () => { $('hud').style.visibility = ''; }],
+    ['Shadows off', () => { sun.castShadow = false; }, () => { sun.castShadow = true; }],
+    ['Shadows every 2nd frame', () => { renderer.shadowMap.autoUpdate = false; SPD.every = 2; }, () => { renderer.shadowMap.autoUpdate = true; SPD.every = 1; }],
+    ['Aspens off', () => vis(asp, false), () => vis(asp, true)],
+    ['Sagebrush off', () => vis(sage, false), () => vis(sage, true)],
+    ['Half resolution', () => prSet(.5), () => prSet(1)],
+    ['Empty scene', () => { scene.children.forEach(o => { if (o.visible && !o.isLight) { hide.push(o); o.visible = false; } }); }, () => { hide.forEach(o => o.visible = true); hide.length = 0; }],
+    ['Full picture again', () => {}, () => {}],
+    ['Full, driving', () => { SPD.hold = false; SPD.auto = true; }, () => { SPD.auto = false; SPD.hold = true; input.g = 0; park(); }] ];
+  const rows = [];
+  const measure = async ms => { SPD.acc = { n: 0, step: 0, rend: 0, calls: 0, tris: 0, frame: 0, last: 0 }; const t0 = performance.now(); await wait(ms); const a = SPD.acc, dt = performance.now() - t0; SPD.acc = null;
+    return { fps: a.n * 1000 / dt, step: a.step / Math.max(1, a.n), rend: a.rend / Math.max(1, a.n), calls: a.calls / Math.max(1, a.n), tris: a.tris / Math.max(1, a.n) }; };
+  try { msg('Warming up…'); await wait(3000);
+    for (const [name, on, off] of TESTS) { if (!run || run !== R) break; msg(`Testing: ${name}`); on(); { const f0 = SPD.fr2; const t0 = performance.now(); await wait(900); while (SPD.fr2 - f0 < 12 && performance.now() - t0 < 8000) await wait(100); }   /* let a change settle (a shader may need building) before timing it */ const r = await measure(3800); off(); rows.push([name, r]); await wait(700); }
+  } finally { SPD.on = SPD.hold = SPD.auto = false; SPD.every = 1; setOld(false); setQ(lv0); }
+  const aa = localStorage.getItem('sxs-noaa') === '1' ? 'off' : 'on', f1 = n => n.toFixed(1);
+  out.innerHTML = `<div class="spdbox"><div class="spdhead"><b>Speed check</b><span>${VERSION} · Granite 47% · ${SEASONS[R.season] || R.season} · ${devicePixelRatio}x · edge smoothing ${aa}</span></div>
+    <table><tr><th></th><th>fps</th><th>step ms</th><th>draw ms</th><th>draws</th><th>tris k</th></tr>${rows.map(([n, r]) => `<tr><td>${n}</td><td>${Math.round(r.fps)}</td><td>${f1(r.step)}</td><td>${f1(r.rend)}</td><td>${Math.round(r.calls)}</td><td>${Math.round(r.tris / 1000)}</td></tr>`).join('')}</table>
+    <p>Draw ms is the phone's work to send the picture; the graphics chip's own time shows only in fps. Nothing was saved.</p>
+    <div class="row"><button id="spdAgain" class="btn secondary sm">Run again</button><button id="spdClose" class="btn primary sm">Close</button></div></div>`;
+  $('spdAgain').onclick = () => { out.hidden = true; speedCheck(); }; $('spdClose').onclick = () => { out.hidden = true; if (run) { pause(false); home(); } }; }
+{ const b = $('tbSpeed'); if (b) b.onclick = () => speedCheck(); }
 let autoDrive = false;
 function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, inf.i + 8); let tx = w.PX[i], tz = w.PZ[i];
   { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); let best = null; for (const o of w.obstacles) { const ox = o.x - R.x, oz = o.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 40 && Math.abs(lat) < o.r + 2 && (!best || ah < best.ah)) best = { ah, lat, o }; }
@@ -1598,6 +1711,6 @@ function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, in
   const want = Math.atan2(tx - R.x, -(tz - R.z));
   let d = want - R.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); input.l = d < -.03 ? 1 : 0; input.r = d > .03 ? 1 : 0; input.g = 1; input.b = 0;
   { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of w.animals) { if (a.gone || a.r < .8 || a.kind === 'rattlesnake') continue; const ox = a.g.position.x - R.x, oz = a.g.position.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 30 && Math.abs(lat) < 4) { if (R.v > 9) { input.g = 0; input.b = 1; } if (!R._hk || R.t - R._hk > 2) { R._hk = R.t; honk(); } } } } }   // test autopilot only: brake for big animals
-if (TEST) { window.__game = { audio: A, badgeDemo(n) { app.badges = app.badges || {}; BL().slice(0, n).forEach(b => app.badges[b.id] = 1); drawBadges(); show('badgeScreen'); }, get ghost() { return ghost; }, get rinfo() { return { ...renderer.info.render }; }, toast: (a, b) => toast(a, b), earnMini: id => badgeMini(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), earnFull: id => badgeFull(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, frame(dt = .05) { if (!run) return; if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } render(dt); }, get camera() { return camera; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun([...TRAILS, FAR.T, FAR.RANCH].find(t => t.id === id) || TRAILS[0], o || {}), FAR, input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, medal, fillWall, BADGES, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
+if (TEST) { window.__game = { stepOnly(dt) { if (run) step(dt); }, get shift() { return SHIFT; }, get shlog() { return SHLOG; }, audio: A, badgeDemo(n) { app.badges = app.badges || {}; BL().slice(0, n).forEach(b => app.badges[b.id] = 1); drawBadges(); show('badgeScreen'); }, get ghost() { return ghost; }, get rinfo() { return { ...renderer.info.render }; }, toast: (a, b) => toast(a, b), earnMini: id => badgeMini(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), earnFull: id => badgeFull(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, frame(dt = .05) { if (!run) return; if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } render(dt); }, get camera() { return camera; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun([...TRAILS, FAR.T, FAR.RANCH].find(t => t.id === id) || TRAILS[0], o || {}), FAR, input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, medal, fillWall, BADGES, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
 
 BR.dress(); boot().catch(e => { console.error(e); $('bootMsg').textContent = "The General won't start. Pull down to reload."; });
