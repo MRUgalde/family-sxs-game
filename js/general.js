@@ -300,7 +300,7 @@ function setRewards(o={}){
   c.fillStyle='#3a2410';c.beginPath();c.moveTo(96,30);c.lineTo(160,30);c.lineTo(156,70);c.quadraticCurveTo(128,98,100,70);c.closePath();c.fill();c.fillRect(121,90,14,20);c.fillRect(104,110,48,12);
   c.lineWidth=8;c.strokeStyle='#3a2410';c.beginPath();c.arc(94,48,13,Math.PI*.5,Math.PI*1.5);c.stroke();c.beginPath();c.arc(162,48,13,-Math.PI*.5,Math.PI*.5);c.stroke();c.strokeStyle='#7a4e14';c.lineWidth=8;c.strokeRect(4,4,248,152);
   const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;const fm=new THREE.MeshStandardMaterial({map:t,roughness:.55,metalness:.15,side:THREE.DoubleSide});
-  const f=new THREE.Mesh(new THREE.PlaneGeometry(.52,.325),fm);f.position.set(0,1.04,.27);f.rotation.y=Math.PI/2;g.add(f);car.add(g);RW.cupflag=g}
+  const f=new THREE.Mesh(new THREE.PlaneGeometry(.52,.325),fm);{const th=Math.PI/2-.6;f.rotation.y=th;f.position.set(-Math.cos(th)*.27,1.04,Math.sin(th)*.27)}   /* flies at an angle so it shows from the chase camera, not edge-on */g.add(f);car.add(g);RW.cupflag=g}
  if(!RW.chicken){const g=new THREE.Group();const yl=M({color:'#f2d335',roughness:.38}),rd=M({color:'#d8231f',roughness:.45}),og=M({color:'#f0821c',roughness:.45}),ey=M({color:'#141414',roughness:.3});
   const b=new THREE.Mesh(new THREE.SphereGeometry(.09,14,10),yl);b.scale.set(.85,.7,1.35);g.add(b);
   const n=new THREE.Mesh(new THREE.CylinderGeometry(.026,.036,.2,10),yl);n.position.set(0,.1,-.11);n.rotation.x=-.5;g.add(n);
