@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { M, canvasTex, shrubs, SO, shadowOnly } from './world.js?v=20261226-1412';
-import * as MD from './models.js?v=20261226-1412';
+import { M, canvasTex, shrubs, SO, shadowOnly } from './world.js?v=20261226-1704';
+import * as MD from './models.js?v=20261226-1704';
 
 const barkTex = () => canvasTex(128, 512, g => {
   g.fillStyle = '#e9e6dc'; g.fillRect(0, 0, 128, 512);

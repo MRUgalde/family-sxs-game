@@ -70,7 +70,9 @@ function prep(name, gltf, lo, mid = null) { const rule = CFG[name]?.tex || (CFG[
   if (c.head) both(g => g.rotateY(Math.PI - Math.atan2(c.head[0], c.head[1])));
   geo.computeBoundingBox(); let b = geo.boundingBox; const s = b.getSize(new THREE.Vector3());
   const k = (c.fit === 'h' ? s.y : Math.max(s.x, s.z)) || 1;
-  both(g => { g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); g.scale(c.size / k, c.size / k, c.size / k); g.computeBoundingBox(); g.computeBoundingSphere(); });
+  /* each shape sits on its own base: the lighter aspen shapes come centred on their middle, so moving them by the full shape's box
+     left them half a tree too low past 30 m (found Dec 26) */
+  both(g => { let bb = b; if (g !== geo) { g.computeBoundingBox(); bb = g.boundingBox; } g.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2); g.scale(c.size / k, c.size / k, c.size / k); g.computeBoundingBox(); g.computeBoundingSphere(); });
   return { geo, lo: lo || null, mid: mid || null, mat, size: geo.boundingBox.getSize(new THREE.Vector3()) };
 }
 

@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261226-1412';
+export const VERSION = '20261226-1704';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -107,6 +107,10 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'Smoother driving: shadows from trees and sagebrush take far less work, and the stretch out of Gerlach is ready before the run starts.',
+    'Faraway aspens stand full height now instead of sitting half sunk in the ground.',
+    'Speed check (Test drive) times the full picture between parts, so a hot phone shows up as drift instead of skewing the rows.' ] },
+  { v: '20261226-1412', items: [
     'Finish replay: everyone\'s boots stay inside the General now, and the loose black bits by the windshield are gone.' ] },
   { v: '20261226-1053', items: [
     'One driver per phone: pick yourself once, and a name someone else has taken can\'t be picked. Michael or Irene can free a driver, and its times and badges stay.',

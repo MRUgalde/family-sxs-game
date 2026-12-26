@@ -1,17 +1,18 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261226-1412';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261226-1412';
-import * as M3 from './models.js?v=20261226-1412';
-import * as FAR from './far.js?v=20261226-1412';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys } from './world.js?v=20261226-1412';
-import * as S from './store.js?v=20261226-1412';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261226-1412';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261226-1412';
-import * as A from './audio.js?v=20261226-1412';
-import { licenseFront, licenseBack } from './license.js?v=20261226-1412';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261226-1412';
-import * as BR from './brand.js?v=20261226-1412';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261226-1704';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261226-1704';
+import * as NAT from './nature.js?v=20261226-1704';
+import * as M3 from './models.js?v=20261226-1704';
+import * as FAR from './far.js?v=20261226-1704';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys } from './world.js?v=20261226-1704';
+import * as S from './store.js?v=20261226-1704';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261226-1704';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261226-1704';
+import * as A from './audio.js?v=20261226-1704';
+import { licenseFront, licenseBack } from './license.js?v=20261226-1704';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261226-1704';
+import * as BR from './brand.js?v=20261226-1704';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -65,6 +66,10 @@ function qTick(ms) { if (ms > 250 || SPD.on) return;   // one hitch (a notificat
   else { QG.bad = 0; if (avg < 17.6 && ++QG.good >= 8 && QG.lv > 0 && performance.now() > QG.block) { setQ(QG.lv - 1); QG.hold = 4000; QG.good = 0; QG.up = performance.now(); } } }
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+/* shadow-only stand-ins (Dec 26): shown just while the shadow map is drawn, so the picture itself never draws them */
+{ const sm = renderer.shadowMap, base = sm.render.bind(sm); sm.render = (...a) => { const sc = a[1], U = sc.userData;   /* shadow-only copies: shown just while shadows are drawn */
+    if (U.soGen !== NAT.SO.gen) { U.soGen = NAT.SO.gen; const L = U.so = []; sc.traverse(o => { if (o.userData.shadowOnly) L.push(o); }); }
+    const L = U.so; for (const o of L) o.visible = true; try { base(...a); } finally { for (const o of L) o.visible = false; } }; }
 stage.appendChild(renderer.domElement);
 const camera = new THREE.PerspectiveCamera(55, 1, .1, 16000);
 let curLift = -1, dashPx = 0;
@@ -777,12 +782,29 @@ async function startRun(trail, opts = {}) {
   G.setDirt(opts.replay ? .3 : 0, WEATHER[wx].wet ? .7 : 0, WEATHER[wx].precip === 'snow' ? '#8a8072' : DUST_COL[trail.id] || '#bba37e');
   // build every shader while the loading screen still shows, so the first look at the trail doesn't stall the phone (Granite froze at the start, Dec 25)
   if (renderer.compileAsync && !opts.replay) { try { await Promise.race([renderer.compileAsync(sc, camera), new Promise(r => setTimeout(r, 6000))]); } catch (e) { console.warn('compile', e); } }
+  if (!opts.replay && !trail.far && !globalThis.__noWarm) { try { warmUp(sc); } catch (e) { console.warn('warm', e); } }
   $('hud').hidden = false; show(null); $('pBar').style.width = FX.old ? '0%' : ''; $('pBar').style.transform = FX.old ? '' : 'scaleX(0)'; $('pGhost').style.left = ''; $('pGhost').style.transform = ''; FX.pw = 0; setTimeout(() => { FX.pw = $('pBar').parentElement.clientWidth; }, 0); $('pGhost').style.display = ghostRun ? 'block' : 'none';
   $('tGhost').textContent = ghostRun ? `vs ${nameOf(ghostRun.slot)} ${fmt(ghostRun.t)}` : (record ? `Record ${fmt(record.t)}` : 'No record yet'); $('tGap').hidden = true; $('gTag').hidden = true;
   const tc = $('titleCard'); if (opts.quick) { tc.hidden = true; } else { $('tcName').textContent = opts.tutorial ? 'Driver training' : trail.name; $('tcSky').textContent = WEATHER[wx].label + (hols.length ? ' · ' + HOLIDAYS.find(h => h.id === hols[0]).name : ''); tc.hidden = false; tc.style.animation = 'none'; tc.offsetHeight; tc.style.animation = '';
   setTimeout(() => tc.hidden = true, 2800); }
   last = performance.now(); raf = requestAnimationFrame(loop);
 }
+/* smoothness (Dec 26): before the run starts, draw once everything within WARM_R of the start, onto the game's own screen (the
+   loading screen covers it, and the normal view is drawn again right after). Each shape and picture was being sent to the phone's
+   graphics chip the first time it came into view, and those sends were the stalls leaving Gerlach. Only the first stretch is sent,
+   because sending the whole trail at once would about double the pictures held in memory before the run even starts.
+   It has to be the real screen and not a small hidden picture, because the phone builds shaders again for each kind of picture. */
+const WARM_R = 450;   /* not on the last run, which already sits close to the phone's memory limit */
+function warmUp(sc) { const cam = camera.clone(), back = [], fc = [], off = [], c0 = camera.position.clone(), v = new THREE.Vector3(); sc.updateMatrixWorld(true); cam.layers.enableAll();
+  const far = o => { const g = o.geometry; if (!g) return false; if (!g.boundingSphere) g.computeBoundingSphere(); if (o.isInstancedMesh && !o.boundingSphere) o.computeBoundingSphere();
+    const bs = o.isInstancedMesh ? o.boundingSphere : g.boundingSphere; if (!bs) return false; v.copy(bs.center).applyMatrix4(o.matrixWorld); const r = bs.radius * o.matrixWorld.getMaxScaleOnAxis(); return Math.hypot(v.x - c0.x, v.z - c0.z) - r > WARM_R; };
+  sc.traverse(o => { if (o.isLOD) for (const l of o.levels) if (!l.object.visible) { back.push(l.object); l.object.visible = true; }
+    if (o.userData.shadowOnly && !o.visible) { back.push(o); o.visible = true; } });
+  sc.traverse(o => { if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.visible) return; if (far(o)) { off.push(o); o.visible = false; } else if (o.frustumCulled) { fc.push(o); o.frustumCulled = false; } });
+  const lods = []; sc.traverse(o => { if (o.isLOD && o.autoUpdate) { lods.push(o); o.autoUpdate = false; } });
+  try { renderer.shadowMap.needsUpdate = true; renderer.render(sc, cam); }
+  finally { for (const o of off) o.visible = true; for (const o of back) o.visible = false; for (const o of fc) o.frustumCulled = true; for (const o of lods) o.autoUpdate = true; }
+  renderer.render(sc, camera); }
 function stopRun() { woK = 0; A.soften?.(0); cancelAnimationFrame(raf); A.mute(); A.score(false); A.musicDuck(false); if (run) run = null; clearRunUI(); }
 // every way out of a run (quit, restart, replay exit, training exit, the trailer intro) clears what the run put on screen, so nothing is left on the menu
 function clearRunUI() { for (const id of ['count', 'split', 'gTag', 'flash', 'titleCard', 'flatMini', 'earnMini', 'earn', 'toast', 'coach', 'finRep', 'credits']) { const e = $(id); if (e) e.hidden = true; }
@@ -1689,17 +1711,24 @@ async function speedCheck() { if (!S.sandbox || SPD.on) return; const tr = TRAIL
     ['Sagebrush off', () => vis(sage, false), () => vis(sage, true)],
     ['Half resolution', () => prSet(.5), () => prSet(1)],
     ['Empty scene', () => { scene.children.forEach(o => { if (o.visible && !o.isLight) { hide.push(o); o.visible = false; } }); }, () => { hide.forEach(o => o.visible = true); hide.length = 0; }],
-    ['Full picture again', () => {}, () => {}],
     ['Full, driving', () => { SPD.hold = false; SPD.auto = true; }, () => { SPD.auto = false; SPD.hold = true; input.g = 0; park(); }] ];
   const rows = [];
   const measure = async ms => { SPD.acc = { n: 0, step: 0, rend: 0, calls: 0, tris: 0, frame: 0, last: 0 }; const t0 = performance.now(); await wait(ms); const a = SPD.acc, dt = performance.now() - t0; SPD.acc = null;
     return { fps: a.n * 1000 / dt, step: a.step / Math.max(1, a.n), rend: a.rend / Math.max(1, a.n), calls: a.calls / Math.max(1, a.n), tris: a.tris / Math.max(1, a.n) }; };
-  try { msg('Warming up…'); await wait(3000);
-    for (const [name, on, off] of TESTS) { if (!run || run !== R) break; msg(`Testing: ${name}`); on(); { const f0 = SPD.fr2; const t0 = performance.now(); await wait(900); while (SPD.fr2 - f0 < 12 && performance.now() - t0 < 8000) await wait(100); }   /* let a change settle (a shader may need building) before timing it */ const r = await measure(3800); off(); rows.push([name, r]); await wait(700); }
+  /* Dec 26: every part gets its own warm-up (shaders built and a second of drawing, untimed), and the full picture is timed again
+     between parts, so each part is compared with the full picture right before and after it, and the drift over the check shows */
+  const settle = async () => { try { renderer.compile(scene, camera); } catch { } const f0 = SPD.fr2; const t0 = performance.now(); await wait(1200); while (SPD.fr2 - f0 < 12 && performance.now() - t0 < 8000) await wait(100); };
+  const fulls = [];
+  try { msg('Warming up…'); await settle(); await wait(2000);
+    const full = async () => { msg('Timing: full picture'); const r = await measure(2500); fulls.push(r); return r; };
+    let before = await full();
+    for (const [name, on, off] of TESTS.slice(1)) { if (!run || run !== R) break; msg(`Testing: ${name}`); on(); await settle(); const r = await measure(3000); off(); await settle(); const after = await full();
+      rows.push([name, r, (before.fps + after.fps) / 2]); before = after; }
   } finally { SPD.on = SPD.hold = SPD.auto = false; SPD.every = 1; setOld(false); setQ(lv0); }
   const aa = localStorage.getItem('sxs-noaa') === '1' ? 'off' : 'on', f1 = n => n.toFixed(1);
   out.innerHTML = `<div class="spdbox"><div class="spdhead"><b>Speed check</b><span>${VERSION} · Granite 47% · ${SEASONS[R.season] || R.season} · ${devicePixelRatio}x · edge smoothing ${aa}</span></div>
-    <table><tr><th></th><th>fps</th><th>step ms</th><th>draw ms</th><th>draws</th><th>tris k</th></tr>${rows.map(([n, r]) => `<tr><td>${n}</td><td>${Math.round(r.fps)}</td><td>${f1(r.step)}</td><td>${f1(r.rend)}</td><td>${Math.round(r.calls)}</td><td>${Math.round(r.tris / 1000)}</td></tr>`).join('')}</table>
+    <table><tr><th></th><th>fps</th><th>vs full</th><th>step ms</th><th>draw ms</th><th>draws</th><th>tris k</th></tr>${fulls[0] ? `<tr><td>Full picture</td><td>${Math.round(fulls[0].fps)}</td><td></td><td>${f1(fulls[0].step)}</td><td>${f1(fulls[0].rend)}</td><td>${Math.round(fulls[0].calls)}</td><td>${Math.round(fulls[0].tris / 1000)}</td></tr>` : ''}${rows.map(([n, r, nb]) => { const d = Math.round(r.fps - nb); return `<tr><td>${n}</td><td>${Math.round(r.fps)}</td><td>${d > 0 ? '+' : ''}${d}</td><td>${f1(r.step)}</td><td>${f1(r.rend)}</td><td>${Math.round(r.calls)}</td><td>${Math.round(r.tris / 1000)}</td></tr>`; }).join('')}</table>
+    <p>Full picture, timed between parts: ${fulls.map(f => Math.round(f.fps)).join(', ')} fps${fulls.length > 1 ? ` (drift ${Math.round(fulls.at(-1).fps - fulls[0].fps) > 0 ? '+' : ''}${Math.round(fulls.at(-1).fps - fulls[0].fps)})` : ''}. "vs full" compares each part with the full picture right before and after it.</p>
     <p>Draw ms is the phone's work to send the picture; the graphics chip's own time shows only in fps. Nothing was saved.</p>
     <div class="row"><button id="spdAgain" class="btn secondary sm">Run again</button><button id="spdClose" class="btn primary sm">Close</button></div></div>`;
   $('spdAgain').onclick = () => { out.hidden = true; speedCheck(); }; $('spdClose').onclick = () => { out.hidden = true; if (run) { pause(false); home(); } }; }

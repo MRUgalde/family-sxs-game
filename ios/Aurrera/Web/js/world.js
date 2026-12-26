@@ -2,11 +2,14 @@
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as MD from './models.js?v=20261226-1412';
-import * as FAR from './far.js?v=20261226-1412';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp, stoneBoy } from './basque.js?v=20261226-1412';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261226-1412';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261226-1412';
+import * as MD from './models.js?v=20261226-1704';
+import * as FAR from './far.js?v=20261226-1704';
+/* hidden copies that are drawn only while shadows are made: marked here, found per scene and shown by game.js while it draws shadows */
+export const SO = { gen: 0 };
+export function shadowOnly(o) { o.visible = false; o.castShadow = true; o.receiveShadow = false; o.userData.shadowOnly = true; o.userData.noCull = true; SO.gen++; return o; }
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp, stoneBoy } from './basque.js?v=20261226-1704';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261226-1704';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261226-1704';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -829,7 +832,14 @@ export function buildWorld(scene, trail, rnd, env = {}) {
         c.set(cp < .5 ? '#c9cdb8' : cp < .8 ? '#b8bd9c' : '#d8d2b4').multiplyScalar(.82 + br * .22); if (((br * 9.17 + cp * 3.3) % 1) < MID.rb) c.set(MID.rbc).multiplyScalar(.85 + br * .2); else c.multiply(MID.st); inst.setColorAt(k, c); k++; made++; } };
     place(rnd, count);
     { let sd = (trail.seed * 7919 + 13) % 2147483647 || 1; place(() => (sd = (sd * 16807) % 2147483647) / 2147483647, extra); }
-    inst.count = k; inst.castShadow = true; inst.receiveShadow = true; scene.add(inst); sageAll.push(inst); }
+    inst.count = k; inst.castShadow = true; inst.receiveShadow = true; scene.add(inst); sageAll.push(inst);
+    /* smoothness (Dec 26): this one group spans the whole run, so its shadow was drawn for every bush on every frame. Its shadow now
+       comes from hidden copies cut into 64 m squares, drawn only while shadows are made, so only the squares near the General count */
+    if (!globalThis.__fullSageShadow) { inst.castShadow = false; const cells = new Map(), mm = new THREE.Matrix4(), twin = new Array(k);
+      for (let j = 0; j < k; j++) { inst.getMatrixAt(j, mm); if (mm.elements[5] === 0 && mm.elements[1] === 0 && mm.elements[9] === 0) continue; const key = Math.floor(mm.elements[12] / 64) + ',' + Math.floor(mm.elements[14] / 64); let a = cells.get(key); if (!a) cells.set(key, a = []); a.push(j); }
+      for (const list of cells.values()) { const sp = new THREE.InstancedMesh(geo, sm, list.length); sp.customDepthMaterial = sm.userData.depth;
+        list.forEach((j, n) => { inst.getMatrixAt(j, mm); sp.setMatrixAt(n, mm); twin[j] = [sp, n]; }); sp.computeBoundingSphere(); scene.add(shadowOnly(sp)); }
+      inst.userData.shadowTwin = twin; } }
 
   // ---------- the near sage (Batch 19): Michael's road photos show sagebrush crowding right up to the ruts. A dense band of
   // smaller bushes runs along both sides of the road, built in short pieces so only the ones near the camera are drawn.
@@ -850,7 +860,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   function flattenAt(x, z, r = 1.3) { let n = 0; for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const a = sageIdx.get(sk(x + dx * 6, z + dz * 6)); if (!a) continue;
       for (const e of a) { if (e[4] || Math.hypot(e[2] - x, e[3] - z) > r) continue; e[4] = 1; const [inst, k] = e; inst.getMatrixAt(k, flatM); flatM.decompose(flatP, flatQ, flatS);
         flatE.setFromQuaternion(flatQ); flatE.x = (Math.random() - .5) * .9; flatE.z = (Math.random() - .5) * .9; flatQ.setFromEuler(flatE); flatS.y *= .28; flatS.x *= 1.25; flatS.z *= 1.25;
-        flatM.compose(flatP, flatQ, flatS); inst.setMatrixAt(k, flatM); inst.instanceMatrix.needsUpdate = true; n++; } }
+        flatM.compose(flatP, flatQ, flatS); inst.setMatrixAt(k, flatM); inst.instanceMatrix.needsUpdate = true; { const tw = inst.userData.shadowTwin?.[k]; if (tw) { tw[0].setMatrixAt(tw[1], flatM); tw[0].instanceMatrix.needsUpdate = true; } } n++; } }
     return n; }
 
   // ---------- obstacles: rocks on and beside the road ----------
