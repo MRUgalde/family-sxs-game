@@ -1090,29 +1090,82 @@ function buildJaliscos(ground) {
   // Michael, Dec 25: "I didn't want that look changed, just the look of the building itself." At night the approved tan building stays,
   // wearing the live lit front: the same painted front and neon, sized to the tan building's front and standing flush on it, with only the
   // old false front pressed into a thin panel behind the sign boards (where live showed red, not sky). The old building itself never draws.
-  let slab = null, nightFront = null;
-  if (bld) { const mj = g.children.find(o => o.userData?.oldJal); nightFront = new THREE.Group(); g.add(nightFront);
-    const fwT = bld.userData.frontHalfW || 4.21, sZ = Math.min(1, (fwT + .04) / (W / 2));
-    if (mj) { mj.updateMatrix(); const src = mj.geometry.clone().applyMatrix4(mj.matrix), pa = src.attributes.position, ix = src.index ? src.index.array : null, keep = [];
-      const n = ix ? ix.length : pa.count; for (let t = 0; t < n; t += 3) { const a = ix ? ix[t] : t, b = ix ? ix[t + 1] : t + 1, cc = ix ? ix[t + 2] : t + 2;
-        const cx = (pa.getX(a) + pa.getX(b) + pa.getX(cc)) / 3, mz = Math.max(Math.abs(pa.getZ(a)), Math.abs(pa.getZ(b)), Math.abs(pa.getZ(cc)));
-        if (mz * sZ <= fwT + .02) keep.push(a, b, cc); }
-      // pressed flat, front to back in order: seen from the road it shows exactly what live showed, but it is one thin false front
-      { const ar = pa.array; let x0 = -1e9; for (let i = 0; i < pa.count; i++) x0 = Math.max(x0, pa.getX(i)); for (let i = 0; i < pa.count; i++) pa.setX(i, x0 - .02 + (pa.getX(i) - x0) * .012); }
-      const sg = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv']) if (src.attributes[k]) sg.setAttribute(k, src.attributes[k]); sg.setIndex(keep); sg.computeBoundingSphere();
-      slab = new THREE.Mesh(sg, mj.material); slab.castShadow = true; nightFront.add(slab); }
-    nightFront.scale.z = sZ; nightFront.add(face, halo); }
-  const showNight = n => { night = n; if (bld) { for (const [o, v] of (n ? liveVis : dayVis)) if (!o.userData?.oldJal) o.visible = v; g.children.forEach(o => { if (o.userData?.oldJal) o.visible = false; }); bld.visible = true; if (nightFront) nightFront.visible = n; }
-    face.visible = halo.visible = n || !bld; day.visible = !n && !!bld; };
+  // Michael, Dec 25: "Does the lit Jalisco match identically to the reference pic I supplied? It needs to match. Use the building I approved
+  // and redraw the whole neon lit up front if you need to." The whole lit front is redrawn from his night photo (source-jaliscos-night.jpg):
+  // every tube, board and letter is placed where it stands in the photo (measured on a 1100 x 760 crop of it, with the photo's slight tilt
+  // taken out), sized to the approved tan building's front, and stands flush on it. No old building behind it, so no sky can show through.
+  // The right window has a warm glow and no ball of light (Michael, Dec 21).
+  let photo = null, pfM = null, phM = null; const frontMats = [];
+  if (bld) { const Wf = g.userData.frontW * .934, PX = Wf / 980, CW = 1100, CH = 760;   // 980 photo px = the building's brick front (its full width less the small eaves at each side)
+    const front = (lit) => canvasTex(CW, CH, (c) => {
+      if (lit) { c.fillStyle = '#000'; c.fillRect(0, 0, CW, CH); const wg = c.createLinearGradient(0, 446, 0, 720); wg.addColorStop(0, 'rgba(170,22,12,.42)'); wg.addColorStop(1, 'rgba(120,14,8,.3)'); c.fillStyle = wg; c.fillRect(25, 446, 980, 274); }   // the neon's red wash down the wall
+      const path = (pts, close) => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); if (close) c.closePath(); };
+      const tube = (pts, halo, core, w = 6, close = true) => { c.lineJoin = 'round'; c.lineCap = 'round'; path(pts, close);
+        if (lit) { c.shadowColor = halo; c.shadowBlur = 18; c.strokeStyle = halo; c.lineWidth = w * 2; c.globalAlpha = .5; c.stroke(); c.globalAlpha = 1; c.shadowBlur = 6; c.strokeStyle = core; c.lineWidth = w * 1.15; c.stroke(); c.shadowBlur = 0; }
+        else { c.strokeStyle = 'rgba(236,232,222,.5)'; c.lineWidth = w * .7; c.stroke(); } };
+      const word = (s, x, y, size, halo, core, font, sp = 0) => { c.font = `${font} ${size}px ${font.includes('italic') ? 'Georgia,"Times New Roman",serif' : '"Arial Narrow","Helvetica Neue",Arial,sans-serif'}`; c.textAlign = 'center'; c.textBaseline = 'middle'; if ('letterSpacing' in c) c.letterSpacing = sp + 'px';
+        if (lit) { c.shadowColor = halo; c.shadowBlur = 20; c.fillStyle = halo; c.globalAlpha = .85; c.fillText(s, x, y); c.globalAlpha = 1; c.shadowBlur = 6; c.fillStyle = core; c.fillText(s, x, y); c.shadowBlur = 0; }
+        else { c.fillStyle = 'rgba(70,24,18,.9)'; c.fillText(s, x, y); c.strokeStyle = 'rgba(236,232,222,.45)'; c.lineWidth = 1.4; c.strokeText(s, x, y); } if ('letterSpacing' in c) c.letterSpacing = '0px'; };
+      const star = (x, y, r, halo, core) => { const p = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .42 : r; p.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]); } if (!lit) { path(p, true); c.fillStyle = 'rgba(60,20,16,.9)'; c.fill(); } tube(p, halo, core, 4); };
+      const board = (pts, top, bot) => { path(pts, true); const ys = pts.map(p => p[1]), gr = c.createLinearGradient(0, Math.min(...ys), 0, Math.max(...ys)); gr.addColorStop(0, lit ? 'rgba(150,20,12,.55)' : top); gr.addColorStop(1, lit ? 'rgba(90,10,6,.4)' : bot); c.fillStyle = gr; c.fill(); };
+      const CR = '#ff3a22', CREAM = '#fff2c8', GRN = '#f2fff0', WHITE = '#fffaf0', PALE = '#b8f5b0';
+      // the sign boards (painted red, as in the photo)
+      const gable = [[42, 446], [42, 430], [518, 176], [993, 430], [993, 446]];
+      board(gable, '#b02a1e', '#8c1f16'); board([[55, 158], [405, 164], [62, 339]], '#a82519', '#7e1a12'); board([[652, 169], [990, 170], [986, 345]], '#a82519', '#7e1a12');
+      board([[372, 47], [680, 47], [680, 143], [372, 143]], '#b8582a', '#9a4422'); if (lit) { c.fillStyle = 'rgba(255,150,70,.45)'; c.fillRect(386, 60, 280, 70); } board([[815, 189], [970, 189], [970, 244], [815, 244]], '#c03424', '#a02a1c');
+      // the big gable: two cream tubes, side by side, all the way round
+      tube(gable, '#ff6a30', CREAM, 7); tube([[60, 437], [60, 426], [518, 192], [976, 426], [976, 437]], '#ff6a30', CREAM, 6);
+      word('JALISCO', 525, 313, 56, '#ff7a2a', CREAM, '700', 6);
+      word('Club', 452, 386, 78, '#4cff5a', '#f4fff0', 'italic 700');
+      { const gx = 590; if (lit) { c.shadowColor = '#ffffff'; c.shadowBlur = 24; } c.fillStyle = lit ? WHITE : 'rgba(236,232,222,.6)';   // the white goblet beside "Club"
+        c.beginPath(); c.ellipse(gx, 352, 42, 30, 0, 0, Math.PI); c.closePath(); c.fill(); c.fillRect(gx - 4, 378, 8, 42); c.beginPath(); c.ellipse(gx, 423, 24, 6, 0, 0, 7); c.fill(); c.shadowBlur = 0; }
+      // CAFE and BAR pennants: pale green-white tubes, cream letters with a red glow, a star each
+      tube([[55, 158], [405, 164], [62, 339]], PALE, GRN, 6); tube([[652, 169], [990, 170], [986, 345]], PALE, GRN, 6);
+      word('CAFE', 156, 200, 44, CR, CREAM, '700', 6); star(275, 200, 32, PALE, WHITE);
+      if (lit) { c.fillStyle = 'rgba(200,40,24,.45)'; c.fillRect(815, 189, 155, 55); } word('BAR', 902, 222, 42, CR, CREAM, '700', 5); star(782, 204, 30, PALE, WHITE);
+      // GAMING: a box with a double tube, cream letters
+      tube([[372, 47], [680, 47], [680, 143], [372, 143]], '#ff9a3a', CREAM, 7); tube([[386, 60], [666, 60], [666, 130], [386, 130]], '#ff9a3a', '#ffe0a0', 3);
+      word('GAMING', 527, 97, 50, '#ff9a3a', CREAM, '700', 5); star(598, 168, 24, '#ffffff', WHITE);
+      // windows: warm light behind pale curtains, a red mullion; the door glass dark with only a faint glow
+      for (const [x0, x1] of [[62, 398], [625, 968]]) { const y0 = 436, y1 = 604, w = x1 - x0, hgt = y1 - y0;
+        if (!lit) { c.fillStyle = '#2a1410'; c.fillRect(x0, y0, w, hgt); c.fillStyle = '#4a1610'; c.fillRect(x0 + w * .5 - 3, y0, 6, hgt); continue; }
+        c.save(); c.beginPath(); c.rect(x0 + 10, y0 + 8, w - 20, hgt - 12); c.clip();   // only inside the building's own window frames
+        const gr = c.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, 'rgba(255,170,120,.55)'); gr.addColorStop(1, 'rgba(200,90,60,.45)'); c.fillStyle = gr; c.fillRect(x0, y0, w, hgt);
+        for (const [cx, cw] of [[x0 + w * .14, w * .16], [x0 + w * .42, w * .1], [x0 + w * .86, w * .16]]) { const g2 = c.createLinearGradient(cx - cw / 2, 0, cx + cw / 2, 0); g2.addColorStop(0, 'rgba(255,225,205,.2)'); g2.addColorStop(.5, 'rgba(255,235,220,.75)'); g2.addColorStop(1, 'rgba(255,225,205,.2)'); c.fillStyle = g2; c.fillRect(cx - cw / 2, y0, cw, hgt); }   // the curtains
+        const rg = c.createRadialGradient(x0 + w * .65, y0 + hgt * .45, 2, x0 + w * .65, y0 + hgt * .45, w * .22); rg.addColorStop(0, 'rgba(255,240,220,.6)'); rg.addColorStop(1, 'rgba(255,200,160,0)'); c.fillStyle = rg; c.fillRect(x0, y0, w, hgt);   // a soft room light, no bulb
+        c.fillStyle = 'rgba(60,10,6,.8)'; c.fillRect(x0 + w * .5 - 3, y0, 6, hgt); c.restore(); }
+      if (!lit) { c.fillStyle = '#1c0e0a'; c.fillRect(451, 447, 116, 252); c.strokeStyle = '#8a5a48'; c.lineWidth = 4; c.strokeRect(455, 451, 108, 244); c.beginPath(); c.moveTo(455, 600); c.lineTo(563, 600); c.stroke(); }   // the dark door behind its screen door
+      else { c.strokeStyle = 'rgba(255,150,110,.35)'; c.lineWidth = 4; c.strokeRect(455, 451, 108, 244); }
+    });
+    const mapT = front(false), glowT = front(true);
+    pfM = new THREE.MeshStandardMaterial({ map: mapT, emissive: '#ffffff', emissiveMap: glowT, emissiveIntensity: .04, transparent: true, alphaTest: .02, roughness: .8, side: THREE.DoubleSide });
+    phM = new THREE.MeshBasicMaterial({ map: glowT, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    photo = new THREE.Group(); g.add(photo); const off = (550 - 515) * PX, cy = (720 - 380) * PX;
+    const pf = new THREE.Mesh(new THREE.PlaneGeometry(CW * PX, CH * PX), pfM); pf.rotation.y = Math.PI / 2; pf.position.set(-.84, cy, -off); /* flush on the wall, which stands about a meter behind the front step */ photo.add(pf);
+    const ph = new THREE.Mesh(new THREE.PlaneGeometry(CW * PX, CH * PX), phM); ph.rotation.y = Math.PI / 2; ph.position.set(-.82, cy, -off); photo.add(ph);
+    // the small red blade sign on the right front corner, standing out toward the street (in the photo it is seen from the side)
+    { const bt = canvasTex(160, 230, (c, w, h) => { c.fillStyle = '#5a120c'; c.fillRect(0, 0, w, h); c.strokeStyle = '#ff4a2a'; c.shadowColor = '#ff4a2a'; c.shadowBlur = 16; c.lineWidth = 9; c.strokeRect(14, 14, w - 28, h - 28); c.lineWidth = 4; c.strokeRect(34, 34, w - 68, h - 68); });
+      const bm = new THREE.MeshStandardMaterial({ color: '#7a1a12', emissive: '#ffffff', emissiveMap: bt, emissiveIntensity: .04, roughness: .7 }); frontMats.push(bm);
+      const bl = new THREE.Mesh(new THREE.BoxGeometry(75 * PX, 110 * PX, .1), bm); bl.position.set(75 * PX / 2 - .86, (720 - 238) * PX, -(1003 - 515) * PX); photo.add(bl); photo.userData.blade = bm; }
+    // at night the neon washes the tan front red, as in the photo
+    bld.traverse(o => { if (o.isMesh && !frontMats.includes(o.material)) { o.material.userData.jalSide = /side/i.test(o.material.name || ''); frontMats.push(o.material); } });
+    for (const m of frontMats) { m.userData.jalE = [m.emissive.clone(), m.emissiveIntensity]; m.userData.jalC = m.color.clone(); m.userData.jalR = m.roughnessMap; }
+    photo.visible = false; }
+  // at night the building drops its daytime glow, so it sits dark until the honk; then the neon washes the front red and the sides a little, as in the photo
+  const redWash = v => { for (const m of frontMats) { if (m === photo?.userData.blade) { m.emissiveIntensity = .04 + 1.1 * v; continue; } const [e, i] = m.userData.jalE, sd = m.userData.jalSide;
+      if (night) { m.emissive.set(sd ? '#3a0806' : '#7a0e0a'); m.emissiveIntensity = (sd ? .06 : .1) + (sd ? .22 : .5) * v; m.color.copy(m.userData.jalC).lerp(new THREE.Color(sd ? '#3a1410' : '#7a1c14'), sd ? .6 + .2 * v : .5 + .5 * v); if (m.roughnessMap) { m.roughnessMap = null; m.needsUpdate = true; } /* no glassy shine on the windows at night: it read as a lamp */ }
+      else { m.emissive.copy(e); m.emissiveIntensity = i; m.color.copy(m.userData.jalC); if (m.userData.jalR && m.roughnessMap !== m.userData.jalR) { m.roughnessMap = m.userData.jalR; m.needsUpdate = true; } } } };
+  const showNight = n => { night = n; if (bld) { for (const [o, v] of dayVis) if (!o.userData?.oldJal) o.visible = v; g.children.forEach(o => { if (o.userData?.oldJal) o.visible = false; }); bld.visible = true; photo.visible = n; face.visible = halo.visible = false; day.visible = !n; redWash(lit); return; }
+    face.visible = halo.visible = true; day.visible = false; };
+  let lit = 0;
   showNight(false);
   const light = new THREE.PointLight(0xff4a2a, 0, 34, 1.4); light.position.set(4, 4.5, 0); g.add(light);
   const light2 = new THREE.PointLight(0xffc070, 0, 12, 1.6); light2.position.set(1.5, 1.6, 0); g.add(light2);
-  let lit = 0;
   // the neon glow layer: as live it sits a little in front and a little bigger, which doubles some letters; clean puts it right on the face
   const letters = clean => { halo.scale.setScalar(clean ? 1 / 1.04 : 1); halo.position.x = clean ? .045 : .12; };
-  return { group: g, x, z, setNight: showNight, letters, set(v) { lit = v; faceM.emissiveIntensity = .04 + 1.2 * v; haloM.opacity = .9 * v; light.intensity = (night ? 30 : 0) * v; light2.intensity = (night ? 6 : 0) * v;
+  return { group: g, x, z, setNight: showNight, letters, set(v) { lit = v; faceM.emissiveIntensity = .04 + 1.2 * v; haloM.opacity = .9 * v; if (pfM) { pfM.emissiveIntensity = .04 + .85 * v; phM.opacity = .3 * v; redWash(v); } light.intensity = (night ? 30 : 0) * v; light2.intensity = (night ? 6 : 0) * v;
       if (day.userData.warm) { day.userData.warm.opacity = .5 * v; day.userData.openM.opacity = v; } },
-    flicker(t) { if (!lit) return; const f = 1 + Math.sin(t * 37) * .03 + (Math.sin(t * 5.3) > .97 ? -.18 : 0); if (!night) { if (day.userData.openM) day.userData.openM.opacity = lit * f; return; } faceM.emissiveIntensity = (.04 + 1.2 * lit) * f; haloM.opacity = .9 * lit * f; light.intensity = 30 * lit * f; }, get lit() { return lit; } };
+    flicker(t) { if (!lit) return; const f = 1 + Math.sin(t * 37) * .03 + (Math.sin(t * 5.3) > .97 ? -.18 : 0); if (!night) { if (day.userData.openM) day.userData.openM.opacity = lit * f; return; } faceM.emissiveIntensity = (.04 + 1.2 * lit) * f; haloM.opacity = .9 * lit * f; if (pfM) { pfM.emissiveIntensity = (.04 + .85 * lit) * f; phM.opacity = .3 * lit * f; } light.intensity = 30 * lit * f; }, get lit() { return lit; } };
 }
 
 // ---------- cattle guard (Michael's photos): local x runs across the road, z along it ----------
