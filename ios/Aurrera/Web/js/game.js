@@ -1,17 +1,17 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261225-2351';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261225-2351';
-import * as M3 from './models.js?v=20261225-2351';
-import * as FAR from './far.js?v=20261225-2351';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle } from './world.js?v=20261225-2351';
-import * as S from './store.js?v=20261225-2351';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261225-2351';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261225-2351';
-import * as A from './audio.js?v=20261225-2351';
-import { licenseFront, licenseBack } from './license.js?v=20261225-2351';
-import * as BR from './brand.js?v=20261225-2351';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261225-2351';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261226-0116';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261226-0116';
+import * as M3 from './models.js?v=20261226-0116';
+import * as FAR from './far.js?v=20261226-0116';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle } from './world.js?v=20261226-0116';
+import * as S from './store.js?v=20261226-0116';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261226-0116';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261226-0116';
+import * as A from './audio.js?v=20261226-0116';
+import { licenseFront, licenseBack } from './license.js?v=20261226-0116';
+import * as BR from './brand.js?v=20261226-0116';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261226-0116';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -44,8 +44,21 @@ const TEST = params.has('test');            // used by automated screenshots
 
 // ---------- renderer ----------
 const stage = $('stage');
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));   // iPhone 16 Pro / Pro Max (A18 Pro) handle 2x well; 3x would cost frame rate for little gain
+// edge smoothing can be switched off from Test drive to compare on the phone (it can only change when the game reloads); noaa: test pictures
+const renderer = new THREE.WebGLRenderer({ antialias: !((TEST && params.has('noaa')) || localStorage.getItem('sxs-noaa') === '1'), powerPreference: 'high-performance' });
+const BASE_PR = Math.min(devicePixelRatio, 2);   // iPhone 16 Pro / Pro Max (A18 Pro) handle 2x well; 3x would cost frame rate for little gain
+renderer.setPixelRatio(BASE_PR);
+// Steady frames on a warm phone (Dec 25: 24 frames a second on Squaw, 27 on Granite, phone hot): while driving, if frames run long for two
+// seconds the picture steps down a notch (fewer pixels; at the last notch softer shadow detail); once it holds 60 for 8 seconds it tries one notch
+// back up. A step waits 4 s before the next, and a notch that fails right after going up stays down for 30 s, so it never flickers.
+const QL = [1, .87, .75, .65];
+const QG = { lv: 0, acc: 0, n: 0, hold: 0, good: 0, bad: 0, block: 0, up: 0 };
+function setQ(lv) { QG.lv = lv; renderer.setPixelRatio(BASE_PR * QL[lv]); if (run) run.qLow = Math.max(run.qLow || 0, lv);
+  if (sun) { const m = lv >= QL.length - 1 ? 1024 : 2048; if (sun.shadow.mapSize.x !== m) { sun.shadow.mapSize.set(m, m); sun.shadow.map?.dispose(); sun.shadow.map = null; } } resize(); }
+function qTick(ms) { if (ms > 250) return;   // one hitch (a notification, coming back to the game) never counts
+  QG.acc += ms; QG.n++; QG.hold -= ms; if (QG.n < 45) return; const avg = QG.acc / QG.n; QG.acc = 0; QG.n = 0; if (QG.hold > 0) return;
+  if (avg > 19.5) { QG.good = 0; if (++QG.bad >= 2 && QG.lv < QL.length - 1) { if (performance.now() - QG.up < 6000) QG.block = performance.now() + 30000; setQ(QG.lv + 1); QG.hold = 4000; QG.bad = 0; } }
+  else { QG.bad = 0; if (avg < 17.6 && ++QG.good >= 8 && QG.lv > 0 && performance.now() > QG.block) { setQ(QG.lv - 1); QG.hold = 4000; QG.good = 0; QG.up = performance.now(); } } }
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 stage.appendChild(renderer.domElement);
@@ -87,7 +100,7 @@ function realign(why) { if (!isHomeApp()) { SHIFT = 0; return; } const el = docu
     requestAnimationFrame(() => { SHIFT = off(); shLog(SHIFT ? 'still shifted, taps follow it' : 'put back'); }); }
   else { SHIFT = 0; shLog(why); } }
 for (const [t, o] of [['scroll', window], ['scroll', window.visualViewport], ['focusout', document], ['change', document]]) o?.addEventListener(t, e => { if (t === 'scroll' && e.target !== document && e.target !== window && e.target !== window.visualViewport) return; if (isHomeApp()) setTimeout(() => realign(t === 'scroll' ? 'page moved' : 'menu closed'), 60); }, { passive: true, capture: true });
-function resize() { fillGap(); readFix(); realign('size'); const w = innerWidth, h = innerHeight; curLift = -1; dashPx = 0; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = baseFov = w < h ? 66 : 50; camera.updateProjectionMatrix(); dustScaleU.value = renderer.domElement.height / (2 * Math.tan(baseFov * Math.PI / 360)); }
+function resize() { try { if (run) run.pausedDrawn = false; } catch {}   /* resize also runs during start-up, before run exists */ fillGap(); readFix(); realign('size'); const w = innerWidth, h = innerHeight; curLift = -1; dashPx = 0; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = baseFov = w < h ? 66 : 50; camera.updateProjectionMatrix(); dustScaleU.value = renderer.domElement.height / (2 * Math.tan(baseFov * Math.PI / 360)); }
 // if the phone takes the graphics away (short of memory), say so plainly with a way back, instead of a frozen picture (Dec 25)
 renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); if (document.getElementById('gfxLost')) return;
   const d = document.createElement('div'); d.id = 'gfxLost'; d.className = 'gfxlost'; d.innerHTML = '<div><b>The picture stopped</b><p>The phone ran short of memory for the game. Your driver, times and badges are safe.</p><button class="btn primary big">Back to the menu</button></div>';
@@ -408,7 +421,7 @@ function drawHome() {
     bb.onclick = () => { localStorage.setItem('sxs-seen-s' + app.driver, Date.now()); app.trail = nb.trail; app.ghostPick = 's' + nb.by; drawHome(); showOpenFL('center'); }; } else bb.hidden = true;
   // Family Cup card
   const cup = cupInfo(); const lead = cupLeader(cup.key); const mineCup = app.cup[`${cup.key}_s${app.driver}`]?.t; const daysLeft = Math.max(0, Math.ceil((cup.ends - Date.now()) / 864e5));
-  $('cup').hidden = false; $('cup').innerHTML = `${CUP_SVG}<span><small>FAMILY CUP · THIS WEEK</small><b>${cup.trail.name} · ${WEATHER[cup.wx].label}</b><span class="sub">${lead ? `Leader: ${esc(nameOf(lead.slot))} ${fmt(lead.t)}` : 'No times yet. Set the first one'}${mineCup ? ` · Yours ${fmt(mineCup)}` : ''} · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left</span></span><span class="go">Run the Cup ›</span>`;
+  $('cup').hidden = false; $('cup').innerHTML = `${CUP_SVG}<span><small>FAMILY CUP · THIS WEEK</small><b>${cup.trail.name}<br>${WEATHER[cup.wx].label}</b><span class="sub">${lead ? `Leader: ${esc(nameOf(lead.slot))} ${fmt(lead.t)}` : 'No times yet. Set the first one'}${mineCup ? ` · Yours ${fmt(mineCup)}` : ''} · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left</span></span><span class="go">Run the Cup ›</span>`;
   $('cup').onclick = () => { A.unlock(); startRun(cup.trail, { cup: cup.key, wx: cup.wx }); };
   // a challenge waiting for this driver
   const ch = (app.challenges || []).at(-1); const cb = $('challenge');
@@ -457,7 +470,7 @@ $('famCancel').onclick = () => { document.activeElement?.blur?.(); show('home');
   ph.innerHTML = `<option value="">By date (${hn})</option><option value="none">No holiday</option>` + HOLIDAYS.map(h => `<option value="${h.id}">${h.name}</option>`).join('') + '<option value="bday">Birthday surprise (preview for the driver)</option>';
   ps.value = localStorage.getItem('sxs-prev-season') || ''; ph.value = localStorage.getItem('sxs-prev-holiday') || '';
   ps.onchange = () => localStorage.setItem('sxs-prev-season', ps.value); ph.onchange = () => localStorage.setItem('sxs-prev-holiday', ph.value); }
-{ const g = $('pvGrip'); if (g) { g.value = localStorage.getItem('sxs-grip') === 'new' ? 'new' : 'old'; g.onchange = () => localStorage.setItem('sxs-grip', g.value); } }
+{ const g = $('pvAA'); if (g) { g.value = localStorage.getItem('sxs-noaa') === '1' ? 'off' : 'on'; g.onchange = () => { if (g.value === 'off') localStorage.setItem('sxs-noaa', '1'); else localStorage.removeItem('sxs-noaa'); location.reload(); }; } }
 // the Test drive box is one line until you tap it; anything not on its normal setting is named on that line
 function drawTestBox() { const g = k => localStorage.getItem('sxs-' + k) || '', h = g('prev-holiday'), set = [];
   if (SEASONS[g('prev-season')]) set.push('Season: ' + SEASONS[g('prev-season')]);
@@ -556,7 +569,7 @@ function lightScene(sc, wx) {
   sc.fog = new THREE.Fog(w.fog, w.fogN, w.fogF);
   hemi = new THREE.HemisphereLight(w.hemiSky || (w.night ? 0x334466 : 0xcfe2ff), w.hemiGnd || (w.night ? 0x111111 : 0x8a7458), w.hemi * (w.night ? 1.2 : 1)); sc.add(hemi);
   sun = new THREE.DirectionalLight(w.sunCol, w.sunI); sun.castShadow = !w.night; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 3;
-  Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 240 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; sc.add(sun, sun.target);
+  Object.assign(sun.shadow.camera, { left: -27, right: 27, top: 27, bottom: -27, near: 1, far: 240 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; sc.add(sun, sun.target);
   sun.userData.dir = new THREE.Vector3(w.sun[0], Math.max(w.sun[1], .07), w.sun[2]).normalize();   // a sun just under the horizon still lights from just above it
   const night = w.night, lamps = night ? 1 : (w.lamps || 0);
   G.spots.forEach((s, i) => { s.intensity = lamps && i !== 2 ? [60, 60, 0, 12][i] * lamps : 0; s.castShadow = false; });
@@ -614,10 +627,15 @@ function idleScene() {
   scene = sc; W = w; run = null; cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(idleLoop);
 }
 let idleT = 0;
-function idleLoop(now) { const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = Math.max(last, now); idleT += dt;
+// behind the menus the scene only drifts, so it's drawn 20 times a second, at a lower resolution, and not at all while a full screen covers it (Dec 25: the phone ran hot)
+let idleDrawn = 0; const MENU_PR = Math.min(BASE_PR, 1.25);
+function idleLoop(now) { if (!run) raf = requestAnimationFrame(idleLoop); if (now - idleDrawn < 48) return; idleDrawn = now;
+  if (renderer.getPixelRatio() !== MENU_PR) { renderer.setPixelRatio(MENU_PR); resize(); }
+  const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = Math.max(last, now); idleT += dt;
   setLift(0); const cp = G.car.position; const a = idleT * .12; camera.position.set(cp.x + Math.sin(a) * 11, cp.y + 6.5, cp.z + Math.cos(a) * 11); camera.lookAt(cp.x, cp.y + 1, cp.z);
   sun.position.copy(cp).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(cp);
-  renderer.render(scene, camera); if (!run) raf = requestAnimationFrame(idleLoop); }
+  if (!menuCovered()) renderer.render(scene, camera); }
+const menuCovered = () => [...document.querySelectorAll('.screen.show')].some(e => e.classList.contains('opaque'));
 
 function seeded(s) { s = s % 2147483647 || 1; return () => (s = s * 16807 % 2147483647, (s - 1) / 2147483646); }
 function disposeScene(sc) { if (!sc) return; resetBarrett(); sc.remove(G.car); sc.remove(ghost); sc.remove(sky); sc.remove(stars);
@@ -641,7 +659,7 @@ const WX_ICON = (() => { const S2 = (d) => `<svg viewBox="0 0 24 24" fill="none"
 const WX_CARD = { morning: ['Morning', 'Clear'], overcast: ['Daytime', 'Overcast'], midday: ['Midday', 'Hot and clear'], sunset: ['Sunset', 'Clear'], dusk: ['Dusk', 'Clear'], night: ['Night', 'Clear'], dust: ['Afternoon', 'Dust storm'], snow: ['Daytime', 'Snow'], rain: ['Daytime', 'Rain'], wind: ['Afternoon', 'High wind'] };
 async function startRun(trail, opts = {}) {
   A.music(trail.far ? null : 'drive'); A.musicDuck(false);   // the last run keeps its own quiet score
-  cancelAnimationFrame(raf); clearRunUI(); resize(); $('hud').hidden = true; $('replayBar').hidden = true; if (opts.quick) { show(null); await new Promise(r => setTimeout(r, 0)); } else await loading(opts.replay ? 'Loading the replay…' : `Heading to ${trail.name}…`); disposeScene(scene);
+  cancelAnimationFrame(raf); clearRunUI(); renderer.setPixelRatio(BASE_PR * QL[QG.lv]); resize(); $('hud').hidden = true; $('replayBar').hidden = true; if (opts.quick) { show(null); await new Promise(r => setTimeout(r, 0)); } else await loading(opts.replay ? 'Loading the replay…' : `Heading to ${trail.name}…`); disposeScene(scene);
   const now = new Date(); const prevS = S.sandbox || TEST ? (params.get('season') || localStorage.getItem('sxs-prev-season') || '') : '', prevH = S.sandbox || TEST ? (params.get('holiday') || localStorage.getItem('sxs-prev-holiday') || '') : '';
   const season = trail.far ? 'summer' : SEASONS[prevS] ? prevS : seasonOf(now); const hols = prevH === 'none' || prevH === 'bday' ? [] : HOLIDAYS.some(h => h.id === prevH) ? [prevH] : holidaysOn(now);
   const yk = 'sxs-yg' + app.driver, firstGlow = !trail.far && !opts.replay && !opts.tutorial && farOpen() && localStorage.getItem(yk) === '1'; if (firstGlow) localStorage.setItem(yk, '2');
@@ -655,7 +673,7 @@ async function startRun(trail, opts = {}) {
   const sc = new THREE.Scene(); const w = buildWorld(sc, trail, seeded(trail.seed * 7919), { snow: WEATHER[wx].precip === 'snow', wet: !!WEATHER[wx].wet });
   if (w.aspens?.setSeason) w.aspens.setSeason(season); else if (w.aspens?.leaves) { if (season === 'winter') w.aspens.leaves.visible = false; else if (season === 'fall') { const c = new THREE.Color(), gold = ['#f2c21b', '#e8a21a', '#f4d03a', '#d8741a', '#f2b632']; for (let i = 0; i < w.aspens.leaves.count; i++) { c.set(gold[i % 5]); w.aspens.leaves.setColorAt(i, c); } w.aspens.leaves.instanceColor.needsUpdate = true; } }
   lightScene(sc, wx); scene = sc; W = w; if (trail.far && !opts.replay) farSky(w, trail.roam ? .55 : 0); A.score(false); A.amb?.(null); $('hud').classList.toggle('far', !!trail.far);
-  const glowFx = !trail.far && !opts.tutorial && farOpen() ? FAR.glow(sc, firstGlow ? 1 : .45) : null;
+  const glowFx = !trail.far && !opts.tutorial && !opts.replay && farOpen() ? FAR.glow(sc, firstGlow ? 1 : .45) : null;
   if (w.lakeDecor?.setCalm) w.lakeDecor.setCalm(!!WEATHER[wx].calm || (WEATHER[wx].wind ?? .3) < .15);
   if (w.waterU) w.waterU.skyCol.value.set(WEATHER[wx].night ? '#0e1420' : WEATHER[wx].golden ? WEATHER[wx].mid : WEATHER[wx].hor); if (w.roadU) w.roadU.snowAmt.value = WEATHER[wx].precip === 'snow' ? .22 : 0;
   if (w.lakeDecor) w.lakeDecor.setSky(WEATHER[wx].golden ? WEATHER[wx].mid : WEATHER[wx].hor, WEATHER[wx].night ? .05 : WEATHER[wx].golden ? .16 : .07);
@@ -851,15 +869,18 @@ function makeDevil(sc, w, sAt) {
 
 // ---------- main loop ----------
 const fwd = new THREE.Vector3(), tmpV = new THREE.Vector3();
+const cardEl = $('card'), tmpS = new THREE.Vector3();
 function loop(now) {
   // speed check (Michael, Dec 21): every frame time while driving, shown on the finish card of test drives, so his own iPhone gives the real numbers
-  if (run && run.state === 'go' && !run.paused && last) { const ms = now - last; if (ms > 0 && ms < 500) { const F = run.fps || (run.fps = []); if (F.length < 20000) F.push(ms); } }
+  if (run && run.state === 'go' && !run.paused && last) { const ms = now - last; if (ms > 0 && ms < 500) { const F = run.fps || (run.fps = []), FS = run.fpsS || (run.fpsS = []); if (F.length < 20000) { F.push(ms); FS.push(run.s || 0); } qTick(ms); } }
   let dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = Math.max(last, now);
   if (run && run.slow > 0) { run.slow -= dt; dt *= .35; }
   if (run) raf = requestAnimationFrame(loop);   // schedule first, so one bad frame can never freeze a run
   if (tp.size) try { window.syncTouch(); } catch {}   // a thumb resting still when the controls appear still counts
   try { if (run && !run.paused) { if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } } } catch (e) { console.error('step', e); }
-  try { if (run) render(dt); } catch (e) { console.error('render', e); }
+  // paused: the picture doesn't change, so draw it once; the finish card: the scene behind only drifts, so 20 times a second (Dec 25)
+  try { if (run) { const card = run.state === 'done' && cardEl.classList.contains('show');
+    if (run.paused ? !run.pausedDrawn : !card || now - (run.cardDrawn || 0) > 48) { render(dt); run.pausedDrawn = !!run.paused; if (card) run.cardDrawn = now; } } } catch (e) { console.error('render', e); }
 }
 
 // the General rolls out of the trailer: ramp door down, roll down the ramp, ease onto the start line
@@ -1167,7 +1188,8 @@ const paintFor = slot => { const c = localStorage.getItem('sxs-paint-' + slot); 
 const ikOK = slot => Object.keys((slot === app.driver ? app.badges : app.allBadges['s' + slot]) || {}).filter(k => k.startsWith('sb_')).length >= BASE_TRAILS.length;
 // earned extras are optional: each driver turns them on in the Extras row on the home screen
 // ground grip (Batch 19): only in Test drive mode for now, behind its own switch, until Michael has driven it and said yes
-const gripOn = () => (S.sandbox && localStorage.getItem('sxs-grip') === 'new') || (TEST && params.has('grip'));
+// Ground grip by ground is on for every run: Michael drove it on 20261225-2351 and liked how it felt (Dec 25, 4:27 PM); the Test drive choice is gone
+const gripOn = () => true;
 const powOn = slot => localStorage.getItem('sxs-hexpow-' + slot) === '1';
 const hasPow = (R, id) => !!(R && R.powers && R.held && R.held.has(id));
 function paceHorse(R, w, dt, go) { const B = R.blackHorse; if (!B || !go) return;
@@ -1284,10 +1306,10 @@ function ghostTag(R) { const el = $('gTag'); if (!R.ghostRun || R.state !== 'go'
 const _cv = new THREE.Vector3();
 function buildCull(sc) { const list = [], skip = new Set([sky, stars, puffs, dust, precip, splashPts].filter(Boolean));
   sc.traverse(o => { if (!(o.isMesh || o.isSprite || o.isLine || o.isPoints) || (o.isInstancedMesh && !o.userData.cull) || skip.has(o) || o.userData.noCull) return; for (let p = o; p; p = p.parent) if (p === G.car || p === ghost) return;
-    if (o.geometry && !o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); o.updateWorldMatrix(true, false); const r = ((o.isInstancedMesh ? o.boundingSphere?.radius : 0) || o.geometry?.boundingSphere?.radius || 1) * o.matrixWorld.getMaxScaleOnAxis(); if (r > 45) return; list.push({ o, d: o.userData.cullD || 260 + r * 32, c: o.isInstancedMesh ? o.boundingSphere.center.clone().applyMatrix4(o.matrixWorld) : null }); });
+    if (o.geometry && !o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); o.updateWorldMatrix(true, false); const r = ((o.isInstancedMesh ? o.boundingSphere?.radius : 0) || o.geometry?.boundingSphere?.radius || 1) * o.matrixWorld.getMaxScaleOnAxis(); if (r > 45 && !o.userData.cullWide) return; list.push({ o, r: o.userData.cullWide ? r : 0, d: o.userData.cullD || 260 + r * 32, c: o.isInstancedMesh ? o.boundingSphere.center.clone().applyMatrix4(o.matrixWorld) : null }); });
   return { list, k: 0 }; }
 function cullStep(R) { if (!R.cull) R.cull = buildCull(scene); const C = R.cull, far = scene.fog?.far || 3000, cp = camera.position; const n = C.list.length, per = Math.ceil(n / 6);
-  for (let j = 0; j < per; j++) { const e = C.list[C.k]; C.k = (C.k + 1) % n; if (e.c) _cv.copy(e.c); else _cv.setFromMatrixPosition(e.o.matrixWorld); const dd = Math.hypot(_cv.x - cp.x, _cv.z - cp.z); const on = dd < Math.min(far * 1.02, e.d); if (on) e.o.layers.enable(0); else e.o.layers.disable(0); } }
+  for (let j = 0; j < per; j++) { const e = C.list[C.k]; C.k = (C.k + 1) % n; if (e.c) _cv.copy(e.c); else _cv.setFromMatrixPosition(e.o.matrixWorld); const dd = Math.hypot(_cv.x - cp.x, _cv.z - cp.z); const near = dd - (e.r || 0); const on = near < Math.min(far * 1.02, e.d); if (e.r) { const cs = near < 60; if (e.o.castShadow !== cs) e.o.castShadow = cs; }   /* a long stretch of sagebrush casts a shadow only when some of it is near; drawing it still goes by distance (Dec 25) */ /* a long stretch of roadside bushes counts from its nearest edge: they were too wide to be culled at all (Dec 25) */ if (on) e.o.layers.enable(0); else e.o.layers.disable(0); } }
 
 // ---------- camera ----------
 // the dash strip covers the bottom of the screen, so the picture is lifted to frame the General in the space above it
@@ -1313,7 +1335,7 @@ function render(dt) {
   if (!dashPx) { dashPx = $('dash').offsetHeight; setBand(); } setLift(dashPx * (innerWidth > innerHeight ? 1.2 : .55));
   const k = 1 + Math.min(1, Math.abs(R.v) / 26) * .1; const portrait = innerWidth < innerHeight;
   R.lauE = (R.lauE || 0) + ((R.lau > 0 ? 1 : 0) - (R.lauE || 0)) * Math.min(1, dt * (R.lau > 0 ? 3 : 1.2));   // the camera eases back a little while the boost runs
-  const wide = (R.trail.far ? 1.24 : 1) * (1 + .13 * R.lauE), back = (portrait ? 8.6 : 7.4) * k * wide, up = (portrait ? 4.6 : 3.7) * k * (R.trail.far ? 1.14 : 1); R.glow?.update(performance.now() / 1000, camera);   // classic chase view, low behind the General (Michael, Dec 20)
+  const wide = (R.trail.far ? 1.24 : 1) * (1 + .13 * R.lauE), back = (portrait ? 8.6 : 7.4) * k * wide, up = (portrait ? 4.6 : 3.7) * k * (R.trail.far ? 1.14 : 1); R.glow?.update(performance.now() / 1000, camera, R.frp || R.state === 'done' ? 0 : 1 - (Math.hypot(R.x, R.z + 330) - 650) / 300);   // classic chase view, low behind the General (Michael, Dec 20)
   tmpV.copy(c.position).addScaledVector(fwd, -back); tmpV.y += up;
   if (R.state === 'count' && !R.tut) {   // every run opens on the driver's side, just ahead, so whoever drives sees themselves at the wheel,
     // then swings around that side to the chase view behind before GO (Michael, Batch 12)
@@ -1338,7 +1360,7 @@ function render(dt) {
   { const gy = W.surf ? W.surf(camera.position.x, camera.position.z) : W.ground(camera.position.x, camera.position.z); if (camera.position.y < gy + 1) camera.position.y = gy + 1; }
   if (R.shake > 0) { camera.position.x += (Math.random() - .5) * R.shake; camera.position.y += (Math.random() - .5) * R.shake * .5; R.shake = Math.max(0, R.shake - dt * 2); }
   const look = c.position.clone().addScaledVector(fwd, (portrait ? 13 : 12) * k); look.y += 1.5; camera.lookAt(look); ghostTag(R);
-  sun.position.copy(c.position).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(c.position);
+  tmpS.copy(c.position).addScaledVector(fwd, 10); sun.position.copy(tmpS).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(tmpS);   /* the shadow box sits a little ahead, where the camera looks (Dec 25) */
   renderer.render(scene, camera); if (R.warp && R.warp.t < WARP) drawTunnel(R);
 }
 // the ride through the wormhole: the tunnel over the world, the General drawn on top of it
@@ -1529,7 +1551,10 @@ function finRepEnd(R) { const F = R.frp; if (!F || F.phase !== 'play') return; F
 
 // ---------- end of a run ----------
 function fpsNote(R) { const F = R.fps; if (!S.sandbox || !F || F.length < 60) return ''; const a = [...F].sort((x, y) => x - y), avg = 1000 / (F.reduce((x, y) => x + y, 0) / F.length), low = 1000 / a[Math.floor(a.length * .99)];
-  return ` Smoothness on this phone: ${Math.round(avg)} frames a second on average, ${Math.round(low)} at the slowest moments.`; }
+  // Test drive also names the slowest 3 seconds (how far along the run) and the lowest picture notch reached, so one screenshot tells us more (Dec 25)
+  let worst = 0, at = 0; { let sum = 0, j = 0; for (let i = 0; i < F.length; i++) { sum += F[i]; while (sum > 3000 && j < i) { sum -= F[j]; j++; } const fr = (i - j + 1) / (sum / 1000); if (sum > 2500 && (!worst || fr < worst)) { worst = fr; at = R.fpsS?.[j] || 0; } } }
+  const pct = R.w?.length ? Math.round(100 * at / R.w.length) : 0, notch = ['full', 'notch 1', 'notch 2', 'notch 3'][R.qLow || 0];
+  return ` Smoothness on this phone: ${Math.round(avg)} frames a second on average, ${Math.round(low)} at the slowest moments. Slowest stretch ${Math.round(worst)} at ${pct}% of the run. Picture: ${notch}. ${VERSION}.`; }
 async function endRun(finished) {
   const R = run; if (R.tut) return;
   if (!R.trail.far) { if (finished && !R.replay) A.musicSting(); else A.music(null); }   // the finish sting (Batch 17)
@@ -1555,11 +1580,11 @@ async function endRun(finished) {
   const myBest = app.bests[`${t.id}_s${slot}`]?.t;
   const rec = R.hearth ? await S.getRecord('hearth').catch(() => null) : R.record;
   try {
-    if (!myBest || time < myBest) { await S.setBest(t.id, slot, time, [...R.held]); app.bests[`${t.id}_s${slot}`] = { t: time, hex: [...R.held] }; note = myBest ? `New personal best by ${(myBest - time).toFixed(2)} s.` : 'First finish on this trail.';
+    if (!myBest || time < myBest) { await S.setBest(t.id, slot, time, [...R.held]); app.bests[`${t.id}_s${slot}`] = { t: time, hex: [...R.held] }; note = myBest ? `New personal best by ${(myBest - time).toFixed(2)} s.` : S.sandbox ? 'First Test drive finish on this trail.' : 'First finish on this trail.';
       if (R.rec.length) await S.setGhost(`${t.id}_s${slot}`, slot, time, S.packGhost(R.rec), R.wx);
       for (const sl of SLOTS) { if (sl.slot === slot) continue; const theirs = app.bests[`${t.id}_s${sl.slot}`]?.t; if (theirs && time < theirs && (!myBest || myBest >= theirs)) await S.pushBeaten(sl.slot, { by: slot, trail: t.id, t: time, theirs, at: Date.now() }); } }
     else note = `Your best is ${fmt(myBest)}.`;
-    if (!rec || time < rec.t) { await S.setRecord(t.id, slot, time); if (R.rec.length) await S.setGhost(t.id, slot, time, S.packGhost(R.rec), R.wx); note = `New family record! ${note}`; }
+    if (!rec || time < rec.t) { await S.setRecord(t.id, slot, time); if (R.rec.length) await S.setGhost(t.id, slot, time, S.packGhost(R.rec), R.wx); note = S.sandbox ? `New Test drive record! ${note}` : `New family record! ${note}`; }   // Test drive keeps its own board, which starts empty, so it never claims the family record (Dec 25)
     else note += ` Family record: ${nameOf(rec.slot)} ${fmt(rec.t)}.`;
     const bi = TRAILS.findIndex(x => x.id === base.id);   // the Country Hearth finish counts as finishing the Cedarville run
     if (bi >= 0 && !app.progress[base.id]) { await S.markDone(slot, base.id); app.progress[base.id] = true; const next = TRAILS[bi + 1];
@@ -1582,6 +1607,6 @@ function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, in
   const want = Math.atan2(tx - R.x, -(tz - R.z));
   let d = want - R.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); input.l = d < -.03 ? 1 : 0; input.r = d > .03 ? 1 : 0; input.g = 1; input.b = 0;
   { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of w.animals) { if (a.gone || a.r < .8 || a.kind === 'rattlesnake') continue; const ox = a.g.position.x - R.x, oz = a.g.position.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 30 && Math.abs(lat) < 4) { if (R.v > 9) { input.g = 0; input.b = 1; } if (!R._hk || R.t - R._hk > 2) { R._hk = R.t; honk(); } } } } }   // test autopilot only: brake for big animals
-if (TEST) { window.__game = { get shift() { return SHIFT; }, get shlog() { return SHLOG; }, audio: A, badgeDemo(n) { app.badges = app.badges || {}; BL().slice(0, n).forEach(b => app.badges[b.id] = 1); drawBadges(); show('badgeScreen'); }, get ghost() { return ghost; }, get rinfo() { return { ...renderer.info.render }; }, toast: (a, b) => toast(a, b), earnMini: id => badgeMini(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), earnFull: id => badgeFull(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, frame(dt = .05) { if (!run) return; if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } render(dt); }, get camera() { return camera; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun([...TRAILS, FAR.T, FAR.RANCH].find(t => t.id === id) || TRAILS[0], o || {}), FAR, input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, medal, fillWall, BADGES, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
+if (TEST) { window.__game = { stepOnly(dt) { if (run) step(dt); }, get shift() { return SHIFT; }, get shlog() { return SHLOG; }, audio: A, badgeDemo(n) { app.badges = app.badges || {}; BL().slice(0, n).forEach(b => app.badges[b.id] = 1); drawBadges(); show('badgeScreen'); }, get ghost() { return ghost; }, get rinfo() { return { ...renderer.info.render }; }, toast: (a, b) => toast(a, b), earnMini: id => badgeMini(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), earnFull: id => badgeFull(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, frame(dt = .05) { if (!run) return; if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } render(dt); }, get camera() { return camera; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun([...TRAILS, FAR.T, FAR.RANCH].find(t => t.id === id) || TRAILS[0], o || {}), FAR, input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, medal, fillWall, BADGES, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
 
 BR.dress(); boot().catch(e => { console.error(e); $('bootMsg').textContent = "The General won't start. Pull down to reload."; });

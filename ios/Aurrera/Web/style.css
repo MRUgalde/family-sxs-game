@@ -806,3 +806,6 @@ body:has(#card.show) :is(#backArrow,.toast,.earnmini,#aurrera,.flash,#titleCard,
 .testbanner .row.checks{justify-content:center;gap:28px;flex-wrap:wrap}.testbanner .row.checks .linkbtn{min-height:40px;margin:0}
 
 .gfxlost{position:fixed;inset:0;z-index:20001;display:grid;place-items:center;padding:24px;background:rgba(12,10,8,.94);text-align:center}.gfxlost>div{max-width:340px}.gfxlost b{display:block;font:800 22px var(--hd);letter-spacing:.04em;text-transform:uppercase;margin-bottom:8px;color:var(--ink)}.gfxlost p{color:var(--mut);margin:0 0 18px}
+
+/* a solid brand-dark band at the very top, so the browser's bar and the status bar take the brand's dark, not whatever the page shows there (Dec 25) */
+body::before{content:'';position:fixed;top:0;left:0;right:0;height:calc(var(--sat) + 2px);background:#14110e;z-index:10000;pointer-events:none}

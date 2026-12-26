@@ -46,20 +46,20 @@ const ASPEN_SETS = aspenSeasonNow === 'fall' ? ['summer', 'fall', 'winter'] : as
 const OFF = params.get('models') === 'off';
 const base = new URL('../models/', import.meta.url);
 
-function prep(name, gltf, lo) {
+function prep(name, gltf, lo, mid = null) {
   let src = null; gltf.scene.traverse(o => { if (o.isMesh && !src) src = o; }); if (!src) return null;
-  const c = CFG[name], geo = src.geometry.clone(); src.updateWorldMatrix(true, false); geo.applyMatrix4(src.matrixWorld); if (lo) lo.applyMatrix4(src.matrixWorld);
+  const c = CFG[name], geo = src.geometry.clone(); src.updateWorldMatrix(true, false); geo.applyMatrix4(src.matrixWorld); if (lo) lo.applyMatrix4(src.matrixWorld); if (mid) mid.applyMatrix4(src.matrixWorld);
   const mat = src.material; mat.side = THREE.DoubleSide; mat.shadowSide = THREE.FrontSide;
   if (c.metal !== undefined) mat.metalness = c.metal; else mat.metalness = Math.min(mat.metalness, .25);
   mat.roughness = Math.max(mat.roughness, .55);
   for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) if (mat[k]) mat[k].anisotropy = 4;
   if (c.raw) { geo.rotateY(c.yaw); return { geo, mat, raw: true }; }
-  const both = f => { f(geo); if (lo) f(lo); };
+  const both = f => { f(geo); if (lo) f(lo); if (mid) f(mid); };
   if (c.head) both(g => g.rotateY(Math.PI - Math.atan2(c.head[0], c.head[1])));
   geo.computeBoundingBox(); let b = geo.boundingBox; const s = b.getSize(new THREE.Vector3());
   const k = (c.fit === 'h' ? s.y : Math.max(s.x, s.z)) || 1;
   both(g => { g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); g.scale(c.size / k, c.size / k, c.size / k); g.computeBoundingBox(); g.computeBoundingSphere(); });
-  return { geo, lo: lo || null, mat, size: geo.boundingBox.getSize(new THREE.Vector3()) };
+  return { geo, lo: lo || null, mid: mid || null, mat, size: geo.boundingBox.getSize(new THREE.Vector3()) };
 }
 
 const loader = new GLTFLoader();
@@ -68,9 +68,12 @@ const LO = new Set(['juniper', 'mahogany', 'rimrock', 'outcrop', 'aspen', 'aspen
 function loGeo(buf) { const dv = new DataView(buf), nv = dv.getUint32(0, true), ni = dv.getUint32(4, true); const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buf, 8, nv * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(buf, 8 + nv * 12, nv * 3), 3));
   g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(buf, 8 + nv * 24, nv * 2), 2)); if (ni) g.setIndex(new THREE.BufferAttribute(nv > 65535 ? new Uint32Array(buf, 8 + nv * 32, ni) : new Uint16Array(buf, 8 + nv * 32, ni), 1)); return g; }
+// a middle copy of the approved aspens (about a third of the triangles) for 30 to 70 m, so a grove you drive through costs far less (Dec 25)
+const MID = new Set(['aspen2/single-summer', 'aspen2/single-fall', 'aspen2/clump-summer', 'aspen2/clump-fall']);
 function loadOne(name) {
+  const mid = MID.has(name) ? fetch(new URL('mid/' + name + '.bin', base).href).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && loGeo(b)).catch(() => null) : Promise.resolve(null);
   const lo = LO.has(name) ? fetch(new URL('lo/' + name + '.bin', base).href).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && loGeo(b)).catch(() => null) : Promise.resolve(null);
-  return Promise.all([loader.loadAsync(new URL(name + '.glb', base).href), lo]).then(([g, l]) => { if (CFG[name].scene) { g.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material.side = THREE.DoubleSide; o.material.metalness = Math.min(o.material.metalness, .3); } }); store[name] = { scene: g.scene }; return; } const p = prep(name, g, l); if (p) store[name] = p; }).catch(e => console.warn('model', name, e?.message || e));
+  return Promise.all([loader.loadAsync(new URL(name + '.glb', base).href), lo, mid]).then(([g, l, md]) => { if (CFG[name].scene) { g.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material.side = THREE.DoubleSide; o.material.metalness = Math.min(o.material.metalness, .3); } }); store[name] = { scene: g.scene }; return; } const p = prep(name, g, l, md); if (p) store[name] = p; }).catch(e => console.warn('model', name, e?.message || e));
 }
 // the General and Barrett first (every run), then the rest
 export const ready = OFF ? Promise.resolve() : loadOne('general').then(() => loadOne('barrett')).then(() => Promise.all(['michael', 'irene', 'payton', 'landon'].map(n => loadOne('riders/' + n)))).then(() => Promise.all(Object.keys(CFG).filter(n => !store[n] && !CFG[n].lazy && (!CFG[n].aspen2 || ASPEN_SETS.some(k => n.endsWith('-' + k))) && n !== 'general' && n !== 'barrett' && !n.startsWith('riders/')).map(loadOne)));

@@ -13,7 +13,7 @@
 
 <title>Aurrera!</title>
 <link href="vendor/fonts.css" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261225-2351">
+<link rel="stylesheet" href="style.css?v=20261226-0116">
 </head>
 <body>
 <div id="stage"></div>
@@ -58,7 +58,7 @@
     <button id="tbFold" class="tbhead" aria-expanded="false" aria-controls="testBanner"><span><b>Test drive mode</b><small id="tbSet" hidden></small></span><span class="go" id="tbGo">Options ›</span></button>
     <span>Your runs, badges and unlocks stay on this phone. Nothing reaches the family board.</span>
     <div class="row"><button id="tbReset" class="btn secondary sm">Reset test data</button></div>
-    <div class="row prev"><label>Season<select id="pvSeason"></select></label><label>Ground grip<select id="pvGrip"><option value="old">As it is now</option><option value="new">New: by ground</option></select></label></div>
+    <div class="row prev"><label>Season<select id="pvSeason"></select></label><label>Edge smoothing<select id="pvAA"><option value="on">On</option><option value="off">Off (try it)</option></select></label></div>
     <div class="row prev"><label>Holiday<select id="pvHoliday"></select></label></div>
     <div class="row checks"><button id="tbTouch" class="linkbtn">Touch check: Off</button><button id="tbCalib" class="linkbtn">Button check</button></div>
     <div class="row tboff"><button id="tbOff" class="btn secondary sm">Turn off Test drive</button></div>
@@ -263,11 +263,11 @@
   addEventListener('error', function () { fail(); }); addEventListener('unhandledrejection', function () { fail(); });
   t = setTimeout(function () { fail('It is taking much longer than usual to start.'); }, 45000);
   addEventListener('DOMContentLoaded', function () {
-    document.getElementById('bootFresh').onclick = function () { try { ['sxs-touchchk', 'sxs-touchfix', 'sxs-prev-season', 'sxs-prev-holiday', 'sxs-grip'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {} location.reload(); };
+    document.getElementById('bootFresh').onclick = function () { try { ['sxs-touchchk', 'sxs-touchfix', 'sxs-prev-season', 'sxs-prev-holiday', 'sxs-grip', 'sxs-noaa'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {} location.reload(); };
     document.getElementById('bootWait').onclick = function () { var b = document.getElementById('bootFail'); b.hidden = true; b.style.display = 'none'; shown = false; clearTimeout(t); t = setTimeout(function () { fail('It is taking much longer than usual to start.'); }, 45000); }; });
 })();
 </script>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
-<script type="module" src="js/game.js?v=20261225-2351"></script>
+<script type="module" src="js/game.js?v=20261226-0116"></script>
 </body>
 </html>

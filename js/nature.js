@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { M, canvasTex, shrubs } from './world.js?v=20261225-2351';
-import * as MD from './models.js?v=20261225-2351';
+import { M, canvasTex, shrubs } from './world.js?v=20261226-0116';
+import * as MD from './models.js?v=20261226-0116';
 
 const barkTex = () => canvasTex(128, 512, g => {
   g.fillStyle = '#e9e6dc'; g.fillRect(0, 0, 128, 512);
@@ -81,7 +81,7 @@ export function buildAspens(scene, ground, spots, rnd, offRoad, nearRoad = null,
     for (const { kind, v, list } of groups.values()) { const P = MD.get('aspen2/' + kind + '-' + v); if (!P) continue; const spring = season === 'spring' && v === 'summer' && !opts.gold; const mat = a2Mat(P, kind + v + (spring ? 's' : ''), spring);
       const cx = list.reduce((a, t) => a + t.x, 0) / list.length, cz = list.reduce((a, t) => a + t.z, 0) / list.length, cy = list.reduce((a, t) => a + t.y, 0) / list.length;
       const lod = new THREE.LOD(); lod.position.set(cx, cy, cz); lod.userData.model = 'aspen';
-      for (const [lvl, far, sh] of [['geo', 0, true], ['lo', 70, false]]) { const g2 = lvl === 'lo' ? P.lo : P.geo; if (!g2) continue; const im = new THREE.InstancedMesh(g2, mat, list.length); im.castShadow = sh; im.receiveShadow = true;
+      for (const [lvl, far, sh] of [['geo', 0, true], ['mid', 30, true], ['lo', 70, false]]) { const g2 = lvl === 'lo' ? P.lo : lvl === 'mid' ? (globalThis.__noMid ? null : P.mid) : P.geo; if (!g2) continue; const im = new THREE.InstancedMesh(g2, mat, list.length); im.castShadow = sh; im.receiveShadow = true;
         list.forEach((t, i) => { tiltQ(t); tmp.position.set(t.x - cx, t.y - .15 - cy, t.z - cz); tmp.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(up, t.ldir * 3.1 + t.x)); const k = t.h * (kind === 'clump' ? 1.0 : 1.1) * (opts.scale || 1); tmp.scale.set(k * .85, k, k * .85); tmp.updateMatrix(); im.setMatrixAt(i, tmp.matrix); });
         im.computeBoundingSphere(); im.userData.cull = true; lod.addLevel(im, far); }
       group.add(lod); a2.lods.push(lod); }

@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261225-2351';
+export const VERSION = '20261226-0116';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -107,6 +107,11 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'Smoother driving: the game skips drawing what you can\'t see, and if the phone is working hard it softens the picture a little, then sharpens it again once it can.',
+    'The menus, the pause screen and the finish card let the phone rest, so it stays cooler.',
+    'The General now grips differently on each kind of ground on every run, the way it felt in Test drive.',
+    'Test drive: the finish card also shows the slowest stretch of the run, and you can try the game with edge smoothing off.' ] },
+  { v: '20261225-2351', items: [
     'Granite Mountain should start more smoothly: the game loads the aspens only for the runs that have them, and gets the picture ready while it loads.',
     'If the phone ever runs short of memory for the picture, the game says so and takes you back to the menu.',
     'The Christmas lights sit on the General\'s roof and rack now, not in the air beside it.',
