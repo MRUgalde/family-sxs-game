@@ -1,0 +1,21 @@
+// The honeycomb wall (Dec 25, layout A, pictures only). Every tile is a badge, side by side in one solid honeycomb: rows of 6 and 5, filled
+// left to right from the top. A badge is walnut with its picture burned in until it is earned, then it flips over to the full color badge.
+// A new badge always goes on the end of the list, so it joins the bottom row and nothing already on the wall moves.
+const hash = (a, b, k = 0) => { let h = (a * 374761393 + b * 668265263 + k * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+export const COLS = 6;
+// the wall's order, frozen (Michael, Dec 25: "Yes, that's final"). A new badge only ever goes on the end.
+export const ORDER = ["first", "dawn", "squaw", "ghost", "alturas", "jalisco", "hearth", "sheep", "goodboy", "zazpiak", "cans", "storm", "horses", "creek", "jaquith", "critter", "artzaina", "hole", "sheepdog", "tank", "stoneboys", "red", "needle", "fish", "wrongway", "granite", "postcard", "aspen", "empire", "cool", "fire", "scout", "plim", "fetch", "picon", "fumes", "stockade", "champ", "cedarville", "since99", "vya", "wagon", "night", "howl", "cattle", "bread", "geyser", "fox", "streak", "clean", "joe", "hangon", "hordago", "snake", "arrow", "devil", "boulder", "caches", "dooby", "jack", "flags"];
+const nb = (r, c) => { const o = r % 2; return [[r, c - 1], [r, c + 1], [r - 1, c - 1 + o], [r - 1, c + o], [r + 1, c - 1 + o], [r + 1, c + o]]; };
+export function cells(n) { const out = [], at = new Map(); for (let k = 0, r = 0, c = 0; k < n; k++) { const h = hash(r, c, 11), q = { r, c, k, up: h < .15 ? 2 : h < .32 ? 1 : 0 }; let w = Math.floor(hash(r, c, 7) * 12); while (nb(r, c).some(([a, b]) => at.get(a + ',' + b)?.wood === w)) w = (w + 5) % 12; q.wood = w; at.set(r + ',' + c, q); out.push(q); if (++c >= COLS - r % 2) { c = 0; r++; } } return out; }
+// used once to pick the starting order: First Tracks first, then the colors and the secrets spread evenly. The result is what the game keeps.
+export function order(list) { const cs = cells(list.length), at = new Map(), left = list.slice(1), res = [list[0]], g = b => b.grp; at.set('0,0', list[0]); const tot = list.length;
+  for (const q of cs.slice(1)) { let bi = 0, bs = 1e9; left.forEach((b, i) => { let s = hash(i, q.r * 7 + q.c, 2) * .5; for (const [a, d] of nb(q.r, q.c)) { const o = at.get(a + ',' + d); if (o && g(o) === g(b)) s += 3; if (o && o.secret && b.secret) s += 4; } for (const [a, d] of nb(q.r - 1, q.c)) { const o = at.get(a + ',' + d); if (o && o.secret && b.secret) s += .8; }
+        s -= left.filter(x => g(x) === g(b)).length / left.length * 6; const ls = left.filter(x => x.secret).length / left.length; s += b.secret ? (.22 - ls) * 14 : 0; if (s < bs) { bs = s; bi = i; } });
+    const b = left.splice(bi, 1)[0]; res.push(b); at.set(q.r + ',' + q.c, b); } return res; }
+const burn = (b, sec, ICON) => { const art = sec ? '<text x="12" y="20" text-anchor="middle" font-family="Barlow Condensed" font-weight="800" font-size="22">?</text>' : b.d ? `<path d="${b.d}" fill-rule="evenodd"/>` : (ICON[b.icon] || '').replaceAll('#fff', 'currentColor');
+  return `<svg class="burn" viewBox="-3 -3 30 30" aria-hidden="true"><g class="scorch">${art}</g><g class="mark">${art}</g></svg>`; };
+// list: badges in wall order, each { id, name, lv, secret }. medal: the approved badge art
+export function wallHTML(list, { medal, ICON, esc, label, base = 'img/wall/' }) { const cs = cells(list.length), rows = cs.at(-1).r + 1, W = COLS, rh = .8800, H = (rows - 1) * rh + 1.27;
+  const tiles = cs.map(q => { const x = q.c + (q.r % 2) * .5, y = q.r * rh, dim = (1.12 - .26 * Math.min(1, y / 11)).toFixed(3), st = `left:${(x / W * 100).toFixed(3)}%;top:${(y / H * 100).toFixed(3)}%;width:${(100 / W).toFixed(3)}%;--dim:${dim}`;
+    const b = list[q.k], sec = b.secret && !b.lv; return `<button class="tl${b.lv ? ' won' : ''} up${q.up}" data-id="${b.id}" style="${st}" aria-label="${esc((sec ? 'Secret badge' : b.name) + ', ' + label(b))}"><span class="flip"><span class="side wood"><img src="${base}w${q.wood}.webp" alt="">${burn(b, sec, ICON)}</span><span class="side color">${b.d || b.icon ? medal(b, b.lv || 3) : ''}</span></span></button>`; }).join('');
+  return `<div class="hwall"><div class="tiles" style="aspect-ratio:${W}/${H.toFixed(3)}">${tiles}</div></div>`; }
