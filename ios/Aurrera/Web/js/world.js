@@ -2,12 +2,12 @@
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as MD from './models.js?v=20261226-0740';
-import * as MO from './motion.js?v=20261226-0740';
-import * as FAR from './far.js?v=20261226-0740';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp, stoneBoy } from './basque.js?v=20261226-0740';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261226-0740';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261226-0740';
+import * as MD from './models.js?v=20261226-0905';
+import * as MO from './motion.js?v=20261226-0905';
+import * as FAR from './far.js?v=20261226-0905';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp, stoneBoy } from './basque.js?v=20261226-0905';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261226-0905';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261226-0905';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -1143,7 +1143,7 @@ function buildJaliscos(ground) {
       // the photo's tubes: thin, warm yellow, a pale core and a soft red-orange halo; k sets how bright (JALISCO brightest, the side triangles a little dimmer)
       const glow = (draw, w, k = 1, halo = '#ff6a2a', core = '#ffd982', pale = '#fff0cc') => {
         if (dayF) { const green = halo === '#2cff5e'; c.save(); c.translate(2, 3); draw(); c.strokeStyle = 'rgba(40,24,16,.28)'; c.lineWidth = w * 1.25; c.stroke(); c.restore();   /* by day: the pale glass tube, a little see-through, its small shadow on the board */
-          draw(); c.strokeStyle = green ? 'rgba(186,222,190,.78)' : 'rgba(228,214,194,.8)'; c.lineWidth = w * 1.05; c.stroke(); c.strokeStyle = 'rgba(255,252,244,.7)'; c.lineWidth = w * .32; c.stroke(); return; }
+          draw(); c.strokeStyle = green ? 'rgba(218,226,210,.8)' : 'rgba(228,214,194,.8)'; c.lineWidth = w * 1.05; c.stroke(); c.strokeStyle = 'rgba(255,252,244,.7)'; c.lineWidth = w * .32; c.stroke(); return; }
         if (!lit) { draw(); c.strokeStyle = 'rgba(150,120,104,.95)'; c.lineWidth = w * 1.3; c.stroke(); c.strokeStyle = 'rgba(236,226,204,.55)'; c.lineWidth = w * .5; c.stroke(); return; }   /* the glass tube itself, so its whole glow shows when lit */
         draw(); c.globalAlpha = Math.min(1, .5 * k); c.shadowColor = halo; c.shadowBlur = 14; c.strokeStyle = halo; c.lineWidth = w * 2.2; c.stroke();
         c.globalAlpha = k; c.shadowBlur = 5; c.shadowColor = core; c.strokeStyle = core; c.lineWidth = w; c.stroke();
@@ -1202,7 +1202,7 @@ function buildJaliscos(ground) {
         c.beginPath(); c.ellipse(gx, 352, 40, 28, 0, 0, Math.PI); c.closePath(); c.fill(); c.fillRect(gx - 3.5, 378, 7, 42); c.beginPath(); c.ellipse(gx, 423, 22, 5.5, 0, 0, 7); c.fill(); c.shadowBlur = 0; }
     });
     const mapT = front(false), glowT = front(true), dayT = front('day');
-    pfM = new THREE.MeshStandardMaterial({ map: mapT, emissive: '#ffffff', emissiveMap: glowT, emissiveIntensity: .04, transparent: true, alphaTest: .02, roughness: .8, side: THREE.DoubleSide });
+    pfM = new THREE.MeshStandardMaterial({ map: mapT, emissive: '#ffffff', emissiveMap: glowT, emissiveIntensity: 0, transparent: true, alphaTest: .02, roughness: .8, side: THREE.DoubleSide });
     phM = new THREE.MeshBasicMaterial({ map: glowT, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
     photo = new THREE.Group(); g.add(photo); const off = (550 - 515) * PX, cy = (720 - 380) * PX;
     const pf = new THREE.Mesh(new THREE.PlaneGeometry(CW * PX, CH * PX), pfM); pf.rotation.y = Math.PI / 2; pf.position.set(-.84, cy, -off); /* flush on the wall, which stands about a meter behind the front step */ photo.add(pf);
@@ -1222,7 +1222,7 @@ function buildJaliscos(ground) {
   const showNight = n => { night = n; if (bld) { for (const [o, v] of dayVis) if (!o.userData?.oldJal) o.visible = v; g.children.forEach(o => { if (o.userData?.oldJal) o.visible = false; }); bld.visible = true; photo.visible = true; pfM.map = n ? photo.userData.nightT : photo.userData.dayT; day.visible = !n; face.visible = halo.visible = false; redWash(lit); lightUp(lit); return; }
     face.visible = halo.visible = true; day.visible = false; };
   let lit = 0;
-  const lightUp = (v, f = 1) => { if (!pfM) return; pfM.emissiveIntensity = (.04 + 1.05 * v) * f; phM.opacity = (night ? .55 : .14) * v * f; };   /* by day the tubes light but give off far less glow */
+  const lightUp = (v, f = 1) => { if (!pfM) return; pfM.emissiveIntensity = 1.05 * v * f;   /* nothing glows before the honk, day or night */ phM.opacity = (night ? .55 : .14) * v * f; };   /* by day the tubes light but give off far less glow */
   showNight(false);
   const light = new THREE.PointLight(0xff4a2a, 0, 34, 1.4); light.position.set(4, 4.5, 0); g.add(light);
   const light2 = new THREE.PointLight(0xffc070, 0, 12, 1.6); light2.position.set(1.5, 1.6, 0); g.add(light2);

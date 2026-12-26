@@ -1,9 +1,9 @@
 // Basque Nevada: stone boys on the skylines, sheepherder carvings in the aspens, sheep bands with their dog,
 // and a sheep wagon camp with bread in the dutch oven. Sheep always move off unharmed.
 import * as THREE from 'three';
-import { M, canvasTex } from './world.js?v=20261226-0740';
-import * as MD from './models.js?v=20261226-0740';
-import * as MO from './motion.js?v=20261226-0740';
+import { M, canvasTex } from './world.js?v=20261226-0905';
+import * as MD from './models.js?v=20261226-0905';
+import * as MO from './motion.js?v=20261226-0905';
 
 // ---------- stone boys (harri mutilak): tall stacked-rock cairns on the high ground ----------
 export function stoneBoy(rnd) {
