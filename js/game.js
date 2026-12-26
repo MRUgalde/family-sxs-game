@@ -612,9 +612,11 @@ function drawHome() {
   const box = document.querySelector('#trails .trailopen'); if (box) { box.appendChild(hero); hero.classList.toggle('anim', fresh); }
   document.querySelectorAll('#trails .trail:not(.locked)').forEach(b => b.onclick = () => { if (b.dataset.id === app.trail) return; app.trail = b.dataset.id; localStorage.setItem('sxs-trail', app.trail); drawHome(); showOpenFL(); });
   // badges: earned first, then the ones still to hunt
-  const BB = BL(), got = BB.filter(b => app.badges[b.id]).length; $('badgeCount').textContent = `${got} of ${BB.length}`;
-  const order = [...BB].sort((a, b) => (app.badges[b.id] ? 1 : 0) - (app.badges[a.id] ? 1 : 0));
-  $('badgeRow').innerHTML = order.slice(0, 5).map(b => medal(b, !!app.badges[b.id])).join('') + '<span class="all">See all ›</span>';
+  /* Batch 25: the count and the strip go by the honeycomb wall's 61 badges; they still counted the old list of 18 */
+  const xb = Object.fromEntries(BADGES.filter(b => XTRA.includes(b.id)).map(b => [b.id, b])), BB = WALL.ORDER.map(id => BX[id] || xb[id]).filter(Boolean), has = b => wallLv(b.id) > 0;
+  const got = BB.filter(has).length; $('badgeCount').textContent = `${got} of ${BB.length}`;
+  const order = [...BB].sort((a, b) => (has(b) ? 1 : 0) - (has(a) ? 1 : 0));
+  $('badgeRow').innerHTML = order.slice(0, 5).map(b => medal(b, has(b))).join('') + '<span class="all">See all ›</span>';
   // ghost picker (Batch 10): the family record, a button for each of the four of you, or no ghost. Anyone without a time here yet shows greyed out.
   const opts = [{ k: 'record', l: 'Record', sub: rec ? fmt(rec.t) : '' }, ...SLOTS.map(sl => { const b = app.bests[`${t.id}_s${sl.slot}`]; return { k: 's' + sl.slot, l: nameOf(sl.slot), sub: b ? fmt(b.t) : 'No time', off: !b }; }), { k: 'none', l: 'No ghost', sub: '' }];
   if (!opts.find(o => o.k === app.ghostPick && !o.off)) app.ghostPick = 'record';
@@ -1518,8 +1520,12 @@ function step(dt) {
     const arr = pa.array; for (let i = 0; i < n2; i++) { const b = i * st2; let px = arr[b] - mx + (sn ? 0 : wx.wind * 6 * dt), py = arr[b + 1] - fall * dt, pz = arr[b + 2] - mz; if (sn) { px += Math.sin(R.t * 1.3 + i) * .6 * dt + wx.wind * dt * 1.5; }
       if (py < -2) py += 28; if (px > 35) px -= 70; if (px < -35) px += 70; if (pz > 35) pz -= 70; if (pz < -35) pz += 70; arr[b] = px; arr[b + 1] = py; arr[b + 2] = pz; if (!sn) { arr[b + 3] = px + .2 + wx.wind * .5; arr[b + 4] = py - 1.5; arr[b + 5] = pz; }   /* rain slants the way the wind blows (+x) */ }
     precip.position.set(R.x, y, R.z); pa.needsUpdate = true; }
+  /* Batch 25: cattle and horses now call now and then on their own when you're near them, not only when you honk; closer is louder */
+  if (R.state === 'go' && W.animals) { R.callT = (R.callT ?? 5 + Math.random() * 5) - dt; if (R.callT <= 0) { R.callT = 8 + Math.random() * 12; let best = null, bd = 60;
+      for (const a of W.animals) { if (a.gone || !(a.kind === 'cattle' || a.kind === 'wild horses' || a.kind === 'burros')) continue; const d = Math.hypot(a.g.position.x - R.x, a.g.position.z - R.z); if (d < bd) { bd = d; best = a; } }
+      if (best) { const v = .2 + .4 * (1 - bd / 60); if (best.kind === 'cattle') A.moo?.(v); else A.whinny?.(v * .9); } } }
   if (rings) { const rp = rings.geometry.attributes.position, ra = rings.geometry.attributes.age, n = rp.count; rings.userData.acc = (rings.userData.acc || 0) + dt * 220;
-    while (rings.userData.acc >= 1) { rings.userData.acc -= 1; const i = rings.userData.i; rings.userData.i = (i + 1) % n; const a = Math.random() * 6.283, d = 2 + Math.random() * 24; const x = R.x + Math.cos(a) * d, z = R.z + Math.sin(a) * d; rp.setXYZ(i, x, w.ground(x, z) + .08, z); ra.setX(i, 0); }
+    while (rings.userData.acc >= 1) { rings.userData.acc -= 1; const i = rings.userData.i; rings.userData.i = (i + 1) % n; const a = Math.random() * 6.283, d = 2 + Math.random() * 24; const x = R.x + Math.cos(a) * d, z = R.z + Math.sin(a) * d; rp.setXYZ(i, x, (w.topY || w.ground)(x, z) + .08, z);   /* the drawn surface: on the road the rings had sat under the road and never showed */ ra.setX(i, 0); }
     for (let i = 0; i < n; i++) { const a = ra.getX(i); if (a < 9) ra.setX(i, a + dt); } rp.needsUpdate = true; ra.needsUpdate = true; }
   // snow builds up on the road through the run; the creeks keep flowing
   if (w.roadU && wx.precip === 'snow') w.roadU.snowAmt.value = Math.min(.72, .22 + R.t / 150);

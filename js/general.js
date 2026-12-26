@@ -45,10 +45,7 @@ function sideTex(right,BODY='#5c6067',ACC='#e8621c'){return canvasTex(1240,320,(
  g.strokeStyle='rgba(20,20,22,.8)';g.lineWidth=3;for(const z of [-.6,.25,1.02]){g.beginPath();g.moveTo(PX(z),PY(1.17));g.lineTo(PX(z),PY(.63));g.stroke()}
  g.lineWidth=2;g.beginPath();g.moveTo(PX(-.6),PY(1.15));g.lineTo(PX(1.02),PY(1.15));g.stroke();
  poly([[-.32,1.04],[-.18,1.04],[-.18,1.0],[-.32,1.0]],'#2a2b2e');poly([[.5,1.04],[.64,1.04],[.64,1.0],[.5,1.0]],'#2a2b2e');
- g.fillStyle='#f2f2ee';g.font='italic 900 62px Arial Black,Arial,sans-serif';g.textAlign='center';g.textBaseline='middle';
- g.fillText('GENERAL',PX(1.52),PY(1.04));g.font='italic 800 50px Arial Black,Arial';g.fillText('XP',PX(-.78),PY(1.1));
- g.font='800 34px Arial,sans-serif';g.fillText('POLARIS',PX(.12),PY(.52));
- g.fillStyle=ACC;g.font='700 16px Arial';g.fillText('POLARIS',PX(1.3),PY(1.13));
+ /* Batch 25: no brand names on the stand-in General that shows while the real one loads (no logos or brand names on models) */
  const fx=PX(-.78)-30,fy=PY(1.0)-14;for(let i=0;i<7;i++){g.fillStyle=i%2?BODY:'#e9e9e4';g.fillRect(fx,fy+i*4,60,4)}g.fillStyle='#e9e9e4';g.fillRect(fx+(right?36:0),fy,24,16);
  g.globalCompositeOperation='destination-out';for(const z of [-1.48,1.48]){g.beginPath();g.arc(PX(z),PY(.38),.5*400,0,7);g.fill()}
  g.globalCompositeOperation='source-over';g.strokeStyle='#141516';g.lineWidth=34;for(const z of [-1.48,1.48]){g.beginPath();g.arc(PX(z),PY(.38),.5*400+16,Math.PI,2*Math.PI);g.stroke()}
