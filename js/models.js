@@ -18,7 +18,7 @@ const CFG = {
   rattlesnake: { head: [0, 1], fit: 'len', size: .5 },
   aspen: { fit: 'h', size: 1, metal: 0 }, juniper: { fit: 'h', size: 1, metal: 0 }, mahogany: { fit: 'h', size: 1, metal: 0 },
   outcrop: { fit: 'len', size: 1, metal: 0 }, rimrock: { fit: 'len', size: 1, metal: 0 },
-  watertower: { fit: 'h', size: 12 }, jaliscos: { fit: 'len', size: 12 }, jaliscos3: { scene: true },   /* Michael's approved Jalisco's building (Dec 21), sized in the game */ empirestore: { fit: 'len', size: 25 }, countryhearth: { fit: 'len', size: 14 }, stockadecabin: { fit: 'len', size: 5 },
+  watertower: { fit: 'h', size: 12 }, jaliscos: { fit: 'len', size: 12, lazy: 'old' }, jaliscos3: { scene: true, tex: { normalMap: 512, roughnessMap: 512 } },   /* Michael's approved Jalisco's building (Dec 21), sized in the game */ empirestore: { fit: 'len', size: 25 }, countryhearth: { fit: 'len', size: 14 }, stockadecabin: { fit: 'len', size: 5 },
   'riders/michael': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 }, 'riders/irene': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 }, 'riders/payton': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 }, 'riders/landon': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 },
   'vehicles/truck': { head: [-1, 0], fit: 'len', size: 6.75 }, 'vehicles/expedition': { head: [0, 1], fit: 'len', size: 5.0, lazy: true }, 'vehicles/trailer': { scene: true },
   'props/arrowhead-white': { fit: 'len', size: .6, metal: 0 }, 'props/arrowhead-red': { fit: 'len', size: .6, metal: 0 }, 'props/arrowhead-dark': { fit: 'len', size: .6, metal: 0 },
@@ -35,7 +35,7 @@ const CFG = {
   'scenery/hen': { head: [0, 1], fit: 'h', size: .42, lazy: true }, 'scenery/horse-standing': { head: [0, 1], fit: 'len', size: 2.3, lazy: true },
   fence: { fit: 'len', size: 6 }, cattleguard: { fit: 'len', size: 5 }, sheepwagon: { fit: 'len', size: 4 }, stoneboys: { fit: 'h', size: 2 },
   // the five approved stone boys (Dec 21, ledger B10): two stand either side of every Nevada finish (Batch 22). Fetched per run.
-  ...Object.fromEntries(['capped', 'lumpy', 'squat', 'tall', 'tapered'].map(k => ['stoneboys2/stoneboy-' + k, { fit: 'h', size: 1, metal: 0, lazy: 'fin' }])),
+  ...Object.fromEntries(['capped', 'lumpy', 'squat', 'tall', 'tapered'].map(k => ['stoneboys2/stoneboy-' + k, { fit: 'h', size: 1, metal: 0, lazy: 'fin', tex: { normalMap: 512, roughnessMap: 0 } }])),
 };
 const store = {};
 const params = new URLSearchParams(location.search);
@@ -48,7 +48,13 @@ const ASPEN_SETS = aspenSeasonNow === 'fall' ? ['summer', 'fall', 'winter'] : as
 const OFF = params.get('models') === 'off';
 const base = new URL('../models/', import.meta.url);
 
-function prep(name, gltf, lo, mid = null) {
+// smaller pictures where they can't be seen up close (Dec 26, phone memory): a size per kind of map, 0 = leave that map out
+function slim(mat, rule) { if (!rule || !mat) return; for (const k in rule) { const t = mat[k]; if (!t) continue; const m = rule[k];
+    if (!m) { if (k === 'roughnessMap' && mat.metalnessMap === t) mat.metalnessMap = null; mat[k] = null; continue; }
+    const im = t.image, big = Math.max(im?.width || 0, im?.height || 0); if (!big || big <= m) continue; const f = m / big, cv = document.createElement('canvas'); cv.width = Math.round(im.width * f); cv.height = Math.round(im.height * f); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+    const nt = t.clone(); nt.image = cv; nt.needsUpdate = true; t.dispose(); for (const j of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) if (mat[j] === t) mat[j] = nt; }
+  mat.needsUpdate = true; }
+function prep(name, gltf, lo, mid = null) { if (CFG[name]?.tex) gltf.scene.traverse(o => { if (o.isMesh) [].concat(o.material).forEach(m => slim(m, CFG[name].tex)); });
   let src = null; gltf.scene.traverse(o => { if (o.isMesh && !src) src = o; }); if (!src) return null;
   const c = CFG[name], geo = src.geometry.clone(); src.updateWorldMatrix(true, false); geo.applyMatrix4(src.matrixWorld); if (lo) lo.applyMatrix4(src.matrixWorld); if (mid) mid.applyMatrix4(src.matrixWorld);
   const mat = src.material; mat.side = THREE.DoubleSide; mat.shadowSide = THREE.FrontSide;
@@ -75,7 +81,7 @@ const MID = new Set(['aspen2/single-summer', 'aspen2/single-fall', 'aspen2/clump
 function loadOne(name) {
   const mid = MID.has(name) ? fetch(new URL('mid/' + name + '.bin', base).href).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && loGeo(b)).catch(() => null) : Promise.resolve(null);
   const lo = LO.has(name) ? fetch(new URL('lo/' + name + '.bin', base).href).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && loGeo(b)).catch(() => null) : Promise.resolve(null);
-  return Promise.all([loader.loadAsync(new URL(name + '.glb', base).href), lo, mid]).then(([g, l, md]) => { if (CFG[name].scene) { g.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material.side = THREE.DoubleSide; o.material.metalness = Math.min(o.material.metalness, .3); } }); store[name] = { scene: g.scene }; return; } const p = prep(name, g, l, md); if (p) store[name] = p; }).catch(e => console.warn('model', name, e?.message || e));
+  return Promise.all([loader.loadAsync(new URL(name + '.glb', base).href), lo, mid]).then(([g, l, md]) => { if (CFG[name].scene && CFG[name].tex) g.scene.traverse(o => { if (o.isMesh) [].concat(o.material).forEach(m => slim(m, CFG[name].tex)); }); if (CFG[name].scene) { g.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material.side = THREE.DoubleSide; o.material.metalness = Math.min(o.material.metalness, .3); } }); store[name] = { scene: g.scene }; return; } const p = prep(name, g, l, md); if (p) store[name] = p; }).catch(e => console.warn('model', name, e?.message || e));
 }
 // the General and Barrett first (every run), then the rest
 export const ready = OFF ? Promise.resolve() : loadOne('general').then(() => loadOne('barrett')).then(() => Promise.all(['michael', 'irene', 'payton', 'landon'].map(n => loadOne('riders/' + n)))).then(() => Promise.all(Object.keys(CFG).filter(n => !store[n] && !CFG[n].lazy && (!CFG[n].aspen2 || ASPEN_SETS.some(k => n.endsWith('-' + k))) && n !== 'general' && n !== 'barrett' && !n.startsWith('riders/')).map(loadOne)));
