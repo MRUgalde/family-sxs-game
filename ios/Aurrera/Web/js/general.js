@@ -184,7 +184,16 @@ let curSlot=1;function seat(driverSlot){curSlot=driverSlot;body.remove(riders);r
  for(const k of ['driver','shot','behind','other']){const L=LOOKS[s[k]];const m=riderMesh&&riderMesh(s[k],1.4*L.scale);
   if(m){const g=new THREE.Group();g.position.set(SEATS[k][0],.85-.6*L.scale,SEATS[k][1]+.04);m.castShadow=true;g.add(m);riders.add(g);continue}
   const g=person(SEATS[k][0],SEATS[k][1],L.shirt,L.skin,L.hair,L.scale,L.long,k==='driver',L.cap);body.remove(g);riders.add(g)}
- riders.traverse(o=>{if(o.isMesh)o.castShadow=true})}
+ riders.traverse(o=>{if(o.isMesh){o.castShadow=true;floorCut(o)}})}
+// Riders' boots stay inside the cab (Dec 26 fix): anything of a rider below the General's floor is not drawn, so feet never hang under
+// the body in the low replay views. The seats and poses stay exactly as approved; the cut is a plane at the floor, carried with the body.
+const FLOOR_Y=.62,floorU={uFloorN:{value:new THREE.Vector3(0,1,0)},uFloorD:{value:-1e9}};const _fp=new THREE.Vector3();
+function floorUpd(){body.updateWorldMatrix(true,false);const e=body.matrixWorld.elements;floorU.uFloorN.value.set(e[4],e[5],e[6]).normalize();_fp.set(0,FLOOR_Y,0).applyMatrix4(body.matrixWorld);floorU.uFloorD.value=floorU.uFloorN.value.dot(_fp)}
+function floorCut(m){m.onBeforeRender=floorUpd;if(!m.userData.floorOwn){m.material=Array.isArray(m.material)?m.material.map(x=>x.clone()):m.material.clone();m.userData.floorOwn=true}   /* own copies, so the same riders elsewhere are never cut */
+ for(const mat of [].concat(m.material)){if(mat.userData.floorCut)continue;mat.userData.floorCut=true;const prev=mat.onBeforeCompile;
+  mat.onBeforeCompile=(sh,r)=>{prev&&prev.call(mat,sh,r);Object.assign(sh.uniforms,floorU);sh.vertexShader='varying vec3 vFlW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vFlW=(modelMatrix*vec4(transformed,1.)).xyz;');
+   sh.fragmentShader='uniform vec3 uFloorN;uniform float uFloorD;varying vec3 vFlW;\n'+sh.fragmentShader.replace('void main() {','void main() {\n if(dot(uFloorN,vFlW)<uFloorD)discard;')};
+  const k0=mat.customProgramCacheKey?.bind(mat);mat.customProgramCacheKey=()=>(k0?k0():'')+'|floorcut';mat.needsUpdate=true}}
 seat(1);
 // paint schemes: stock gray/orange, and the Ikurriña (red, green and white) for finding every stone boy
 const PAINTS={stock:['#5a5e64','#e8621c'],ikurrina:['#c8202a','#178a3c'],bday2:['#ece6dc','#1f9aa6'],bday3:['#16171a','#d6336c'],bday4:['#2b4f7a','#f2b632'],battleborn:['#22489a','#c8cdd3']};
@@ -221,6 +230,14 @@ function upgrade(p,dogMesh){if(meshy||!p)return false;
   if(Math.abs(x+.37)<.06&&Math.abs(y-.04)<.1&&Math.abs(z-.18)<.1)continue;                // its steering wheel
   if(x>.5&&y>.26&&Math.abs(z)<.34&&Math.abs(ny)>.55)continue;                              // white lid over the bed, so Barrett shows
   keep.push(idx[i],idx[i+1],idx[i+2])}
+ // Dec 26 fix: cutting the windshield, posts, roof and antenna out of the file leaves a few loose slivers that float in the cab
+ // (black shards by the windshield post, a spike above the seats). Drop every small piece that no longer touches the body.
+ {const key=i=>Math.round(pos.getX(i)*400)+','+Math.round(pos.getY(i)*400)+','+Math.round(pos.getZ(i)*400);const id=new Map(),par=[];const f=k=>{while(par[k]!==k)k=par[k]=par[par[k]];return k};
+  const vid=i=>{const k=key(i);let v=id.get(k);if(v===undefined){v=par.length;par.push(v);id.set(k,v)}return v};
+  const tv=[];for(let t=0;t<keep.length;t+=3){const a=vid(keep[t]),b=vid(keep[t+1]),c=vid(keep[t+2]);tv.push(a,b,c);par[f(a)]=f(b);par[f(b)]=f(c)}
+  const cnt=new Map(),ymax=new Map();for(let t=0;t<keep.length;t+=3){const r=f(tv[t]);cnt.set(r,(cnt.get(r)||0)+1);const y=Math.max(pos.getY(keep[t]),pos.getY(keep[t+1]),pos.getY(keep[t+2]));ymax.set(r,Math.max(ymax.get(r)??-9,y))}
+  const out=[];let drop=0;for(let t=0;t<keep.length;t+=3){const r=f(tv[t]);if(cnt.get(r)<24&&ymax.get(r)>-.05){drop++;continue}out.push(keep[t],keep[t+1],keep[t+2])}
+  keep.length=0;keep.push(...out);G0.slivers=drop}
  const geo=src.clone();geo.setIndex(keep);geo.scale(S,S,S);geo.translate(0,Y,0);geo.computeBoundingSphere();
  const mat=p.mat.clone();mat.side=THREE.DoubleSide;mat.metalness=Math.min(mat.metalness,.35);mat.roughness=Math.max(mat.roughness,.45);
  mat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,paintU);sh.fragmentShader='uniform vec3 uBody;uniform vec3 uAcc;uniform float uOn;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
