@@ -2,15 +2,15 @@
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as MD from './models.js?v=20261226-1940';
-import * as MO from './motion.js?v=20261226-1940';
-import * as FAR from './far.js?v=20261226-1940';
+import * as MD from './models.js?v=20261226-2200';
+import * as MO from './motion.js?v=20261226-2200';
+import * as FAR from './far.js?v=20261226-2200';
 /* hidden copies that are drawn only while shadows are made: marked here, found per scene and shown by game.js while it draws shadows */
 export const SO = { gen: 0 };
 export function shadowOnly(o) { o.visible = false; o.castShadow = true; o.receiveShadow = false; o.userData.shadowOnly = true; o.userData.noCull = true; SO.gen++; return o; }
-import { buildStoneBoys, buildShepherd, buildCarvings, buildSheepBand, buildSheepCamp, stoneBoy } from './basque.js?v=20261226-1940';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261226-1940';
-import { setTownSnow, buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261226-1940';
+import { buildStoneBoys, buildShepherd, buildCarvings, buildSheepBand, buildSheepCamp, stoneBoy } from './basque.js?v=20261226-2200';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261226-2200';
+import { setTownSnow, buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261226-2200';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);

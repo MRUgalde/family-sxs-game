@@ -1,20 +1,20 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261226-1940';
-import { BSET, RING_FIELD, RING_NAME, SPOTS } from './badgeset.js?v=20261226-1940';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261226-1940';
-import * as NAT from './nature.js?v=20261226-1940';
-import * as M3 from './models.js?v=20261226-1940';
-import * as MO from './motion.js?v=20261226-1940';
-import * as FAR from './far.js?v=20261226-1940';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys, swapRig } from './world.js?v=20261226-1940';
-import * as S from './store.js?v=20261226-1940';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261226-1940';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261226-1940';
-import * as A from './audio.js?v=20261226-1940';
-import { licenseFront, licenseBack } from './license.js?v=20261226-1940';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261226-1940';
-import * as BR from './brand.js?v=20261226-1940';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261226-2200';
+import { BSET, RING_FIELD, RING_NAME, SPOTS } from './badgeset.js?v=20261226-2200';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261226-2200';
+import * as NAT from './nature.js?v=20261226-2200';
+import * as M3 from './models.js?v=20261226-2200';
+import * as MO from './motion.js?v=20261226-2200';
+import * as FAR from './far.js?v=20261226-2200';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys, swapRig } from './world.js?v=20261226-2200';
+import * as S from './store.js?v=20261226-2200';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261226-2200';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261226-2200';
+import * as A from './audio.js?v=20261226-2200';
+import { licenseFront, licenseBack } from './license.js?v=20261226-2200';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261226-2200';
+import * as BR from './brand.js?v=20261226-2200';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -59,7 +59,9 @@ if (SH4) { const C = THREE.ShaderChunk, a = C.shadowmap_pars_fragment.indexOf('#
 const stage = $('stage');
 // edge smoothing can be switched off from Test drive to compare on the phone (it can only change when the game reloads); noaa: test pictures
 const renderer = new THREE.WebGLRenderer({ antialias: !((TEST && params.has('noaa')) || localStorage.getItem('sxs-noaa') === '1'), powerPreference: 'high-performance' });
-const BASE_PR = Math.min(devicePixelRatio, 2);   // iPhone 16 Pro / Pro Max (A18 Pro) handle 2x well; 3x would cost frame rate for little gain
+const BASE_PR = Math.min(devicePixelRatio, 1.5);   /* Michael's pick C (Dec 26): the 3D picture draws at 1.5x, 44% fewer dots than 2x for smoother driving; menus, the dash and the license cards are page text and pictures and stay full sharp */
+/* the step-down starts from 1.5x and never goes below 1x on a sharp screen */
+const prAt = lv => Math.max(Math.min(BASE_PR, 1), BASE_PR * QL[lv]);
 renderer.setPixelRatio(BASE_PR);
 // Steady frames on a warm phone (Dec 25: 24 frames a second on Squaw, 27 on Granite, phone hot): while driving, if frames run long for two
 // seconds the picture steps down a notch (fewer pixels; at the last notch softer shadow detail); once it holds 60 for 8 seconds it tries one notch
@@ -70,7 +72,7 @@ const QG = { lv: 0, acc: 0, n: 0, hold: 0, good: 0, bad: 0, block: 0, up: 0 };
 const FX = { old: false, pw: 0 };
 // Speed check (Michael's phone, Dec 26): one change at a time at Granite's slow spot, frames a second, main-thread time, draws and triangles
 const SPD = { on: false, hold: false, auto: false, every: 1, fr: 0, acc: null };
-function setQ(lv) { QG.lv = lv; renderer.setPixelRatio(BASE_PR * QL[lv]); if (run) run.qLow = Math.max(run.qLow || 0, lv);
+function setQ(lv) { QG.lv = lv; renderer.setPixelRatio(prAt(lv)); if (run) run.qLow = Math.max(run.qLow || 0, lv);
   if (sun) { const m = lv >= QL.length - 1 ? 1024 : 2048; if (sun.shadow.mapSize.x !== m) { sun.shadow.mapSize.set(m, m); sun.shadow.map?.dispose(); sun.shadow.map = null; } } resize(); }
 function qTick(ms) { if (ms > 250 || SPD.on) return;   // one hitch (a notification, coming back to the game) never counts
   QG.acc += ms; QG.n++; QG.hold -= ms; if (QG.n < 45) return; const avg = QG.acc / QG.n; QG.acc = 0; QG.n = 0; if (QG.hold > 0) return;
@@ -522,7 +524,7 @@ function badgeProgress(b, mine) { if (b.id === 'stoneboys') { const n = Object.k
 // with its level, and the other finds that aren't on the board.
 const XTRA = ['jaquith', 'caches', 'scout', 'creek', 'arrow'];
 const lvLabel = (b, lv) => lv ? (b.tiered ? LVN[lv] : 'Earned') : 'Not yet';
-import * as WALL from './wall.js?v=20261226-1940';
+import * as WALL from './wall.js?v=20261226-2200';
 // Batch 25: the honeycomb wall (Michael, Dec 25: "Yes, that's final"). 61 badges in the frozen order, walnut until earned, then the
 // color badge. A badge earned since this driver last looked turns over once. Tap any tile for its card. Bragging Rights sits above.
 // window.__wall = { lv: {id: level}, crown } is for pictures only.
@@ -1000,7 +1002,7 @@ const WX_ICON = (() => { const S2 = (d) => `<svg viewBox="0 0 24 24" fill="none"
 const WX_CARD = { morning: ['Morning', 'Clear'], overcast: ['Daytime', 'Overcast'], midday: ['Midday', 'Hot and clear'], sunset: ['Sunset', 'Clear'], dusk: ['Dusk', 'Clear'], night: ['Night', 'Clear'], dust: ['Afternoon', 'Dust storm'], snow: ['Daytime', 'Snow'], rain: ['Daytime', 'Rain'], wind: ['Afternoon', 'High wind'] };
 async function startRun(trail, opts = {}) {
   A.music(trail.far ? null : 'drive'); A.musicDuck(false);   // the last run keeps its own quiet score
-  cancelAnimationFrame(raf); clearRunUI(); for (const k in mShown) delete mShown[k]; renderer.setPixelRatio(BASE_PR * QL[QG.lv]); resize(); $('hud').hidden = true; $('replayBar').hidden = true; if (opts.quick) { show(null); await new Promise(r => setTimeout(r, 0)); } else await loading(opts.replay ? 'Loading the replay…' : `Heading to ${trail.name}…`); disposeScene(scene);
+  cancelAnimationFrame(raf); clearRunUI(); for (const k in mShown) delete mShown[k]; renderer.setPixelRatio(prAt(QG.lv)); resize(); $('hud').hidden = true; $('replayBar').hidden = true; if (opts.quick) { show(null); await new Promise(r => setTimeout(r, 0)); } else await loading(opts.replay ? 'Loading the replay…' : `Heading to ${trail.name}…`); disposeScene(scene);
   const now = new Date(); const prevS = S.sandbox || TEST ? (params.get('season') || localStorage.getItem('sxs-prev-season') || '') : '', prevH = S.sandbox || TEST ? (params.get('holiday') || localStorage.getItem('sxs-prev-holiday') || '') : '';
   const season = trail.far ? 'summer' : SEASONS[prevS] ? prevS : seasonOf(now); const hols = prevH === 'none' || prevH === 'bday' ? [] : HOLIDAYS.some(h => h.id === prevH) ? [prevH] : holidaysOn(now);
   const yk = 'sxs-yg' + app.driver, firstGlow = !trail.far && !opts.replay && !opts.tutorial && farOpen() && localStorage.getItem(yk) === '1'; if (firstGlow) localStorage.setItem(yk, '2');
@@ -2094,7 +2096,7 @@ async function speedCheck() { if (!S.sandbox || SPD.on) return; const tr = TRAIL
       rows.push([name, r, (before.fps + after.fps) / 2]); before = after; }
   } finally { SPD.on = SPD.hold = SPD.auto = false; SPD.every = 1; setOld(false); setQ(lv0); }
   const aa = localStorage.getItem('sxs-noaa') === '1' ? 'off' : 'on', f1 = n => n.toFixed(1);
-  out.innerHTML = `<div class="spdbox"><div class="spdhead"><b>Speed check</b><span>${VERSION} · Granite 47% · ${SEASONS[R.season] || R.season} · draws ${+BASE_PR.toFixed(2)}x on a ${devicePixelRatio}x screen · edge smoothing ${aa}</span></div>
+  out.innerHTML = `<div class="spdbox"><div class="spdhead"><b>Speed check</b><span>${VERSION} · Granite 47% · ${SEASONS[R.season] || R.season} · draws ${+renderer.getPixelRatio().toFixed(2)}x on a ${devicePixelRatio}x screen · edge smoothing ${aa}</span></div>
     <table><tr><th></th><th>fps</th><th>vs full</th><th>step ms</th><th>draw ms</th><th>draws</th><th>tris k</th></tr>${fulls[0] ? `<tr><td>Full picture</td><td>${Math.round(fulls[0].fps)}</td><td></td><td>${f1(fulls[0].step)}</td><td>${f1(fulls[0].rend)}</td><td>${Math.round(fulls[0].calls)}</td><td>${Math.round(fulls[0].tris / 1000)}</td></tr>` : ''}${rows.map(([n, r, nb]) => { const d = Math.round(r.fps - nb); return `<tr><td>${n}</td><td>${Math.round(r.fps)}</td><td>${d > 0 ? '+' : ''}${d}</td><td>${f1(r.step)}</td><td>${f1(r.rend)}</td><td>${Math.round(r.calls)}</td><td>${Math.round(r.tris / 1000)}</td></tr>`; }).join('')}</table>
     <p>Full picture, timed between parts: ${fulls.map(f => Math.round(f.fps)).join(', ')} fps${fulls.length > 1 ? ` (drift ${Math.round(fulls.at(-1).fps - fulls[0].fps) > 0 ? '+' : ''}${Math.round(fulls.at(-1).fps - fulls[0].fps)})` : ''}. "vs full" compares each part with the full picture right before and after it.</p>
     <p>Draw ms is the phone's work to send the picture; the graphics chip's own time shows only in fps. Nothing was saved.</p>
@@ -2103,6 +2105,7 @@ async function speedCheck() { if (!S.sandbox || SPD.on) return; const tr = TRAIL
 { const b = $('tbSpeed'); if (b) b.onclick = () => speedCheck(); }
 let autoDrive = false;
 function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, inf.i + 8); let tx = w.PX[i], tz = w.PZ[i];
+  { const p = (w.pairs || []).find(q => !q.done && q.s - R.s > 0 && q.s - R.s < 50); if (p) { tx = p.x; tz = p.z; } }   /* test autopilot only: line up on the gap between a Thread the Needle pair */
   { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); let best = null; for (const o of w.obstacles) { const ox = o.x - R.x, oz = o.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 40 && Math.abs(lat) < o.r + 2 && (!best || ah < best.ah)) best = { ah, lat, o }; }
     if (best) { const sd = best.lat > 0 ? -1 : 1, k = best.o.r + 2.6; tx = best.o.x + fz * sd * k + fx * 4; tz = best.o.z - fx * sd * k + fz * 4; R._av = (R._av || 0) + 1; } }   // test autopilot only: swerve around rocks
   const want = Math.atan2(tx - R.x, -(tz - R.z));

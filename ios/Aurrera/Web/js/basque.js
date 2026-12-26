@@ -1,9 +1,10 @@
 // Basque Nevada: stone boys on the skylines, sheepherder carvings in the aspens, sheep bands with their dog,
 // and a sheep wagon camp with bread in the dutch oven. Sheep always move off unharmed.
 import * as THREE from 'three';
-import { M, canvasTex } from './world.js?v=20261226-1940';
-import * as MD from './models.js?v=20261226-1940';
-import * as MO from './motion.js?v=20261226-1940';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { M, canvasTex } from './world.js?v=20261226-2200';
+import * as MD from './models.js?v=20261226-2200';
+import * as MO from './motion.js?v=20261226-2200';
 
 // ---------- stone boys (harri mutilak): tall stacked-rock cairns on the high ground ----------
 export function stoneBoy(rnd) {
@@ -117,12 +118,15 @@ export function buildShepherd(scene, ground, T, boys) { const sb = boys[1] || bo
   const i = T.atS(sb.s), dx = sb.x - T.PX[i], dz = sb.z - T.PZ[i], d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
   let best = null; for (let k = 0; k < 9; k++) { const a = (k - 4) * .12, r = 55 + (k % 3) * 18; const ca = Math.cos(a), sa = Math.sin(a);
     const x = sb.x + (ux * ca - uz * sa) * r, z = sb.z + (ux * sa + uz * ca) * r, h = ground(x, z); if (!best || h > best.h) best = { x, z, h }; }
-  const coat = M({ color: '#2b2622', roughness: .95 }), dark = M({ color: '#141210', roughness: .9 }), skin = M({ color: '#9b6b4e', roughness: .8 }), wood = M({ color: '#5a4030', roughness: .8 });
+  const coat = M({ color: '#6a4f36', roughness: .95 }), dark = M({ color: '#141210', roughness: .9 }), skin = M({ color: '#9b6b4e', roughness: .8 }), wood = M({ color: '#5a4030', roughness: .8 });
   const g = new THREE.Group(); g.position.set(best.x, best.h - .05, best.z); g.rotation.y = Math.atan2(-ux, -uz); g.scale.setScalar(1.35); scene.add(g);
   const part = (geo, mat, x, y, z, par = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; par.add(m); return m; };
-  { const pts = [[.0, 0], [.27, .02], [.24, .35], [.2, .7], [.18, 1.0], [.2, 1.18], [.19, 1.36], [.12, 1.48], [.06, 1.52]].map(([r, y]) => new THREE.Vector2(r, y + .12));
-    const c = new THREE.Mesh(new THREE.LatheGeometry(pts, 14), coat); c.scale.z = .72; c.castShadow = true; g.add(c); }   // long coat, narrow at the waist, a shepherd's sheepskin cut
+  { const pts = [[.0, .42], [.24, .44], [.21, .62], [.18, .9], [.19, 1.0], [.2, 1.18], [.19, 1.36], [.12, 1.48], [.06, 1.52]].map(([r, y]) => new THREE.Vector2(r, y + .12));
+    const c = new THREE.Mesh(new THREE.LatheGeometry(pts, 14), coat); c.scale.z = .72; c.castShadow = true; g.add(c); }   // a knee-length sheepskin coat, narrow at the waist
   for (const sx of [-.09, .09]) part(new THREE.CylinderGeometry(.055, .06, .26, 8), dark, sx, .13, .02);   // boots below the coat
+  for (const sx of [-.09, .09]) part(new THREE.CylinderGeometry(.068, .062, .5, 8), M({ color: '#3b3a3e', roughness: .95 }), sx, .5, .01);   /* trousers: the coat stops at the knee */
+  { const sash = part(new THREE.TorusGeometry(.2, .04, 6, 18), M({ color: '#a8231e', roughness: .85 }), 0, .98, 0); sash.rotation.x = Math.PI / 2; sash.scale.set(1, .72, 1); }   /* Batch 25: a red gerriko sash at the waist and a white shirt collar, so he reads as a Basque shepherd and not a dark shape */
+  { const col = part(new THREE.CylinderGeometry(.075, .11, .07, 10), M({ color: '#ece6da', roughness: .9 }), 0, 1.5, .01); col.scale.z = .85; }
   for (const sx of [-.17, .17]) { const sh = part(new THREE.SphereGeometry(.085, 10, 8), coat, sx, 1.43, 0); sh.scale.set(1, .8, .9); }   // shoulders
   part(new THREE.CylinderGeometry(.05, .06, .1, 8), skin, 0, 1.53, 0);   // neck
   { const hd = part(new THREE.SphereGeometry(.105, 14, 12), skin, 0, 1.65, .01); hd.scale.set(.9, 1.08, .95); }   // head
@@ -132,6 +136,11 @@ export function buildShepherd(scene, ground, T, boys) { const sb = boys[1] || bo
   const rArm = new THREE.Group(); rArm.position.set(.2, 1.43, 0); g.add(rArm); part(new THREE.CylinderGeometry(.05, .045, .55, 6), coat, 0, -.27, 0, rArm);
   const staff = part(new THREE.CylinderGeometry(.018, .022, 1.35, 6), wood, 0, -.3, .05, rArm); staff.rotation.x = .08;   // the makila
   part(new THREE.SphereGeometry(.03, 6, 5), M({ color: '#8f7a52', roughness: .5, metalness: .4 }), 0, .38, .05, rArm);   // its pommel
+  /* the parts of the body, and of each arm, become one mesh each with colours per vertex: a handful of models instead of seventeen, so the run stays in its memory budget */
+  const bake = par => { const ms = par.children.filter(c => c.isMesh); if (ms.length < 2) return; const geos = ms.map(m => { m.updateMatrix(); let q = m.geometry.clone().applyMatrix4(m.matrix); q = q.index ? q.toNonIndexed() : q; if (q.attributes.uv) q.deleteAttribute('uv');
+      const c = m.material.color, n = q.attributes.position.count, cl = new Float32Array(n * 3); for (let k = 0; k < n; k++) cl.set([c.r, c.g, c.b], k * 3); q.setAttribute('color', new THREE.BufferAttribute(cl, 3)); return q; });
+    const one = new THREE.Mesh(mergeGeometries(geos, false), M({ vertexColors: true, roughness: .9 })); one.castShadow = true; ms.forEach(m => { par.remove(m); m.geometry.dispose(); }); geos.forEach(q => q.dispose()); par.add(one); };
+  bake(g); bake(lArm); bake(rArm);
   rArm.rotation.z = .1; g.traverse(o => { o.userData.noCull = true; });   /* far up on the ridge: always drawn, so he's there when you look */
   let t = -1; return { x: sb.x, z: sb.z, g, wave() { if (t < 0) t = 0; }, get busy() { return t >= 0; }, update(dt) { if (t < 0) return; t += dt;
     const up = Math.min(1, t / .6) * (t > 3.6 ? Math.max(0, 1 - (t - 3.6) / .6) : 1); rArm.rotation.z = .1 + up * 2.75 + Math.sin(t * 7) * .35 * up; if (t > 4.3) { t = -1; rArm.rotation.z = .1; } } }; }
