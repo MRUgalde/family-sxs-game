@@ -1,9 +1,9 @@
 // Basque Nevada: stone boys on the skylines, sheepherder carvings in the aspens, sheep bands with their dog,
 // and a sheep wagon camp with bread in the dutch oven. Sheep always move off unharmed.
 import * as THREE from 'three';
-import { M, canvasTex } from './world.js?v=20261226-1033';
-import * as MD from './models.js?v=20261226-1033';
-import * as MO from './motion.js?v=20261226-1033';
+import { M, canvasTex } from './world.js?v=20261226-1940';
+import * as MD from './models.js?v=20261226-1940';
+import * as MO from './motion.js?v=20261226-1940';
 
 // ---------- stone boys (harri mutilak): tall stacked-rock cairns on the high ground ----------
 export function stoneBoy(rnd) {
@@ -110,3 +110,28 @@ export function buildSheepCamp(scene, ground, x, z, face) {
   const p = new THREE.Vector3(); ring.getWorldPosition(p);
   return { x: p.x, z: p.z, update(t, lit) { flame.visible = lit; light.intensity = lit ? 6 + Math.sin(t * 12) * 1.5 : 0; flame.scale.y = 1 + Math.sin(t * 15) * .2; } };
 }
+
+// ---------- Artzaina (Batch 25): a Basque shepherd up on the ridge past one stone boy, in a txapela and long coat, his makila in hand.
+// Honk beside that stone boy and he lifts the makila and waves. Hand-built, no model file. ----------
+export function buildShepherd(scene, ground, T, boys) { const sb = boys[1] || boys[0]; if (!sb) return null;
+  const i = T.atS(sb.s), dx = sb.x - T.PX[i], dz = sb.z - T.PZ[i], d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
+  let best = null; for (let k = 0; k < 9; k++) { const a = (k - 4) * .12, r = 55 + (k % 3) * 18; const ca = Math.cos(a), sa = Math.sin(a);
+    const x = sb.x + (ux * ca - uz * sa) * r, z = sb.z + (ux * sa + uz * ca) * r, h = ground(x, z); if (!best || h > best.h) best = { x, z, h }; }
+  const coat = M({ color: '#2b2622', roughness: .95 }), dark = M({ color: '#141210', roughness: .9 }), skin = M({ color: '#9b6b4e', roughness: .8 }), wood = M({ color: '#5a4030', roughness: .8 });
+  const g = new THREE.Group(); g.position.set(best.x, best.h - .05, best.z); g.rotation.y = Math.atan2(-ux, -uz); g.scale.setScalar(1.35); scene.add(g);
+  const part = (geo, mat, x, y, z, par = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; par.add(m); return m; };
+  { const pts = [[.0, 0], [.27, .02], [.24, .35], [.2, .7], [.18, 1.0], [.2, 1.18], [.19, 1.36], [.12, 1.48], [.06, 1.52]].map(([r, y]) => new THREE.Vector2(r, y + .12));
+    const c = new THREE.Mesh(new THREE.LatheGeometry(pts, 14), coat); c.scale.z = .72; c.castShadow = true; g.add(c); }   // long coat, narrow at the waist, a shepherd's sheepskin cut
+  for (const sx of [-.09, .09]) part(new THREE.CylinderGeometry(.055, .06, .26, 8), dark, sx, .13, .02);   // boots below the coat
+  for (const sx of [-.17, .17]) { const sh = part(new THREE.SphereGeometry(.085, 10, 8), coat, sx, 1.43, 0); sh.scale.set(1, .8, .9); }   // shoulders
+  part(new THREE.CylinderGeometry(.05, .06, .1, 8), skin, 0, 1.53, 0);   // neck
+  { const hd = part(new THREE.SphereGeometry(.105, 14, 12), skin, 0, 1.65, .01); hd.scale.set(.9, 1.08, .95); }   // head
+  const beret = part(new THREE.CylinderGeometry(.16, .12, .045, 16), dark, 0, 1.755, -.015); beret.rotation.x = -.14; beret.rotation.z = .1;   // txapela, wide and a little tipped
+  part(new THREE.SphereGeometry(.016, 6, 4), dark, 0, 1.785, -.02);                    // its little stem
+  const lArm = new THREE.Group(); lArm.position.set(-.2, 1.43, 0); g.add(lArm); part(new THREE.CylinderGeometry(.05, .045, .55, 6), coat, 0, -.27, 0, lArm); lArm.rotation.z = -.12;
+  const rArm = new THREE.Group(); rArm.position.set(.2, 1.43, 0); g.add(rArm); part(new THREE.CylinderGeometry(.05, .045, .55, 6), coat, 0, -.27, 0, rArm);
+  const staff = part(new THREE.CylinderGeometry(.018, .022, 1.35, 6), wood, 0, -.3, .05, rArm); staff.rotation.x = .08;   // the makila
+  part(new THREE.SphereGeometry(.03, 6, 5), M({ color: '#8f7a52', roughness: .5, metalness: .4 }), 0, .38, .05, rArm);   // its pommel
+  rArm.rotation.z = .1; g.traverse(o => { o.userData.noCull = true; });   /* far up on the ridge: always drawn, so he's there when you look */
+  let t = -1; return { x: sb.x, z: sb.z, g, wave() { if (t < 0) t = 0; }, get busy() { return t >= 0; }, update(dt) { if (t < 0) return; t += dt;
+    const up = Math.min(1, t / .6) * (t > 3.6 ? Math.max(0, 1 - (t - 3.6) / .6) : 1); rArm.rotation.z = .1 + up * 2.75 + Math.sin(t * 7) * .35 * up; if (t > 4.3) { t = -1; rArm.rotation.z = .1; } } }; }

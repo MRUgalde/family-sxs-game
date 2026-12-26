@@ -24,6 +24,8 @@ export function animate(r, kind, opts = {}) { if (!r) return null;
   r.st = st; live.add(st); return st; }
 export function stop(r) { if (r?.st) live.delete(r.st); }
 // the riders' happy bounce at the finish (twice), heads up toward the driver
+export const HOWL_P = .45;
+export function howl(sec) { for (const st of live) if (st.kind === 'dog') st.howl = sec; }
 export function cheer() { for (const st of live) if (st.kind === 'rider') st.win = 0; }
 
 function inScene(o) { let p = o; while (p.parent) p = p.parent; return p === scene; }
@@ -80,7 +82,8 @@ function dog(st, dt) { const r = st.r, P = push(st);
   st.glance = Math.max(0, st.glance - dt); if (P.hard > 26 && st.glance <= 0) { st.glance = 1.6; st.hold = 0; }
   st.hold -= dt; if (st.hold < 0) { st.hold = 1 + rnd() * 2; st.hyT = (rnd() - .5) * .87; st.hpT = (rnd() - .4) * .12; }
   let want = st.hyT; if (st.glance > 0 && driverAt) { const d = driverAt(); if (d) want = clamp(yawTo(st, d.x, d.z), .44); }
-  st.hy = ease(st.hy, clamp(want, .44), dt * 4); st.hp = ease(st.hp, st.hpT || 0, dt * 3);
+  if (st.howl > 0) { st.howl -= dt; want = 0; }   /* Howl at the Moon: nose up to the sky while he howls (Batch 25) */
+  st.hy = ease(st.hy, clamp(want, .44), dt * 4); st.hp = ease(st.hp, st.howl > 0 ? HOWL_P : st.hpT || 0, dt * (st.howl > 0 ? 5 : 3));
   turn(r.head, UP, st.hy, r.axis, st.hp + st.dip * 1.2);
   st.roll = ease(st.roll, clamp(P.side / 9.8 * .3, .14), dt * 4);    // into the turn, at most 8°
   const bump = clamp(-(P.up) / 9.8, 1.5); st.dip = ease(st.dip, Math.max(0, bump) * .05, dt * 8);

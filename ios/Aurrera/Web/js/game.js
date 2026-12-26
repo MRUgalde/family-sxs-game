@@ -1,19 +1,20 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261226-1033';
-import { BSET, RING_FIELD, RING_NAME, SPOTS } from './badgeset.js?v=20261226-1033';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261226-1033';
-import * as M3 from './models.js?v=20261226-1033';
-import * as MO from './motion.js?v=20261226-1033';
-import * as FAR from './far.js?v=20261226-1033';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys, swapRig } from './world.js?v=20261226-1033';
-import * as S from './store.js?v=20261226-1033';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261226-1033';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261226-1033';
-import * as A from './audio.js?v=20261226-1033';
-import { licenseFront, licenseBack } from './license.js?v=20261226-1033';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261226-1033';
-import * as BR from './brand.js?v=20261226-1033';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261226-1940';
+import { BSET, RING_FIELD, RING_NAME, SPOTS } from './badgeset.js?v=20261226-1940';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261226-1940';
+import * as NAT from './nature.js?v=20261226-1940';
+import * as M3 from './models.js?v=20261226-1940';
+import * as MO from './motion.js?v=20261226-1940';
+import * as FAR from './far.js?v=20261226-1940';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys, swapRig } from './world.js?v=20261226-1940';
+import * as S from './store.js?v=20261226-1940';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261226-1940';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261226-1940';
+import * as A from './audio.js?v=20261226-1940';
+import { licenseFront, licenseBack } from './license.js?v=20261226-1940';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261226-1940';
+import * as BR from './brand.js?v=20261226-1940';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -28,6 +29,16 @@ $('newsBack').onclick = () => show('home');
 document.title = TITLE; document.querySelectorAll('.title').forEach(e => e.textContent = TITLE);
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');            // used by automated screenshots
+/* smoothness (Dec 26, round 2): the soft shadow look-up took 16 samples of the shadow map for every pixel that can be in shade, and
+   Michael's speed check showed that look-up, not drawing the shadow map, was the cost. SH4 takes 4 samples blended smoothly instead.
+   Side by side at phone size the shadows look the same, so it's on; ?sh16 on a test brings the old look-up back to compare. */
+const SH4 = !(TEST && params.has('sh16')) && localStorage.getItem('sxs-sh4') !== '0';
+if (SH4) { const C = THREE.ShaderChunk, a = C.shadowmap_pars_fragment.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )'), b = C.shadowmap_pars_fragment.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', a);
+  if (a > 0 && b > a) C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.slice(0, a) + `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
+			vec2 texelSize = vec2( 1.0 ) / shadowMapSize; vec2 uv = shadowCoord.xy * shadowMapSize - 0.5; vec2 f = fract( uv ); uv = ( floor( uv ) + 0.5 ) * texelSize;
+			shadow = mix( mix( texture2DCompare( shadowMap, uv, shadowCoord.z ), texture2DCompare( shadowMap, uv + vec2( texelSize.x, 0.0 ), shadowCoord.z ), f.x ),
+				mix( texture2DCompare( shadowMap, uv + vec2( 0.0, texelSize.y ), shadowCoord.z ), texture2DCompare( shadowMap, uv + texelSize, shadowCoord.z ), f.x ), f.y );
+		` + C.shadowmap_pars_fragment.slice(b); }
 // ---------- no page zoom (Michael, Dec 20: the page zoomed in mid-run and pushed the pedals off screen) ----------
 // Safari ignores user-scalable=no. Steering with one thumb while holding gas with the other looks like a pinch to it, so block every zoom gesture,
 // and if the page does end up zoomed, snap it back.
@@ -67,6 +78,10 @@ function qTick(ms) { if (ms > 250 || SPD.on) return;   // one hitch (a notificat
   else { QG.bad = 0; if (avg < 17.6 && ++QG.good >= 8 && QG.lv > 0 && performance.now() > QG.block) { setQ(QG.lv - 1); QG.hold = 4000; QG.good = 0; QG.up = performance.now(); } } }
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+/* shadow-only stand-ins (Dec 26): shown just while the shadow map is drawn, so the picture itself never draws them */
+{ const sm = renderer.shadowMap, base = sm.render.bind(sm); sm.render = (...a) => { const sc = a[1], U = sc.userData;   /* shadow-only copies: shown just while shadows are drawn */
+    if (U.soGen !== NAT.SO.gen) { U.soGen = NAT.SO.gen; const L = U.so = []; sc.traverse(o => { if (o.userData.shadowOnly) L.push(o); }); }
+    const L = U.so; for (const o of L) o.visible = true; try { base(...a); } finally { for (const o of L) o.visible = false; } }; }
 stage.appendChild(renderer.domElement);
 const camera = new THREE.PerspectiveCamera(55, 1, .1, 16000);
 let curLift = -1, dashPx = 0;
@@ -189,9 +204,23 @@ async function award(id) { if (BX[id]) return earn(id); const slot = app.driver;
 // ---------- Batch 23: the locked badge set, with bronze, silver and gold ----------
 // Each badge keeps its level beside the badges as lv_<id>, a count as n_<id>, or one mark per trail or kind (fe_granite and so on).
 // Badges earned before Batch 23 carry over: an old single badge that became a level counts as bronze.
+const NEEDLE = { id: 'needle', ring: 3, name: 'Thread the Needle', secret: true, d: 'M8.80 5.60L8.80 6.90L15.20 6.90L15.20 5.60ZM2.10 3.70L2 5.70L2.84 7.75L2.44 7.90L2.38 8.04L1.50 7.60L1.70 8.60L2.51 9.01L2.55 9.26L1.81 11.55L1.09 11.72L-1.45 11.43L-2.53 12.18L-2.58 12.29L-2.57 12.60L-3.20 13.10L-3 14L-2.53 13.71L-2.48 15.11L-2.40 15.25L-2.40 17L-2.05 20.70L-1.15 20.70L-1.45 16.70L-1.08 15.35L1.30 15.58L1.74 15.41L2 17.10L2.05 20.70L2.95 20.70L2.95 17.10L3.06 14.87L3.18 14.74L3.30 13.49L3.91 10.17L5.31 10.16L5.37 10.07L5.52 9.20L5.48 9.11L4.10 7.89L4.50 6.10L5.25 4.70L4.70 4.40L3.85 6L3.49 7.44L2.90 6L3.80 4.90L3.40 4.50L2.70 5.20L2.75 3.70ZM20.51 7.44L20.15 6L19.30 4.40L18.75 4.70L19.50 6.10L19.90 7.89L18.52 9.11L18.48 9.21L18.63 10.07L18.69 10.16L20.09 10.17L20.70 13.49L20.82 14.74L20.94 14.87L21.05 17.10L21.05 20.70L21.95 20.70L22 17.10L22.26 15.41L22.70 15.58L25.08 15.35L25.45 16.70L25.15 20.70L26.05 20.70L26.40 17L26.40 15.25L26.48 15.11L26.53 13.71L27 14L27.20 13.10L26.57 12.60L26.58 12.29L26.53 12.18L25.45 11.43L22.91 11.72L22.19 11.55L21.45 9.26L21.49 9.01L22.30 8.60L22.50 7.60L21.62 8.04L21.56 7.90L21.16 7.75L22 5.70L21.90 3.70L21.25 3.70L21.30 5.20L20.60 4.50L20.20 4.90L21.10 6ZM7.10 13.60L7.94 15.70L6.43 15.70L6.29 15.76L6.21 15.88L6.20 20.55L6.31 20.76L6.45 20.80L8.25 20.80L8.43 20.73L8.50 20.55L8.50 18.34L9.16 17.93L10.10 18.60L13.90 18.60L14.84 17.93L15.50 18.34L15.50 20.55L15.57 20.73L15.75 20.80L17.55 20.80L17.76 20.69L17.80 20.55L17.79 15.88L17.71 15.76L17.57 15.70L16.06 15.70L16.90 13.60L16.40 12.10L16.27 12.10L15.60 8L15.60 7.20L8.40 7.20L8.40 8L7.73 12.10L7.60 12.10ZM15.37 12.10L13.57 12.10L13.40 10.90L10.60 10.90L10.43 12.10L8.63 12.10L9.28 8.10L14.72 8.10ZM8.50 17.16L8.50 17.10L8.52 17.15ZM15.50 17.10L15.50 17.16L15.48 17.15ZM10.30 14.30L10.10 15.40L8.50 14.90L7.90 13.50ZM16.10 13.50L15.50 14.90L13.90 15.40L13.70 14.30ZM13.10 16.20L13.10 17L10.90 17L10.90 16.20Z' };
+const SECRETS8 = [{"id": "artzaina", "ring": 6, "name": "Artzaina", "secret": true, "d": "M10.05 -3.30L9.74 -3.30L9.49 -3.13L9.38 -2.85L9.44 -2.55L16.58 5.98L16.47 6.30L16.45 6.55L16.47 6.80L16.58 7.11L15.57 9.84L13.17 10.64L13 10.60L8.67 10.62L8.48 10.75L8.24 11.05L7.86 11.12L7.59 11.31L4.79 14.21L4.61 14.49L4.55 14.83L4.63 15.16L4.71 15.30L6.81 17.23L6.72 19.41L6.76 19.62L6.97 19.78L7.90 19.80L7.90 22.60L6.98 22.61L2.62 23.79L0.27 25.41L0.22 25.48L0.24 25.55L0.33 25.60L23.53 25.59L23.58 25.48L23.51 25.40L18.99 23.60L14.52 22.60L13.60 22.60L13.60 19.80L14.63 19.78L14.84 19.62L14.88 19.41L14.61 12.73L14.53 12.50L14.35 12.25L16.60 11.50L16.76 11.43L17.02 11.22L17.19 10.93L18.10 8.45L17.59 7.84L17.84 7.85L18.11 7.80L19.39 9.33L19.35 9.66L19.45 10.02L19.63 10.27L19.94 10.48L20.18 10.54L20.42 10.54L20.66 10.48L20.88 10.35L21.05 10.18L21.18 9.96L21.24 9.72L21.24 9.48L21.15 9.18L20.97 8.93L20.61 8.70L20.19 8.66L18.91 7.13L19.03 6.80L19.04 6.38L18.95 6.05L18.73 5.69L18.47 5.47L18.09 5.29L17.75 5.25L17.38 5.30L10.30 -3.14ZM11.30 22.60L10.20 22.60L10.20 19.80L11.30 19.80ZM6.62 14.76L6.92 14.45L6.90 15.01ZM10.85 3.34L10.62 3.31L10.47 3.40L10.15 4.31L9.46 4.48L8.66 4.77L7.98 5.12L7.59 5.41L7.32 5.72L7.21 5.92L7.15 6.12L7.18 6.40L7.34 6.66L7.74 6.94L8.17 7.10L8.52 7.17L9.51 7.25L10.63 7.16L11.52 6.98L12.54 6.63L13.36 6.18L13.80 5.79L13.99 5.48L14.06 5.19L13.98 4.91L13.78 4.67L13.33 4.40L12.68 4.23L11.90 4.15L10.82 4.20L11 3.64L10.97 3.47ZM12.78 7.37L12.58 6.89L11.57 7.27L10.45 7.49L9.56 7.52L8.80 7.45L8.75 7.77L8.77 8.17L8.86 8.56L8.96 8.81L9.17 9.15L9.45 9.44L9.78 9.68L10.14 9.84L10.53 9.93L10.93 9.95L11.33 9.88L11.71 9.74L12.05 9.53L12.34 9.25L12.58 8.93L12.74 8.56L12.83 8.17L12.85 7.77Z"}, {"id": "hordago", "ring": 6, "name": "Hordago", "secret": true, "d": "M11.40 10.18L11.27 9.84L11.04 9.61L10.76 9.55L10.60 9.60L10.46 9.69L10.26 9.97L10.18 10.34L10.23 10.73L10.39 11.04L10.56 11.19L10.76 11.25L10.96 11.22L11.14 11.11L11.29 10.92L11.39 10.67L11.42 10.46ZM13.77 10.07L13.61 9.76L13.36 9.58L13.08 9.57L12.82 9.73L12.63 10.07L12.58 10.46L12.66 10.83L12.86 11.11L13.04 11.22L13.24 11.25L13.44 11.19L13.61 11.04L13.74 10.83L13.81 10.57L13.82 10.34ZM16.96 4.54L16.80 4.23L16.60 4.05L16.36 3.94L16.10 3.90L7.90 3.90L7.64 3.94L7.48 4.01L7.33 4.10L7.15 4.30L7.04 4.54L7 4.80L7 18.80L7.02 18.98L7.11 19.22L7.20 19.37L7.40 19.55L7.64 19.66L7.90 19.70L16.10 19.70L16.36 19.66L16.52 19.59L16.67 19.50L16.85 19.30L16.96 19.06L17 18.80L17 4.80ZM15.10 15.70L14.07 14.40L13.08 15.70L13 15.70L12 14.40L11.01 15.70L10.93 15.70L9.93 14.40L8.94 15.70L8.90 15.70L8.90 10.50L8.96 9.90L9.14 9.31L9.42 8.78L9.67 8.46L9.96 8.17L10.45 7.82L11 7.56L11.60 7.43L12.20 7.41L12.80 7.51L13.37 7.72L13.89 8.04L14.33 8.46L14.68 8.95L14.94 9.50L15.04 9.90L15.09 10.30ZM8.90 5.22L9.68 6L8.90 6.78L8.12 6ZM15.10 16.92L15.88 17.70L15.10 18.48L14.32 17.70ZM12.57 12.54L12.42 12.23L12.19 12.04L11.92 12.01L11.67 12.13L11.48 12.40L11.40 12.80L11.46 13.15L11.63 13.43L11.81 13.56L12 13.60L12.19 13.56L12.33 13.47L12.48 13.29L12.57 13.06L12.60 12.80ZM-0.67 7.56L-0.89 7.84L-0.97 8.09L-0.98 8.35L-0.91 8.61L4.79 21.40L4.93 21.62L5.13 21.79L5.37 21.90L5.63 21.93L5.89 21.88L9.35 20.35L7.78 20.34L7.28 20.22L6.94 20.02L6.68 19.76L6.48 19.42L6.37 19.07L6.35 4.80L6.41 4.36L-0.45 7.42ZM24.98 8.26L24.95 8L24.84 7.76L24.67 7.56L24.53 7.46L17.59 4.36L17.65 4.80L17.63 19.07L17.52 19.42L17.32 19.76L17.06 20.02L16.72 20.22L16.22 20.34L14.65 20.35L18.11 21.88L18.37 21.93L18.63 21.90L18.87 21.79L19.07 21.62L19.21 21.40L24.91 8.61Z"}, {"id": "zazpiak", "ring": 6, "name": "Zazpiak Bat", "secret": true, "d": "M10.79 -0.80L10.79 0.60L12 1.30L13.21 0.60L13.21 -0.80L12 -1.50ZM1.17 3.83L1.17 5.23L2.38 5.93L3.60 5.23L3.60 3.83L2.38 3.13ZM13.17 9.83L13.25 9.24L13.22 8.36L13.10 7.78L12.79 6.95L12.33 6.20L11.72 5.56L11.25 5.20L10.47 4.78L9.91 4.59L9.04 4.45L8.16 4.48L7.30 4.68L6.49 5.04L6 5.37L5.46 5.86L5.21 6.22L5.08 6.48L4.95 6.89L4.91 7.32L4.95 7.75L5.08 8.17L5.28 8.55L5.56 8.88L5.89 9.16L6.28 9.36L6.69 9.49L6.98 9.53L7.27 9.53L7.69 9.46L8.23 9.23L9.04 8.59L9.46 8.37L10.06 8.20L10.53 8.19L11.14 8.31L11.57 8.50L11.95 8.78L12.27 9.12L12.58 9.66L12.72 10.10L12.76 10.58L12.70 11.11L13.02 10.40ZM-1.20 15.64L0.01 16.34L1.22 15.64L1.22 14.24L0.01 13.54L-1.20 14.24ZM9.34 10.98L8.45 10.95L7.87 11.03L7.30 11.18L6.49 11.55L5.77 12.06L5.17 12.71L4.70 13.46L4.48 14L4.28 14.86L4.24 15.45L4.32 16.33L4.48 16.90L4.84 17.71L5.36 18.43L5.89 18.92L6.41 19.17L6.83 19.27L7.27 19.28L7.69 19.21L8.10 19.06L8.47 18.83L8.78 18.54L9.03 18.18L9.21 17.79L9.33 17.22L9.31 16.79L9.26 16.51L9.03 15.97L8.39 15.16L8.11 14.60L7.99 13.98L8 13.52L8.07 13.20L8.23 12.77L8.48 12.37L8.80 12.03L9.18 11.76L9.60 11.56L10.06 11.46L10.53 11.44L10.91 11.50L10.20 11.18ZM5.45 22.58L5.45 23.98L6.66 24.68L7.88 23.98L7.88 22.58L6.66 21.88ZM20.40 5.23L21.62 5.93L22.83 5.23L22.83 3.83L21.62 3.13L20.40 3.83ZM14.66 13.42L15.25 13.46L16.13 13.37L16.98 13.11L17.76 12.70L18.23 12.34L18.83 11.69L19.30 10.94L19.52 10.40L19.68 9.83L19.76 8.95L19.72 8.36L19.52 7.50L19.16 6.69L18.64 5.97L18.11 5.48L17.59 5.23L17.17 5.13L16.73 5.12L16.31 5.19L15.90 5.34L15.53 5.57L15.22 5.86L14.97 6.22L14.79 6.61L14.69 7.03L14.67 7.32L14.74 7.89L14.97 8.43L15.61 9.24L15.89 9.80L15.97 10.11L16.02 10.57L15.93 11.20L15.77 11.63L15.52 12.03L15.20 12.37L14.82 12.64L14.40 12.84L13.94 12.94L13.47 12.96L13.09 12.90L13.80 13.22ZM22.78 14.24L22.78 15.64L23.99 16.34L25.20 15.64L25.20 14.24L23.99 13.54ZM10.78 14.86L10.75 15.75L10.83 16.33L10.98 16.90L11.35 17.71L11.86 18.43L12.51 19.03L13.26 19.50L13.80 19.72L14.66 19.92L15.25 19.96L16.13 19.88L16.70 19.72L17.51 19.36L18.23 18.84L18.72 18.31L18.97 17.79L19.07 17.37L19.08 16.93L19.01 16.51L18.86 16.10L18.63 15.73L18.34 15.42L17.98 15.17L17.59 14.99L17.02 14.87L16.73 14.87L16.31 14.94L15.77 15.17L14.96 15.81L14.40 16.09L14.09 16.17L13.63 16.22L13 16.13L12.57 15.97L12.17 15.72L11.83 15.40L11.56 15.02L11.36 14.60L11.26 14.14L11.24 13.67L11.30 13.29L10.98 14ZM16.12 23.98L17.34 24.68L18.55 23.98L18.55 22.58L17.34 21.88L16.12 22.58Z"}, {"id": "since99", "ring": 5, "name": "Since ’99", "secret": true, "d": "M13.70 0.12L13.98 -0.11L14.15 -0.37L14.25 -0.66L14.27 -0.98L14.21 -1.28L14.07 -1.57L13.87 -1.80L13.61 -1.98L13.23 -2.09L12.76 -2.06L12.34 -1.85L12 -1.50L11.72 -1.80L11.53 -1.94L11.31 -2.04L11.01 -2.10L10.77 -2.09L10.47 -2.01L10.26 -1.90L10.02 -1.69L9.85 -1.43L9.73 -1.06L9.73 -0.74L9.85 -0.37L10.02 -0.11L10.30 0.13L11.52 1.47L11.21 1.47L11.21 4.11L10.04 4.27L9.40 4.42L8.15 4.84L7.55 5.11L6.41 5.77L5.37 6.57L4.89 7.02L4.02 8.01L3.29 9.10L2.98 9.68L2.71 10.28L2.29 11.53L2.03 12.82L1.94 14.13L1.96 14.79L2.14 16.09L2.29 16.73L2.48 17.36L2.98 18.58L3.64 19.72L4.02 20.25L4.89 21.24L5.37 21.69L6.41 22.49L6.97 22.84L7.55 23.15L8.77 23.65L9.40 23.84L10.69 24.10L11.34 24.17L12.66 24.17L13.96 23.99L14.60 23.84L15.85 23.42L16.45 23.15L17.59 22.49L18.12 22.11L18.63 21.69L19.56 20.76L20.36 19.72L20.71 19.16L21.02 18.58L21.52 17.36L21.86 16.09L21.97 15.44L22.04 14.79L22.04 13.47L21.86 12.17L21.71 11.53L21.52 10.90L21.02 9.68L20.36 8.54L19.69 7.65L21.86 5.48L20.42 4.04L18.23 6.24L17.59 5.77L17.03 5.42L15.85 4.84L14.60 4.42L13.96 4.27L12.79 4.11L12.79 1.47L12.48 1.47ZM20.59 15.84L20.29 16.95L19.85 18L19.58 18.51L18.95 19.46L18.58 19.90L17.77 20.71L16.87 21.41L16.38 21.71L15.87 21.98L14.82 22.42L13.71 22.72L13.14 22.81L12.57 22.87L11.43 22.87L10.29 22.72L9.73 22.59L9.18 22.42L8.13 21.98L7.62 21.71L6.67 21.08L6.23 20.71L5.42 19.90L4.72 19L4.42 18.51L3.91 17.48L3.71 16.95L3.54 16.40L3.32 15.27L3.24 14.13L3.26 13.56L3.41 12.42L3.54 11.86L3.71 11.31L4.15 10.26L4.42 9.75L5.05 8.80L5.81 7.94L6.23 7.55L7.13 6.85L7.62 6.55L8.65 6.04L9.18 5.84L10.29 5.54L10.86 5.45L12 5.37L12.57 5.39L13.71 5.54L14.27 5.67L14.82 5.84L15.87 6.28L16.38 6.55L17.33 7.18L18.19 7.94L18.58 8.36L19.28 9.26L19.58 9.75L20.09 10.78L20.29 11.31L20.59 12.42L20.68 12.99L20.76 14.13L20.74 14.70ZM10.89 12.28L10.80 11.98L10.61 11.83L10.46 11.82L10.32 11.87L10.16 12.10L10.12 12.87L10.15 13.49L10.26 13.74L10.41 13.84L10.57 13.85L10.70 13.80L10.80 13.70L10.86 13.55ZM15.64 12.28L15.55 11.98L15.36 11.83L15.21 11.82L15.08 11.87L14.92 12.10L14.87 12.87L14.90 13.49L15.01 13.74L15.17 13.84L15.32 13.85L15.45 13.80L15.55 13.70L15.62 13.55ZM19.80 12.04L19.65 11.53L19.25 10.56L19 10.09L18.41 9.21L17.71 8.42L17.33 8.06L16.92 7.72L16.04 7.13L15.57 6.88L14.60 6.48L14.09 6.33L13.05 6.12L12 6.05L11.47 6.07L10.95 6.12L9.91 6.33L9.40 6.48L8.43 6.88L7.51 7.41L7.08 7.72L6.29 8.42L5.93 8.80L5.59 9.21L5 10.09L4.54 11.04L4.35 11.53L4.20 12.04L3.99 13.08L3.92 14.13L3.94 14.66L3.99 15.18L4.20 16.22L4.54 17.22L4.75 17.70L5 18.17L5.59 19.05L5.93 19.46L6.67 20.20L7.51 20.85L7.96 21.13L8.43 21.38L9.40 21.78L9.91 21.93L10.95 22.14L11.47 22.19L12.53 22.19L13.58 22.05L14.09 21.93L14.60 21.78L15.57 21.38L16.49 20.85L16.92 20.54L17.33 20.20L18.07 19.46L18.41 19.05L19 18.17L19.46 17.22L19.65 16.73L19.80 16.22L20.01 15.18L20.06 14.66L20.06 13.60L20.01 13.08ZM6.27 16.32L6.56 16.13L6.93 16.07L7.30 16.13L7.59 16.32L7.79 16.62L7.85 17L7.78 17.36L7.59 17.66L7.29 17.86L6.93 17.92L6.56 17.86L6.27 17.66L6.07 17.36L6.01 17L6.07 16.62ZM8.69 17.03L8.49 16.56L8.44 16.29L8.43 15.62L8.46 15.53L8.55 15.49L10.12 15.50L10.19 15.59L10.20 15.96L10.26 16.20L10.44 16.37L10.63 16.37L10.80 16.25L10.89 16.03L10.90 14.87L10.85 14.83L10.58 15.01L10.30 15.11L9.77 15.13L9.33 15.01L9.14 14.91L8.97 14.79L8.67 14.45L8.47 14.03L8.36 13.53L8.34 13.26L8.36 11.88L8.49 11.38L8.61 11.17L8.94 10.80L9.14 10.65L9.62 10.44L9.89 10.37L10.50 10.32L11.07 10.36L11.57 10.51L11.98 10.76L12.31 11.10L12.52 11.54L12.59 11.80L12.67 12.59L12.68 16.01L12.62 16.56L12.54 16.80L12.28 17.23L11.89 17.58L11.41 17.81L10.84 17.93L10.22 17.93L9.68 17.81L9.22 17.58L9.01 17.42ZM13.44 17.03L13.24 16.56L13.19 16.29L13.18 15.62L13.21 15.53L13.30 15.49L14.87 15.50L14.94 15.59L14.95 15.96L15.02 16.20L15.19 16.37L15.38 16.37L15.55 16.25L15.64 16.03L15.65 14.87L15.61 14.83L15.33 15.01L15.05 15.11L14.52 15.13L14.09 15.01L13.89 14.91L13.72 14.79L13.42 14.45L13.22 14.03L13.15 13.79L13.09 13.26L13.11 11.88L13.25 11.38L13.36 11.17L13.69 10.80L13.89 10.65L14.37 10.44L14.65 10.37L15.25 10.32L15.83 10.36L16.32 10.51L16.74 10.76L17.06 11.10L17.28 11.54L17.34 11.80L17.42 12.59L17.43 16.01L17.42 16.29L17.29 16.80L17.03 17.23L16.64 17.58L16.16 17.81L15.59 17.93L14.98 17.93L14.43 17.81L13.97 17.58L13.76 17.42Z"}, {"id": "plim", "ring": 5, "name": "PLIM", "secret": true, "d": "M25.69 3.85L25.77 3.82L25.80 3.74L25.80 3.06L25.75 2.96L24.16 2.94L23.79 2.41L23.35 2.03L22.82 1.77L22.40 1.67L22.10 1.65L21.67 1.69L21.24 1.82L20.85 2.03L20.61 2.21L20.31 2.53L20.08 2.90L19.93 3.31L19.86 3.73L19.88 3.82L19.96 3.85ZM-1.06 9.27L0.38 8.98L0.93 7.07L1.02 7L1.35 7L1.35 8.70L0.92 8.70L0.77 9.16L0.65 9.31L0.53 9.39L-0.51 9.59L-0.97 10.21L-1.01 10.38L-1.07 12.20L4.87 12.20L4.81 10.38L4.77 10.21L4.69 10.06L4.31 9.59L3.41 9.43L3.18 9.33L3.01 9.12L2.88 8.70L2.45 8.70L2.45 7L2.78 7L2.87 7.09L3.42 8.98L4.86 9.27L4.95 9.25L5.01 9.18L4.45 6.80L4.33 4.52L4.34 4.04L4.26 3.52L4.09 3.04L3.84 2.61L3.51 2.24L2.99 1.87L2.54 1.69L2.07 1.61L1.73 1.61L1.26 1.69L0.81 1.87L0.40 2.14L0.05 2.49L-0.22 2.90L-0.42 3.36L-0.53 3.86L-0.65 6.80L-1.15 8.88L-1.15 9.25ZM12.39 9.27L13.83 8.98L14.38 7.07L14.47 7L14.80 7L14.80 8.70L14.37 8.70L14.22 9.16L14.13 9.28L13.98 9.39L12.94 9.59L12.48 10.21L12.44 10.38L12.38 12.20L18.32 12.20L18.26 10.38L18.22 10.21L18.14 10.06L17.76 9.59L16.86 9.43L16.63 9.33L16.46 9.12L16.33 8.70L15.90 8.70L15.90 7L16.23 7L16.32 7.09L16.87 8.98L18.31 9.27L18.40 9.25L18.46 9.18L17.90 6.80L17.78 4.52L17.79 4.04L17.71 3.52L17.54 3.04L17.29 2.61L16.96 2.24L16.44 1.87L15.99 1.69L15.52 1.61L15.18 1.61L14.71 1.69L14.26 1.87L13.85 2.14L13.50 2.49L13.23 2.90L13.03 3.36L12.92 3.86L12.80 6.80L12.30 8.88L12.30 9.25ZM6.50 4.46L6.73 4.30L6.70 4.70L6.74 5.12L6.85 5.52L7.03 5.89L7.36 6.32L7.57 6.49L7.90 6.68L7.90 8.70L7.20 8.70L6.92 8.78L5.86 10.06L5.78 10.21L5.74 10.38L5.68 12.20L11.62 12.20L11.56 10.38L11.52 10.21L11.44 10.06L10.38 8.78L10.10 8.70L9.40 8.70L9.40 6.68L9.73 6.49L10.03 6.22L10.27 5.89L10.40 5.65L10.53 5.26L10.58 4.98L10.60 4.56L10.54 4.18L10.75 4.31L10.87 4.24L11.04 3.05L11.02 2.96L10.24 1.81L8.05 1.71L6.47 2.61L6.36 4.33L6.39 4.42ZM20.15 4.70L20.17 4.98L20.25 5.39L20.48 5.89L20.81 6.32L21.02 6.49L21.35 6.68L21.35 8.70L20.65 8.70L20.37 8.78L19.31 10.06L19.23 10.21L19.19 10.38L19.13 12.20L25.07 12.20L25.01 10.38L24.97 10.21L24.89 10.06L23.83 8.78L23.55 8.70L22.85 8.70L22.85 6.68L23.18 6.49L23.48 6.22L23.72 5.89L23.85 5.65L23.95 5.39L24.03 4.98L24.05 4.56L24.01 4.25L20.19 4.25ZM4.06 15.83L3.91 15.26L3.63 14.76L3.26 14.38L2.79 14.13L2.44 14.03L2.06 14L-0.16 14L-0.26 14.05L-0.29 21.08L-0.24 21.18L1.30 21.20L1.40 21.15L1.43 18.44L2.33 18.41L2.68 18.35L3.01 18.23L3.43 17.94L3.76 17.55L3.98 17.05L4.08 16.46ZM2.34 16.63L2.21 16.89L2.01 17.04L1.85 17.09L1.43 17.08L1.43 15.47L1.93 15.48L2.08 15.56L2.21 15.68L2.30 15.84L2.36 16.05L2.37 16.42ZM6.67 21.12L6.78 21.20L10.52 21.20L10.59 21.18L10.64 21.11L10.64 19.86L10.58 19.76L8.42 19.74L8.37 19.70L8.37 14.12L8.34 14.05L8.28 14L6.78 14L6.71 14.02L6.66 14.09ZM14.51 21.14L14.62 21.20L16.08 21.20L16.16 21.18L16.20 21.11L16.20 14.12L16.18 14.05L16.11 14L14.62 14L14.54 14.02L14.50 14.09ZM22.96 14.06L22.12 15.59L21.20 14.02L19.67 14L19.55 14.08L19.54 21.08L19.62 21.19L21.13 21.20L21.24 21.12L21.27 16.61L22.11 17.98L22.89 16.64L22.94 16.63L22.97 21.15L23.07 21.20L24.53 21.20L24.65 21.12L24.65 14.09L24.61 14.02L24.53 14L23.10 14Z"}, {"id": "joe", "ring": 5, "name": "Grandad Joe’s Brand", "secret": true, "d": "M3.51 4.47L4.82 4.45L5.12 4.35L5.37 4.16L5.60 3.81L5.69 3.40L5.60 2.99L5.37 2.64L5.12 2.45L4.82 2.34L3.36 2.33L2.35 2.44L1.52 2.83L0.99 3.14L0.51 3.48L-0.02 3.95L-0.70 4.63L-1.04 5.03L-1.35 5.49L-1.59 5.95L-1.74 6.38L-1.87 7.27L-1.87 9.31L-1.80 10.02L-1.60 10.72L-1.24 11.39L-0.69 12.09L0.25 13.02L1.02 13.60L1.68 13.97L2.35 14.29L3.46 14.40L17.88 14.40L18.20 14.36L18.39 14.28L18.57 14.16L18.78 13.93L18.91 13.64L18.96 13.33L18.91 13.02L18.83 12.82L18.71 12.65L18.48 12.44L18.20 12.30L17.99 12.26L3.51 12.25L2.94 12.20L2.17 11.78L1.66 11.40L0.98 10.73L0.62 10.31L0.40 9.92L0.31 9.63L0.28 9.24L0.27 7.60L0.31 7.09L0.42 6.73L0.67 6.34L1.16 5.80L1.76 5.24L2.28 4.87L2.93 4.53ZM18.22 0.75L20.13 2.49L20.60 3L20.99 3.51L21.50 4.29L21.97 5.09L22.61 6.41L23.11 7.73L23.44 9.01L23.71 10.62L23.75 12.47L23.69 13.47L23.29 15.60L22.87 16.90L22.31 18.22L21.58 19.55L20.88 20.59L20.25 21.36L18.89 22.80L18.18 23.70L18.03 23.98L17.96 24.39L18.02 24.70L18.11 24.89L18.24 25.06L18.48 25.26L18.67 25.35L18.98 25.42L19.39 25.36L19.76 25.14L20.52 24.20L22.09 22.52L22.60 21.90L23.03 21.27L23.93 19.76L24.38 18.87L24.76 17.97L25.10 17.05L25.37 16.16L25.52 15.50L25.82 13.77L25.90 12.49L25.89 11.05L25.84 10.37L25.55 8.60L25.33 7.67L24.95 6.47L24.46 5.27L24.01 4.35L23.34 3.17L22.49 1.92L21.96 1.30L21.35 0.66L19.67 -0.81L19.28 -0.97L18.97 -0.99L18.57 -0.87L18.24 -0.61L18.04 -0.25L17.99 0.17L18.06 0.48Z", "burn": 1}, {"id": "howl", "ring": 5, "name": "Howl at the Moon", "secret": true, "d": "M23.43 8.57L23.23 7.56L22.90 6.58L22.69 6.11L22.44 5.65L21.87 4.79L21.19 4.01L20.41 3.33L19.99 3.03L19.09 2.51L18.62 2.30L17.64 1.97L16.63 1.77L15.60 1.70L14.57 1.77L14.06 1.85L13.56 1.97L12.58 2.30L11.65 2.76L11.21 3.03L10.39 3.66L9.66 4.39L9.33 4.79L8.76 5.65L8.27 6.67L10.52 5.61L12.23 5.12L15.72 2.01L15.96 1.85L16.30 1.78L16.65 1.83L17.33 2.07L17.49 2.17L17.66 2.34L17.81 2.65L17.84 3.03L17.39 4.24L18.17 3.91L18.48 3.91L18.73 3.99L18.99 4.17L19.13 4.36L19.39 4.84L19.46 5.21L19.38 5.54L19.18 5.83L16.39 8.57L16.17 9.75L17 12.33L17.05 12.61L16.48 17.45L17.14 17.35L18.14 17.08L19.09 16.69L19.55 16.44L19.99 16.17L20.81 15.54L21.19 15.19L21.87 14.41L22.44 13.55L22.69 13.09L22.90 12.62L23.23 11.64L23.35 11.14L23.48 10.12L23.50 9.60ZM3.03 20.50L1.52 19.33L0.82 19.45L0.69 19.56L0.71 19.70L1.63 21.30L4.57 22.19L12.88 22.19L12.98 22.12L13 22.03L12.97 21.32L12.09 20.84L12.02 20.70L12.30 18.82L12.88 18.37L13 18.34L13.10 18.39L13.13 18.47L13.58 22.05L13.64 22.16L13.75 22.20L16.61 22.20L16.74 22.15L16.78 22.01L16.68 21.11L15.48 20.44L15.41 20.32L15.90 15.80L16.30 12.60L15.41 9.78L15.72 8.19L18.65 5.29L18.71 5.17L18.45 4.69L18.31 4.65L16.35 5.54L16.24 5.54L16.16 5.48L16.15 5.33L17.08 2.96L17.10 2.87L17.03 2.77L16.40 2.54L16.31 2.53L16.22 2.57L12.59 5.80L10.78 6.31L7.09 8.08L7.07 8.17L7.09 8.26L7.43 8.80L9.82 9.17L9.91 9.25L9.93 9.37L9.10 11.41L6.99 14.23L5.42 17.96L5.28 20.33L5.15 20.41Z"}, {"id": "wrongway", "ring": 3, "name": "Wrong Way, Dad", "secret": true, "d": "M6.51 3.72L6.35 3.24L6.15 2.91L5.79 2.55L5.46 2.35L5.10 2.22L4.60 2.15L4.10 2.22L3.74 2.35L3.31 2.63L2.98 3.02L2.85 3.24L2.72 3.60L2.65 4.10L2.72 4.60L2.91 5.07L3.22 5.48L3.60 5.77L3.60 7.20L-0.95 7.20L-1.11 7.26L-1.19 7.38L-1.20 11.75L-1.13 11.93L-0.95 12L3.60 12L3.60 13.70L-0.95 13.70L-1.11 13.76L-1.20 13.90L-1.20 17.15L-1.17 17.27L-1.09 17.36L-0.95 17.40L3.60 17.40L3.60 20.20L1.60 20.20L1.60 21.80L7.60 21.80L7.60 20.20L5.60 20.20L5.60 17.40L18.40 17.40L18.40 20.20L16.40 20.20L16.40 21.80L22.40 21.80L22.40 20.20L20.40 20.20L20.40 17.40L24.95 17.40L25.09 17.36L25.17 17.27L25.20 17.15L25.20 13.90L25.11 13.76L24.95 13.70L20.40 13.70L20.40 12L24.95 12L25.13 11.93L25.20 11.75L25.20 7.45L25.14 7.29L24.95 7.20L20.40 7.20L20.40 5.77L20.87 5.39L21.15 4.96L21.25 4.73L21.33 4.35L21.33 3.85L21.20 3.35L21.09 3.12L20.87 2.81L20.69 2.63L20.38 2.41L20.03 2.25L19.78 2.19L19.40 2.15L19.02 2.19L18.65 2.30L18.32 2.48L18.02 2.72L17.78 3.02L17.60 3.35L17.52 3.60L17.47 3.85L17.45 4.23L17.49 4.48L17.60 4.85L17.71 5.07L17.93 5.39L18.40 5.77L18.40 7.20L5.60 7.20L5.60 5.77L6.07 5.39L6.29 5.08L6.40 4.85L6.53 4.35L6.55 4.10ZM18.40 12L18.40 13.70L5.60 13.70L5.60 12ZM-0.55 7.80L0.40 7.80L-0.55 9.04ZM2.85 7.80L5.15 7.80L2.39 11.40L0.09 11.40ZM7.60 7.80L9.90 7.80L7.14 11.40L4.84 11.40ZM12.35 7.80L14.65 7.80L11.89 11.40L9.59 11.40ZM17.10 7.80L19.40 7.80L16.64 11.40L14.34 11.40ZM21.85 7.80L24.15 7.80L21.39 11.40L19.09 11.40ZM24.55 11.40L23.84 11.40L24.55 10.47ZM0.08 16.80L1.98 14.30L4.28 14.30L2.38 16.80ZM4.83 16.80L6.73 14.30L9.03 14.30L7.13 16.80ZM9.58 16.80L11.48 14.30L13.78 14.30L11.88 16.80ZM14.33 16.80L16.23 14.30L18.53 14.30L16.63 16.80ZM19.08 16.80L20.98 14.30L23.28 14.30L21.38 16.80ZM24.55 15.85L24.55 16.80L23.83 16.80Z"}];
 const BX = Object.fromEntries(BSET.filter(b => b.id !== 'crown').map(b => [b.id, b]));
+// Batch 25: Thread the Needle and the eight secret badges (Michael, Dec 25). Each shows a question mark and its clue until it's earned.
+const B25META = {
+  needle: { tiered: true, tiers: 'Bronze 1 · Silver 5 · Gold 15', how: 'Drive between two animals on the road with the gas held the whole way, at 25 mph or more, without touching either one.', hint: 'Two on the road? Don\'t lift.', unlock: 'A thin gold pinstripe on the General.' },
+  artzaina: { how: 'Honk beside a stone boy, and the shepherd on the ridge lifts his makila and waves.', hint: 'Honk where the stone boys stand, then look up.' },
+  hordago: { how: 'Be behind the ghost at the last split and still beat it to the finish.', hint: 'Behind at the last split? Go all in.' },
+  zazpiak: { how: 'Earn all seven Basque badges.', hint: 'Seven make one.' },
+  since99: { how: 'Finish a run with the clock ending in .99.', hint: 'Some times are just right. Watch the last two numbers.' },
+  plim: { how: 'Payton, Landon, Irene and Michael all finish the same run on the same day.', hint: 'All four, one trail, one day.' },
+  joe: { how: 'Find the calf of the small herd that carries Grandad Joe\'s brand on the left hip.', hint: 'Look for a familiar mark on a calf.' },
+  howl: { how: 'Stop at night and honk: Barrett howls, and the coyotes answer.', hint: 'Stop under a night sky and say hello.' },
+  wrongway: { how: 'Hit the roadblock at the Y three times.', hint: 'Third time\'s the charm, Dad.' } };
+for (const b of [NEEDLE, ...SECRETS8]) BX[b.id] = { tiered: false, tiers: '', unlock: '', ...b, ...B25META[b.id] };
 const LVN = ['', 'Bronze', 'Silver', 'Gold'];
-const CNT = { cans: [25, 100, 250], ghost: [1, 10, 25], snake: [5, 25, 50], devil: [1, 5, 15], aspen: [3, 10, Infinity] };
+const CNT = { needle: [1, 5, 15], cans: [25, 100, 250], ghost: [1, 10, 25], snake: [5, 25, 50], devil: [1, 5, 15], aspen: [3, 10, Infinity] };
 const MARKS = { fetch: ['fe_', [1, 6, 12]], storm: ['st_', [1, 3, 4]], dawn: ['dw_', [2, 3, 4]], flags: ['fl_', [1, 6, 12]], fire: ['fr_', [3, 6, 12]] };
 const LEGACY = { fish: 'fishin', horses: 'mustang', aspen: 'carvings', picon: 'picon', sheepdog: 'sheepdog', bread: 'bread' };
 const CRITTERS = ['cattle', 'mule deer', 'pronghorn', 'wild horses', 'burros', 'coyote', 'jackrabbit', 'rattlesnake'];
@@ -214,7 +243,10 @@ function lvProg(id, mine = app.badges) { const b = BX[id]; mine = mine || {}; if
 async function levelUp(id, before) { const now = lvOf(id); if (now <= before) return; const slot = app.driver;
   if (!app.badges[id]) { app.badges[id] = Date.now(); saveBadges(); }
   app.allBadges['s' + slot] = app.badges; haptic('success'); A.badge();
-  const b = BX[id]; badgeToast({ ...b, lvl: now, name: b.tiered ? `${b.name} · ${LVN[now]}` : b.name }); rewardNote(id, now, before); await brCheckClaim(); }
+  const b = BX[id]; badgeToast({ ...b, lvl: now, name: b.tiered ? `${b.name} · ${LVN[now]}` : b.name }); rewardNote(id, now, before);
+  if (b.ring === 6 && BASQUE7.every(k => lvOf(k) > 0)) await earn('zazpiak');   /* Zazpiak Bat: the seven make one */
+  await brCheckClaim(); }
+const BASQUE7 = ['stoneboys', 'aspen', 'sheep', 'sheepdog', 'bread', 'picon', 'wagon'];
 // earn a badge, or a level of one
 async function earn(id, lv = 3) { if (run?.tut || !BX[id]) return; const b = BX[id], mine = app.badges, before = lvOf(id);
   if (b.tiered) { if ((+mine['lv_' + id] || 0) >= lv) return; mine['lv_' + id] = lv; saveBadges(); }
@@ -255,7 +287,15 @@ async function runBadges(R, finished, time, rec, myBest) { if (R.tut || R.replay
   if (B.sawBand && !B.sheepHit) await earn('sheep');
   if (B.dooby && (!myBest || time < myBest)) await earn('dooby');
   { const tb = R.hearth ? 'cedarville' : id; if (BX[tb]) { const beat = !!(rec && time < rec.t); await earn(tb, beat ? 3 : time <= targetTime(R.trail) ? 2 : 1); if (beat) await addCount('ghost'); } }
-  try { const recs = await S.getRecords(); const n = TRAILS.filter(t => recs[t.id]?.slot === app.driver).length; if (n) await earn('champ', n >= 6 ? 3 : n >= 3 ? 2 : 1); } catch {} }
+  try { const recs = await S.getRecords(); const n = TRAILS.filter(t => recs[t.id]?.slot === app.driver).length; if (n) await earn('champ', n >= 6 ? 3 : n >= 3 ? 2 : 1); } catch {}
+  if (fmt(time).endsWith('.99')) await earn('since99');
+  if (R.hordago && R.ghostRun && time < R.ghostRun.t) await earn('hordago');
+  { const tb = R.hearth ? 'cedarville' : id, k = 'dn_' + tb; keepVal(k, dayKey()); await plimCheck(true); } }
+// PLIM: the day each driver last finished each run is kept with their badges; when all four match on one run, it's earned
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+async function plimCheck(fresh) { if (app.badges.plim || run?.tut) return; if (fresh) { try { const all = await S.getAllBadges(); for (const sl of SLOTS) if (sl.slot !== app.driver && all['s' + sl.slot]) app.allBadges['s' + sl.slot] = all['s' + sl.slot]; } catch { } }
+  const B = sl => sl.slot === app.driver ? app.badges : app.allBadges['s' + sl.slot] || {};
+  if (TRAILS.some(t => { const d = B(SLOTS[0])['dn_' + t.id]; return d && SLOTS.every(sl => B(sl)['dn_' + t.id] === d); })) await earn('plim'); }
 // first time a driver opens Batch 23: the levels they already earned on the trails show up without a toast
 async function backfillBadges() { if (!app.badges || app.badges.b23) return; const m = app.badges, slot = app.driver;
   for (const t of TRAILS) { if (!BX[t.id] || !app.progress?.[t.id]) continue; const best = app.bests[`${t.id}_s${slot}`]?.t; m['lv_' + t.id] = Math.max(+m['lv_' + t.id] || 0, best && best <= targetTime(t) ? 2 : 1); }
@@ -368,7 +408,7 @@ async function home() {
   app.progress = await S.getProgress(app.driver).catch(() => ({})); app.realProgress = S.sandbox ? await S.getRealProgress(app.driver).catch(() => ({})) : app.progress;
   app.bests = await S.getBests().catch(() => ({}));
   app.allBadges = await S.getAllBadges().catch(() => ({})); app.badges = app.allBadges['s' + app.driver] || {}; app.beaten = await S.getBeaten(app.driver).catch(() => []); await backfillBadges().catch(() => {});
-  app.cup = await S.getCup().catch(() => ({})); app.challenges = await S.getChallenges(app.driver).catch(() => []);
+  app.cup = await S.getCup().catch(() => ({})); app.chicken = await S.getChicken().catch(() => ({})); app.challenges = await S.getChallenges(app.driver).catch(() => []); await calloutsDue();
   app.br = await S.getBR().catch(() => ({})); setTowerName(app.br.holder ? nameOf(app.br.holder) : null); await brCheckClaim();
   app.licenses = await S.getLicenses().catch(() => ({})); app.stats = await S.getStats().catch(() => ({}));
   app.caches = await S.getCaches().catch(() => ({})); app.hexes = await S.getHexes().catch(() => ({})); app.hexLocks = await S.getHexLocks().catch(() => ({}));
@@ -457,7 +497,7 @@ let medalN = 0;
 const RIMS = { 1: ['#ffe1c2', '#d08a52', '#8a4e22', '#e8a978', '#4a2610'], 2: ['#ffffff', '#d9dde2', '#8c9198', '#eef1f4', '#45494f'], 3: ['#fff6d2', '#f0c95e', '#b07a22', '#f7dc8a', '#6e4710'] };
 function medal(b, has) { const id = 'm' + (medalN++); const lvl = has === true ? 3 : +has || 0; has = lvl > 0; const secret = b.secret && !has;
   const rim = has ? RIMS[lvl] : ['#8a857e', '#4b4742', '#2a2724', '#5e5953', '#161412'];
-  const field = has ? (b.field || RING_FIELD[b.ring] || '#3a3a40') : '#1d1a17'; const art0 = has ? ['', '#fff0e2', '#ffffff', '#fff8e6'][lvl] : '#6a635c', art1 = has ? ['', '#d99a66', '#bfc5cc', '#e6c27a'][lvl] : '#4a443e';
+  const field = has ? (b.burn ? '#a8743f' : b.field || RING_FIELD[b.ring] || '#3a3a40') : '#1d1a17'; const art0 = has && b.burn ? '#2a1005' : has ? ['', '#fff0e2', '#ffffff', '#fff8e6'][lvl] : '#6a635c', art1 = has && b.burn ? '#4a2009' : has ? ['', '#d99a66', '#bfc5cc', '#e6c27a'][lvl] : '#4a443e';
   const rings = [10, 15, 20, 25, 30, 35].map(r => `<polygon points="${hexPts(r)}" fill="none" stroke="rgba(255,255,255,${has ? .07 : .03})" stroke-width=".7"/>`).join('');
   const icon = secret ? `<text x="50" y="69" text-anchor="middle" font-family="Barlow Condensed,Arial" font-weight="800" font-size="40" fill="#7d7166">?</text>`
     : `<g filter="url(#${id}s)"><g transform="translate(28 34) scale(1.85)">${(b.d ? `<path d="${b.d}" fill="#fff" fill-rule="evenodd"/>` : ICON[b.icon] || '').replaceAll('#fff', `url(#${id}a)`)}</g></g>`;
@@ -469,7 +509,7 @@ function medal(b, has) { const id = 'm' + (medalN++); const lvl = has === true ?
     <linearGradient id="${id}a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${art0}"/><stop offset="1" stop-color="${art1}"/></linearGradient>
     <radialGradient id="${id}v" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="${has ? '#fffbe8' : '#b8b2aa'}"/><stop offset="1" stop-color="${has ? ['', '#6a3412', '#5c6168', '#8a5c16'][lvl] : '#2e2b28'}"/></radialGradient>
     <linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${has ? .3 : .08}"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
-    <filter id="${id}s" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="1.6" stdDeviation="1.1" flood-color="#000" flood-opacity=".55"/></filter>
+    <filter id="${id}s" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="${b.burn ? 1 : 1.6}" stdDeviation="${b.burn ? .5 : 1.1}" flood-color="${b.burn ? '#ffd9a0' : '#000'}" flood-opacity=".55"/></filter>
     <clipPath id="${id}c"><polygon points="${hexPts(50)}"/></clipPath></defs>
     <polygon points="${hexPts(50)}" fill="url(#${id}r)"/><polygon points="${hexPts(47.5)}" fill="none" stroke="url(#${id}b)" stroke-width="2.2"/>
     <polygon points="${hexPts(42.5)}" fill="${has ? '#3a2408' : '#0e0d0c'}"/><polygon points="${hexPts(40.5)}" fill="${field}"/>${rings}<polygon points="${hexPts(40.5)}" fill="url(#${id}f)"/>
@@ -482,22 +522,29 @@ function badgeProgress(b, mine) { if (b.id === 'stoneboys') { const n = Object.k
 // with its level, and the other finds that aren't on the board.
 const XTRA = ['jaquith', 'caches', 'scout', 'creek', 'arrow'];
 const lvLabel = (b, lv) => lv ? (b.tiered ? LVN[lv] : 'Earned') : 'Not yet';
-function drawBadges() { const d = app.driver, L = BSET.filter(b => b.id !== 'crown'); const lv = L.map(b => lvOf(b.id));
-  const got = lv.filter(v => v > 0).length, gold = lv.filter(v => v >= 3).length;
-  $('badgeSum').textContent = `${nameOf(d)} has ${got} of ${L.length}${gold ? `, ${gold} in gold` : ''}. Every badge is open to the whole family. Tap one to see how to earn it.`;
-  const xs = SPOTS.map(p => p[0]), ys = SPOTS.map(p => p[1]), x0 = Math.min(...xs) - 23, x1 = Math.max(...xs) + 23, y0 = Math.min(...ys) - 26.6, y1 = Math.max(...ys) + 26.6, Wd = x1 - x0, Hd = y1 - y0;
-  const cells = L.map((b, k) => { const [x, y] = SPOTS[k]; const v = lv[k]; return `<button class="hcell${v ? '' : ' lock'}" data-id="${b.id}" aria-label="${esc((b.secret && !v ? 'Secret badge' : b.name) + ', ' + lvLabel(b, v))}" style="left:${((x - 26.56 - x0) / Wd * 100).toFixed(3)}%;top:${((y - 29.75 - y0) / Hd * 100).toFixed(3)}%;width:${(53.12 / Wd * 100).toFixed(3)}%">${medal(b, v)}</button>`; }).join('');
-  const crown = brCell();
-  const groups = [0, 1, 2, 3, 5, 6].map(r => { const items = L.map((b, k) => [b, lv[k]]).filter(([b]) => b.ring === r);
-    return `<h3 class="lbl">${esc(RING_NAME[r] === 'Center' ? 'Your first run' : RING_NAME[r])}</h3><div class="blist">${items.map(([b, v]) => { const pg = lvProg(b.id); const sec = b.secret && !v;
-      return `<button class="brow2" data-id="${b.id}">${medal(b, v)}<span><b>${esc(sec ? 'Secret badge' : b.name)}</b><small>${esc(lvLabel(b, v))}${pg && !sec ? ` · ${pg[0]} of ${pg[1]} for ${LVN[v + 1]}` : ''}</small></span></button>`; }).join('')}</div>`; }).join('');
-  const xb = [...BADGES.filter(b => XTRA.includes(b.id)), ...(farOpen() ? [FAR.BADGE, FAR.SPOT, FAR.FAITH] : [])];
-  const extra = `<h3 class="lbl">Other finds</h3><div class="blist">${xb.map(b => { const has = !!app.badges[b.id]; const [p, g] = badgeProgress(b, app.badges);
-    return `<button class="brow2" data-x="${b.id}">${medal(b, has)}<span><b>${esc(b.secret && !has ? 'Secret' : b.name)}</b><small>${has ? 'Earned' : g > 1 ? `${p} of ${g}` : 'Not yet'}</small></span></button>`; }).join('')}</div>`;
-  $('badgeGrid').className = 'bboard'; $('badgeGrid').innerHTML = `${crown ? `<div class="bcrown">${crown}</div>` : ''}<div class="hcomb" style="aspect-ratio:${Wd.toFixed(1)}/${Hd.toFixed(1)}">${cells}</div>${groups}${extra}`;
-  document.querySelectorAll('#badgeGrid [data-id]').forEach(c => c.onclick = () => badgeCard(c.dataset.id));
+import * as WALL from './wall.js?v=20261226-1940';
+// Batch 25: the honeycomb wall (Michael, Dec 25: "Yes, that's final"). 61 badges in the frozen order, walnut until earned, then the
+// color badge. A badge earned since this driver last looked turns over once. Tap any tile for its card. Bragging Rights sits above.
+// window.__wall = { lv: {id: level}, crown } is for pictures only.
+const wallLv = id => BX[id] ? lvOf(id) : (app.badges[id] ? 3 : 0);
+function drawBadges() { const o = window.__wall, d = app.driver; const xb = Object.fromEntries(BADGES.filter(b => XTRA.includes(b.id)).map(b => [b.id, b]));
+  const L = WALL.ORDER.map(id => BX[id] || xb[id]).filter(Boolean).map(b => ({ ...b, lv: o ? (o.lv[b.id] || 0) : wallLv(b.id) }));
+  const got = L.filter(b => b.lv).length, gold = L.filter(b => BX[b.id]?.tiered && b.lv >= 3).length;
+  $('badgeSum').textContent = `${nameOf(d)} has ${got} of ${L.length}${gold ? `, ${gold} in gold` : ''}. Every badge is open to the whole family. Tap a tile to see how to earn it.`;
+  const key = 'sxs-wallseen-' + d; let seen = null; try { seen = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { }
+  const fresh = o || !seen ? new Set() : new Set(L.filter(b => b.lv && !seen.includes(b.id)).map(b => b.id));
+  const xf = farOpen() ? [FAR.BADGE, FAR.SPOT, FAR.FAITH] : [];
+  const extra = xf.length ? `<h3 class="lbl">Other finds</h3><div class="blist">${xf.map(b => { const has = !!app.badges[b.id]; const [p, g] = badgeProgress(b, app.badges);
+    return `<button class="brow2" data-x="${b.id}">${medal(b, has)}<span><b>${esc(b.secret && !has ? 'Secret' : b.name)}</b><small>${has ? 'Earned' : g > 1 ? `${p} of ${g}` : 'Not yet'}</small></span></button>`; }).join('')}</div>` : '';
+  $('badgeGrid').className = 'bboard'; $('badgeGrid').innerHTML = WALL.wallHTML(L, { medal, ICON, esc, label: b => lvLabel(BX[b.id] || b, b.lv) }) + extra;
+  const crown = o ? (o.crown ? crownMedal(true, nameOf(1)) : '') : brCell(); if (crown) document.querySelector('.hwall').insertAdjacentHTML('afterbegin', `<div class="wallcrown">${crown}</div>`);
+  /* a badge earned since the last look starts on the walnut side and turns over, one after another */
+  [...fresh].forEach((id, k) => { const t = document.querySelector(`#badgeGrid .tl[data-id="${id}"]`); if (!t) return; t.classList.remove('won');
+    setTimeout(() => t.classList.add('turn'), 450 + k * 380); });
+  if (!o) localStorage.setItem(key, JSON.stringify(L.filter(b => b.lv).map(b => b.id)));
+  document.querySelectorAll('#badgeGrid .tl[data-id]').forEach(c => c.onclick = () => BX[c.dataset.id] ? badgeCard(c.dataset.id) : badgeDetail(c.dataset.id));
   document.querySelectorAll('#badgeGrid [data-x]').forEach(c => c.onclick = () => badgeDetail(c.dataset.x));
-  document.querySelectorAll('#badgeGrid [data-br]').forEach(c => c.onclick = () => brHistory()); }
+  document.querySelectorAll('#badgeGrid [data-br]').forEach(c => c.onclick = () => brHistory()); return L.map(b => b.id); }
 // the card for one badge: its level, how to earn it, the levels, its reward, and who in the family has it at which level
 function badgeCard(id) { const b = BX[id]; if (!b) return; const v = lvOf(id), sec = b.secret && !v, pg = lvProg(id);
   const who = SLOTS.map(sl => { const w = lvOf(id, app.allBadges['s' + sl.slot] || (sl.slot === app.driver ? app.badges : {})); return `<span class="${w ? 'has lv' + w : ''}">${esc(nameOf(sl.slot))}${w && b.tiered ? ' · ' + LVN[w] : ''}</span>`; }).join('');
@@ -533,12 +580,12 @@ function drawHome() {
   { const d = app.driver, hx = heldBy(d).length > 0, pr = $('paintRow'), cur = paintFor(d), P = paintsFor(d), RWS = rewardsFor(d), HN = hornsFor(d), on = rwOn(d), hc = hornFor(d); let h = '';
     const chip = (attr, val, label, pressed, cls = '') => `<button class="btn sm secondary ${cls}" data-${attr}="${val}" aria-pressed="${pressed}">${esc(label)}</button>`;
     h += `<div class="xrow wrap"><span>Paint</span>${P.map(([k, l, c]) => chip('p', k, l, cur === k, c ? 'pt ' + c : 'pt')).join('')}</div>`;
-    if (RWS.length) h += `<div class="xrow wrap"><span>Earned</span>${RWS.map(r => chip('r', r.k, r.name, !!on[r.k])).join('')}</div>`;
+    if (RWS.length) h += `<div class="xrow wrap"><span>Earned</span>${RWS.map(r => chip('r', r.k, r.name, !!(r.k in on ? on[r.k] : r.k !== 'amber'))).join('')}</div>`;
     if (HN.length > 1) h += `<div class="xrow wrap"><span>Horn</span>${HN.map(([k, l]) => chip('horn', k, l, hc === k)).join('')}</div>`;
     if (hx) { const po = powOn(d); h += `<div class="xrow"><span>Loose Hex powers</span>${chip('h', 0, 'Off', !po)}${chip('h', 1, 'On', po)}</div>`; }
     pr.hidden = false; pr.innerHTML = h; $('extrasLbl').hidden = false;
     pr.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { localStorage.setItem('sxs-paint-' + d, b.dataset.p); drawHome(); });
-    pr.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const o = rwOn(d); o[b.dataset.r] = !o[b.dataset.r]; localStorage.setItem('sxs-rw-' + d, JSON.stringify(o)); drawHome(); });
+    pr.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const o = rwOn(d), k = b.dataset.r; o[k] = !(k in o ? o[k] : k !== 'amber'); localStorage.setItem('sxs-rw-' + d, JSON.stringify(o)); drawHome(); });
     pr.querySelectorAll('[data-horn]').forEach(b => b.onclick = () => { localStorage.setItem('sxs-horn-' + d, b.dataset.horn); A.unlock?.(); A.horn(b.dataset.horn); drawHome(); });
     pr.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { localStorage.setItem('sxs-hexpow-' + d, b.dataset.h); drawHome(); }); G.paint(cur); G.setRewards?.(rwLive(d)); }
   document.querySelectorAll('#drivers .tile').forEach(b => b.onclick = async () => { app.driver = +b.dataset.slot; localStorage.setItem('sxs-driver', app.driver); app.progress = await S.getProgress(app.driver).catch(() => ({})); app.realProgress = S.sandbox ? await S.getRealProgress(app.driver).catch(() => ({})) : app.progress; $('tbWipe').hidden = !S.sandbox || S.mode !== 'online' || app.driver !== 1; app.badges = app.allBadges['s' + app.driver] || {}; app.beaten = await S.getBeaten(app.driver).catch(() => []); app.challenges = await S.getChallenges(app.driver).catch(() => []); G.seat(app.driver); $('drvSheet').hidden = true; $('drvChip').setAttribute('aria-expanded', false); drawHome(); });
@@ -565,9 +612,11 @@ function drawHome() {
   const box = document.querySelector('#trails .trailopen'); if (box) { box.appendChild(hero); hero.classList.toggle('anim', fresh); }
   document.querySelectorAll('#trails .trail:not(.locked)').forEach(b => b.onclick = () => { if (b.dataset.id === app.trail) return; app.trail = b.dataset.id; localStorage.setItem('sxs-trail', app.trail); drawHome(); showOpenFL(); });
   // badges: earned first, then the ones still to hunt
-  const BB = BL(), got = BB.filter(b => app.badges[b.id]).length; $('badgeCount').textContent = `${got} of ${BB.length}`;
-  const order = [...BB].sort((a, b) => (app.badges[b.id] ? 1 : 0) - (app.badges[a.id] ? 1 : 0));
-  $('badgeRow').innerHTML = order.slice(0, 5).map(b => medal(b, !!app.badges[b.id])).join('') + '<span class="all">See all ›</span>';
+  /* Batch 25: the count and the strip go by the honeycomb wall's 61 badges; they still counted the old list of 18 */
+  const xb = Object.fromEntries(BADGES.filter(b => XTRA.includes(b.id)).map(b => [b.id, b])), BB = WALL.ORDER.map(id => BX[id] || xb[id]).filter(Boolean), has = b => wallLv(b.id) > 0;
+  const got = BB.filter(has).length; $('badgeCount').textContent = `${got} of ${BB.length}`;
+  const order = [...BB].sort((a, b) => (has(b) ? 1 : 0) - (has(a) ? 1 : 0));
+  $('badgeRow').innerHTML = order.slice(0, 5).map(b => medal(b, has(b))).join('') + '<span class="all">See all ›</span>';
   // ghost picker (Batch 10): the family record, a button for each of the four of you, or no ghost. Anyone without a time here yet shows greyed out.
   const opts = [{ k: 'record', l: 'Record', sub: rec ? fmt(rec.t) : '' }, ...SLOTS.map(sl => { const b = app.bests[`${t.id}_s${sl.slot}`]; return { k: 's' + sl.slot, l: nameOf(sl.slot), sub: b ? fmt(b.t) : 'No time', off: !b }; }), { k: 'none', l: 'No ghost', sub: '' }];
   if (!opts.find(o => o.k === app.ghostPick && !o.off)) app.ghostPick = 'record';
@@ -580,11 +629,11 @@ function drawHome() {
   brHome();
   // Family Cup card
   const cup = cupInfo(); const lead = cupLeader(cup.key); const mineCup = app.cup[`${cup.key}_s${app.driver}`]?.t; const daysLeft = Math.max(0, Math.ceil((cup.ends - Date.now()) / 864e5));
-  $('cup').hidden = false; $('cup').innerHTML = `${CUP_SVG}<span><small>FAMILY CUP · THIS WEEK</small><b>${cup.trail.name}<br>${WEATHER[cup.wx].label}</b><span class="sub">${lead ? `Leader: ${esc(nameOf(lead.slot))} ${fmt(lead.t)}` : 'No times yet. Set the first one'}${mineCup ? ` · Yours ${fmt(mineCup)}` : ''} · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left</span></span><span class="go">Run the Cup ›</span>`;
+  $('cup').hidden = false; $('cup').innerHTML = `${CUP_SVG}<span><small>FAMILY CUP · THIS WEEK</small><b>${cup.trail.name}<br>${WEATHER[cup.wx].label}</b><span class="sub twist">Twist: ${esc(cup.twist.name)}</span><span class="sub">${lead ? `Leader: ${esc(nameOf(lead.slot))} ${fmt(lead.t)}` : 'No times yet. Set the first one'}${mineCup ? ` · Yours ${fmt(mineCup)}` : ''} · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left</span></span><span class="go">Run the Cup ›</span>`;
   $('cup').onclick = () => { A.unlock(); startRun(cup.trail, { cup: cup.key, wx: cup.wx }); };
   // a challenge waiting for this driver
   const ch = (app.challenges || []).at(-1); const cb = $('challenge');
-  if (ch) { const tr = TRAILS.find(x => x.id === ch.trail); cb.hidden = false; cb.innerHTML = `<span><b>${esc(nameOf(ch.from))} challenged you</b>${tr ? tr.name : ''}: beat ${fmt(ch.t)}</span><span class="go">Take it ›</span>`;
+  if (ch) { const tr = TRAILS.find(x => x.id === ch.trail); cb.hidden = false; const hl = ch.due ? Math.max(0, Math.ceil((ch.due - Date.now()) / 3600e3)) : null; cb.innerHTML = `<span><b>${esc(nameOf(ch.from))} called you out</b>${tr ? tr.name : ''}: beat ${fmt(ch.t)}${hl != null ? ` · ${hl} ${hl === 1 ? 'hour' : 'hours'} left` : ''}</span><span class="go">Take it ›</span>`;
     cb.onclick = () => { app.trail = ch.trail; app.ghostPick = 's' + ch.from; drawHome(); showOpenFL('center'); }; } else cb.hidden = true;
   // records (Batch 17): every open finish line with the family record and each of your bests; tap a time to race that ghost
   { const LS2 = LIST(), open2 = LS2.length > TRAILS.length ? LS2.length : unlockedCount(app.progress), rows = LS2.slice(0, open2).filter(tr => !tr.far);
@@ -595,6 +644,11 @@ function drawHome() {
   $('rivals').innerHTML = SLOTS.filter(x => x.slot !== app.driver).map(x => { const [w2, l2] = headToHead(app.driver, x.slot); const cls = w2 > l2 ? 'lead' : w2 < l2 ? 'trail' : '';
     return `<div class="rival"><b>vs ${esc(nameOf(x.slot))}</b><span class="score ${cls}">${w2} – ${l2}</span><small>${w2 + l2 ? (w2 > l2 ? `You lead on ${w2} of ${w2 + l2} shared trails` : w2 < l2 ? `${esc(nameOf(x.slot))} leads on ${l2} of ${w2 + l2} shared trails` : 'Dead even') : 'No shared trails yet'}</small></div>`; }).join('');
   const wins = cupWins(); $('trophies').innerHTML = SLOTS.map(x => `<div class="trophy"><b>${wins[x.slot] || 0}</b><small>${esc(nameOf(x.slot))}</small></div>`).join('');
+  { const se = cupSeason(new Date()), pts = seasonPoints(se.key), rows = SLOTS.map(x => ({ s: x.slot, p: pts[x.slot] || 0 })).sort((a, b) => b.p - a.p), any = rows.some(r => r.p);
+    const prev = cupSeason(new Date(Date.now() - 95 * 864e5)), pp = seasonPoints(prev.key), champ = Object.entries(pp).sort((a, b) => b[1] - a[1])[0];
+    const ck = SLOTS.filter(x => app.chicken?.['s' + x.slot]).map(x => nameOf(x.slot));
+    $('season').innerHTML = `<div class="shead"><b>${se.name} season</b><small>4, 3, 2 and 1 points each week</small></div>${any ? rows.map((r, i) => `<div class="srow${r.s === app.driver ? ' me' : ''}"><span>${i + 1}. ${esc(nameOf(r.s))}</span><b>${r.p}</b></div>`).join('') : '<p class="snote">No Cup weeks finished yet this season.</p>'}${champ && prev.key !== se.key ? `<p class="snote">${prev.name} champion: ${esc(nameOf(+champ[0].slice(0)))}</p>` : ''}${ck.length ? `<p class="snote">Wearing the rubber chicken: ${ck.map(esc).join(', ')}</p>` : ''}`; }
+  cupPodium();
   // family board for this trail
   const rowsB = SLOTS.map(s => ({ s: s.slot, t: app.bests[`${t.id}_s${s.slot}`]?.t })).sort((a, b) => (a.t ?? 1e9) - (b.t ?? 1e9));
   const myT = app.bests[`${t.id}_s${app.driver}`]?.t;
@@ -606,14 +660,44 @@ function drawHome() {
 // ---------- Weekly Family Cup ----------
 function cupInfo(at = new Date()) { const day = (at.getDay() + 6) % 7; const mon = new Date(at.getFullYear(), at.getMonth(), at.getDate() - day); const ends = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 7);
   const key = 'W' + mon.getFullYear() + String(mon.getMonth() + 1).padStart(2, '0') + String(mon.getDate()).padStart(2, '0'); const n = Math.floor((mon.getTime() + 3 * 864e5) / 6048e5);
-  return { key, trail: BASE_TRAILS[n % 6], wx: ['sunset', 'night', 'morning', 'dust', 'midday', 'wind'][n % 6], ends, mon }; }
+  return { key, trail: BASE_TRAILS[n % 6], wx: ['sunset', 'night', 'morning', 'dust', 'midday', 'wind'][n % 6], ends, mon, twist: CUP_TWISTS[n % CUP_TWISTS.length] }; }
+// Batch 25 (Michael, Dec 25: "All 4"): a twist on every week's Cup run. None of them changes how the General drives; they change the rules.
+const CUP_TWISTS = [{ id: 'tank', name: 'Half a tank', note: 'Everyone starts the Cup run with half a tank.' },
+  { id: 'clean', name: 'Clean sheet', note: 'Every hit adds 2 seconds to your Cup time.' },
+  { id: 'cans', name: 'Can grab', note: 'Every can you pick up takes half a second off your Cup time.' },
+  { id: 'noboost', name: 'No boosts', note: 'The gold boosts are off the road for the Cup run.' },
+  { id: 'blind', name: 'No ghost', note: 'No ghost to chase: just you and the clock.' }];
+// the Cup time: the run's time with this week's twist applied. Best times and records always keep the plain time.
+const cupTime = R => R.t + (R.cupTw === 'clean' ? 2 * (R.cupHits || 0) : 0) - (R.cupTw === 'cans' ? .5 * (R.cupCans || 0) : 0);
+// 2 season points: every finished week, 4 for first, 3, 2 and 1. Seasons follow the weather: winter Dec-Feb, spring, summer, fall.
+const cupSeason = d => { const m = d.getMonth(), y = d.getFullYear(); const q = m === 11 ? 0 : Math.floor((m + 1) / 3); return { key: (m === 11 ? y + 1 : y) + '-' + q, name: ['Winter', 'Spring', 'Summer', 'Fall'][q] }; };
+const weekDate = k => new Date(+k.slice(1, 5), +k.slice(5, 7) - 1, +k.slice(7, 9));
+function cupRank(key) { return Object.entries(app.cup).filter(([k]) => k.startsWith(key + '_s')).map(([k, v]) => ({ slot: +k.split('_s')[1], t: v.t })).sort((a, b) => a.t - b.t); }
+function seasonPoints(season) { const cur = cupInfo().key, pts = {}; const keys = new Set(Object.keys(app.cup).map(k => k.split('_s')[0]).filter(k => k < cur && cupSeason(weekDate(k)).key === season));
+  for (const k of keys) cupRank(k).slice(0, 4).forEach((r, i) => { pts[r.slot] = (pts[r.slot] || 0) + [4, 3, 2, 1][i]; }); return pts; }
+function lastWeekKey() { const c = cupInfo(); return cupInfo(new Date(c.mon.getTime() - 3 * 864e5)).key; }
+// 3 the Cup flag flies on last week's winner's General all week
+const cupFlagSlot = () => cupRank(lastWeekKey())[0]?.slot || 0;
 function cupLeader(key) { let best = null; for (const [k, v] of Object.entries(app.cup)) { if (!k.startsWith(key + '_s')) continue; const slot = +k.split('_s')[1]; if (!best || v.t < best.t) best = { slot, t: v.t }; } return best; }
 function cupWins() { const cur = cupInfo().key; const keys = new Set(Object.keys(app.cup).map(k => k.split('_s')[0]).filter(k => k < cur)); const wins = {}; for (const k of keys) { const l = cupLeader(k); if (l) wins[l.slot] = (wins[l.slot] || 0) + 1; } return wins; }
 const CUP_SVG = '<svg class="cupic" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="cupG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6d2"/><stop offset=".3" stop-color="#f0c95e"/><stop offset=".58" stop-color="#b07a22"/><stop offset=".8" stop-color="#f7dc8a"/><stop offset="1" stop-color="#6e4710"/></linearGradient></defs><path d="M14 9H7v4a7 7 0 0 0 8 7M34 9h7v4a7 7 0 0 1-8 7" fill="none" stroke="url(#cupG)" stroke-width="3"/><path d="M13 5h22v11a11 11 0 0 1-22 0z" fill="url(#cupG)"/><path d="M16 7.5h3v9a8 8 0 0 0 1.5 4.7A8.5 8.5 0 0 1 16 14z" fill="#fff" opacity=".45"/><path d="M22 26h4v6h-4z" fill="#b07a22"/><path d="M17 32h14l2 4H15z" fill="url(#cupG)"/><rect x="12" y="36" width="24" height="6" rx="1.5" fill="#2a2018" stroke="url(#cupG)" stroke-width="1.2"/><path d="M24 8l5 2.9v5.7l-5 2.9-5-2.9v-5.7z" fill="#7a2e1a" stroke="#fff6d2" stroke-width="1"/></svg>';
 // ---------- rivalries ----------
 function headToHead(a, b) { let w = 0, l = 0; for (const t of TRAILS) { const x = app.bests[`${t.id}_s${a}`]?.t, y = app.bests[`${t.id}_s${b}`]?.t; if (x && y) { if (x < y) w++; else if (y < x) l++; } } return [w, l]; }
 async function sendChallenge(to, trail) { const mine = app.bests[`${trail.id}_s${app.driver}`]?.t; if (!mine) return; const list = await S.getChallenges(to).catch(() => []);
-  list.push({ from: app.driver, trail: trail.id, t: mine, at: Date.now() }); await S.setChallenges(to, list).catch(() => {}); toast('Challenge sent', `${nameOf(to)} has to beat ${fmt(mine)} on ${trail.name}`); }
+  list.push({ from: app.driver, trail: trail.id, t: mine, at: Date.now(), due: Date.now() + CALLOUT_MS }); await S.setChallenges(to, list).catch(() => {}); toast('Call-out sent', `${nameOf(to)} has 48 hours to beat ${fmt(mine)} on ${trail.name}`); }
+// 3 the podium: once, the first time each driver opens the game in a new Cup week, if anyone ran last week's Cup
+function cupPodium(force) { const key = lastWeekKey(), seen = 'sxs-podium-' + app.driver; if (!force && localStorage.getItem(seen) === key) return; const r = cupRank(key); if (!r.length) return;
+  localStorage.setItem(seen, key); const lw = cupInfo(new Date(weekDate(key).getTime() + 3 * 864e5)); const at = i => r[i] ? `<b>${esc(nameOf(r[i].slot))}</b><span>${fmt(r[i].t)}</span>` : '<b>&nbsp;</b><span>&nbsp;</span>';
+  const el = document.createElement('div'); el.className = 'podium'; el.innerHTML = `<div class="pbox"><small>Family Cup · last week</small><h2>${esc(lw.trail.name)}</h2><p class="sub">${esc(WEATHER[lw.wx].label)} · ${esc(lw.twist.name)}</p>
+    <div class="steps"><div class="st p2">${at(1)}<div class="blk">2</div></div><div class="st p1">${CUP_SVG}${at(0)}<div class="blk">1</div></div><div class="st p3">${at(2)}<div class="blk">3</div></div></div>
+    ${r[3] ? `<p class="fourth">4th: ${esc(nameOf(r[3].slot))} ${fmt(r[3].t)}</p>` : ''}<p class="flagnote">The Cup flag flies on ${esc(nameOf(r[0].slot))}'s General all week.</p><button class="btn">Nice</button></div>`;
+  document.body.appendChild(el); A.badge?.(); el.querySelector('button').onclick = () => el.remove(); }
+// 4 call-outs (Batch 25): 48 hours to beat the time. Miss it and the rubber chicken rides on your light bar until you win a call-out back.
+const CALLOUT_MS = 48 * 3600e3;
+async function calloutsDue() { const slot = app.driver, now = Date.now(), list = app.challenges || []; const late = list.filter(c => c.due && c.due < now); if (!late.length || S.sandbox) return;
+  app.challenges = list.filter(c => !late.includes(c)); await S.setChallenges(slot, app.challenges).catch(() => {});
+  if (!app.chicken?.['s' + slot]) { const v = { since: now, by: late.at(-1).from }; (app.chicken ||= {})['s' + slot] = v; await S.setChicken(slot, v).catch(() => {});
+    setTimeout(() => toast('The rubber chicken is yours', `${nameOf(v.by)}'s call-out ran out. Win a call-out to take it off.`), 900); } }
 // ---------- Bragging Rights (Batch 21; Michael's approved spec, Dec 20: /mnt/project-files/sxs-game/badges/bragging-rights-challenge-spec.md) ----------
 // The first family member to earn every other badge claims it. "Every other badge" is the 18 Nevada badges on the board; the badges of the
 // last run never count and no total is ever shown, so nothing hints at it. Hidden on every board until claimed. Only a player with every other
@@ -621,7 +705,7 @@ async function sendChallenge(to, trail) { const mine = app.bests[`${trail.id}_s$
 // trail; each racer gets 3 runs and the best single time wins; the winner takes or keeps the crown. The holder's name goes on the water tower
 // and they get the gold paint while they hold it. Tapping the crown shows every holder for good.
 const BR_RUNS = 3, BR_FREE_DECLINES = 4;
-const allOther = slot => { const m = slot === app.driver ? app.badges : app.allBadges['s' + slot] || {}; return Object.keys(BX).every(id => lvOf(id, m) > 0); };   // every badge on the board, at any level (Batch 23)
+const allOther = slot => { const m = slot === app.driver ? app.badges : app.allBadges['s' + slot] || {}; return WALL.ORDER.every(id => BX[id] ? lvOf(id, m) > 0 : !!m[id]); };   // every badge on the board, at any level (Batch 23)
 const brDay = ts => new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const brHolder = () => app.br?.holder || null;
 async function brSave() { await S.setBR(app.br).catch(() => {}); setTowerName(brHolder() ? nameOf(brHolder()) : null); }
@@ -647,9 +731,9 @@ function crownMedal(gold, name) { const id = 'cr' + (medalN++);
     <polygon points="${hexPts(50)}" fill="url(#${id}r)"/><polygon points="${hexPts(42.5)}" fill="${gold ? '#3a2408' : '#0e0d0c'}"/><polygon points="${hexPts(40.5)}" fill="${field}"/>
     <polygon points="${hexPts(40.5)}" fill="url(#${id}f)"/><polygon points="${hexPts(35)}" fill="none" stroke="${gold ? 'rgba(255,236,180,.5)' : 'rgba(255,255,255,.1)'}" stroke-width=".9"/>${rivets}
     <g filter="url(#${id}s)"><g transform="translate(27.5 24) scale(1.88)"><path d="M3.5 17.5L2.5 8l5 4L12 4.5l4.5 7.5 5-4-1 9.5Z M4 14.8h16v.9H4Z M12 9.2l1.4 2-1.4 2-1.4-2Z" fill="url(#${id}a)" fill-rule="evenodd" stroke="rgba(0,0,0,.45)" stroke-width=".35"/></g></g>
-    ${gold ? '' : `<text x="50" y="${nm ? 66.5 : 76}" text-anchor="middle" font-family="Cinzel,Georgia,serif" font-weight="800" font-size="5.2" letter-spacing=".9" fill="#a39b90">CLAIMED BY</text>`}
+    ${gold ? '' : `<text x="50" y="${nm ? 66.5 : 76}" text-anchor="middle" font-family="Barlow Condensed,Arial Narrow,sans-serif" font-weight="800" font-size="6" letter-spacing=".9" fill="#a39b90">CLAIMED BY</text>`}
     <rect x="23" y="${gold ? 66 : 69}" width="54" height="12" rx="2.2" fill="${gold ? '#1e1408' : '#0c0b0a'}" stroke="${gold ? '#f0c95e' : '#6a645d'}" stroke-width="1.1"/>
-    <text x="50" y="${gold ? 74.9 : 77.9}" text-anchor="middle" font-family="Cinzel,Georgia,serif" font-weight="800" font-size="${nm.length > 7 ? 6 : 7}" letter-spacing=".6" fill="${gold ? '#f7dc8a' : '#d8d2c8'}">${nm}</text>
+    <text x="50" y="${gold ? 75.3 : 78.3}" text-anchor="middle" font-family="Barlow Condensed,Arial Narrow,sans-serif" font-weight="800" font-size="${nm.length > 7 ? 8 : 9.4}" letter-spacing=".9" fill="${gold ? '#f7dc8a' : '#d8d2c8'}">${nm}</text>
     <g clip-path="url(#${id}c)">${gold ? `<rect class="sheen" x="-60" y="-10" width="26" height="140" fill="rgba(255,255,255,.28)" transform="rotate(20 50 56)"/>` : ''}</g></svg>`; }
 function brCell() { const h = brHolder(); if (!h) return ''; const mine = h === app.driver;
   return `<button class="bcell brcell" data-br="1">${crownMedal(mine, nameOf(h))}<b>Bragging Rights</b><small>${mine ? 'Yours while you hold it' : 'Claimed by ' + esc(nameOf(h))}</small></button>`; }
@@ -916,7 +1000,7 @@ const WX_ICON = (() => { const S2 = (d) => `<svg viewBox="0 0 24 24" fill="none"
 const WX_CARD = { morning: ['Morning', 'Clear'], overcast: ['Daytime', 'Overcast'], midday: ['Midday', 'Hot and clear'], sunset: ['Sunset', 'Clear'], dusk: ['Dusk', 'Clear'], night: ['Night', 'Clear'], dust: ['Afternoon', 'Dust storm'], snow: ['Daytime', 'Snow'], rain: ['Daytime', 'Rain'], wind: ['Afternoon', 'High wind'] };
 async function startRun(trail, opts = {}) {
   A.music(trail.far ? null : 'drive'); A.musicDuck(false);   // the last run keeps its own quiet score
-  cancelAnimationFrame(raf); clearRunUI(); renderer.setPixelRatio(BASE_PR * QL[QG.lv]); resize(); $('hud').hidden = true; $('replayBar').hidden = true; if (opts.quick) { show(null); await new Promise(r => setTimeout(r, 0)); } else await loading(opts.replay ? 'Loading the replay…' : `Heading to ${trail.name}…`); disposeScene(scene);
+  cancelAnimationFrame(raf); clearRunUI(); for (const k in mShown) delete mShown[k]; renderer.setPixelRatio(BASE_PR * QL[QG.lv]); resize(); $('hud').hidden = true; $('replayBar').hidden = true; if (opts.quick) { show(null); await new Promise(r => setTimeout(r, 0)); } else await loading(opts.replay ? 'Loading the replay…' : `Heading to ${trail.name}…`); disposeScene(scene);
   const now = new Date(); const prevS = S.sandbox || TEST ? (params.get('season') || localStorage.getItem('sxs-prev-season') || '') : '', prevH = S.sandbox || TEST ? (params.get('holiday') || localStorage.getItem('sxs-prev-holiday') || '') : '';
   const season = trail.far ? 'summer' : SEASONS[prevS] ? prevS : seasonOf(now); const hols = prevH === 'none' || prevH === 'bday' ? [] : HOLIDAYS.some(h => h.id === prevH) ? [prevH] : holidaysOn(now);
   const yk = 'sxs-yg' + app.driver, firstGlow = !trail.far && !opts.replay && !opts.tutorial && farOpen() && localStorage.getItem(yk) === '1'; if (firstGlow) localStorage.setItem(yk, '2');
@@ -946,7 +1030,7 @@ async function startRun(trail, opts = {}) {
   // ghost: the family record on this trail
   let ghostRun = null, record = null;
   try { record = await S.getRecord(trail.id); } catch {}
-  if (app.ghostPick !== 'none') { try { const key = app.ghostPick === 'record' ? trail.id : `${trail.id}_${app.ghostPick}`; const g = await S.getGhost(key); if (g?.d) ghostRun = { t: g.t, slot: g.slot, s: S.unpackGhost(g.d) }; } catch {} }
+  if (app.ghostPick !== 'none' && !(opts.cup && cupInfo().twist.id === 'blind')) { try { const key = app.ghostPick === 'record' ? trail.id : `${trail.id}_${app.ghostPick}`; const g = await S.getGhost(key); if (g?.d) ghostRun = { t: g.t, slot: g.slot, s: S.unpackGhost(g.d) }; } catch {} }
   // checkpoint times for split comparisons
   const CP = [.25, .5, .75].map(f => f * w.finish.s); let gcp = [];
   if (ghostRun) { let ms = -1e9, k = 0; ghostRun.gms = new Float32Array(ghostRun.s.length); ghostRun.s.forEach((p, i) => { ms = Math.max(ms, w.info(p[0], p[1]).s); ghostRun.gms[i] = ms; while (k < CP.length && ms >= CP[k]) { gcp[k] = i * .1; k++; } }); }
@@ -979,8 +1063,10 @@ async function startRun(trail, opts = {}) {
   if (bday) G.paint('bday' + app.driver);
   const H = buildHolidays(sc, w, hols); const deco = decorateGeneral(G, hols, H.flagTex || (() => null));
   run = { bk: { barked: false, barkT: -1, out: false, hot: false, weaves: 0, lastFlip: 0, devils: 0, sheepHit: false, sawBand: false, dooby: false, herdT: 0, collect: null }, ball, flags, jack, bday, school, wish, rabbit, wished: false, wishT: 0, season, hols, H, deco, trail, wx, w, t: 0, x: 0, z: 2, yaw: 0, v: 0, steer: 0, slip: 0, dmg: 0, bar: 100, fuel: 100, water: 100, state: 'count', countT: opts.quick ? 1.7 : 3.6, count0: opts.quick ? 1.7 : 3.6, rec: [], recT: 0, ghostRun, record, devils,
-    held, powers: powOn(app.driver), tokens, marks, boost: 0, boostUsed: false, turqUsed: false, featherUsed: false, dropped: false, cacheT: 0, cacheDone: false, cup: opts.cup || null, cps: CP, gcp, cpI: 0, hearthT, hearthDone: false, blackHorse, slow: 0, hitCool: 0, barkCool: 0, flat: 0, inCreek: false, creekClean: true, creekV: 0, shortMin: 1, shortMax: 0, shortDone: false, stopT: 0, secretsDone: {}, mustangT: -1, warned: {}, shake: 0, bob: 0, bobV: 0, s: 0, dist: 0, lost: false, jal: false, camPos: null };
+    held, powers: powOn(app.driver), tokens, marks, boost: 0, boostUsed: false, turqUsed: false, featherUsed: false, dropped: false, cacheT: 0, cacheDone: false, cup: opts.cup || null, cupTw: opts.cup ? cupInfo().twist.id : null, cupHits: 0, cupCans: 0, cps: CP, gcp, cpI: 0, hearthT, hearthDone: false, blackHorse, slow: 0, hitCool: 0, barkCool: 0, flat: 0, inCreek: false, creekClean: true, creekV: 0, shortMin: 1, shortMax: 0, shortDone: false, stopT: 0, secretsDone: {}, mustangT: -1, warned: {}, shake: 0, bob: 0, bobV: 0, s: 0, dist: 0, lost: false, jal: false, camPos: null };
   run.glow = glowFx;
+  if (run.cupTw === 'tank') run.fuel = 50;   /* this week's Cup twist (Batch 25) */
+  if (run.cupTw === 'noboost') for (const b of w.boosts || []) { b.taken = true; b.g.visible = false; }
   if (trail.roam && w.farScene) { const F = w.farScene.F, p = F.at(w.length - 130 - F.b0, 0); run.x = p.x; run.z = p.z; run.yaw = run.head = p.head; run.warp = { t: WARP, jumped: true }; run.s = w.length - 130; }
   // first run of the day: the General rolls down the trailer ramp behind the start (about 5 s, tap to skip). The run timer
   // and the ghosts start at the countdown, as always. Tests see it only when they ask for it.
@@ -994,12 +1080,29 @@ async function startRun(trail, opts = {}) {
   G.setDirt(opts.replay ? .3 : 0, WEATHER[wx].wet ? .7 : 0, WEATHER[wx].precip === 'snow' ? '#8a8072' : DUST_COL[trail.id] || '#bba37e');
   // build every shader while the loading screen still shows, so the first look at the trail doesn't stall the phone (Granite froze at the start, Dec 25)
   if (renderer.compileAsync && !opts.replay) { try { await Promise.race([renderer.compileAsync(sc, camera), new Promise(r => setTimeout(r, 6000))]); } catch (e) { console.warn('compile', e); } }
+  if (!opts.replay && !trail.far && !globalThis.__noWarm) { try { warmUp(sc); } catch (e) { console.warn('warm', e); } }
   $('hud').hidden = false; show(null); $('pBar').style.width = FX.old ? '0%' : ''; $('pBar').style.transform = FX.old ? '' : 'scaleX(0)'; $('pGhost').style.left = ''; $('pGhost').style.transform = ''; FX.pw = 0; setTimeout(() => { FX.pw = $('pBar').parentElement.clientWidth; }, 0); $('pGhost').style.display = ghostRun ? 'block' : 'none';
   $('tGhost').textContent = ghostRun ? `vs ${nameOf(ghostRun.slot)} ${fmt(ghostRun.t)}` : (record ? `Record ${fmt(record.t)}` : 'No record yet'); $('tGap').hidden = true; $('gTag').hidden = true;
   const tc = $('titleCard'); if (opts.quick) { tc.hidden = true; } else { $('tcName').textContent = opts.tutorial ? 'Driver training' : trail.name; $('tcSky').textContent = WEATHER[wx].label + (hols.length ? ' · ' + HOLIDAYS.find(h => h.id === hols[0]).name : ''); tc.hidden = false; tc.style.animation = 'none'; tc.offsetHeight; tc.style.animation = '';
   setTimeout(() => tc.hidden = true, 2800); }
   last = performance.now(); raf = requestAnimationFrame(loop);
 }
+/* smoothness (Dec 26): before the run starts, draw once everything within WARM_R of the start, onto the game's own screen (the
+   loading screen covers it, and the normal view is drawn again right after). Each shape and picture was being sent to the phone's
+   graphics chip the first time it came into view, and those sends were the stalls leaving Gerlach. Only the first stretch is sent,
+   because sending the whole trail at once would about double the pictures held in memory before the run even starts.
+   It has to be the real screen and not a small hidden picture, because the phone builds shaders again for each kind of picture. */
+const WARM_R = 450;   /* not on the last run, which already sits close to the phone's memory limit */
+function warmUp(sc) { const cam = camera.clone(), back = [], fc = [], off = [], c0 = camera.position.clone(), v = new THREE.Vector3(); sc.updateMatrixWorld(true); cam.layers.enableAll();
+  const far = o => { const g = o.geometry; if (!g) return false; if (!g.boundingSphere) g.computeBoundingSphere(); if (o.isInstancedMesh && !o.boundingSphere) o.computeBoundingSphere();
+    const bs = o.isInstancedMesh ? o.boundingSphere : g.boundingSphere; if (!bs) return false; v.copy(bs.center).applyMatrix4(o.matrixWorld); const r = bs.radius * o.matrixWorld.getMaxScaleOnAxis(); return Math.hypot(v.x - c0.x, v.z - c0.z) - r > WARM_R; };
+  sc.traverse(o => { if (o.isLOD) for (const l of o.levels) if (!l.object.visible) { back.push(l.object); l.object.visible = true; }
+    if (o.userData.shadowOnly && !o.visible) { back.push(o); o.visible = true; } });
+  sc.traverse(o => { if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.visible) return; if (far(o)) { off.push(o); o.visible = false; } else if (o.frustumCulled) { fc.push(o); o.frustumCulled = false; } });
+  const lods = []; sc.traverse(o => { if (o.isLOD && o.autoUpdate) { lods.push(o); o.autoUpdate = false; } });
+  try { renderer.shadowMap.needsUpdate = true; renderer.render(sc, cam); }
+  finally { for (const o of off) o.visible = true; for (const o of back) o.visible = false; for (const o of fc) o.frustumCulled = true; for (const o of lods) o.autoUpdate = true; }
+  renderer.render(sc, camera); }
 function stopRun() { woK = 0; A.soften?.(0); cancelAnimationFrame(raf); A.mute(); A.score(false); A.musicDuck(false); if (run) run = null; clearRunUI(); }
 // every way out of a run (quit, restart, replay exit, training exit, the trailer intro) clears what the run put on screen, so nothing is left on the menu
 function clearRunUI() { for (const id of ['count', 'split', 'gTag', 'flash', 'titleCard', 'flatMini', 'earnMini', 'earn', 'toast', 'coach', 'finRep', 'credits']) { const e = $(id); if (e) e.hidden = true; }
@@ -1076,9 +1179,14 @@ function honk() { A.horn(run?.tut ? 'stock' : hornFor(app.driver)); haptic('ligh
   if (!run.jal && Math.hypot(cp.x - jal.x, cp.z - jal.z) < 45) { run.jal = true; jal.set(1); if (app.badges.jalisco) toast("Jalisco's is open", 'You honked out front'); else setTimeout(() => award('jalisco'), 900); }
   const sch = run.school; if (sch && !sch.lit && (WEATHER[run.wx].night || WEATHER[run.wx].lamps) && Math.hypot(cp.x - sch.x, cp.z - sch.z) < 22) { sch.light(true); setTimeout(() => toast('M + I', 'Where it all started'), 900); }
   if (W.farScene?.honk) W.farScene.honk(cp.x, cp.z, run.v);
+  /* Artzaina: honk beside the stone boy below the shepherd and he lifts his makila and waves */
+  { const sh = W.shepherd; if (sh && !run.tut && run.state === 'go' && !sh.busy && Math.hypot(cp.x - sh.x, cp.z - sh.z) < 40) { sh.wave(); const R = run; setTimeout(() => { if (run === R) earn('artzaina'); }, 1800); } }
+  /* Howl at the Moon: stopped under a night sky, a honk gets Barrett howling and the coyotes answer (Batch 25) */
+  if (!run.tut && !run.trail.far && run.state === 'go' && WEATHER[run.wx].night && Math.abs(run.v) < .4 && !run.howled) { run.howled = true; const R = run;
+    MO.howl(3.6); A.barrettHowl().then(d => { if (d && run === R) setTimeout(() => { if (run === R) earn('howl'); }, d * 1000); }); }
   if (W.sheep) { const [x, z] = W.sheep.center(); if (Math.hypot(x - cp.x, z - cp.z) < 45) W.sheep.hurry = 6; }
   { const nb = W.animals.filter(a => !a.gone && a.state !== 'flee' && Math.hypot(a.g.position.x - cp.x, a.g.position.z - cp.z) < 35); if (nb.some(a => a.kind === 'cattle')) setTimeout(() => A.moo?.(.8), 250); else if (nb.some(a => a.kind === 'wild horses' || a.kind === 'burros')) setTimeout(() => A.whinny?.(.7), 250); }   // Batch 20
-  for (const a of W.animals) if (a.kind !== 'rattlesnake' && !a.gone && Math.hypot(a.g.position.x - cp.x, a.g.position.z - cp.z) < 35) { if (a.kind === 'cattle' && run.state === 'go') earn('cattle'); a.state = 'flee'; a.fleeDir = Math.atan2(a.g.position.x - cp.x, -(a.g.position.z - cp.z)); }
+  for (const a of W.animals) if (a.kind !== 'rattlesnake' && a.role !== 'joe' && !a.gone && Math.hypot(a.g.position.x - cp.x, a.g.position.z - cp.z) < 35) { if (a.kind === 'cattle' && run.state === 'go') earn('cattle'); a.state = 'flee'; a.fleeDir = Math.atan2(a.g.position.x - cp.x, -(a.g.position.z - cp.z)); }
 }
 
 // ---------- sunset postcards ----------
@@ -1183,7 +1291,7 @@ function step(dt) {
   // the Y north of Gerlach: a heads-up on the way out, and a closed gate at the end of the wrong arm
   if (R.trail.fork && go) { /* no hint at the Y: the driver knows the way (Michael, Dec 21); the gate on the wrong arm stays */
     if (inf.onSpur) { if (inf.spurU > .3) alertMsg('Wrong fork! Turn back');
-      if (inf.spurU > .9 && R.v > 1) { if (R.v > 6) { A.thump(.5); R.shake = .4; } R.v = Math.min(R.v, 1); } } }
+      if (inf.spurU > .9 && R.v > 1) { if (R.v > 6) { A.thump(.5); R.shake = .4; if (!R.tut && R.state === 'go' && !(R.gateT > R.t - 4)) { R.gateT = R.t; const n = (+app.badges.n_wrongway || 0) + 1; keepVal('n_wrongway', n); if (n >= 3) earn('wrongway'); } } R.v = Math.min(R.v, 1); } } }
   const overheat = R.water <= 0, empty = R.fuel <= 0; if (R.state === 'go' && !R.tut) { if (empty) R.bk.out = true; if (overheat) R.bk.hot = true; }
   const SURF = gripOn() && w.surfaceAt ? w.surfaceAt(R.x, R.z, inf) : null; R.surf = SURF?.k;
   let maxV = 29.5 * (offroad ? .55 : 1) * (SURF ? SURF.drag : 1) * (1 - R.dmg / 100 * .4) * (overheat ? .6 : 1) * (R.water < 25 && !overheat ? .85 : 1) * (R.fuel < 15 && !empty ? .85 : 1) * (wx.slow || 1);
@@ -1255,7 +1363,7 @@ function step(dt) {
   for (const a of w.animals) animal(a, dt, R);
   // --- pickups ---
   for (const p of w.pickups) { if (p.taken) continue; p.g.rotation.y += dt * 1.2; if (p.y0 != null) p.g.position.y = p.y0 + Math.sin(R.t * 2.4 + p.x) * .08; twinkle(p.g, R.t);   // good things: a gentle bob and a glint (Batch 14)
-    if (Math.hypot(R.x - p.x, R.z - p.z) < 2) { p.taken = true; p.g.visible = false; p.ring.visible = false; A.pickup(p.type); if (!R.tut && !R.trail.far) addCount('cans');
+    if (Math.hypot(R.x - p.x, R.z - p.z) < 2) { p.taken = true; p.g.visible = false; p.ring.visible = false; A.pickup(p.type); if (R.cupTw) R.cupCans++; if (!R.tut && !R.trail.far) addCount('cans');
       const amt = hasPow(R, 'dollar') ? 90 : 45; if (p.type === 'fuel') { R.fuel = Math.min(100, R.fuel + amt); toast('Fuel', `+${amt}%`); } else { R.water = Math.min(100, R.water + amt); toast('Water', `Engine cooled +${amt}%`); } } }
   // --- the gold lauburu boosts (Batch 17): spin, bob and glint like every good thing; grab one for four seconds of speed ---
   for (const b of w.boosts || []) { if (b.taken) continue; b.g.rotation.y = R.t * 1.6 + b.ph; b.g.position.y = b.y0 + Math.sin(R.t * 2.2 + b.ph) * .1; twinkle(b.g, R.t);
@@ -1358,7 +1466,7 @@ function step(dt) {
   R.s = Math.max(R.s, inf.s); const L = w.finish.s;
   { const f = Math.min(1, Math.max(0, R.s / L)); if (FX.old) $('pBar').style.width = f * 100 + '%'; else if (Math.abs(f - (R.pbF ?? -1)) > .0005) { R.pbF = f; $('pBar').style.transform = `scaleX(${f.toFixed(4)})`; } }
   while (go && !R.tut && !R.trail.far && R.cpI < R.cps.length && R.s >= R.cps[R.cpI]) { const k = R.cpI++; const el = $('split'); const g = R.gcp[k];
-    if (g != null) { const d = R.t - g; A.split(d <= 0); haptic('light'); el.className = 'split ' + (d <= 0 ? 'ahead' : 'behind'); $('splitLbl').textContent = `Split ${k + 1} vs ${nameOf(R.ghostRun.slot)}`; $('splitVal').textContent = (d <= 0 ? '−' : '+') + Math.abs(d).toFixed(2); }
+    if (g != null) { const d = R.t - g; if (k === R.cps.length - 1) R.hordago = d > 0; A.split(d <= 0); haptic('light'); el.className = 'split ' + (d <= 0 ? 'ahead' : 'behind'); $('splitLbl').textContent = `Split ${k + 1} vs ${nameOf(R.ghostRun.slot)}`; $('splitVal').textContent = (d <= 0 ? '−' : '+') + Math.abs(d).toFixed(2); }
     else { el.className = 'split'; $('splitLbl').textContent = `Split ${k + 1}`; $('splitVal').textContent = fmt(R.t); }
     el.hidden = false; clearTimeout(step.sh); step.sh = setTimeout(() => el.hidden = true, 2600); }
   if (R.tut) tutStep(R, dt);
@@ -1412,8 +1520,12 @@ function step(dt) {
     const arr = pa.array; for (let i = 0; i < n2; i++) { const b = i * st2; let px = arr[b] - mx + (sn ? 0 : wx.wind * 6 * dt), py = arr[b + 1] - fall * dt, pz = arr[b + 2] - mz; if (sn) { px += Math.sin(R.t * 1.3 + i) * .6 * dt + wx.wind * dt * 1.5; }
       if (py < -2) py += 28; if (px > 35) px -= 70; if (px < -35) px += 70; if (pz > 35) pz -= 70; if (pz < -35) pz += 70; arr[b] = px; arr[b + 1] = py; arr[b + 2] = pz; if (!sn) { arr[b + 3] = px + .2 + wx.wind * .5; arr[b + 4] = py - 1.5; arr[b + 5] = pz; }   /* rain slants the way the wind blows (+x) */ }
     precip.position.set(R.x, y, R.z); pa.needsUpdate = true; }
+  /* Batch 25: cattle and horses now call now and then on their own when you're near them, not only when you honk; closer is louder */
+  if (R.state === 'go' && W.animals) { R.callT = (R.callT ?? 5 + Math.random() * 5) - dt; if (R.callT <= 0) { R.callT = 8 + Math.random() * 12; let best = null, bd = 60;
+      for (const a of W.animals) { if (a.gone || !(a.kind === 'cattle' || a.kind === 'wild horses' || a.kind === 'burros')) continue; const d = Math.hypot(a.g.position.x - R.x, a.g.position.z - R.z); if (d < bd) { bd = d; best = a; } }
+      if (best) { const v = .2 + .4 * (1 - bd / 60); if (best.kind === 'cattle') A.moo?.(v); else A.whinny?.(v * .9); } } }
   if (rings) { const rp = rings.geometry.attributes.position, ra = rings.geometry.attributes.age, n = rp.count; rings.userData.acc = (rings.userData.acc || 0) + dt * 220;
-    while (rings.userData.acc >= 1) { rings.userData.acc -= 1; const i = rings.userData.i; rings.userData.i = (i + 1) % n; const a = Math.random() * 6.283, d = 2 + Math.random() * 24; const x = R.x + Math.cos(a) * d, z = R.z + Math.sin(a) * d; rp.setXYZ(i, x, w.ground(x, z) + .08, z); ra.setX(i, 0); }
+    while (rings.userData.acc >= 1) { rings.userData.acc -= 1; const i = rings.userData.i; rings.userData.i = (i + 1) % n; const a = Math.random() * 6.283, d = 2 + Math.random() * 24; const x = R.x + Math.cos(a) * d, z = R.z + Math.sin(a) * d; rp.setXYZ(i, x, (w.topY || w.ground)(x, z) + .08, z);   /* the drawn surface: on the road the rings had sat under the road and never showed */ ra.setX(i, 0); }
     for (let i = 0; i < n; i++) { const a = ra.getX(i); if (a < 9) ra.setX(i, a + dt); } rp.needsUpdate = true; ra.needsUpdate = true; }
   // snow builds up on the road through the run; the creeks keep flowing
   if (w.roadU && wx.precip === 'snow') w.roadU.snowAmt.value = Math.min(.72, .22 + R.t / 150);
@@ -1465,10 +1577,10 @@ function paintsFor(slot) { const m = badgesOf(slot), out = BASIC.slice();
 const paintFor = slot => { const c = localStorage.getItem('sxs-paint-' + slot); return paintsFor(slot).some(p => p[0] === c) ? c : 'stock'; };
 // the gear badges earn, each switched on or off by its driver
 const REWARDS = [{ k: 'wheels', name: 'Black wheels', b: 'clean', lv: 3 }, { k: 'amber', name: 'Amber light bar', b: 'night', lv: 3 }, { k: 'bandana', name: "Barrett's bandana", b: 'goodboy', lv: 3 },
-  { k: 'goggles', name: "Barrett's goggles", b: 'fetch', lv: 3 }, { k: 'whip', name: 'Whip flag', b: 'first', lv: 3 }];
+  { k: 'goggles', name: "Barrett's goggles", b: 'fetch', lv: 3 }, { k: 'whip', name: 'Whip flag', b: 'first', lv: 3 }, { k: 'stripe', name: 'Gold pinstripe', b: 'needle', lv: 1 }];
 const rewardsFor = slot => { const m = badgesOf(slot); return REWARDS.filter(r => lvOf(r.b, m) >= r.lv); };
-const rwOn = slot => { try { return JSON.parse(localStorage.getItem('sxs-rw-' + slot) || 'null') || { wheels: 1, amber: 0, bandana: 1, goggles: 1, whip: 1 }; } catch { return {}; } };
-const rwLive = slot => { const o = rwOn(slot), out = {}; for (const r of rewardsFor(slot)) out[r.k] = !!o[r.k]; return out; };
+const rwOn = slot => { try { return JSON.parse(localStorage.getItem('sxs-rw-' + slot) || 'null') || { wheels: 1, amber: 0, bandana: 1, goggles: 1, whip: 1, stripe: 1 }; } catch { return {}; } };
+const rwLive = slot => { const o = rwOn(slot), out = {}; for (const r of rewardsFor(slot)) out[r.k] = r.k in o ? !!o[r.k] : r.k !== 'amber'; out.cupflag = cupFlagSlot() === slot; out.chicken = !!app.chicken?.['s' + slot]; return out; };   /* a reward newer than the saved switches starts on */
 const HORNS = [['stock', 'Stock'], ['moo', 'Cow moo', 'cattle', 3], ['bell', "Ewe's bell", 'sheep', 3], ['whistle', 'Sheepdog whistle', 'sheepdog', 1]];
 const hornsFor = slot => { const m = badgesOf(slot); return HORNS.filter(h => !h[2] || lvOf(h[2], m) >= h[3]); };
 const hornFor = slot => { const c = localStorage.getItem('sxs-horn-' + slot); return hornsFor(slot).some(h => h[0] === c) ? c : 'stock'; };
@@ -1494,6 +1606,16 @@ function paceHorse(R, w, dt, go) { const B = R.blackHorse; if (!B || !go) return
   const sp = mv / Math.max(dt, .001); const sw = Math.sin(R.t * Math.max(4, sp * .9)) * .8; a.legs.forEach((l, i) => l.rotation.x = (i % 2 ? sw : -sw));
   if (B.t > 20) { g.visible = false; R.blackHorse = null; } }
 const isOn = v => v > .55 ? 1 : v < -.55 ? -1 : 0;
+// Thread the Needle (Batch 25): drive between the two animals standing in the road with the gas held the whole way in (coasting never
+// counts), at 25 mph or more, touching neither, Barrett still aboard. A split second of slow motion when you make it.
+function needleStep(R, w) { const thr = input.g;
+  for (const p of w.pairs) { if (p.done) continue; const ahead = p.s - R.s;
+    if (ahead < 45 && ahead > 0) { p.in = true; if (!thr) p.fail = true; }
+    if (p.in && ahead <= 0) { p.done = true; const A0 = p.a.g.position, B0 = p.b.g.position, ux = B0.x - A0.x, uz = B0.z - A0.z, L2 = ux * ux + uz * uz;
+      const t = L2 ? ((R.x - A0.x) * ux + (R.z - A0.z) * uz) / L2 : -1, between = t > .12 && t < .88;
+      if (between && !p.fail && R.v >= 11.2 && p.a.state === 'pair' && p.b.state === 'pair' && R.state === 'go') { R.slow = .55; addCount('needle'); }
+      for (const a of [p.a, p.b]) if (a.state === 'pair') { a.state = 'flee'; a.t = 0; a.fleeDir = Math.atan2(a.g.position.x - R.x, -(a.g.position.z - R.z)); } }
+    else if (p.in && ahead < -30) p.done = true; } }
 function basqueStep(R, w, dt, go) {
   if (!go || R.tut) return;
   // stone boys: count each one you drive within sight of
@@ -1512,6 +1634,8 @@ function basqueStep(R, w, dt, go) {
     if (band.state === 'cross') { R.bk.sawBand = true; const [cx, cz] = band.center(); const d = Math.hypot(R.x - cx, R.z - cz);
       if (d < 30 && d > 5 && Math.abs(R.v) < 10) { R.herd = (R.herd || []).filter(t => R.t - t < 10); if (sgn && sgn !== R.herdSgn) { if (R.herdSgn) R.herd.push(R.t); R.herdSgn = sgn; }
         if (R.herd.length >= 6 && !R.dogged) { R.dogged = true; band.hurry = 8; earn('sheepdog', R.bk.sheepHit ? 1 : 3); } } } }
+  if (w.shepherd) w.shepherd.update(dt);
+  if (w.pairs?.length && go && !R.tut) needleStep(R, w);
   if (w.sheepCamp) w.sheepCamp.update(R.t, !!(WEATHER[R.wx].night || WEATHER[R.wx].golden));
 }
 async function markTrail(prefix, trailId, badge, goal) { if (run?.tut) return; const key = prefix + trailId, b4 = BX[badge] ? lvOf(badge) : 0; if (!app.badges[key]) { app.badges[key] = Date.now(); await saveBadges(); }
@@ -1529,9 +1653,12 @@ function splash(R) { if (!splashPts) return; const pa = splashPts.geometry.attri
 // the dash speed gauge: an orange sweep from 0 to 60 mph around the ring
 function mphArc(mph) { const f = Math.min(1, mph / 60); if (f < .01) return ''; const a0 = -120 * Math.PI / 180, a1 = a0 + f * 240 * Math.PI / 180, r = 43.5;
   const p = a => `${(50 + Math.sin(a) * r).toFixed(2)} ${(50 - Math.cos(a) * r).toFixed(2)}`; return `M${p(a0)} A${r} ${r} 0 ${f * 240 > 180 ? 1 : 0} 1 ${p(a1)}`; }
-function setM(id, v) { const i = $(id).firstElementChild.nextElementSibling; i.style.width = Math.max(0, Math.min(100, id === 'mDamage' ? 100 - v : v)) + '%'; }
+/* smoothness (Dec 26, round 2): the four bars were rewritten every frame, and the fuel bar drains a little every frame, so the dash
+   was laid out and repainted every frame. A bar is now rewritten only when it moves a quarter of a percent, which is under a pixel. */
+const mShown = {};
+function setM(id, v) { const w = Math.round(Math.max(0, Math.min(100, id === 'mDamage' ? 100 - v : v)) * 4) / 4; if (mShown[id] === w && !FX.old) return; mShown[id] = w; const i = $(id).firstElementChild.nextElementSibling; i.style.width = w + '%'; }
 
-function hit(power, what) { haptic('hit', power / 25); if (TEST) (run.hits = run.hits || []).push([what, +power.toFixed(1), +run.t.toFixed(1), run._av || 0, W.obstacles.map(o => [+(o.x - run.x).toFixed(1), +(o.z - run.z).toFixed(1), o.r]).filter(a => Math.hypot(a[0], a[1]) < 6), +run.yaw.toFixed(2)]);
+function hit(power, what) { haptic('hit', power / 25); if (run?.cupTw === 'clean' && run.state === 'go' && power > 3) run.cupHits = (run.cupHits || 0) + 1; if (TEST) (run.hits = run.hits || []).push([what, +power.toFixed(1), +run.t.toFixed(1), run._av || 0, W.obstacles.map(o => [+(o.x - run.x).toFixed(1), +(o.z - run.z).toFixed(1), o.r]).filter(a => Math.hypot(a[0], a[1]) < 6), +run.yaw.toFixed(2)]);
   const R = run; R.hitCool = .6; R.dmg = Math.min(100, R.dmg + (2 + power * .6) * (hasPow(R, 'horseshoe') ? .75 : 1));
   const barLoss = 4 + power * 1.0; if (barLoss > 12 && hasPow(R, 'feather') && !R.featherUsed) { R.featherUsed = true; toast('Sage Hen Feather', 'Barrett shrugged it off'); } else { R.bar -= barLoss; if (power >= 20) R.thrown = true; }   // one big hit (about 45 mph into a rock or a cow) throws Barrett out
   if (power > 15 && R.held.size && !R.dropped) dropHex(R); R.shake = Math.min(1, .2 + power * .03); A.thump(power / 8);
@@ -1550,6 +1677,7 @@ function unstickAnimals(w) { const free = (g, r) => { if (!solidAt(g.position.x,
 function animal(a, dt, R) {
   if (a.gone) return; const g = a.g;
   if (!a.seenB && R.state === 'go' && !R.tut && Math.hypot(R.x - g.position.x, R.z - g.position.z) < 45) { a.seenB = 1; seeCritter(a.kind); }   // Critter Spotter (Batch 23)
+  if (a.joeCalf && !a.joeSeen && R.state === 'go' && !R.tut && Math.abs(R.v) < 9 && Math.hypot(R.x - g.position.x, R.z - g.position.z) < 16) { a.joeSeen = 1; earn('joe'); }   /* Grandad Joe's Brand: slow down by the calf */
   if (a.role === 'mustang' && (a.state === 'graze' || a.state === 'gallop')) {
     if (a.state === 'graze') { a.t += dt; a.legs.forEach(l => l.rotation.x = 0); g.children[3] && (g.children[3].position.y += Math.sin(a.t * 2 + a.x) * .0015); return; }
     a.t += dt; { const H = R.bk?.herd; if (H && a === H.herd[0] && R.state === 'go') { R.bk.herdT += dt; const pm = H.herd.some(h => h.painted); if (R.bk.herdT > 10 && !R.bk.h10) { R.bk.h10 = 1; earn('horses', pm ? 3 : 1); } if (R.bk.herdT > 30 && !R.bk.h30) { R.bk.h30 = 1; earn('horses', pm ? 3 : 2); } } }
@@ -1575,7 +1703,7 @@ function animal(a, dt, R) {
     g.position.y = W.surf(g.position.x, g.position.z); g.rotation.y = -dir;
     const sw = Math.sin(performance.now() / 1000 * sp * 2.2) * .7; a.legs.forEach((l, i) => l.rotation.x = (i % 2 ? sw : -sw)); }
   if (a.state !== 'flee' && Math.hypot(R.x - g.position.x, R.z - g.position.z) < a.r + 1.1 && Math.abs(R.v) > 1) {
-    a.state = 'flee'; a.t = 0; a.fleeDir = Math.atan2(g.position.x - R.x, -(g.position.z - R.z));       // they always run off unharmed
+    a.touched = true; a.state = 'flee'; a.t = 0; a.fleeDir = Math.atan2(g.position.x - R.x, -(g.position.z - R.z));       // they always run off unharmed
     if (R.hitCool <= 0) { if (hasPow(R, 'turquoise') && !R.turqUsed) { R.turqUsed = true; R.hitCool = .6; toast('Turquoise Stone', `You slipped past the ${a.kind}`); } else { hit(Math.abs(R.v) * (a.r > .8 ? 1 : .4), 'animal'); R.v *= .55; alertMsg(a.kind === 'cattle' ? 'Watch the cattle!' : 'Look out!'); } } }
 }
 
@@ -1910,9 +2038,11 @@ async function endRun(finished) {
       if (next && (!base.added || base.gate)) { $('fUnlock').hidden = false; $('fUnlock').textContent = `Unlocked: ${next.name}`; app.trail = next.id; localStorage.setItem('sxs-trail', next.id); }
       if (!wasAll && allDone(app.progress)) { $('fUnlock').hidden = true; localStorage.setItem('sxs-yg' + slot, '1'); } }
   } catch (e) { console.warn(e); note += ' (Saved on this phone; the family board will catch up.)'; }
-  if (R.cup && !R.hearth) { const k = `${R.cup}_s${slot}`; const prev = app.cup[k]?.t; if (!prev || time < prev) { app.cup[k] = { t: time }; await S.setCup(R.cup, slot, time).catch(() => {}); } const l = cupLeader(R.cup); note += l && l.slot === slot ? ' You lead the Family Cup this week.' : ` Cup leader: ${nameOf(l.slot)} ${fmt(l.t)}.`; }
+  if (R.cup && !R.hearth) { const ct = Math.max(1, cupTime(R)), k = `${R.cup}_s${slot}`; const prev = app.cup[k]?.t; if (!prev || ct < prev) { app.cup[k] = { t: ct }; await S.setCup(R.cup, slot, ct).catch(() => {}); } const l = cupLeader(R.cup);
+    if (Math.abs(ct - time) > .005) note += ` Cup time with this week's twist: ${fmt(ct)}.`; note += l && l.slot === slot ? ' You lead the Family Cup this week.' : ` Cup leader: ${nameOf(l.slot)} ${fmt(l.t)}.`; }
   const won = (app.challenges || []).filter(c => c.trail === t.id && time < c.t);
-  if (won.length) { app.challenges = app.challenges.filter(c => !won.includes(c)); await S.setChallenges(slot, app.challenges).catch(() => {}); note += ` Challenge won against ${won.map(c => nameOf(c.from)).join(' and ')}!`; }
+  if (won.length) { app.challenges = app.challenges.filter(c => !won.includes(c)); await S.setChallenges(slot, app.challenges).catch(() => {});
+    if (app.chicken?.['s' + slot] && won.some(c => !c.due || c.due > Date.now())) { app.chicken['s' + slot] = null; await S.setChicken(slot, null).catch(() => {}); G.setRewards?.(rwLive(slot)); note += ' The rubber chicken comes off your light bar.'; } note += ` Challenge won against ${won.map(c => nameOf(c.from)).join(' and ')}!`; }
   $('fNote').textContent = (note + fpsNote(R)).trim();
   const fg = $('fGhost'); if (R.ghostRun && !R.hearth) { const d = time - R.ghostRun.t; fg.hidden = false; fg.className = 'fghost ' + (d < 0 ? 'ahead' : 'behind'); fg.textContent = d < 0 ? `You beat ${nameOf(R.ghostRun.slot)}'s ghost by ${(-d).toFixed(2)} s` : `${nameOf(R.ghostRun.slot)}'s ghost was ${d.toFixed(2)} s faster`; } else fg.hidden = true;
   { R.bk.collect = []; const n0 = (R.newQ || 0); try { await runBadges(R, true, time, rec, myBest); } catch (e) { console.warn(e); } const q = R.bk.collect; R.bk.collect = null;
@@ -1935,7 +2065,8 @@ async function speedCheck() { if (!S.sandbox || SPD.on) return; const tr = TRAIL
     R.x = w.PX[bi]; R.z = w.PZ[bi]; R.yaw = R.head = Math.atan2(w.PX[j] - w.PX[bi], -(w.PZ[j] - w.PZ[bi])); R.v = 0; R.camPos = null; };
   park(); const msg = t => { const m = $('spdMsg'); if (m) m.textContent = t; };
   const hide = []; const vis = (list, v) => list.forEach(o => { o.visible = v; });
-  const sage = [], asp = []; scene.traverse(o => { if (o.userData?.cullWide) sage.push(o); }); if (w.aspens?.group) asp.push(w.aspens.group);
+  const sage = [], asp = []; scene.traverse(o => { if (o.userData?.aspens) asp.push(o); });   /* every aspen grove (it used to hide only the creek groves) */
+  scene.traverse(o => { if (o.userData?.cullWide || o.userData?.sage) sage.push(o); });   /* the roadside band and the run-wide sagebrush */
   const setOld = v => { FX.old = v; document.documentElement.classList.toggle('fxold', v); $('pBar').style.width = ''; $('pBar').style.transform = ''; $('pGhost').style.left = ''; $('pGhost').style.transform = ''; R.pbF = -1; R.pgX = -1; };
   const prSet = k => { renderer.setPixelRatio(BASE_PR * k); resize(); };
   const TESTS = [
@@ -1948,17 +2079,24 @@ async function speedCheck() { if (!S.sandbox || SPD.on) return; const tr = TRAIL
     ['Sagebrush off', () => vis(sage, false), () => vis(sage, true)],
     ['Half resolution', () => prSet(.5), () => prSet(1)],
     ['Empty scene', () => { scene.children.forEach(o => { if (o.visible && !o.isLight) { hide.push(o); o.visible = false; } }); }, () => { hide.forEach(o => o.visible = true); hide.length = 0; }],
-    ['Full picture again', () => {}, () => {}],
     ['Full, driving', () => { SPD.hold = false; SPD.auto = true; }, () => { SPD.auto = false; SPD.hold = true; input.g = 0; park(); }] ];
   const rows = [];
   const measure = async ms => { SPD.acc = { n: 0, step: 0, rend: 0, calls: 0, tris: 0, frame: 0, last: 0 }; const t0 = performance.now(); await wait(ms); const a = SPD.acc, dt = performance.now() - t0; SPD.acc = null;
     return { fps: a.n * 1000 / dt, step: a.step / Math.max(1, a.n), rend: a.rend / Math.max(1, a.n), calls: a.calls / Math.max(1, a.n), tris: a.tris / Math.max(1, a.n) }; };
-  try { msg('Warming up…'); await wait(3000);
-    for (const [name, on, off] of TESTS) { if (!run || run !== R) break; msg(`Testing: ${name}`); on(); { const f0 = SPD.fr2; const t0 = performance.now(); await wait(900); while (SPD.fr2 - f0 < 12 && performance.now() - t0 < 8000) await wait(100); }   /* let a change settle (a shader may need building) before timing it */ const r = await measure(3800); off(); rows.push([name, r]); await wait(700); }
+  /* Dec 26: every part gets its own warm-up (shaders built and a second of drawing, untimed), and the full picture is timed again
+     between parts, so each part is compared with the full picture right before and after it, and the drift over the check shows */
+  const settle = async () => { try { renderer.compile(scene, camera); } catch { } const f0 = SPD.fr2; const t0 = performance.now(); await wait(1200); while (SPD.fr2 - f0 < 12 && performance.now() - t0 < 8000) await wait(100); };
+  const fulls = [];
+  try { msg('Warming up…'); await settle(); await wait(2000);
+    const full = async () => { msg('Timing: full picture'); const r = await measure(2500); fulls.push(r); return r; };
+    let before = await full();
+    for (const [name, on, off] of TESTS.slice(1)) { if (!run || run !== R) break; msg(`Testing: ${name}`); on(); await settle(); const r = await measure(3000); off(); await settle(); const after = await full();
+      rows.push([name, r, (before.fps + after.fps) / 2]); before = after; }
   } finally { SPD.on = SPD.hold = SPD.auto = false; SPD.every = 1; setOld(false); setQ(lv0); }
   const aa = localStorage.getItem('sxs-noaa') === '1' ? 'off' : 'on', f1 = n => n.toFixed(1);
-  out.innerHTML = `<div class="spdbox"><div class="spdhead"><b>Speed check</b><span>${VERSION} · Granite 47% · ${SEASONS[R.season] || R.season} · ${devicePixelRatio}x · edge smoothing ${aa}</span></div>
-    <table><tr><th></th><th>fps</th><th>step ms</th><th>draw ms</th><th>draws</th><th>tris k</th></tr>${rows.map(([n, r]) => `<tr><td>${n}</td><td>${Math.round(r.fps)}</td><td>${f1(r.step)}</td><td>${f1(r.rend)}</td><td>${Math.round(r.calls)}</td><td>${Math.round(r.tris / 1000)}</td></tr>`).join('')}</table>
+  out.innerHTML = `<div class="spdbox"><div class="spdhead"><b>Speed check</b><span>${VERSION} · Granite 47% · ${SEASONS[R.season] || R.season} · draws ${+BASE_PR.toFixed(2)}x on a ${devicePixelRatio}x screen · edge smoothing ${aa}</span></div>
+    <table><tr><th></th><th>fps</th><th>vs full</th><th>step ms</th><th>draw ms</th><th>draws</th><th>tris k</th></tr>${fulls[0] ? `<tr><td>Full picture</td><td>${Math.round(fulls[0].fps)}</td><td></td><td>${f1(fulls[0].step)}</td><td>${f1(fulls[0].rend)}</td><td>${Math.round(fulls[0].calls)}</td><td>${Math.round(fulls[0].tris / 1000)}</td></tr>` : ''}${rows.map(([n, r, nb]) => { const d = Math.round(r.fps - nb); return `<tr><td>${n}</td><td>${Math.round(r.fps)}</td><td>${d > 0 ? '+' : ''}${d}</td><td>${f1(r.step)}</td><td>${f1(r.rend)}</td><td>${Math.round(r.calls)}</td><td>${Math.round(r.tris / 1000)}</td></tr>`; }).join('')}</table>
+    <p>Full picture, timed between parts: ${fulls.map(f => Math.round(f.fps)).join(', ')} fps${fulls.length > 1 ? ` (drift ${Math.round(fulls.at(-1).fps - fulls[0].fps) > 0 ? '+' : ''}${Math.round(fulls.at(-1).fps - fulls[0].fps)})` : ''}. "vs full" compares each part with the full picture right before and after it.</p>
     <p>Draw ms is the phone's work to send the picture; the graphics chip's own time shows only in fps. Nothing was saved.</p>
     <div class="row"><button id="spdAgain" class="btn secondary sm">Run again</button><button id="spdClose" class="btn primary sm">Close</button></div></div>`;
   $('spdAgain').onclick = () => { out.hidden = true; speedCheck(); }; $('spdClose').onclick = () => { out.hidden = true; if (run) { pause(false); home(); } }; }
@@ -1969,7 +2107,7 @@ function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, in
     if (best) { const sd = best.lat > 0 ? -1 : 1, k = best.o.r + 2.6; tx = best.o.x + fz * sd * k + fx * 4; tz = best.o.z - fx * sd * k + fz * 4; R._av = (R._av || 0) + 1; } }   // test autopilot only: swerve around rocks
   const want = Math.atan2(tx - R.x, -(tz - R.z));
   let d = want - R.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); input.l = d < -.03 ? 1 : 0; input.r = d > .03 ? 1 : 0; input.g = 1; input.b = 0;
-  { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of w.animals) { if (a.gone || a.r < .8 || a.kind === 'rattlesnake') continue; const ox = a.g.position.x - R.x, oz = a.g.position.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 30 && Math.abs(lat) < 4) { if (R.v > 9) { input.g = 0; input.b = 1; } if (!R._hk || R.t - R._hk > 2) { R._hk = R.t; honk(); } } } } }   // test autopilot only: brake for big animals
-if (TEST) { window.__game = { roll() { if (run) rollCredits(run, () => {}); }, badgeSet(o, slot) { if (slot) app.driver = slot; app.badges = o; app.allBadges['s' + app.driver] = o; drawBadges(); show('badgeScreen'); }, badgeCard: id => badgeCard(id), celebrate(id, lv) { const b = BX[id]; badgeFull({ ...b, lvl: lv, name: b.tiered ? `${b.name} · ${LVN[lv]}` : b.name }); }, lvOf: (id, m) => lvOf(id, m), stepOnly(dt) { if (run) step(dt); }, get shift() { return SHIFT; }, get shlog() { return SHLOG; }, audio: A, badgeDemo(n) { app.badges = app.badges || {}; BL().slice(0, n).forEach(b => app.badges[b.id] = 1); drawBadges(); show('badgeScreen'); }, get ghost() { return ghost; }, get rinfo() { return { ...renderer.info.render }; }, toast: (a, b) => toast(a, b), earnMini: id => badgeMini(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), earnFull: id => badgeFull(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) { step(.05); MO.tick(.05); } if (run) run.camPos = null; }, frame(dt = .05) { if (!run) return; if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } render(dt); }, get camera() { return camera; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun([...TRAILS, FAR.T, FAR.RANCH].find(t => t.id === id) || TRAILS[0], o || {}), FAR, input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, medal, fillWall, BADGES, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
+  { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of w.animals) { if (a.gone || a.r < .8 || a.kind === 'rattlesnake' || a.role === 'pair') continue; const ox = a.g.position.x - R.x, oz = a.g.position.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 30 && Math.abs(lat) < 4) { if (R.v > 9) { input.g = 0; input.b = 1; } if (!R._hk || R.t - R._hk > 2) { R._hk = R.t; honk(); } } } } }   // test autopilot only: brake for big animals
+if (TEST) { window.__game = { roll() { if (run) rollCredits(run, () => {}); }, cupSet(o, ch) { app.cup = o; if (ch) app.chicken = ch; drawHome(); }, podium() { cupPodium(true); }, cupWeek: () => ({ now: cupInfo(), last: lastWeekKey() }), rewards(slot, extra) { G.setRewards?.({ ...rwLive(slot || app.driver), ...(extra || {}) }); }, badgeSet(o, slot) { if (slot) app.driver = slot; app.badges = o; app.allBadges['s' + app.driver] = o; drawBadges(); show('badgeScreen'); }, badgeCard: id => badgeCard(id), celebrate(id, lv) { const b = BX[id]; badgeFull({ ...b, lvl: lv, name: b.tiered ? `${b.name} · ${LVN[lv]}` : b.name }); }, lvOf: (id, m) => lvOf(id, m), stepOnly(dt) { if (run) step(dt); }, get shift() { return SHIFT; }, get shlog() { return SHLOG; }, audio: A, badgeDemo(n) { app.badges = app.badges || {}; BL().slice(0, n).forEach(b => app.badges[b.id] = 1); drawBadges(); show('badgeScreen'); }, get ghost() { return ghost; }, get rinfo() { return { ...renderer.info.render }; }, toast: (a, b) => toast(a, b), earnMini: id => badgeMini(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), earnFull: id => badgeFull(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) { step(.05); MO.tick(.05); } if (run) run.camPos = null; }, frame(dt = .05) { if (!run) return; if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } render(dt); }, get camera() { return camera; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun([...TRAILS, FAR.T, FAR.RANCH].find(t => t.id === id) || TRAILS[0], o || {}), FAR, input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, medal, fillWall, BADGES, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
 
 BR.dress(); boot().catch(e => { console.error(e); $('bootMsg').textContent = "The General won't start. Pull down to reload."; });

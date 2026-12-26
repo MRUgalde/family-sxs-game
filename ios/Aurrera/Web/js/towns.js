@@ -2,8 +2,8 @@
 // Cedarville's Main Street with The Country Hearth, and the Gerlach welcome sign at the start.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { M, canvasTex, ROAD_W, foliage, foliageMesh, shrubs, sageGeo, sageMat } from './world.js?v=20261226-1033';
-import * as MD from './models.js?v=20261226-1033';
+import { M, canvasTex, ROAD_W, foliage, foliageMesh, shrubs, sageGeo, sageMat } from './world.js?v=20261226-1940';
+import * as MD from './models.js?v=20261226-1940';
 
 const box = (w, h, d, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.castShadow = m.receiveShadow = true; return m; };
 const plane = (w, h, mat) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
@@ -430,8 +430,9 @@ export function buildHoleCamp(scene, ground, place) {
   const [fx, fy, fz] = at(26, 1, 4.5); const fire = fireRing(true); fire.group.position.set(fx, fy, fz); t.add(fire.group);
   // the fallen trunk across the creek channel, and green grass along it
   const [lx, ly, lz, lf] = at(6, -1, 8); const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.35, .45, 9, 9), M({ color: '#8a7a6a', roughness: 1, flatShading: true })); trunk.position.set(lx, ly + .5, lz); trunk.rotation.set(0, lf + .6, Math.PI / 2 - .08); trunk.castShadow = true; t.add(trunk);
-  const gg = new THREE.ConeGeometry(.3, .6, 5); gg.translate(0, .25, 0); const grass = new THREE.InstancedMesh(gg, M({ color: '#ffffff', roughness: 1 }), 600); const o = new THREE.Object3D(), c = new THREE.Color(); let gi = 0;
-  for (let k = 0; k < 600; k++) { const sb = rnd0() * 80, sd = rnd0() < .5 ? -1 : 1; const p = place(sb, sd, 4.2 + rnd0() * 14); o.position.set(p.x, ground(p.x, p.z) - .05, p.z); o.scale.set(1 + rnd0(), .5 + rnd0() * .9, 1 + rnd0()); o.rotation.y = rnd0() * 6; o.updateMatrix(); grass.setMatrixAt(gi, o.matrix); c.set(rnd0() < .6 ? '#6f9a3a' : '#9aae4a'); grass.setColorAt(gi++, c); }
+  /* Batch 25: the creek grass was bright green cones; it's now the same rush clumps as the other creeks, with the same draws so nothing else moves */
+  const rush = foliage('rush'); const grass = new THREE.InstancedMesh(rush.geo, rush.mat, 600); grass.customDepthMaterial = rush.mat.userData.depth; grass.castShadow = true; const o = new THREE.Object3D(), c = new THREE.Color(); let gi = 0;
+  for (let k = 0; k < 600; k++) { const sb = rnd0() * 80, sd = rnd0() < .5 ? -1 : 1; const p = place(sb, sd, 4.2 + rnd0() * 14); o.position.set(p.x, ground(p.x, p.z) - .05, p.z); o.scale.set(.55 + rnd0() * .5, .55 + rnd0() * .7, .55 + rnd0() * .5); o.rotation.y = rnd0() * 6; o.updateMatrix(); grass.setMatrixAt(gi, o.matrix); c.set(rnd0() < .6 ? '#dfe6cc' : '#eeeedc'); grass.setColorAt(gi++, c); }
   grass.count = gi; t.add(grass);
   return { update(time, lit) { fire.set(lit, time); } };
 }
@@ -470,7 +471,7 @@ export function buildVyaRanch(scene, ground, place, makeHorse) {
   // big sage-and-juniper hill behind the house
   // Batch 19: a tan sage-and-juniper slope with gullies and a soft foot (Michael's Vya photos) in place of a smooth yellow dome
   const vg = new THREE.SphereGeometry(1, 44, 16, 0, Math.PI * 2, 0, Math.PI / 2); { const vc = []; for (let i = 0; i < vg.attributes.position.count; i++) vc.push(1, 1, 1); vg.setAttribute('color', new THREE.Float32BufferAttribute(vc, 3)); } shapeHill(vg, 11, '#cdbd96');
-  const hill = new THREE.Mesh(vg, M({ color: '#968866', vertexColors: true, map: sageSlopeTex(70, 8), roughness: 1 })); hill.receiveShadow = true; put(hill, -10, -1, 180); hill.scale.set(170, 55, 120); hill.position.y -= 6; hill.parent.add(hillClumps(hill, 300, rnd0, ['#7a7a5c', '#8a866a', '#646a4c'], 1.2, 2.6));
+  const hill = new THREE.Mesh(vg, M({ color: '#968866', vertexColors: true, map: sageSlopeTex(70, 8), roughness: 1 })); hill.receiveShadow = true; snowHill(hill); put(hill, -10, -1, 180); hill.scale.set(170, 55, 120); hill.position.y -= 6; hill.parent.add(hillClumps(hill, 300, rnd0, ['#7a7a5c', '#8a866a', '#646a4c'], 1.2, 2.6));
   for (let k = 0; k < 40; k++) { const j = juniper(5 + rnd0() * 3); put(j, -60 + rnd0() * 140, -1, 90 + rnd0() * 120); }
   return { winMats };
 }
@@ -501,6 +502,13 @@ function hotelNiles() { const g = new THREE.Group(); const W = 22, H = 11, D = 1
   for (const y of [3.5, 6.7]) { const r = box(W, .08, .08, pm); r.position.set(0, y + .9, 3); g.add(r); for (let x = -W / 2; x <= W / 2; x += .3) { const s = box(.05, .85, .05, pm); s.position.set(x, y + .45, 3); g.add(s); } }
   const sign = signBoard(6, 2.2, 600, c => { c.clearRect(0, 0, 600, 220); text(c, 'HOTEL', 300, 60, 90, '#d8251c', '900', 'Arial Black,Arial'); text(c, 'NILES', 300, 160, 110, '#d8251c', '900', 'Arial Black,Arial'); });
   sign.material.transparent = true; sign.material.alphaTest = .3; sign.material.emissive = new THREE.Color('#d8251c'); sign.material.emissiveIntensity = .3; sign.position.set(0, H + 1.4, -2); g.add(sign);
+  /* Batch 25: the back and sides were bare boxes, and the road shows them on the way in: two floors of windows on every side,
+     a back door and a ground-floor window row */
+  const face = (px, pz, ry, len, n) => { const sg = new THREE.Group(); sg.position.set(px, 0, pz); sg.rotation.y = ry; g.add(sg);
+    for (const y of [5, 8.2]) for (let k = 0; k < n; k++) wins.push(winBox(sg, 1.1, 1.8, -len / 2 + 1.8 + k * (len - 3.6) / (n - 1), y, '#d8cfb8')); return sg; };
+  const back = face(0, -D - .01, Math.PI, W, 7); face(W / 2 + .01, -D / 2, Math.PI / 2, D, 5); face(-W / 2 - .01, -D / 2, -Math.PI / 2, D, 5);
+  for (let k = 0; k < 4; k++) wins.push(winBox(back, 1.6, 1.6, -W / 2 + 3 + k * 3.6, 1.9, '#d8cfb8'));
+  { const dr = box(1.4, 2.4, .1, M({ color: '#6a4a34', roughness: .8 })); dr.position.set(6.5, 1.2, .06); back.add(dr); const st = box(2.2, .3, 1.2, M({ map: brickTex('#8a4a36') })); st.position.set(6.5, .15, .6); back.add(st); }
   return { group: g, wins }; }
 export function buildAlturas(scene, ground, place) {
   const t = new THREE.Group(); t.userData.town = 1; scene.add(t); const winMats = [];
@@ -637,6 +645,10 @@ function shapeHill(geo, seed, base) { const p = geo.attributes.position, ph = se
     p.setXYZ(i, x, y, z); if (cl) { cc.setRGB(cl.getX(i), cl.getY(i), cl.getZ(i)).multiplyScalar(1 - .18 * gul).lerp(bc, ss3(.12, 0, y)); cl.setXYZ(i, cc.r, cc.g, cc.b); } }
   geo.computeVertexNormals(); return geo; }
 const ss3 = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+/* Batch 25: in snow the big finish hills stayed green-brown while the ground around them was white; they now take the same snow, with sage and juniper still showing through */
+let SNOW = false; export function setTownSnow(v) { SNOW = !!v; }
+function snowHill(mesh) { if (!SNOW) return; mesh.material.color.set('#eef1f4'); const cl = mesh.geometry.attributes.color, p = mesh.geometry.attributes.position, c = new THREE.Color(), w = new THREE.Color('#f4f6f8');
+  if (cl) { for (let i = 0; i < cl.count; i++) { c.setRGB(cl.getX(i), cl.getY(i), cl.getZ(i)); const dark = 1 - (c.r + c.g + c.b) / 3; c.lerp(w, .82 - dark * .25 + p.getY(i) * .1); cl.setXYZ(i, c.r, c.g, c.b); } cl.needsUpdate = true; } }
 // separate dark sage and juniper clumps standing on a hill's surface
 function hillClumps(mesh, n, rnd, cols, h0, h1) { mesh.updateMatrixWorld(true); const p = mesh.geometry.attributes.position, list = [], v = new THREE.Vector3();
   for (let k = 0; k < n; k++) { const i = Math.floor(rnd() * p.count); if (p.getY(i) < .05) continue; v.set(p.getX(i), p.getY(i), p.getZ(i)); mesh.localToWorld(v); list.push([v.x + (rnd() - .5) * 3, v.y - .3, v.z + (rnd() - .5) * 3, h0 + rnd() * (h1 - h0), cols[Math.floor(rnd() * cols.length)]]); }
@@ -814,7 +826,7 @@ export function buildStockade(scene, ground, place, clr = null) {
     hg.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); shapeHill(hg, 3, '#7e8656'); }
   // Batch 19: the slope read as a smooth lime mound; now it is dusty sage with dark juniper and sage clumps all over it (Michael's juniper hill photo)
   const hillT = sageSlopeTex(90, 9);
-  const hill = new THREE.Mesh(hg, M({ vertexColors: true, map: hillT, roughness: 1 })); hill.receiveShadow = true;
+  const hill = new THREE.Mesh(hg, M({ vertexColors: true, map: hillT, roughness: 1 })); hill.receiveShadow = true; snowHill(hill);
   put(hill, -250, -1, 70); hill.scale.set(210, 62, 130); hill.position.y -= 6; t.add(hillClumps(hill, 420, rnd0, ['#5c6646', '#6e7656', '#4a5238', '#7c7a60'], 1.4, 3.2));
   const up = new THREE.Vector3(0, 1, 0);
   for (let k = 0; k < 240; k++) { const a = rnd0() * Math.PI * 2, r = .25 + rnd0() * .7; const lx = Math.cos(a) * r, lz = Math.sin(a) * r; const ly = Math.sqrt(Math.max(0, 1 - lx * lx - lz * lz));
@@ -890,14 +902,14 @@ export function buildRedFinish(scene, o) {
   const C0 = at(L - 30, 0), cx = C0.x, cz = C0.z, cy = ground(cx, cz);   // every merged mesh here is built around this spot, so far-scenery trimming sees where it is
   const loc = (geo, x, y, z) => { geo.translate(x - cx, y - cy, z - cz); return geo; };
   const place = mm => { mm.position.set(cx, cy, cz); g.add(mm); return mm; };
-  const wd = t => -3.4 + Math.sin(t * .08 + 1) * .6;   // the creek runs just left of the tracks, between the road and the left bank
+  const wd = t => -3.5 + Math.sin(t * .08 + 1) * .6 + Math.sin(t * .23 + 2) * .3;   // the creek runs just left of the tracks, between the road and the left bank; Batch 25: it wanders more, so it reads as a creek and not a path
   // the rock wall: broken columns of dark-brown rock standing in a long jagged face, with a taller row behind
   { const geos = [], pal = ['#84604a', '#95705a', '#76584a', '#a07e64', '#6a5244', '#a8866a'], c = new THREE.Color(), dk = new THREE.Color('#3a2a20'), li = new THREE.Color('#a89a88');
     const column = (x, z, y0, h, r, tilt, base) => { let y = y0; const segs = 2 + Math.floor(rnd() * 3); let ox = 0, oz = 0;
       for (let k = 0; k < segs; k++) { const sh = h / segs * (.8 + rnd() * .4); const sides = 4 + Math.floor(rnd() * 2);
-        const cg = new THREE.CylinderGeometry(r * (.82 + rnd() * .1), r, sh, sides, 2); const p = cg.attributes.position, cl = [];
+        const cg = new THREE.CylinderGeometry(r * (.82 + rnd() * .1), r, sh, sides + 2, 4); const p = cg.attributes.position, cl = [];   /* Batch 25: more faces, so the wall reads as rock and not as big flat boards */
         for (let i = 0; i < p.count; i++) { const top = p.getY(i) > sh * .45; if (top && k === segs - 1) p.setY(i, p.getY(i) + (rnd() - .5) * r * .55);   // a broken, blocky top
-          p.setX(i, p.getX(i) * (1 + (rnd() - .5) * .18)); p.setZ(i, p.getZ(i) * (1 + (rnd() - .5) * .18)); }
+          p.setX(i, p.getX(i) * (1 + (rnd() - .5) * .3)); p.setZ(i, p.getZ(i) * (1 + (rnd() - .5) * .3)); }
         cg.rotateZ(tilt * (rnd() - .5)); cg.rotateX(tilt * (rnd() - .5)); cg.rotateY(rnd() * 6);
         for (let i = 0; i < p.count; i++) { c.set(base).lerp(rnd() < .4 ? new THREE.Color(pal[(Math.floor(rnd() * 6))]) : rnd() < .6 ? dk : li, rnd() * .4); const lo = 1 - (p.getY(i) + sh / 2) / sh; c.multiplyScalar(1 - lo * .18); cl.push(c.r, c.g, c.b); }
         cg.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); geos.push(loc(cg.toNonIndexed(), x + ox, y + sh / 2, z + oz)); y += sh * .96; ox += (rnd() - .5) * r * .3; oz += (rnd() - .5) * r * .3; } };
@@ -948,8 +960,8 @@ export function buildRedFinish(scene, o) {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
     const wm = place(new THREE.Mesh(geo, o.waterMat)); wm.renderOrder = 2; wm.name = 'redCreekWater'; }
   // grassy banks: a mottled green carpet on both sides of the tracks, fading out up the slopes
-  { const tex = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#6e8040'; c.fillRect(0, 0, w, h);
-      for (let k = 0; k < 2600; k++) { const x = rnd() * w, y = rnd() * h, r = 1 + rnd() * 5; c.fillStyle = ['#7d9446', '#5f7436', '#8a9a52', '#8a7a58', '#9a8a68', '#566a30'][k % 6]; c.globalAlpha = .35 + rnd() * .5; c.beginPath(); c.arc(x, y, r, 0, 6.3); c.fill(); }
+  { const tex = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#8a8656'; c.fillRect(0, 0, w, h);   /* Batch 25: dry high-desert grass with dirt showing, not a green lawn */
+      for (let k = 0; k < 2600; k++) { const x = rnd() * w, y = rnd() * h, r = 1 + rnd() * 5; c.fillStyle = ['#a39a66', '#6e7a44', '#9a9a5e', '#8a7a58', '#b2a274', '#66713c'][k % 6]; c.globalAlpha = .35 + rnd() * .5; c.beginPath(); c.arc(x, y, r, 0, 6.3); c.fill(); }
       c.globalAlpha = 1; });
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     const mat = M({ map: tex, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, vertexColors: true, side: THREE.DoubleSide });
@@ -965,8 +977,8 @@ export function buildRedFinish(scene, o) {
     const N = 1300, inst = new THREE.InstancedMesh(sg, M({ color: '#ffffff', roughness: .9, flatShading: true }), N), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pp = new THREE.Vector3(), col = new THREE.Color(); let k = 0;
     const cols = ['#8d8a85', '#6f6c68', '#9c958c', '#7a6658', '#a8a198', '#5c5754', '#8a7a6a'];
     for (let j = 0; j < N * 2 && k < N; j++) { const t = L - 86 + rnd() * 104; let d, r;
-      const u = rnd(); if (u < .5) { d = wd(t) + (rnd() - .5) * 3.4; r = .12 + rnd() * .3; } else if (u < .8) { d = 1.5 + rnd() * 3.2; r = .1 + rnd() * .28; } else if (u < .9) { d = -1.5 + rnd() * 3; r = .05 + rnd() * .06; } else { d = wd(t) - 1.8 - rnd() * 2.5; r = .2 + rnd() * .45; }
-      const p = at(t, d); pp.set(p.x, topY(p.x, p.z) - r * .15, p.z); q.setFromEuler(new THREE.Euler(0, rnd() * 6, (rnd() - .5) * .3)); sc.set(r * (1 + rnd() * .5), r, r * (1 + rnd() * .3)); m4.compose(pp, q, sc); inst.setMatrixAt(k, m4);
+      const u = rnd(); if (u < .5) { d = wd(t) + (rnd() - .5) * 3.4; r = .12 + rnd() * .3; if (rnd() < .45) continue; }   /* Batch 25: fewer stones in the bed, so it stops reading as a paved path */ else if (u < .8) { d = 1.5 + rnd() * 3.2; r = .1 + rnd() * .28; } else if (u < .9) { d = -1.5 + rnd() * 3; r = .05 + rnd() * .06; } else { d = wd(t) - 1.8 - rnd() * 2.5; r = .2 + rnd() * .45; }
+      const p = at(t, d); pp.set(p.x, topY(p.x, p.z) - r * .3, p.z); q.setFromEuler(new THREE.Euler(0, rnd() * 6, (rnd() - .5) * .3)); sc.set(r * (1 + rnd() * .5), r, r * (1 + rnd() * .3)); m4.compose(pp, q, sc); inst.setMatrixAt(k, m4);
       col.set(cols[Math.floor(rnd() * cols.length)]).multiplyScalar(.85 + rnd() * .3); inst.setColorAt(k++, col); }
     inst.count = k; inst.castShadow = true; inst.receiveShadow = true; inst.name = 'redCobbles'; g.add(inst); }
   // green grass along the water and in the gaps between the willows: plain blade tufts, no seed heads (no cattails)
@@ -974,7 +986,7 @@ export function buildRedFinish(scene, o) {
     const N = 1400, grass = new THREE.InstancedMesh(blade, M({ color: '#ffffff', roughness: 1 }), N), ob = new THREE.Object3D(), col = new THREE.Color(); let k = 0;
     for (let j = 0; j < N; j++) { const t = L - 86 + rnd() * 104, u = rnd(); const d = u < .5 ? wd(t) + (rnd() < .5 ? -1 : 1) * (.8 + rnd() * .9) : u < .8 ? 2.1 + rnd() * 2.8 : wd(t) - 2 - rnd() * 4;
       const p = at(t, d); ob.position.set(p.x, topY(p.x, p.z) - .02, p.z); const sc = .8 + rnd() * 1.1; ob.scale.set(sc, sc * (.8 + rnd() * .5), sc); ob.rotation.y = rnd() * 6; ob.updateMatrix(); grass.setMatrixAt(k, ob.matrix);
-      grass.setColorAt(k++, col.set(['#6f8f3a', '#86a044', '#5d7a32', '#9aaa5a'][Math.floor(rnd() * 4)]).multiplyScalar(.85 + rnd() * .3)); }
+      grass.setColorAt(k++, col.set(['#71863c', '#8a9a4e', '#9a9258', '#a89a62'][Math.floor(rnd() * 4)]).multiplyScalar(.85 + rnd() * .3)); }
     grass.count = k; grass.receiveShadow = true; g.add(grass); }
   // a few junipers out on the sage hillside to the left, and along the rim above the wall
   for (let k = 0; k < 14; k++) { const left = k < 10, t = L - 90 + rnd() * 130, p = at(t, left ? -(18 + rnd() * 34) : 24 + rnd() * 20); const j = juniper(3 + rnd() * 2.5, rnd); j.position.set(p.x, ground(p.x, p.z), p.z); j.rotation.y = rnd() * 6; g.add(j); }
@@ -1133,7 +1145,7 @@ export function buildFoxMountain(scene, ground, place, rnd = rnd0) {
   sage.count = gi; sage.castShadow = sage.receiveShadow = true; t.add(sage);
   // a low ridge ahead capped with dark rimrock
   const hg = new THREE.SphereGeometry(1, 40, 12, 0, Math.PI * 2, 0, Math.PI / 2); { const p = hg.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setY(i, Math.min(y, .78) * (1 + Math.sin(p.getX(i) * 11) * .02)); } { const fc = []; for (let i = 0; i < p.count; i++) fc.push(1, 1, 1); hg.setAttribute('color', new THREE.Float32BufferAttribute(fc, 3)); } shapeHill(hg, 7, '#c9bc98'); hg.computeVertexNormals(); }
-  const ridge = new THREE.Mesh(hg, M({ color: '#9a9474', vertexColors: true, map: sageSlopeTex(80, 8), roughness: 1 })); ridge.receiveShadow = true; put(ridge, -260, 1, 40); ridge.scale.set(240, 45, 120); ridge.position.y -= 4; t.add(hillClumps(ridge, 380, rnd, ['#6a7052', '#7c7e62', '#565c42'], 1.2, 2.6));
+  const ridge = new THREE.Mesh(hg, M({ color: '#9a9474', vertexColors: true, map: sageSlopeTex(80, 8), roughness: 1 })); ridge.receiveShadow = true; snowHill(ridge); put(ridge, -260, 1, 40); ridge.scale.set(240, 45, 120); ridge.position.y -= 4; t.add(hillClumps(ridge, 380, rnd, ['#6a7052', '#7c7e62', '#565c42'], 1.2, 2.6));
   // Batch 19: weathered grey-brown basalt in place of near-black boxes
   const rimM = M({ color: '#5e544c', roughness: 1, flatShading: true }); const up = new THREE.Vector3(0, 1, 0);
   const rims = []; for (let k = 0; k < 130; k++) { const a = rnd() * 6.283; const r = .6 + rnd() * .05; const v = new THREE.Vector3(Math.cos(a) * r * 240, .78 * 45 - 1.5, Math.sin(a) * r * 120).applyAxisAngle(up, ridge.rotation.y).add(ridge.position);

@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { M, canvasTex, shrubs } from './world.js?v=20261226-1033';
-import * as MD from './models.js?v=20261226-1033';
+import { M, canvasTex, shrubs, SO, shadowOnly } from './world.js?v=20261226-1940';
+import * as MD from './models.js?v=20261226-1940';
 
 const barkTex = () => canvasTex(128, 512, g => {
   g.fillStyle = '#e9e6dc'; g.fillRect(0, 0, 128, 512);
@@ -15,6 +15,8 @@ const barkTex = () => canvasTex(128, 512, g => {
 });
 
 // spots: [{ x, z, r, n, lean: { x, z, a } }]; offRoad(x, z) says if a trunk can stand there
+// stand-ins drawn only into the shadow map (the game shows them just while the shadow map is drawn)
+export { SO };
 export function buildAspens(scene, ground, spots, rnd, offRoad, nearRoad = null, opts = {}) {
   const trees = [];
   for (const [si, sp] of spots.entries()) for (let k = 0, tries = 0; k < sp.n && tries < sp.n * 6; tries++) {
@@ -30,7 +32,7 @@ export function buildAspens(scene, ground, spots, rnd, offRoad, nearRoad = null,
     if (nearRoad && opts.muiu) { const ok = t => !carve.has(t) && !t.leanSpot && Math.abs(t.lean) < .12 && (offRoad ? offRoad(t.x, t.z) : true) && (typeof opts.muiu !== 'function' || opts.muiu(t.x, t.z)) && nearRoad(t.x, t.z) > 4 && nearRoad(t.x, t.z) < 11;
       const mu = trees.filter(ok).sort((a, b) => b.r - a.r)[0]; if (mu) { carve.add(mu); mu.muiu = true; } }
     for (const t of trees) t.model = !t.leanSpot && !carve.has(t); }
-  const group = new THREE.Group(); scene.add(group);
+  const group = new THREE.Group(); group.userData.aspens = true; scene.add(group);
   const tmp = new THREE.Object3D(), q = new THREE.Quaternion(), axis = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), col = new THREE.Color();
   const tiltQ = t => { axis.set(Math.cos(t.ldir), 0, -Math.sin(t.ldir)); return q.setFromAxisAngle(axis, t.lean); };
   // trunks
@@ -86,7 +88,12 @@ export function buildAspens(scene, ground, spots, rnd, offRoad, nearRoad = null,
       const lod = new THREE.LOD(); lod.position.set(cx, cy, cz); lod.userData.model = 'aspen';
       for (const [lvl, far, sh] of [['geo', 0, true], ['mid', 30, true], ['lo', 70, false]]) { const g2 = lvl === 'lo' ? P.lo : lvl === 'mid' ? (globalThis.__noMid ? null : P.mid) : P.geo; if (!g2) continue; const im = new THREE.InstancedMesh(g2, mat, list.length); im.castShadow = sh; im.receiveShadow = true;
         list.forEach((t, i) => { tiltQ(t); tmp.position.set(t.x - cx, t.y - .15 - cy, t.z - cz); tmp.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(up, t.ldir * 3.1 + t.x)); const k = t.h * (kind === 'clump' ? 1.0 : 1.1) * (opts.scale || 1); tmp.scale.set(k * .85, k, k * .85); tmp.updateMatrix(); im.setMatrixAt(i, tmp.matrix); });
-        im.computeBoundingSphere(); im.userData.cull = true; lod.addLevel(im, far); }
+        im.computeBoundingSphere(); im.userData.cull = true;
+        /* Dec 26, smoothness: up close the full tree is drawn, but its shadow comes from the lighter mid tree, drawn only into the shadow map,
+           a third of the work for the shadow map. Groves past 30 m already show the mid tree. */
+        if (lvl === 'geo' && P.mid && !globalThis.__fullAspenShadow) { im.castShadow = false; const sp = new THREE.InstancedMesh(P.mid, mat, list.length); for (let i = 0; i < list.length; i++) { im.getMatrixAt(i, tmp.matrix); sp.setMatrixAt(i, tmp.matrix); }
+          sp.computeBoundingSphere(); im.add(shadowOnly(sp)); }
+        lod.addLevel(im, far); }
       group.add(lod); a2.lods.push(lod); }
     if (litter) { litter.visible = !opts.gold && season === 'fall'; litter.count = Math.round(litterN * Math.min(1, .25 + prog)); } };
   // gold and orange leaves on the ground under the groves in fall (more as fall goes on)

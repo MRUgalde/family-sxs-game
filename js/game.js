@@ -1,20 +1,20 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261226-1033';
-import { BSET, RING_FIELD, RING_NAME, SPOTS } from './badgeset.js?v=20261226-1033';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261226-1033';
-import * as NAT from './nature.js?v=20261226-1033';
-import * as M3 from './models.js?v=20261226-1033';
-import * as MO from './motion.js?v=20261226-1033';
-import * as FAR from './far.js?v=20261226-1033';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys, swapRig } from './world.js?v=20261226-1033';
-import * as S from './store.js?v=20261226-1033';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261226-1033';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261226-1033';
-import * as A from './audio.js?v=20261226-1033';
-import { licenseFront, licenseBack } from './license.js?v=20261226-1033';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261226-1033';
-import * as BR from './brand.js?v=20261226-1033';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261226-1940';
+import { BSET, RING_FIELD, RING_NAME, SPOTS } from './badgeset.js?v=20261226-1940';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261226-1940';
+import * as NAT from './nature.js?v=20261226-1940';
+import * as M3 from './models.js?v=20261226-1940';
+import * as MO from './motion.js?v=20261226-1940';
+import * as FAR from './far.js?v=20261226-1940';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys, swapRig } from './world.js?v=20261226-1940';
+import * as S from './store.js?v=20261226-1940';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261226-1940';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261226-1940';
+import * as A from './audio.js?v=20261226-1940';
+import { licenseFront, licenseBack } from './license.js?v=20261226-1940';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261226-1940';
+import * as BR from './brand.js?v=20261226-1940';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -522,7 +522,7 @@ function badgeProgress(b, mine) { if (b.id === 'stoneboys') { const n = Object.k
 // with its level, and the other finds that aren't on the board.
 const XTRA = ['jaquith', 'caches', 'scout', 'creek', 'arrow'];
 const lvLabel = (b, lv) => lv ? (b.tiered ? LVN[lv] : 'Earned') : 'Not yet';
-import * as WALL from './wall.js?v=20261226-1033';
+import * as WALL from './wall.js?v=20261226-1940';
 // Batch 25: the honeycomb wall (Michael, Dec 25: "Yes, that's final"). 61 badges in the frozen order, walnut until earned, then the
 // color badge. A badge earned since this driver last looked turns over once. Tap any tile for its card. Bragging Rights sits above.
 // window.__wall = { lv: {id: level}, crown } is for pictures only.

@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261226-1033';
+export const VERSION = '20261226-1940';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -107,6 +107,24 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'Badges: one honeycomb wall with all 61 badges. Each stays walnut until you earn it, then turns over to its color, and new ones join at the bottom.',
+    'New secret badges are hidden around the runs. Each shows only a clue until someone earns it.',
+    'Family Cup: a new twist every week, season points (4, 3, 2, 1) toward a season champion, a podium for the winners, and the Cup flag on last week\'s winner\'s General.',
+    'Call-outs: challenge someone\'s time and they get 48 hours to beat it. Whoever loses wears the rubber chicken on the light bar until they win it back.',
+    'Scenery: rush clumps along the Hole in the Ground creek, a wandering Red Mountain creek with dry grass and rougher cliffs, windows all the way around the Alturas hotel, and snow on the Fox and Vya hills when it snows.',
+    'Rain rings now show on the road too, and cattle and horses call now and then when you drive near them.',
+    'The Badges tab counts all 61 badges.' ] },
+  { v: '20261226-1833', items: [
+    'Smoother driving: shadows take a quarter of the work to draw, and the dash bars only redraw when they move. Nothing looks different.',
+    'The black spike above the front seats is gone: the middle side posts now end at the seat backs.',
+    'Speed check (Test drive): Aspens off and Sagebrush off now hide every tree and bush.' ] },
+  { v: '20261226-1704', items: [
+    'Smoother driving: shadows from trees and sagebrush take far less work, and the stretch out of Gerlach is ready before the run starts.',
+    'Faraway aspens stand full height now instead of sitting half sunk in the ground.',
+    'Speed check (Test drive) times the full picture between parts, so a hot phone shows up as drift instead of skewing the rows.' ] },
+  { v: '20261226-1412', items: [
+    'Finish replay: everyone\'s boots stay inside the General now, and the loose black bits by the windshield are gone.' ] },
+  { v: '20261226-1053', items: [
     'One driver per phone: pick yourself once, and a name someone else has taken can\'t be picked. Michael or Irene can free a driver, and its times and badges stay.',
     'Every Nevada run now finishes between two stone boys, with a wood sign, a lantern and the place\'s name on screen, in place of the banner.',
     'Granite Mountain climbs gently the whole way, so you feel the mountain.',

@@ -1,6 +1,6 @@
 // Family data: Firebase Realtime Database behind the family code, with a local
 // fallback so the game still plays if the phone is offline.
-import { firebaseConfig, LAYOUT_AT, TRAILS } from './config.js?v=20261226-1033';
+import { firebaseConfig, LAYOUT_AT, TRAILS } from './config.js?v=20261226-1940';
 
 const V = '10.12.2';
 let fb = null, db = null, auth = null, uid = null;
@@ -48,7 +48,7 @@ export function setSandbox(on) { sandbox = !!on; localStorage.setItem('sxs-test'
 export function resetSandbox() { sb = {}; saveSb(); }
 // Clears every run, time, ghost, badge and unlock from the family board (names stay). For wiping test runs before the family plays.
 export async function clearFamilyRuns() {
-  const secs = ['progress', 'best', 'record', 'ghost', 'badges', 'beaten', 'caches', 'hexes', 'hexlock', 'challenges', 'cup', 'license', 'stats', 'postcards', 'br'];
+  const secs = ['progress', 'best', 'record', 'ghost', 'badges', 'beaten', 'caches', 'hexes', 'hexlock', 'challenges', 'cup', 'license', 'stats', 'postcards', 'br', 'chicken'];
   let n = 0;
   for (const sec of secs) {
     if (local.family) delete local.family[sec];
@@ -194,4 +194,7 @@ export async function addRun(slot, trailId, finished, miles) { const p = fam(`st
 export async function getBR() { return (await rget(fam('br'))) || {}; }
 export async function setBR(v) { await rset(fam('br'), v); }
 export async function getCup() { return (await rget(fam('cup'))) || {}; }
+// Batch 25: who wears the rubber chicken after losing a call-out: family/chicken/s<slot> = { since, by }
+export async function getChicken() { return (await rget(fam('chicken'))) || {}; }
+export async function setChicken(slot, v) { await rset(fam(`chicken/s${slot}`), v); }
 export async function setCup(key, slot, t) { await rset(fam(`cup/${key}_s${slot}`), { t, at: Date.now() }); }

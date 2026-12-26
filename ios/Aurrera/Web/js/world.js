@@ -2,12 +2,15 @@
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as MD from './models.js?v=20261226-1033';
-import * as MO from './motion.js?v=20261226-1033';
-import * as FAR from './far.js?v=20261226-1033';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp, stoneBoy } from './basque.js?v=20261226-1033';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261226-1033';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261226-1033';
+import * as MD from './models.js?v=20261226-1940';
+import * as MO from './motion.js?v=20261226-1940';
+import * as FAR from './far.js?v=20261226-1940';
+/* hidden copies that are drawn only while shadows are made: marked here, found per scene and shown by game.js while it draws shadows */
+export const SO = { gen: 0 };
+export function shadowOnly(o) { o.visible = false; o.castShadow = true; o.receiveShadow = false; o.userData.shadowOnly = true; o.userData.noCull = true; SO.gen++; return o; }
+import { buildStoneBoys, buildShepherd, buildCarvings, buildSheepBand, buildSheepCamp, stoneBoy } from './basque.js?v=20261226-1940';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261226-1940';
+import { setTownSnow, buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261226-1940';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -197,6 +200,7 @@ function boulderGeo() { if (_bg.g) return _bg.g; const g = new THREE.Icosahedron
 const START_STRAIGHT = 140;       // straight run out of Gerlach
 
 export function buildWorld(scene, trail, rnd, env = {}) {
+  setTownSnow(env.snow);
   const off = trail.seed * 97.3; const __t = [performance.now()]; const prof = n => { const t = performance.now(); if (globalThis.__prof) console.log('world', n, (t - __t[0]).toFixed(0) + 'ms'); __t[0] = t; };   // shifts the noise so each trail looks different
   const L = trail.len; const D = trail.diff ?? .5;   // 0 = easiest trail, 1 = hardest
 
@@ -737,6 +741,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     if (cs !== undefined) { cgS = cs; const i = atS(cs), lx = Math.cos(PH[i]), lz = Math.sin(PH[i]); const g = buildCattleGuard(); g.position.set(PX[i], ground(PX[i], PZ[i]), PZ[i]); g.rotation.y = -PH[i]; scene.add(g);
       if (MD.has('fence')) for (const sd of [-1, 1]) for (let k = 0; k < 7; k++) { const off = sd * (CG_W / 2 + 3.1 + k * 6), fx = PX[i] + lx * off, fz = PZ[i] + lz * off; const f = MD.mesh('fence', 6.1); f.position.set(fx, ground(fx, fz) - .05, fz); f.rotation.y = -PH[i]; f.userData.solid = 'box'; scene.add(f); } } }
   const stoneBoys = far ? [] : buildStoneBoys(scene, ground, { atS, L, PX, PZ, PH, PS }, rnd);
+  const shepherd = far ? null : buildShepherd(scene, ground, { atS, L, PX, PZ, PH, PS }, stoneBoys);   // Artzaina (Batch 25)
   const sheep = ['granite', 'red', 'stockade', 'fox', 'vya', 'boulder'].includes(trail.id) ? buildSheepBand(scene, ground, { atS, L, PX, PZ, PH, PS }, trail.id === 'granite' ? .2 : .44, rnd) : null;
 
   // ---------- the boosts: gold lauburu medallions on the road (Michael, Batch 17) ----------
@@ -849,7 +854,14 @@ export function buildWorld(scene, trail, rnd, env = {}) {
         c.set(cp < .5 ? '#c9cdb8' : cp < .8 ? '#b8bd9c' : '#d8d2b4').multiplyScalar(.82 + br * .22); if (((br * 9.17 + cp * 3.3) % 1) < MID.rb) c.set(MID.rbc).multiplyScalar(.85 + br * .2); else c.multiply(MID.st); inst.setColorAt(k, c); k++; made++; } };
     place(rnd, count);
     { let sd = (trail.seed * 7919 + 13) % 2147483647 || 1; place(() => (sd = (sd * 16807) % 2147483647) / 2147483647, extra); }
-    inst.count = k; inst.castShadow = true; inst.receiveShadow = true; scene.add(inst); sageAll.push(inst); }
+    inst.count = k; inst.castShadow = true; inst.receiveShadow = true; inst.userData.sage = true; scene.add(inst); sageAll.push(inst);
+    /* smoothness (Dec 26): this one group spans the whole run, so its shadow was drawn for every bush on every frame. Its shadow now
+       comes from hidden copies cut into 64 m squares, drawn only while shadows are made, so only the squares near the General count */
+    if (!globalThis.__fullSageShadow) { inst.castShadow = false; const cells = new Map(), mm = new THREE.Matrix4(), twin = new Array(k);
+      for (let j = 0; j < k; j++) { inst.getMatrixAt(j, mm); if (mm.elements[5] === 0 && mm.elements[1] === 0 && mm.elements[9] === 0) continue; const key = Math.floor(mm.elements[12] / 64) + ',' + Math.floor(mm.elements[14] / 64); let a = cells.get(key); if (!a) cells.set(key, a = []); a.push(j); }
+      for (const list of cells.values()) { const sp = new THREE.InstancedMesh(geo, sm, list.length); sp.customDepthMaterial = sm.userData.depth;
+        list.forEach((j, n) => { inst.getMatrixAt(j, mm); sp.setMatrixAt(n, mm); twin[j] = [sp, n]; }); sp.computeBoundingSphere(); scene.add(shadowOnly(sp)); }
+      inst.userData.shadowTwin = twin; } }
 
   // ---------- the near sage (Batch 19): Michael's road photos show sagebrush crowding right up to the ruts. A dense band of
   // smaller bushes runs along both sides of the road, built in short pieces so only the ones near the camera are drawn.
@@ -870,7 +882,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   function flattenAt(x, z, r = 1.3) { let n = 0; for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const a = sageIdx.get(sk(x + dx * 6, z + dz * 6)); if (!a) continue;
       for (const e of a) { if (e[4] || Math.hypot(e[2] - x, e[3] - z) > r) continue; e[4] = 1; const [inst, k] = e; inst.getMatrixAt(k, flatM); flatM.decompose(flatP, flatQ, flatS);
         flatE.setFromQuaternion(flatQ); flatE.x = (Math.random() - .5) * .9; flatE.z = (Math.random() - .5) * .9; flatQ.setFromEuler(flatE); flatS.y *= .28; flatS.x *= 1.25; flatS.z *= 1.25;
-        flatM.compose(flatP, flatQ, flatS); inst.setMatrixAt(k, flatM); inst.instanceMatrix.needsUpdate = true; n++; } }
+        flatM.compose(flatP, flatQ, flatS); inst.setMatrixAt(k, flatM); inst.instanceMatrix.needsUpdate = true; { const tw = inst.userData.shadowTwin?.[k]; if (tw) { tw[0].setMatrixAt(tw[1], flatM); tw[0].instanceMatrix.needsUpdate = true; } } n++; } }
     return n; }
 
   // ---------- obstacles: rocks on and beside the road ----------
@@ -972,6 +984,26 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   const hexSpot = (() => { const i = atS(L * .55); const sd = rnd() < .5 ? -1 : 1; const lat = (ROAD_W / 2 - 1.2) * sd; return { x: PX[i] + Math.cos(PH[i]) * lat, z: PZ[i] + Math.sin(PH[i]) * lat }; })();
   prof('before 6');
   for (const sc of secrets) if (sc.herd) animals.push(...sc.herd);
+  /* Thread the Needle (Batch 25): now and then two animals stand in the road, one each side, with a fair gap between them to drive
+     through. 1 on a short run, up to 3 on a long one. Placed without touching rnd(), clear of everything else on the road. */
+  const pairs = [];
+  if (!far) { const want = L < 1600 ? 1 : L < 3200 ? 2 : 3, kinds = ['pronghorn', 'mule deer', 'burros', 'cattle'];
+    const ok = sv => { const i = atS(sv), x0 = PX[i], z0 = PZ[i]; return roomAt(x0, z0) && !creekAt(x0, z0) && !boosts.some(b => Math.abs(b.s - sv) < 80) && !animals.some(an => an.sAt > 0 && Math.abs(an.sAt - sv) < 70) && !pairs.some(p => Math.abs(p.s - sv) < L / (want + 1) * .7); };
+    for (let k = 0; k < want; k++) { const aim = L * (.15 + .75 * ((k + .2 + .6 * JOE_ODDS(L, 40 + k)) / want)); let sv = -1;
+      for (let d = 0; d < L * .4 && sv < 0; d += 6) for (const c of [aim + d, aim - d]) if (sv < 0 && c > 240 && c < L - 140 && ok(c)) sv = c;
+      if (sv < 0) continue; const i = atS(sv), x0 = PX[i], z0 = PZ[i];
+      const kind = kinds[Math.floor(JOE_ODDS(L, 60 + k) * kinds.length)], two = [];
+      for (const sd of [-1, 1]) { const lat = sd * 2.7, x = x0 + Math.cos(PH[i]) * lat, z = z0 + Math.sin(PH[i]) * lat;
+        const a = makeAnimal(scene, kind, x, z, ground(x, z), PH[i], -sd, sv, () => .5); a.state = 'pair'; a.role = 'pair'; a.sAt = sv; a.side = sd; two.push(a); animals.push(a); }
+      pairs.push({ s: sv, x: x0, z: z0, a: two[0], b: two[1] }); taken.push({ x: x0, z: z0 }); } }
+  /* Grandad Joe's Brand (Batch 25): out in cattle country one small herd grazes off the road, two cows and their calf, all carrying his
+     brand on the left hip. Placed without touching rnd(), so the rest of the trail stays the same. */
+  if (!far && JOE_TRAILS.includes(trail.id)) { const h1 = JOE_ODDS(L, 1), h2 = JOE_ODDS(L, 2), sd = h2 < .5 ? -1 : 1; const s0 = L * (.3 + .4 * h1);
+    for (let k = 0; k < 14; k++) { const i = atS(s0 + k * 37 * (k % 2 ? -1 : 1)), d = ROAD_W * .5 + 20 + 8 * JOE_ODDS(L, 3 + k); const cx = PX[i] + Math.cos(PH[i]) * d * sd, cz = PZ[i] + Math.sin(PH[i]) * d * sd;
+      const spots = [[0, 0], [3.2, 1.4], [1.4, 2.6]].map(([u, v]) => [cx + Math.cos(PH[i]) * u * sd - Math.sin(PH[i]) * v, cz + Math.sin(PH[i]) * u * sd + Math.cos(PH[i]) * v]);
+      if (!spots.every(([x, z]) => roomAt(x, z))) continue;
+      spots.forEach(([x, z], n) => { const a = makeAnimal(scene, 'cattle', x, z, ground(x, z), PH[i], -sd, -1e6, () => .5); if (!a.rig) return; a.state = 'graze'; a.role = 'joe'; a.g.rotation.y = PH[i] + (JOE_ODDS(L, 20 + n) - .5) * 2.4;
+        joeMark(a, n === 2); animals.push(a); taken.push({ x, z }); }); break; } }
   // ---------- solid buildings (Michael, Dec 21: "I shouldn't be able to drive through buildings.") ----------
   // Every building, landmark, parked rig, wagon and fence gets a box on the ground that the General can't pass through.
   // Boxes come from the walls that reach the ground, so overhanging signs, roofs and trees don't block anything.
@@ -1002,7 +1034,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     if (env.wet && (creekAt(x, z)?.dd ?? 99) < 12) return { k: 'mud', grip: .86, drag: .95 };
     if (sandy && fbm(x * .018 + 31, z * .018 - 7, 2) > .6) return { k: 'sand', grip: .9, drag: .97 };
     return { k: 'dirt', grip: .97, drag: 1 }; }
-  return { finDecor, surfaceAt, flattenAt, grain, boosts, creeks: creeks.map(c => ({ cx: c.cx, cz: c.cz, ux: c.ux, uz: c.uz, nx: c.nx, nz: c.nz })), clrCreek: clr ? { cx: clr.ck.cx, cz: clr.ck.cz, ux: clr.ck.ux, uz: clr.ck.uz, nx: clr.ck.nx, nz: clr.ck.nz } : null, wbFrac: wbAll().frac || 0, farScene, campStop: camp ? { kind: camp.kind, stopS: camp.stopS, sx: camp.sx, sz: camp.sz, fx: camp.fx, fz: camp.fz, rx: camp.rx, rz: camp.rz, fire: campScene?.fire, shack: campScene?.shack } : null, trunks, redDraw: rdr ? { stopS: rdr.stopS, sx: rdr.sx, sz: rdr.sz, fx: rdr.fx, fz: rdr.fz, rx: rdr.rx, rz: rdr.rz, wall: finScene?.wall } : null, clearing: clr ? { stopS: clr.stopS, x: clr.x, z: clr.z, sx: clr.sx, sz: clr.sz, fx: clr.fx, fz: clr.fz, rx: clr.rx, rz: clr.rz, fire: clearing?.fire, creek: clr.ck } : null, clearedOnShort: clearedOnShort.n, clearedList: clearedOnShort.list, solids, crawdad, stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, washAt: i => WB[Math.max(0, Math.min(WB.length - 1, i))] || 0, ground, meshY, surf, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, treats, animals, town, creeks, short, arrows, secrets, fire, trout, waters, roadU, waterU };
+  return { topY, pairs, shepherd, finDecor, surfaceAt, flattenAt, grain, boosts, creeks: creeks.map(c => ({ cx: c.cx, cz: c.cz, ux: c.ux, uz: c.uz, nx: c.nx, nz: c.nz })), clrCreek: clr ? { cx: clr.ck.cx, cz: clr.ck.cz, ux: clr.ck.ux, uz: clr.ck.uz, nx: clr.ck.nx, nz: clr.ck.nz } : null, wbFrac: wbAll().frac || 0, farScene, campStop: camp ? { kind: camp.kind, stopS: camp.stopS, sx: camp.sx, sz: camp.sz, fx: camp.fx, fz: camp.fz, rx: camp.rx, rz: camp.rz, fire: campScene?.fire, shack: campScene?.shack } : null, trunks, redDraw: rdr ? { stopS: rdr.stopS, sx: rdr.sx, sz: rdr.sz, fx: rdr.fx, fz: rdr.fz, rx: rdr.rx, rz: rdr.rz, wall: finScene?.wall } : null, clearing: clr ? { stopS: clr.stopS, x: clr.x, z: clr.z, sx: clr.sx, sz: clr.sz, fx: clr.fx, fz: clr.fz, rx: clr.rx, rz: clr.rz, fire: clearing?.fire, creek: clr.ck } : null, clearedOnShort: clearedOnShort.n, clearedList: clearedOnShort.list, solids, crawdad, stoneBoys, sheep, sheepCamp, finScene, spur, lake, lakeDecor, geyser, aspens, cedar, cache, hexSpot, washAt: i => WB[Math.max(0, Math.min(WB.length - 1, i))] || 0, ground, meshY, surf, info, curve, PX, PZ, PH, PS, i0, finish: fin, length: L, obstacles, pickups, treats, animals, town, creeks, short, arrows, secrets, fire, trout, waters, roadU, waterU };
 }
 
 // ---------- Gerlach ----------
@@ -1306,6 +1338,30 @@ export function modelBody(g, name, legs, opts = {}) { const m = MD.mesh(name); i
 const SHED_FACE = Math.PI;   // turn that puts the shed's open front toward the road
 // put another moving model on an animal (Payton's all-black horse, Batch 24); false if it has no moving model
 export function swapRig(a, name) { if (!a?.rig) return false; const rg = MD.rig('moving/' + name); if (!rg) return false; MO.stop(a.rig); a.g.remove(a.rig.root); a.g.add(rg.root); MO.animate(rg, 'quad', { big: true }); a.rig = rg; return true; }
+// ---------- Grandad Joe's Brand: the Lazy J Standing Quartercircle on the LEFT HIP, burned into the hide ----------
+// The mask (red = scar, green = dark hair edge, blue = blotches) is laid on from the cow's left side in the body's own space, so it bends
+// over the hip and moves with her. Only where x > 0, so it is never mirrored on the right side. Same placement as the approved pictures.
+const JOE_TRAILS = ['red', 'squaw', 'stockade', 'fox', 'boulder', 'vya', 'cedarville', 'alturas'];
+const JOE_ODDS = (L, s) => { const v = Math.sin(L * 12.9898 + s * 78.233) * 43758.5453; return v - Math.floor(v); };
+let joeTex = null;
+function joeBrand(mesh) { if (!mesh?.isMesh) return; joeTex ||= new THREE.TextureLoader().load(new URL('../img/brand/joe-mask.png', import.meta.url).href);
+  const m = mesh.material.clone(); mesh.material = m; const MW3 = { value: new THREE.Matrix3() };
+  mesh.onBeforeRender = () => MW3.value.setFromMatrix4(mesh.matrixWorld);
+  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { bMask: { value: joeTex }, bC: { value: new THREE.Vector2(-.64, .33) }, bS: { value: .24 }, bSide: { value: 1 }, MW3 });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOp; varying vec3 vOn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOp = position; vOn = normal;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      uniform mat3 MW3; varying vec3 vOp; varying vec3 vOn; uniform sampler2D bMask; uniform vec2 bC; uniform float bS, bSide;
+      vec2 bUv() { return vec2((bC.x - vOp.z) * bSide, vOp.y - bC.y) / bS + .5; }
+      float bIn() { vec2 u = bUv(); return step(0., vOp.x * bSide) * smoothstep(.12, .4, vOn.x * bSide) * step(0., u.x) * step(u.x, 1.) * step(0., u.y) * step(u.y, 1.); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      { vec4 k = texture2D(bMask, bUv()); float i = bIn(); vec3 hide = diffuseColor.rgb;
+        vec3 scar = mix(hide * 1.15, vec3(.285, .135, .092), .80) * (.62 + .72 * k.b); diffuseColor.rgb = mix(hide, scar, k.r * i * .92); diffuseColor.rgb = mix(diffuseColor.rgb, hide * .52, k.g * i * .62); }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .56, texture2D(bMask, bUv()).r * bIn());')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { float e = 1. / 512.; vec2 u = bUv(); float h0 = texture2D(bMask, u).r; float hx = texture2D(bMask, u + vec2(e * 2., 0.)).r - h0, hy = texture2D(bMask, u + vec2(0., e * 2.)).r - h0; vec3 zz = normalize((viewMatrix * vec4(MW3 * vec3(0., 0., -bSide), 0.)).xyz), yy = normalize((viewMatrix * vec4(MW3 * vec3(0., 1., 0.), 0.)).xyz); normal = normalize(normal + (zz * hx + yy * hy) * bIn() * .42); }`); };
+  m.customProgramCacheKey = () => 'joebrand'; }
+function joeMark(a, calf) { if (!a?.rig) return; a.joe = true; joeBrand(a.rig.body);
+  if (calf) { a.joeCalf = true; a.rig.root.scale.multiplyScalar(.56); a.r *= .6; a.speed *= .9; } }
 export function makeAnimal(scene, kind, x, z, y, roadHead, dir, sAt, rnd) {
   const s = LOOK[kind]; const g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
   // Batch 24: the moving model (legs, head and tail move; js/motion.js), when it loaded

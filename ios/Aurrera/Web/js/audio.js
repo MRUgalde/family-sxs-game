@@ -406,3 +406,12 @@ if (typeof window !== 'undefined') setTimeout(uiWarm, 1500);
 export function musicOn() { return musOn; }
 export function setMusic(on) { musOn = !!on; try { localStorage.setItem('sxs-music', on ? '1' : '0'); } catch {} if (on) { const k = musWant; musWant = null; music(k); } else { const k = musWant; music(null); musWant = k; } }
 export function musicWarm() { uiWarm(); if (ctx && MUSIC_LIVE) for (const k of ['theme', 'drive', 'finish']) musLoad(k); }
+// Batch 25, Howl at the Moon: Barrett's own howl (two real recordings, Michael's), then a coyote pack answers from far off with
+// their high yips, never a second dog's howl. Returns how long it runs, in seconds.
+const HOWL = ['howl1.mp3', 'howl2.mp3'], HOWLB = [];
+function howlLoad() { HOWL.forEach((f, k) => { if (HOWLB[k] || !ctx) return; HOWLB[k] = fetch(new URL(`../audio/barrett/${f}${new URL(import.meta.url).search}`, import.meta.url)).then(r => r.ok ? r.arrayBuffer() : null)
+  .then(b => b && new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).catch(() => null).then(buf => { if (!buf) HOWLB[k] = null; return buf; }); }); }
+export function prepHowl() { howlLoad(); }
+export async function barrettHowl() { tr('barrettHowl', []); if (!ctx) return 0; howlLoad(); const k = Math.random() < .6 ? 0 : 1; const buf = await (HOWLB[k] || HOWLB[1 - k]); if (!buf) return 0;
+  duck(.35, buf.duration + 2.6); const s = ctx.createBufferSource(), g = gain(.5, fxBus); s.buffer = buf; s.connect(g); s.start(now() + .05);
+  const at = buf.duration + .5; setTimeout(() => { coyote(1); setTimeout(() => coyote(.8), 650); setTimeout(() => coyote(.55), 1500); }, at * 1000); return at + 2.6; }
