@@ -60,8 +60,8 @@ const stage = $('stage');
 // edge smoothing can be switched off from Test drive to compare on the phone (it can only change when the game reloads); noaa: test pictures
 const renderer = new THREE.WebGLRenderer({ antialias: !((TEST && params.has('noaa')) || localStorage.getItem('sxs-noaa') === '1'), powerPreference: 'high-performance' });
 const BASE_PR = Math.min(devicePixelRatio, 1.5);   /* Michael's pick C (Dec 26): the 3D picture draws at 1.5x, 44% fewer dots than 2x for smoother driving; menus, the dash and the license cards are page text and pictures and stay full sharp */
-/* the step-down starts from 1.5x and never goes below 1x on a sharp screen */
-const prAt = lv => Math.max(Math.min(BASE_PR, 1), BASE_PR * QL[lv]);
+/* the step-down starts from 1.5x and never goes below 1.3x, the softest look Michael was shown (the last notch also halves shadow detail) */
+const prAt = lv => Math.max(Math.min(BASE_PR, 1.3), BASE_PR * QL[lv]);
 renderer.setPixelRatio(BASE_PR);
 // Steady frames on a warm phone (Dec 25: 24 frames a second on Squaw, 27 on Granite, phone hot): while driving, if frames run long for two
 // seconds the picture steps down a notch (fewer pixels; at the last notch softer shadow detail); once it holds 60 for 8 seconds it tries one notch
