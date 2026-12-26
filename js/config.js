@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261225-2233';
+export const VERSION = '20261225-2351';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -107,6 +107,13 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'Granite Mountain should start more smoothly: the game loads the aspens only for the runs that have them, and gets the picture ready while it loads.',
+    'If the phone ever runs short of memory for the picture, the game says so and takes you back to the menu.',
+    'The Christmas lights sit on the General\'s roof and rack now, not in the air beside it.',
+    'The Back to the trail arrow shows whenever you are off the road, not only away from the shortcuts.',
+    'The steering, pedals, light bar and horn take a thumb that lands a little low.',
+    'Home Screen app: the empty strip under the tabs fills in when the phone allows it, and taps stay lined up when the page shifts.' ] },
+  { v: '20261225-2233', items: [
     'New sounds for earning a badge, the light bar switch, the postcard camera and flipping your license.',
     'Barrett barks with his real voice now.',
     'If the game ever stops while starting up, a Start fresh button gets you going again and keeps your driver, times and badges.' ] },

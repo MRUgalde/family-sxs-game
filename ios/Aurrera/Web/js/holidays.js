@@ -2,8 +2,8 @@
 // Weather follows the season. For two weeks before each holiday and on the day itself, themed critters cross the road,
 // themed pickups lie on the trail, and the General and the finish line get decorated. Every critter always gets away unharmed.
 import * as THREE from 'three';
-import { M, canvasTex, ROAD_W, glint, twinkle } from './world.js?v=20261225-2233';
-import * as MD from './models.js?v=20261225-2233';
+import { M, canvasTex, ROAD_W, glint, twinkle } from './world.js?v=20261225-2351';
+import * as MD from './models.js?v=20261225-2351';
 
 const DAY = 864e5;
 export const SEASONS = { winter: 'Winter', spring: 'Spring', summer: 'Summer', fall: 'Fall' };
@@ -174,12 +174,15 @@ export function stepHolidays(H, R, w, dt, opts) { if (!H || !H.ids.length) retur
       pa.needsUpdate = true; ca.needsUpdate = true; } } }
 
 // the General's holiday look: Christmas lights along the roof and rack, flags on the rear rack
-export function decorateGeneral(G, ids, flagTex) { if (G.decor) { G.body.remove(G.decor); G.decor = null; } if (!ids.length) return null;
+const BULB = new THREE.SphereGeometry(.026, 8, 6);   // one shared bulb shape (Dec 25)
+// the decorations hang on the General, which stays from run to run, so the last run's set is freed here (it used to leak about 100 bulbs every run)
+export function decorateGeneral(G, ids, flagTex) { if (G.decor) { G.body.remove(G.decor); G.decor.traverse(o => { if (o.geometry && o.geometry !== BULB) o.geometry.dispose(); if (o.material) o.material.dispose(); }); G.decor = null; } if (!ids.length) return null;
   const d = new THREE.Group(); G.body.add(d); G.decor = d; const out = { update() {} };
   if (ids.includes('xmas')) { const bulbs = []; const cols = ['#ff3030', '#30ff60', '#ffd030', '#3070ff', '#ffffff'];
-    const run = (a, b, n) => { for (let k = 0; k <= n; k++) { const u = k / n; const m = new THREE.MeshStandardMaterial({ color: '#111', emissive: cols[bulbs.length % 5], emissiveIntensity: 2 }); const s = new THREE.Mesh(new THREE.SphereGeometry(.035, 8, 6), m); s.position.set(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u); d.add(s); bulbs.push(s); } };
-    for (const s of [-1, 1]) { run([s * .79, 1.86, -.74], [s * .79, 1.86, 1.0], 16); run([s * .7, 1.17, -1.07], [s * .7, 1.84, -.76], 6); run([s * .68, 1.74, 1.05], [s * .68, 1.74, 1.95], 8); }
-    run([-.78, 1.9, -.77], [.78, 1.9, -.77], 14); run([-.68, 1.74, 1.95], [.68, 1.74, 1.95], 12);
+    const run = (a, b, n) => { for (let k = 0; k <= n; k++) { const u = k / n; const m = new THREE.MeshStandardMaterial({ color: '#111', emissive: cols[bulbs.length % 5], emissiveIntensity: 2 }); const s = new THREE.Mesh(BULB, m); s.position.set(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u); d.add(s); bulbs.push(s); } };
+    // fitted to the current General (Dec 25): on top of the roof rails, up the front pillars and along the rack, not floating beside them
+    for (const s of [-1, 1]) { run([s * .61, 1.99, -.8], [s * .67, 1.99, 1.05], 16); run([s * .6, 1.32, -.97], [s * .61, 1.95, -.82], 6); run([s * .62, 1.76, 1.15], [s * .6, 1.76, 1.88], 7); }
+    run([-.57, 1.99, -.8], [.57, 1.99, -.8], 11); run([-.56, 1.76, 1.9], [.56, 1.76, 1.9], 10);
     out.update = t => bulbs.forEach((b, k) => b.material.emissiveIntensity = Math.sin(t * 2.6 + k * 1.3) > -.2 ? 2.2 : .4); }
   const flags = []; if (ids.includes('july4')) flags.push('us', 'us'); if (ids.includes('halloween')) flags.push('nv', 'nv'); if (ids.includes('basque')) flags.push('ik', 'ik');
   const poles = []; flags.slice(0, 2).forEach((f, k) => { const s = k ? 1 : -1; const pole = new THREE.Mesh(new THREE.CylinderGeometry(.012, .015, 1.4, 6), new THREE.MeshStandardMaterial({ color: '#d8d8d8', metalness: .6 })); pole.position.set(s * .66, 2.42, 1.9); d.add(pole);

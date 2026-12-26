@@ -9,7 +9,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const CFG = {
   // Michael's approved, cleaned-up aspens (Dec 21, ledger B07): a single tree and a clump, each in summer green, fall gold and winter bare.
   // Only the sets the phone's season needs are fetched (see aspenSets below).
-  ...Object.fromEntries(['single', 'clump'].flatMap(k => ['summer', 'fall', 'winter'].map(s => ['aspen2/' + k + '-' + s, { fit: 'h', size: 1, metal: 0, aspen2: true }]))),
+  ...Object.fromEntries(['single', 'clump'].flatMap(k => ['summer', 'fall', 'winter'].map(s => ['aspen2/' + k + '-' + s, { fit: 'h', size: 1, metal: 0, aspen2: true, lazy: true }]))),
   general: { yaw: -Math.PI / 2, raw: true },
   barrett: { head: [-.3, .95], fit: 'len', size: 1.1 },
   cattle: { head: [0, 1], fit: 'len', size: 2.3 }, horse: { head: [0, 1], fit: 'len', size: 2.2 }, blackhorse: { head: [0, 1], fit: 'len', size: 2.2 },
@@ -77,7 +77,8 @@ export const ready = OFF ? Promise.resolve() : loadOne('general').then(() => loa
 let done = false; ready.then(() => { done = true; });
 export const isReady = () => done;
 // the models only one drive needs, fetched when it starts (never longer than ms)
-export function loadLazy(ms = 20000) { const p = Promise.all(Object.keys(CFG).filter(n => CFG[n].lazy && !store[n]).map(loadOne)); return Promise.race([p, new Promise(r => setTimeout(r, ms))]); }
+// the aspens load only for the run and season that show them (Granite, the ranch drive), not at start-up: six of them held about 100 MB of pictures on every run (Dec 25)
+export function loadLazy(ms = 20000) { const p = Promise.all(Object.keys(CFG).filter(n => CFG[n].lazy && !CFG[n].aspen2 && !store[n]).map(loadOne)); return Promise.race([p, new Promise(r => setTimeout(r, ms))]); }
 // wait for the models, but never longer than ms
 export function waitReady(ms = 8000) { return Promise.race([ready, new Promise(r => setTimeout(r, ms))]); }
 export const has = n => !!store[n];
