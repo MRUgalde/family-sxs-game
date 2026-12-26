@@ -1079,11 +1079,7 @@ function buildJaliscos(ground) {
       const fw = sz.x * k; g.userData.frontW = fw; bld.userData.frontHalfW = sz.z * k / 2;   /* half the width of its front, across the street face */
       const warm = new THREE.MeshBasicMaterial({ color: '#ffb46a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
       for (const cx of [-fw * .251, fw * .252]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(fw * .29, fw * .14), warm); p.rotation.y = Math.PI / 2; p.position.set(-1.0, fw * .2, cx); day.add(p); }
-      const openT = canvasTex(256, 96, (c, w, h) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.strokeStyle = '#ff3b2a'; c.shadowColor = '#ff3b2a'; c.shadowBlur = 14; c.lineWidth = 6; c.strokeRect(10, 10, w - 20, h - 20);
-        c.font = '800 58px Arial,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ff5a3a'; c.fillText('OPEN', w / 2, h / 2 + 3); c.shadowBlur = 4; c.fillStyle = '#fff1e6'; c.globalAlpha = .55; c.fillText('OPEN', w / 2, h / 2 + 3); });
-      const openM = new THREE.MeshBasicMaterial({ map: openT, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-      const op = new THREE.Mesh(new THREE.PlaneGeometry(1.25, .47), openM); op.rotation.y = Math.PI / 2; op.position.set(-.98, fw * .205, fw * .23); day.add(op);
-      day.userData = { warm, openM }; } }
+      day.userData = { warm }; } }
   const dayVis = new Map(g.children.map(o => [o, o.visible]));
   // Michael, Dec 25: at night Jalisco's is exactly the live lit-up look (the old front with its own building behind the sign, so no sky
   // shows through it); only by day is it the approved tan building
@@ -1097,11 +1093,13 @@ function buildJaliscos(ground) {
   // The right window has a warm glow and no ball of light (Michael, Dec 21).
   let photo = null, pfM = null, phM = null; const frontMats = [];
   if (bld) { const Wf = g.userData.frontW * .934, PX = Wf / 980, CW = 1100, CH = 760;   // 980 photo px = the building's brick front (its full width less the small eaves at each side)
-    const front = (lit) => canvasTex(CW, CH, (c) => {
+    const front = (mode) => canvasTex(CW, CH, (c) => { const lit = mode === true, dayF = mode === 'day';   /* by day only the signs: the tan building's own windows and door show */
       if (lit) { c.fillStyle = '#000'; c.fillRect(0, 0, CW, CH); const wg = c.createLinearGradient(0, 446, 0, 720); wg.addColorStop(0, 'rgba(150,40,20,.18)'); wg.addColorStop(1, 'rgba(110,24,10,.12)'); c.fillStyle = wg; c.fillRect(25, 446, 980, 274); }   // the neon's soft red wash down the wall
       c.lineJoin = 'round'; c.lineCap = 'round';
       // the photo's tubes: thin, warm yellow, a pale core and a soft red-orange halo; k sets how bright (JALISCO brightest, the side triangles a little dimmer)
-      const glow = (draw, w, k = 1, halo = '#ff6a2a', core = '#ffe7a8', pale = '#fffaf0') => {
+      const glow = (draw, w, k = 1, halo = '#ff6a2a', core = '#ffd982', pale = '#fff0cc') => {
+        if (dayF) { const green = halo === '#2cff5e'; c.save(); c.translate(2, 3); draw(); c.strokeStyle = 'rgba(40,24,16,.28)'; c.lineWidth = w * 1.25; c.stroke(); c.restore();   /* by day: the pale glass tube, a little see-through, its small shadow on the board */
+          draw(); c.strokeStyle = green ? 'rgba(186,222,190,.78)' : 'rgba(228,214,194,.8)'; c.lineWidth = w * 1.05; c.stroke(); c.strokeStyle = 'rgba(255,252,244,.7)'; c.lineWidth = w * .32; c.stroke(); return; }
         if (!lit) { draw(); c.strokeStyle = 'rgba(150,120,104,.95)'; c.lineWidth = w * 1.3; c.stroke(); c.strokeStyle = 'rgba(236,226,204,.55)'; c.lineWidth = w * .5; c.stroke(); return; }   /* the glass tube itself, so its whole glow shows when lit */
         draw(); c.globalAlpha = Math.min(1, .5 * k); c.shadowColor = halo; c.shadowBlur = 14; c.strokeStyle = halo; c.lineWidth = w * 2.2; c.stroke();
         c.globalAlpha = k; c.shadowBlur = 5; c.shadowColor = core; c.strokeStyle = core; c.lineWidth = w; c.stroke();
@@ -1119,12 +1117,25 @@ function buildJaliscos(ground) {
             else { c.moveTo(X(q[1]) + Math.cos(q[5]) * q[3] * w, Y(q[2]) + Math.sin(q[5]) * q[4] * h); c.ellipse(X(q[1]), Y(q[2]), q[3] * w, q[4] * h, 0, q[5], q[6], !!q[7]); } } }, lw, k);
           x += w + gap; } };
       const star = (x, y, r, k) => { const p = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .42 : r; p.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]); } glow(poly(p), 4.2, k, '#ffb070', '#fffaf0', '#ffffff'); };
+      // the windows: dim, dark red curtains in soft folds, a mullion, a warm glow low behind them. The left keeps its circle of light (approved); the right has none (Michael, Dec 21)
+      if (!dayF) for (const [x0, x1, disc] of [[60, 402, 1], [622, 972, 0]]) { const y0 = 436, y1 = 604, w = x1 - x0, hgt = y1 - y0;
+        c.save(); c.beginPath(); c.rect(x0, y0, w, hgt); c.clip();
+        c.fillStyle = lit ? 'rgba(80,12,8,.9)' : '#24100c'; c.fillRect(x0, y0, w, hgt);
+        if (lit) { const lo = c.createLinearGradient(0, y1, 0, y0); lo.addColorStop(0, 'rgba(255,150,80,.42)'); lo.addColorStop(.4, 'rgba(220,80,44,.14)'); lo.addColorStop(1, 'rgba(160,30,20,0)'); c.fillStyle = lo; c.fillRect(x0, y0, w, hgt); }
+        { let fx = x0; const fw = [.09, .06, .11, .07, .05, .1, .08, .06, .12, .07, .09, .1]; for (let f = 0; fx < x1; f++) { const fw2 = fw[f % fw.length] * w, g2 = c.createLinearGradient(fx, 0, fx + fw2, 0);   // soft, uneven curtain folds
+            g2.addColorStop(0, 'rgba(20,2,0,.25)'); g2.addColorStop(.5, lit ? 'rgba(255,140,110,.12)' : 'rgba(90,30,22,.45)'); g2.addColorStop(1, 'rgba(20,2,0,.25)'); c.fillStyle = g2; c.fillRect(fx, y0, fw2, hgt); fx += fw2; } }
+        if (disc && lit) { const dx = x0 + w * .29, dy = y0 + hgt * .47, r = w * .09; const rg = c.createRadialGradient(dx, dy, 0, dx, dy, r * 2.2); rg.addColorStop(0, 'rgba(255,248,232,.95)'); rg.addColorStop(.42, 'rgba(255,236,210,.8)'); rg.addColorStop(.5, 'rgba(255,200,160,.35)'); rg.addColorStop(1, 'rgba(255,160,120,0)'); c.fillStyle = rg; c.fillRect(dx - r * 2.2, dy - r * 2.2, r * 4.4, r * 4.4); }
+        c.fillStyle = lit ? 'rgba(40,6,4,.85)' : '#3a1410'; c.fillRect(x0 + w * .5 - 3, y0, 6, hgt); c.restore(); }
+      if (dayF) { } else if (!lit) { c.fillStyle = '#1c0e0a'; c.fillRect(451, 447, 116, 252); c.strokeStyle = '#8a5a48'; c.lineWidth = 4; c.strokeRect(455, 451, 108, 244); c.beginPath(); c.moveTo(455, 600); c.lineTo(563, 600); c.stroke(); }   // the dark door behind its screen door
+      else { c.strokeStyle = 'rgba(255,150,110,.3)'; c.lineWidth = 3; c.strokeRect(455, 451, 108, 244); }
       // the sign boards: red paint, see-through enough that the building's boards show in the gable and the triangles, as in the photo
-      const board = (pts, a) => { poly(pts)(); c.fillStyle = lit ? `rgba(130,26,12,${a * .28})` : `rgba(150,30,20,${a})`; c.fill(); };
+      const board = (pts, a) => { poly(pts)(); c.fillStyle = lit ? `rgba(130,26,12,${a * .28})` : dayF ? `rgba(166,84,64,${Math.min(.92, a + .25)})` : `rgba(150,30,20,${a})`; c.fill();
+        if (dayF) { c.save(); poly(pts)(); c.clip(); for (let k = 0; k < 90; k++) { const x = (k * 97.3) % CW, y = (k * 53.7) % CH; c.fillStyle = k % 3 ? 'rgba(232,196,170,.10)' : 'rgba(90,40,30,.08)'; c.fillRect(x, y, 40 + (k * 13) % 60, 3 + k % 4); } c.restore(); } };   /* sun-faded paint, streaked by weather */
       const gable = [[42, 446], [42, 430], [518, 176], [993, 430], [993, 446]], cafeT = [[55, 158], [405, 164], [62, 339]], barT = [[652, 169], [990, 170], [986, 345]], gam = [[372, 47], [680, 47], [680, 143], [372, 143]];
-      board(gable, .55); board(cafeT, .6); board(barT, .6); { poly(gam)(); c.fillStyle = lit ? 'rgba(210,110,40,.4)' : 'rgba(196,98,44,.95)'; c.fill(); } board([[815, 191], [962, 191], [962, 243], [815, 243]], .8);
+      board(gable, .55); board(cafeT, .6); board(barT, .6); { poly(gam)(); c.fillStyle = lit ? 'rgba(210,110,40,.4)' : dayF ? 'rgba(206,140,92,.95)' : 'rgba(196,98,44,.95)'; c.fill(); } board([[815, 191], [962, 191], [962, 243], [815, 243]], .8);
+      if (dayF) for (const [x, y] of [[60, 432], [200, 357], [360, 273], [518, 192], [676, 273], [836, 357], [976, 432], [70, 170], [395, 166], [665, 171], [978, 172], [386, 60], [666, 60], [386, 130], [666, 130]]) { c.fillStyle = 'rgba(52,44,40,.85)'; c.fillRect(x - 2.5, y - 2.5, 5, 7); }   /* the odd bracket */
       glow(poly(gable), 5.2, .95); glow(poly([[60, 437], [60, 426], [518, 192], [976, 426], [976, 437]]), 4.2, .9);
-      glow(poly(cafeT), 4, .8, '#ff8a4a', '#fff2cc'); glow(poly(barT), 4, .8, '#ff8a4a', '#fff2cc');
+      glow(poly(cafeT), 4, .8, '#ff8a4a', '#ffe196'); glow(poly(barT), 4, .8, '#ff8a4a', '#ffe196');
       glow(poly(gam), 4, .9); glow(poly([[386, 60], [666, 60], [666, 130], [386, 130]]), 2.4, .8);
       word('JALISCO', 397, 288, 46, 6.4, 8, 1.25);   // the brightest sign, tight above Club
       word('CAFE', 88, 182, 38, 3.4, 9, .8); star(275, 200, 30, 1);
@@ -1132,29 +1143,21 @@ function buildJaliscos(ground) {
       // GAMING: outlined block letters in the photo, kept as a thin-stroked word
       { c.font = '700 46px "Arial Narrow","Helvetica Neue",Arial,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; if ('letterSpacing' in c) c.letterSpacing = '5px';
         if (lit) { c.shadowColor = '#ff8a3a'; c.shadowBlur = 12; c.strokeStyle = '#ffe2a0'; c.lineWidth = 2.6; c.strokeText('GAMING', 527, 97); c.shadowBlur = 0; c.fillStyle = 'rgba(255,214,150,.25)'; c.fillText('GAMING', 527, 97); }
+        else if (dayF) { c.strokeStyle = 'rgba(40,24,16,.3)'; c.lineWidth = 2.6; c.strokeText('GAMING', 529, 100); c.strokeStyle = 'rgba(240,230,210,.85)'; c.lineWidth = 2.4; c.strokeText('GAMING', 527, 97); }
         else { c.strokeStyle = 'rgba(232,224,200,.45)'; c.lineWidth = 1.6; c.strokeText('GAMING', 527, 97); } if ('letterSpacing' in c) c.letterSpacing = '0px'; }
       star(598, 168, 24, 1.3);
       // Club: one flowing green-white script tube that runs on into the glass
-      glow(() => { c.beginPath(); c.moveTo(421, 362); c.bezierCurveTo(408, 344, 372, 350, 369, 384); c.bezierCurveTo(366, 414, 394, 426, 414, 410);
-        c.bezierCurveTo(426, 400, 433, 378, 438, 354); c.bezierCurveTo(441, 340, 429, 340, 428, 354); c.bezierCurveTo(426, 378, 425, 402, 434, 412);
-        c.bezierCurveTo(443, 421, 452, 410, 455, 393); c.bezierCurveTo(454, 410, 458, 421, 468, 415); c.bezierCurveTo(475, 410, 477, 400, 479, 390);
-        c.bezierCurveTo(477, 405, 479, 419, 489, 415); c.bezierCurveTo(495, 410, 497, 388, 501, 352); c.bezierCurveTo(503, 340, 494, 340, 493, 353);
-        c.bezierCurveTo(491, 382, 492, 412, 504, 415); c.bezierCurveTo(521, 417, 531, 400, 519, 393); c.bezierCurveTo(511, 389, 505, 398, 513, 402); c.bezierCurveTo(526, 406, 538, 400, 552, 394); }, 9, 1.1, '#3cff6a', '#eaffdc', '#ffffff');
-      { const gx = 590; if (lit) { c.shadowColor = '#ffffff'; c.shadowBlur = 18; } c.fillStyle = lit ? 'rgba(255,252,244,.95)' : 'rgba(232,224,200,.5)';   // the white glass beside "Club"
+      { const GR = ['#2cff5e', '#8dffa6', '#e6ffea'];   /* green-white, as in his photo: a white core turns yellow under the red wash */   // Club: a thick brush script, the C open on the right, then the l's own tall loop, u and b joined, the b's bowl clear, the tail into the glass
+        glow(() => { c.beginPath(); c.moveTo(423, 366); c.bezierCurveTo(414, 344, 372, 348, 370, 384); c.bezierCurveTo(368, 412, 392, 425, 412, 413); }, 11, 1.1, ...GR);
+        glow(() => { c.beginPath(); c.moveTo(422, 414); c.bezierCurveTo(436, 398, 447, 372, 449, 352); c.bezierCurveTo(451, 336, 435, 336, 435, 354); c.bezierCurveTo(435, 380, 436, 405, 446, 414);
+          c.bezierCurveTo(454, 421, 462, 408, 464, 392); c.bezierCurveTo(463, 408, 466, 421, 476, 416); c.bezierCurveTo(482, 412, 485, 402, 486, 392); c.bezierCurveTo(485, 406, 487, 419, 495, 416);
+          c.bezierCurveTo(502, 411, 505, 388, 509, 352); c.bezierCurveTo(511, 338, 499, 338, 499, 354); c.bezierCurveTo(498, 382, 499, 406, 506, 414);
+          c.bezierCurveTo(514, 421, 532, 416, 532, 401); c.bezierCurveTo(532, 389, 517, 386, 507, 396); }, 8.5, 1.1, ...GR);
+        glow(() => { c.beginPath(); c.moveTo(532, 403); c.bezierCurveTo(538, 401, 546, 398, 553, 394); }, 6, 1, ...GR); }
+      { const gx = 590; if (lit) { c.shadowColor = '#ffffff'; c.shadowBlur = 18; } c.fillStyle = lit ? 'rgba(255,252,244,.95)' : dayF ? 'rgba(236,230,214,.72)' : 'rgba(232,224,200,.5)';   // the white glass beside "Club"
         c.beginPath(); c.ellipse(gx, 352, 40, 28, 0, 0, Math.PI); c.closePath(); c.fill(); c.fillRect(gx - 3.5, 378, 7, 42); c.beginPath(); c.ellipse(gx, 423, 22, 5.5, 0, 0, 7); c.fill(); c.shadowBlur = 0; }
-      // the windows: dim, dark red curtains in soft folds, a mullion, a warm glow low behind them. The left keeps its circle of light (approved); the right has none (Michael, Dec 21)
-      for (const [x0, x1, disc] of [[62, 398, 1], [625, 968, 0]]) { const y0 = 436, y1 = 604, w = x1 - x0, hgt = y1 - y0;
-        c.save(); c.beginPath(); c.rect(x0 + 8, y0 + 6, w - 16, hgt - 10); c.clip();
-        c.fillStyle = lit ? 'rgba(80,12,8,.9)' : '#24100c'; c.fillRect(x0, y0, w, hgt);
-        if (lit) { const lo = c.createLinearGradient(0, y1, 0, y0); lo.addColorStop(0, 'rgba(255,150,80,.42)'); lo.addColorStop(.4, 'rgba(220,80,44,.14)'); lo.addColorStop(1, 'rgba(160,30,20,0)'); c.fillStyle = lo; c.fillRect(x0, y0, w, hgt); }
-        { let fx = x0; const fw = [.09, .06, .11, .07, .05, .1, .08, .06, .12, .07, .09, .1]; for (let f = 0; fx < x1; f++) { const fw2 = fw[f % fw.length] * w, g2 = c.createLinearGradient(fx, 0, fx + fw2, 0);   // soft, uneven curtain folds
-            g2.addColorStop(0, 'rgba(20,2,0,.25)'); g2.addColorStop(.5, lit ? 'rgba(255,140,110,.12)' : 'rgba(90,30,22,.45)'); g2.addColorStop(1, 'rgba(20,2,0,.25)'); c.fillStyle = g2; c.fillRect(fx, y0, fw2, hgt); fx += fw2; } }
-        if (disc && lit) { const dx = x0 + w * .29, dy = y0 + hgt * .47, r = w * .09; const rg = c.createRadialGradient(dx, dy, 0, dx, dy, r * 2.2); rg.addColorStop(0, 'rgba(255,248,232,.95)'); rg.addColorStop(.42, 'rgba(255,236,210,.8)'); rg.addColorStop(.5, 'rgba(255,200,160,.35)'); rg.addColorStop(1, 'rgba(255,160,120,0)'); c.fillStyle = rg; c.fillRect(dx - r * 2.2, dy - r * 2.2, r * 4.4, r * 4.4); }
-        c.fillStyle = lit ? 'rgba(40,6,4,.85)' : '#3a1410'; c.fillRect(x0 + w * .5 - 3, y0, 6, hgt); c.restore(); }
-      if (!lit) { c.fillStyle = '#1c0e0a'; c.fillRect(451, 447, 116, 252); c.strokeStyle = '#8a5a48'; c.lineWidth = 4; c.strokeRect(455, 451, 108, 244); c.beginPath(); c.moveTo(455, 600); c.lineTo(563, 600); c.stroke(); }   // the dark door behind its screen door
-      else { c.strokeStyle = 'rgba(255,150,110,.3)'; c.lineWidth = 3; c.strokeRect(455, 451, 108, 244); }
     });
-    const mapT = front(false), glowT = front(true);
+    const mapT = front(false), glowT = front(true), dayT = front('day');
     pfM = new THREE.MeshStandardMaterial({ map: mapT, emissive: '#ffffff', emissiveMap: glowT, emissiveIntensity: .04, transparent: true, alphaTest: .02, roughness: .8, side: THREE.DoubleSide });
     phM = new THREE.MeshBasicMaterial({ map: glowT, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
     photo = new THREE.Group(); g.add(photo); const off = (550 - 515) * PX, cy = (720 - 380) * PX;
@@ -1167,22 +1170,23 @@ function buildJaliscos(ground) {
     // at night the neon washes the tan front red, as in the photo
     bld.traverse(o => { if (o.isMesh && !frontMats.includes(o.material)) { o.material.userData.jalSide = /side/i.test(o.material.name || ''); frontMats.push(o.material); } });
     for (const m of frontMats) { m.userData.jalE = [m.emissive.clone(), m.emissiveIntensity]; m.userData.jalC = m.color.clone(); m.userData.jalR = m.roughnessMap; }
-    photo.visible = false; }
+    photo.userData.nightT = mapT; photo.userData.dayT = dayT; photo.visible = false; }
   // at night the building drops its daytime glow, so it sits dark until the honk; then the neon washes the front red and the sides a little, as in the photo
   const redWash = v => { for (const m of frontMats) { if (m === photo?.userData.blade) { m.emissiveIntensity = .04 + 1.1 * v; continue; } const [e, i] = m.userData.jalE, sd = m.userData.jalSide;
       if (night) { m.emissive.set(sd ? '#3a0806' : '#7a0e0a'); m.emissiveIntensity = (sd ? .06 : .1) + (sd ? .22 : .5) * v; m.color.copy(m.userData.jalC).lerp(new THREE.Color(sd ? '#3a1410' : '#a8402a'), sd ? .6 + .2 * v : .45 + .3 * v); if (m.roughnessMap) { m.roughnessMap = null; m.needsUpdate = true; } /* no glassy shine on the windows at night: it read as a lamp */ }
       else { m.emissive.copy(e); m.emissiveIntensity = i; m.color.copy(m.userData.jalC); if (m.userData.jalR && m.roughnessMap !== m.userData.jalR) { m.roughnessMap = m.userData.jalR; m.needsUpdate = true; } } } };
-  const showNight = n => { night = n; if (bld) { for (const [o, v] of dayVis) if (!o.userData?.oldJal) o.visible = v; g.children.forEach(o => { if (o.userData?.oldJal) o.visible = false; }); bld.visible = true; photo.visible = n; face.visible = halo.visible = false; day.visible = !n; redWash(lit); return; }
+  const showNight = n => { night = n; if (bld) { for (const [o, v] of dayVis) if (!o.userData?.oldJal) o.visible = v; g.children.forEach(o => { if (o.userData?.oldJal) o.visible = false; }); bld.visible = true; photo.visible = true; pfM.map = n ? photo.userData.nightT : photo.userData.dayT; day.visible = !n; face.visible = halo.visible = false; redWash(lit); lightUp(lit); return; }
     face.visible = halo.visible = true; day.visible = false; };
   let lit = 0;
+  const lightUp = (v, f = 1) => { if (!pfM) return; pfM.emissiveIntensity = (.04 + 1.05 * v) * f; phM.opacity = (night ? .55 : .14) * v * f; };   /* by day the tubes light but give off far less glow */
   showNight(false);
   const light = new THREE.PointLight(0xff4a2a, 0, 34, 1.4); light.position.set(4, 4.5, 0); g.add(light);
   const light2 = new THREE.PointLight(0xffc070, 0, 12, 1.6); light2.position.set(1.5, 1.6, 0); g.add(light2);
   // the neon glow layer: as live it sits a little in front and a little bigger, which doubles some letters; clean puts it right on the face
   const letters = clean => { halo.scale.setScalar(clean ? 1 / 1.04 : 1); halo.position.x = clean ? .045 : .12; };
-  return { group: g, x, z, setNight: showNight, letters, set(v) { lit = v; faceM.emissiveIntensity = .04 + 1.2 * v; haloM.opacity = .9 * v; if (pfM) { pfM.emissiveIntensity = .04 + 1.05 * v; phM.opacity = .55 * v; redWash(v); } light.intensity = (night ? 30 : 0) * v; light2.intensity = (night ? 6 : 0) * v;
-      if (day.userData.warm) { day.userData.warm.opacity = .5 * v; day.userData.openM.opacity = v; } },
-    flicker(t) { if (!lit) return; const f = 1 + Math.sin(t * 37) * .03 + (Math.sin(t * 5.3) > .97 ? -.18 : 0); if (!night) { if (day.userData.openM) day.userData.openM.opacity = lit * f; return; } faceM.emissiveIntensity = (.04 + 1.2 * lit) * f; haloM.opacity = .9 * lit * f; if (pfM) { pfM.emissiveIntensity = (.04 + 1.05 * lit) * f; phM.opacity = .55 * lit * f; } light.intensity = 30 * lit * f; }, get lit() { return lit; } };
+  return { group: g, x, z, setNight: showNight, letters, set(v) { lit = v; faceM.emissiveIntensity = .04 + 1.2 * v; haloM.opacity = .9 * v; if (pfM) { lightUp(v); redWash(v); } light.intensity = (night ? 30 : 0) * v; light2.intensity = (night ? 6 : 0) * v;
+      if (day.userData.warm) day.userData.warm.opacity = .3 * v; },
+    flicker(t) { if (!lit) return; const f = 1 + Math.sin(t * 37) * .03 + (Math.sin(t * 5.3) > .97 ? -.18 : 0); if (!night) { lightUp(lit, f); return; } faceM.emissiveIntensity = (.04 + 1.2 * lit) * f; haloM.opacity = .9 * lit * f; lightUp(lit, f); light.intensity = 30 * lit * f; }, get lit() { return lit; } };
 }
 
 // ---------- cattle guard (Michael's photos): local x runs across the road, z along it ----------
