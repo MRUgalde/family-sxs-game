@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261226-0116';
+export const VERSION = '20261226-0657';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -107,6 +107,12 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'Smoother driving: the dash and the bar at the top look the same but take much less work for the phone to draw.',
+    'Test drive, Options: a new Speed check button parks the General on Granite and times what slows your phone the most, all on one screen.' ] },
+  { v: '20261226-0550', items: [
+    'Empire: the store now sits level with the road, like the real one, with a low sidewalk and a gravel lot out front. In winter the lot is snowed over.',
+    'Snow on the road no longer shows little squares.' ] },
+  { v: '20261226-0116', items: [
     'Smoother driving: the game skips drawing what you can\'t see, and if the phone is working hard it softens the picture a little, then sharpens it again once it can.',
     'The menus, the pause screen and the finish card let the phone rest, so it stays cooler.',
     'The General now grips differently on each kind of ground on every run, the way it felt in Test drive.',

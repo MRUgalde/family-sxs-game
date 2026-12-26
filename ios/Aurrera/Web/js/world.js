@@ -2,11 +2,11 @@
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as MD from './models.js?v=20261226-0116';
-import * as FAR from './far.js?v=20261226-0116';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261226-0116';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261226-0116';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261226-0116';
+import * as MD from './models.js?v=20261226-0657';
+import * as FAR from './far.js?v=20261226-0657';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261226-0657';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261226-0657';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261226-0657';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -284,7 +284,9 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   // canyon, has a rock fire ring off to one side and the Little High Rock Hilton.
   const empPad = trail.id === 'empire' ? (() => { const i = atS(L - 28), j = Math.min(PX.length - 1, i + 1); let tx = PX[j] - PX[i], tz = PZ[j] - PZ[i]; const n = Math.hypot(tx, tz) || 1; tx /= n; tz /= n;
     const rx = -tz, rz = tx, off = -(ROAD_W / 2 + 11), px = PX[i] + rx * off, pz = PZ[i] + rz * off, dx = -rx * -1, dz = -rz * -1;   // the store's spot, as place(28, -1, 11) puts it
-    return { px, pz, x: px - rx * 4, z: pz - rz * 4, r: 22 }; })() : null;
+    const lot = (X, Z) => { const ax = X - PX[i], az = Z - PZ[i], aa = ax * tx + az * tz, dd = -(ax * rx + az * rz);   // the store's side of the road, from the road to behind the store
+      return (1 - ss(17, 23, Math.abs(aa))) * ss(ROAD_W / 2, ROAD_W / 2 + 1.5, dd) * (1 - ss(ROAD_W / 2 + 24, ROAD_W / 2 + 30, dd)); };
+    return { i, px, pz, x: px - rx * 4, z: pz - rz * 4, r: 22, lot }; })() : null;
   const camp = (trail.id === 'squaw' || trail.id === 'highrock') ? (() => { const i = atS(L + 11), a = PH[i]; const rx = Math.cos(a), rz = Math.sin(a);
     return { kind: trail.id, i, stopS: L + 11, sx: PX[i], sz: PZ[i], fx: Math.sin(a), fz: -Math.cos(a), rx, rz, x: PX[i] + rx * 2, z: PZ[i] + rz * 2, r: 12 }; })()
     : far ? (() => { const i = atS(L + 14), a = PH[i], fx = Math.sin(a), fz = -Math.cos(a); return { kind: 'home', i, stopS: L + 14, sx: PX[i], sz: PZ[i], fx, fz, rx: Math.cos(a), rz: Math.sin(a), x: PX[i] + fx * 28, z: PZ[i] + fz * 28, r: 64 }; })() : null;
@@ -353,10 +355,11 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     const sp = nearSpur(x, z); if (sp && sp.d < 16) { const w = ss(ROAD_W * .5 + 1, ROAD_W * .5 + 14, sp.d); h = spur.y * (1 - w) + h * w; }
     if (clr) { const dc = Math.hypot(x - clr.x, z - clr.z); if (dc < clr.r + 14) { const w = ss(clr.r - 3, clr.r + 14, dc); h = PY[clr.i] * (1 - w) + h * w; }   // the meadow lies nearly flat
       const f = finCreek(x, z), ck = clr.ck; if (f) { const w = ck.bw(f.t, f.sd), e = ck.end(f.t); h -= (ck.dip ?? 1.3) * (1 - ss((ck.in ?? 2) * w, (ck.out ?? 6.5) * w, f.dd)) * e; } }
-    // Empire Store (Batch 21, Michael: "I don't like that big ledge"): the store stood on a slope, so its sidewalk showed a tall face.
-    // The ground under the store and its front is laid level at the store's own height, fading out before the road, so the road is untouched.
-    if (empPad) { const dc = Math.hypot(x - empPad.x, z - empPad.z); if (dc < empPad.r + 14) { if (empPad.y === undefined) { empPad.y = null; empPad.y = ground(empPad.px, empPad.pz); }
-        if (empPad.y !== null) { const w = ss(empPad.r - 1, empPad.r + 14, dc), keep = ss(ROAD_W / 2 + 2.5, ROAD_W / 2 + 7, roadDist(x, z)); h = h + (empPad.y + .08 - h) * (1 - w) * keep; } } }
+    // Empire Store (Michael, Dec 25: "Empire store ground there in the front still looks off"): like his photo, the store and the lot in front of it
+    // sit level with the road, so there is no bank between them. Across the road the ground takes the road's own height, so the lot slopes
+    // gently with the road along its length and is level from the road to the store. The road itself is untouched.
+    if (empPad) { const dc = Math.hypot(x - empPad.x, z - empPad.z); if (dc < empPad.r + 14) { const ry = (n ? PY[n.i] : PY[empPad.i]) + .06;
+        const w = ss(empPad.r - 1, empPad.r + 14, dc), keep = ss(ROAD_W / 2 + .3, ROAD_W / 2 + 1.5, roadDist(x, z)); h = h + (ry - h) * (1 - w) * keep; } }
     if (camp) { const dc = Math.hypot(x - camp.x, z - camp.z); if (dc < camp.r + 12) { const w = ss(camp.r - 2, camp.r + 12, dc); h = PY[camp.i] * (1 - w) + h * w; } }   // the clearing lies flat
     if (rdr) { const q = drawAt(x, z, n); if (q && q.w > 0) h += q.w * (-1.3 * (1 - ss(6, 10, Math.abs(q.d))) + (15 * ss(8, 26, q.d) + 7 * ss(18, 30, q.d) * (.75 + .5 * fbm(x * .02, z * .02, 2)) * q.w2 / Math.max(q.w, .001)) * (1 - ss(32, 46, q.d)) + 8 * ss(10, 30, -q.d) * (1 - ss(32, 46, -q.d))); }   // banks crest and fall away before the far ground takes over, so neither ends in a wall   // the draw: a creek bed between a steep right bank and a sage hillside
     h -= creekDip(x, z);
@@ -432,6 +435,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       if (trail.id === 'hole' || trail.id === 'empire') col.lerp(playa, ss(.55, .8, fbm(X * .004, Z * .004, 2)) * .5);
       if (FX && X > FAR.XB * .5) FX.color(X, Z, Y, col, nr);
       if (trail.id === 'stockade') { const df = Math.hypot(X - PX[finishI], Z - PZ[finishI]); col.lerp(meadow, (1 - ss(90, 230, df)) * (.7 + fbm(X * .03, Z * .03, 2) * .3) * (nr ? ss(ROAD_W * .5, ROAD_W * .5 + 3, nr.d) : 1)); }
+      const onLot = empPad ? empPad.lot(X, Z) : 0; if (onLot) col.lerp(gravel, onLot * .7);   // the store's lot
       if (env.snow) { const nr2 = nearest(X, Z, 1); const onRoad = nr2 ? 1 - ss(ROAD_W * .3, ROAD_W * .5 + 1, nr2.d) : 0; const cover = Math.min(1, ss(.28, .62, fbm(X * .022 + off, Z * .022, 3)) * .55 + .5 + fbm(X * .09, Z * .09, 2) * .25); col.lerp(snowC, cover * (1 - onRoad * .55)); }
       if (env.wet) col.multiplyScalar(.74);
       const vv = .85 + fbm(X * .2, Z * .2, 2) * .3; cols.push(col.r * vv, col.g * vv, col.b * vv);
@@ -439,7 +443,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       let sgv = (nr ? ss(ROAD_W * .5 + 1.5, ROAD_W * .5 + 9, nr.d) : 1) * (.55 + .45 * ss(.3, .6, fbm(X * .011 + 7, Z * .011 - 3, 3)));
       sgv *= 1 - townFlat(X, Z) * .9; if (trail.id === 'hole' || trail.id === 'empire') sgv *= 1 - ss(.55, .8, fbm(X * .004, Z * .004, 2)) * .85;
       if (trail.id === 'stockade') sgv *= ss(90, 230, Math.hypot(X - PX[finishI], Z - PZ[finishI]));
-      if (env.snow) sgv *= .35; if (inClear(X, Z) || inCamp(X, Z)) sgv = 0; sgs.push(far || (FX && X > FAR.XB * .5) ? 0 : sgv); }
+      if (empPad) sgv *= 1 - empPad.lot(X, Z);       if (env.snow) sgv *= .35; if (inClear(X, Z) || inCamp(X, Z)) sgv = 0; sgs.push(far || (FX && X > FAR.XB * .5) ? 0 : sgv); }
     geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.setAttribute('sg', new THREE.Float32BufferAttribute(sgs, 1)); geo.computeVertexNormals();
     const m = new THREE.Mesh(geo, tmat); m.receiveShadow = true; groundGroup.add(m);
   }
@@ -494,7 +498,9 @@ export function buildWorld(scene, trail, rnd, env = {}) {
           diffuseColor.rgb = mix(diffuseColor.rgb, gcol * (.85 + .3 * diffuseColor.r), vGr * .8); }
         if (vWb > .01) { float r = sin(vMapUv.y * 9. * 6.283 / .62); diffuseColor.rgb *= 1. + vWb * (r * .11 - .02); }   // washboard ripples, only where they form
         { float t = vMapUv.y * .9, fa = fract(sin(floor(t) * 12.9898) * 43758.5453), fb = fract(sin((floor(t) + 1.) * 12.9898) * 43758.5453); diffuseColor.rgb *= .95 + .1 * mix(fa, fb, smoothstep(0., 1., fract(t))); }   // slow color changes along the road, so the pattern never repeats
-        { float u = vMapUv.x; float tracks = exp(-pow((u - .35) / .055, 2.)) + exp(-pow((u - .65) / .055, 2.)); float n = fract(sin(dot(floor(vMapUv * vec2(40., 12.)), vec2(12.9898, 78.233))) * 43758.5453);
+        { float u = vMapUv.x; float tracks = exp(-pow((u - .35) / .055, 2.)) + exp(-pow((u - .65) / .055, 2.)); vec2 sq = vMapUv * vec2(40., 12.), sf = floor(sq), st = fract(sq); st = st * st * (3. - 2. * st);   // smooth, so the snow never shows square cells (Dec 25, Empire)
+          #define SH(o) fract(sin(dot(sf + o, vec2(12.9898, 78.233))) * 43758.5453)
+          float n = mix(mix(SH(vec2(0.)), SH(vec2(1., 0.)), st.x), mix(SH(vec2(0., 1.)), SH(vec2(1.)), st.x), st.y);
           float m = clamp((1. - tracks * 1.15) * (.75 + .25 * n), 0., 1.); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .95, .97), snowAmt * m); }`); };
     const road = new THREE.Mesh(geo, roadMat); road.renderOrder = 1; road.receiveShadow = true; scene.add(road); }
 
@@ -743,7 +749,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     const bb = new THREE.Box3().setFromObject(a.g), top = bb.max.y - a.g.position.y; const bl = new THREE.Mesh(new THREE.BoxGeometry(.95, .14, 1.05), M({ color: '#2f5f9a', roughness: .9 })); bl.position.set(0, top - .32, 0); a.g.add(bl);
     for (const [px, pz] of [[.3, .3], [-.32, -.5]]) { const sp = new THREE.Mesh(new THREE.SphereGeometry(.28, 10, 8), M({ color: '#6b3e22', roughness: .9 })); sp.scale.set(.6, .8, 1); sp.position.set(px, top - .7, pz); a.g.add(sp); } return a; });
   if (trail.id === 'alturas') finScene = buildAlturas(scene, ground, place);
-  if (trail.id === 'empire') finScene = buildEmpire(scene, ground, place, meshY);
+  if (trail.id === 'empire') finScene = buildEmpire(scene, ground, place, meshY, env);
   if (trail.id === 'stockade') finScene = buildStockade(scene, ground, place, clr);
   if (trail.id === 'fox') finScene = buildFoxMountain(scene, ground, place, (() => { let q = 515; return () => (q = q * 16807 % 2147483647) / 2147483647; })());
   let crawdad = null; if (trail.id === 'red') { const rr = (() => { let q = 4242; return () => (q = q * 16807 % 2147483647) / 2147483647; })(); finScene = buildRedFinish(scene, { ground, topY, L, rnd: rr, waterMat: creekMat0, at: (t, d) => { const i = atS(t), a = PH[i]; return { x: PX[i] + Math.cos(a) * d, z: PZ[i] + Math.sin(a) * d, face: a }; } }); if (creeks[0]) crawdad = buildRedCreek(scene, ground, creeks[0], rr, place, L - creeks[0].s).crawdad; }
