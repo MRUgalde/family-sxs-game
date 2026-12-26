@@ -13,7 +13,7 @@
 
 <title>Aurrera!</title>
 <link href="vendor/fonts.css" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261225-2148">
+<link rel="stylesheet" href="style.css?v=20261226-0116">
 </head>
 <body>
 <div id="stage"></div>
@@ -58,10 +58,9 @@
     <button id="tbFold" class="tbhead" aria-expanded="false" aria-controls="testBanner"><span><b>Test drive mode</b><small id="tbSet" hidden></small></span><span class="go" id="tbGo">Options ›</span></button>
     <span>Your runs, badges and unlocks stay on this phone. Nothing reaches the family board.</span>
     <div class="row"><button id="tbReset" class="btn secondary sm">Reset test data</button></div>
-    <div class="row prev"><label>Season<select id="pvSeason"></select></label><label>Ground grip<select id="pvGrip"><option value="old">As it is now</option><option value="new">New: by ground</option></select></label></div>
+    <div class="row prev"><label>Season<select id="pvSeason"></select></label><label>Edge smoothing<select id="pvAA"><option value="on">On</option><option value="off">Off (try it)</option></select></label></div>
     <div class="row prev"><label>Holiday<select id="pvHoliday"></select></label></div>
-    <button id="tbTouch" class="linkbtn">Touch check: Off</button>
-    <button id="tbCalib" class="linkbtn">Button check</button>
+    <div class="row checks"><button id="tbTouch" class="linkbtn">Touch check: Off</button><button id="tbCalib" class="linkbtn">Button check</button></div>
     <div class="row tboff"><button id="tbOff" class="btn secondary sm">Turn off Test drive</button></div>
   </div>
   <div class="tabpane" data-pane="drive">
@@ -224,6 +223,7 @@
 <!-- Test drive only: shows where the game registers each finger, and the screen measurements, for one screenshot -->
 <!-- button check: tap five rings; the game compares where each tap lands with where the ring is drawn, and lines up taps if the phone is steadily off -->
 <div id="calib" class="calib" hidden><i id="calRing" class="calring" hidden></i><div id="calBox" class="calbox"><b id="calT">Button check</b><p id="calS"></p><pre id="calR"></pre><small id="calHint">Tap anywhere to start</small></div></div>
+<i id="saProbe" aria-hidden="true"></i>
 <div id="touchChk" class="touchchk" hidden><pre id="tcInfo"></pre><i id="tcProbe"></i></div>
 <div id="backArrow" class="backarrow" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M24 5 L40 30 L29 27 L29 43 L19 43 L19 27 L8 30 Z" fill="currentColor" stroke="rgba(0,0,0,.55)" stroke-width="2" stroke-linejoin="round"/></svg><small>BACK TO THE TRAIL</small></div>
 <div id="flatMini" class="earnmini flatmini" hidden><img id="fmPic" alt="Arrowhead"><small>FLAT TIRE</small><b>Arrowhead</b></div>
@@ -249,7 +249,25 @@
     <button id="pMusic" class="linkbtn">Music: On</button></div>
 </section>
 
+<!-- start-up safety net: if the game stops while starting (an error, or nothing after 45 s), show a plain way out.
+     Start fresh turns off only the test switches (Touch check, the Button check result, Test drive previews) and reloads;
+     the driver, times, badges and Test drive data stay (Dec 25: the game once stopped on the loading screen) -->
+<div id="bootFail" hidden style="position:fixed;inset:0;z-index:20000;display:grid;place-items:center;padding:24px;background:rgba(12,10,8,.94);color:#f3ead9;font:16px/1.45 -apple-system,system-ui,sans-serif;text-align:center">
+  <div style="max-width:340px"><b style="display:block;font-size:22px;margin-bottom:8px">The game didn't start</b><p id="bootFailMsg" style="margin:0 0 18px;color:#cfc2ad">Something stopped it while loading.</p>
+  <button id="bootFresh" style="display:block;width:100%;min-height:52px;border:0;border-radius:14px;background:#e8621c;color:#fff;font:700 16px -apple-system,system-ui,sans-serif;margin-bottom:10px">Start fresh</button>
+  <button id="bootWait" style="display:block;width:100%;min-height:48px;border:1px solid rgba(255,255,255,.25);border-radius:14px;background:none;color:#f3ead9;font:600 15px -apple-system,system-ui,sans-serif">Keep waiting</button>
+  <small style="display:block;margin-top:14px;color:#9d917e">Start fresh keeps your driver, times and badges.</small></div></div>
+<script>
+(function () { var shown = false, t;
+  function fail(msg) { if (window.__booted || shown) return; shown = true; var b = document.getElementById('bootFail'); if (!b) return; if (msg) document.getElementById('bootFailMsg').textContent = msg; b.hidden = false; b.style.display = 'grid'; }
+  addEventListener('error', function () { fail(); }); addEventListener('unhandledrejection', function () { fail(); });
+  t = setTimeout(function () { fail('It is taking much longer than usual to start.'); }, 45000);
+  addEventListener('DOMContentLoaded', function () {
+    document.getElementById('bootFresh').onclick = function () { try { ['sxs-touchchk', 'sxs-touchfix', 'sxs-prev-season', 'sxs-prev-holiday', 'sxs-grip', 'sxs-noaa'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {} location.reload(); };
+    document.getElementById('bootWait').onclick = function () { var b = document.getElementById('bootFail'); b.hidden = true; b.style.display = 'none'; shown = false; clearTimeout(t); t = setTimeout(function () { fail('It is taking much longer than usual to start.'); }, 45000); }; });
+})();
+</script>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
-<script type="module" src="js/game.js?v=20261225-2148"></script>
+<script type="module" src="js/game.js?v=20261226-0116"></script>
 </body>
 </html>

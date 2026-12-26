@@ -10,7 +10,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const CFG = {
   // Michael's approved, cleaned-up aspens (Dec 21, ledger B07): a single tree and a clump, each in summer green, fall gold and winter bare.
   // Only the sets the phone's season needs are fetched (see aspenSets below).
-  ...Object.fromEntries(['single', 'clump'].flatMap(k => ['summer', 'fall', 'winter'].map(s => ['aspen2/' + k + '-' + s, { fit: 'h', size: 1, metal: 0, aspen2: true }]))),
+  ...Object.fromEntries(['single', 'clump'].flatMap(k => ['summer', 'fall', 'winter'].map(s => ['aspen2/' + k + '-' + s, { fit: 'h', size: 1, metal: 0, aspen2: true, lazy: true }]))),
   general: { yaw: -Math.PI / 2, raw: true },
   barrett: { head: [-.3, .95], fit: 'len', size: 1.1 },
   cattle: { head: [0, 1], fit: 'len', size: 2.3 }, horse: { head: [0, 1], fit: 'len', size: 2.2 }, blackhorse: { head: [0, 1], fit: 'len', size: 2.2 },
@@ -59,20 +59,20 @@ const ASPEN_SETS = aspenSeasonNow === 'fall' ? ['summer', 'fall', 'winter'] : as
 const OFF = params.get('models') === 'off';
 const base = new URL('../models/', import.meta.url);
 
-function prep(name, gltf, lo) {
+function prep(name, gltf, lo, mid = null) {
   let src = null; gltf.scene.traverse(o => { if (o.isMesh && !src) src = o; }); if (!src) return null;
-  const c = CFG[name], geo = src.geometry.clone(); src.updateWorldMatrix(true, false); geo.applyMatrix4(src.matrixWorld); if (lo) lo.applyMatrix4(src.matrixWorld);
+  const c = CFG[name], geo = src.geometry.clone(); src.updateWorldMatrix(true, false); geo.applyMatrix4(src.matrixWorld); if (lo) lo.applyMatrix4(src.matrixWorld); if (mid) mid.applyMatrix4(src.matrixWorld);
   const mat = src.material; mat.side = THREE.DoubleSide; mat.shadowSide = THREE.FrontSide;
   if (c.metal !== undefined) mat.metalness = c.metal; else mat.metalness = Math.min(mat.metalness, .25);
   mat.roughness = Math.max(mat.roughness, .55);
   for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) if (mat[k]) mat[k].anisotropy = 4;
   if (c.raw) { geo.rotateY(c.yaw); return { geo, mat, raw: true }; }
-  const both = f => { f(geo); if (lo) f(lo); };
+  const both = f => { f(geo); if (lo) f(lo); if (mid) f(mid); };
   if (c.head) both(g => g.rotateY(Math.PI - Math.atan2(c.head[0], c.head[1])));
   geo.computeBoundingBox(); let b = geo.boundingBox; const s = b.getSize(new THREE.Vector3());
   const k = (c.fit === 'h' ? s.y : Math.max(s.x, s.z)) || 1;
   both(g => { g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); g.scale(c.size / k, c.size / k, c.size / k); g.computeBoundingBox(); g.computeBoundingSphere(); });
-  return { geo, lo: lo || null, mat, size: geo.boundingBox.getSize(new THREE.Vector3()) };
+  return { geo, lo: lo || null, mid: mid || null, mat, size: geo.boundingBox.getSize(new THREE.Vector3()) };
 }
 
 const loader = new GLTFLoader();
@@ -98,9 +98,12 @@ function prepRig(name, gltf) { const c0 = CFG[name], c = { ...(CFG[c0.rigOf] || 
     const one = ms.every(m => m === ms[0]), geo = gs.length ? mergeGeometries(gs, !one) : null;
     if (geo) { geo.computeBoundingBox(); geo.computeBoundingSphere(); store[c0.rigOf] = { geo, lo: null, mat: one ? ms[0] : ms, size: geo.boundingBox.getSize(new THREE.Vector3()), twin: name }; } }
   return { rig: fix, fit: c.fit, base: c.size, size: sz.multiplyScalar(k), fileH: sz.y, fileL: Math.max(sz.x, sz.z) }; }
+// a middle copy of the approved aspens (about a third of the triangles) for 30 to 70 m, so a grove you drive through costs far less (Dec 25)
+const MID = new Set(['aspen2/single-summer', 'aspen2/single-fall', 'aspen2/clump-summer', 'aspen2/clump-fall']);
 function loadOne(name) {
+  const mid = MID.has(name) ? fetch(new URL('mid/' + name + '.bin', base).href).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && loGeo(b)).catch(() => null) : Promise.resolve(null);
   const lo = LO.has(name) ? fetch(new URL('lo/' + name + '.bin', base).href).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && loGeo(b)).catch(() => null) : Promise.resolve(null);
-  return Promise.all([loader.loadAsync(new URL(name + '.glb', base).href), lo]).then(([g, l]) => { if (CFG[name].rigOf) { store[name] = prepRig(name, g); return; } if (CFG[name].scene) { g.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material.side = THREE.DoubleSide; o.material.metalness = Math.min(o.material.metalness, .3); } }); store[name] = { scene: g.scene }; return; } const p = prep(name, g, l); if (p) store[name] = p; }).catch(e => console.warn('model', name, e?.message || e));
+  return Promise.all([loader.loadAsync(new URL(name + '.glb', base).href), lo, mid]).then(([g, l, md]) => { if (CFG[name].rigOf) { store[name] = prepRig(name, g); return; } if (CFG[name].scene) { g.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material.side = THREE.DoubleSide; o.material.metalness = Math.min(o.material.metalness, .3); } }); store[name] = { scene: g.scene }; return; } const p = prep(name, g, l, md); if (p) store[name] = p; }).catch(e => console.warn('model', name, e?.message || e));
 }
 // the General and Barrett first (every run), then the rest
 // (Batch 24: the moving model first; its still twin is made from it, and the old still file is fetched only if the moving one fails)
@@ -110,7 +113,8 @@ export const ready = OFF ? Promise.resolve() : loadOne('general').then(() => via
 let done = false; ready.then(() => { done = true; });
 export const isReady = () => done;
 // the models only one drive needs, fetched when it starts (never longer than ms)
-export function loadLazy(ms = 20000) { const p = Promise.all(Object.keys(CFG).filter(n => CFG[n].lazy === true && !store[n]).map(loadOne)); return Promise.race([p, new Promise(r => setTimeout(r, ms))]); }
+// the aspens load only for the run and season that show them (Granite, the ranch drive), not at start-up: six of them held about 100 MB of pictures on every run (Dec 25)
+export function loadLazy(ms = 20000) { const p = Promise.all(Object.keys(CFG).filter(n => CFG[n].lazy === true && !CFG[n].aspen2 && !store[n]).map(loadOne)); return Promise.race([p, new Promise(r => setTimeout(r, ms))]); }
 // wait for the models, but never longer than ms
 export function waitReady(ms = 8000) { return Promise.race([ready, new Promise(r => setTimeout(r, ms))]); }
 export const has = n => !!store[n];

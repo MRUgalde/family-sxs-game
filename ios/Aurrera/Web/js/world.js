@@ -2,11 +2,11 @@
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as MD from './models.js?v=20261225-2148';
-import * as FAR from './far.js?v=20261225-2148';
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261225-2148';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261225-2148';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261225-2148';
+import * as MD from './models.js?v=20261226-0116';
+import * as FAR from './far.js?v=20261226-0116';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp } from './basque.js?v=20261226-0116';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261226-0116';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261226-0116';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -789,7 +789,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
         { const ns = nearSpur(x, z), nc = nearShort(x, z); if ((ns && ns.d < 5) || (nc && nc.d < 3.5)) continue; }   // keep the Y and any shortcut open
         const a = sr(), sc = (.42 + a * .6) * (1 - .25 * ss(30, 0, d)); s3.set(sc * (1 + sr() * .35), sc * (.75 + sr() * .4), sc * (1 + sr() * .35)); p3.set(x, ground(x, z) - .04, z); q.setFromAxisAngle(up, sr() * 6.28); if (finScene?.keepOut?.(x, z)) s3.set(0, 0, 0);   // off the store front, with the same draws so nothing else moves
         m.compose(p3, q, s3); inst.setMatrixAt(k, m); const cp = sr(); c.set(cp < .45 ? '#c3c8b0' : cp < .75 ? '#b2b896' : cp < .9 ? '#a7ad8a' : '#d4cfae').multiplyScalar(.8 + sr() * .25); if (sr() < MID.rb) c.set(MID.rbc).multiplyScalar(.85 + sr() * .2); else c.multiply(MID.st); inst.setColorAt(k, c); k++; }
-      if (!k) continue; inst.count = k; inst.castShadow = true; inst.receiveShadow = true; inst.computeBoundingSphere(); inst.userData.cull = true; inst.userData.cullD = 330; scene.add(inst); sageAll.push(inst); } }
+      if (!k) continue; inst.count = k; inst.castShadow = true; inst.receiveShadow = true; inst.computeBoundingSphere(); inst.userData.cull = true; inst.userData.cullWide = true; inst.userData.cullD = 3000;   /* drawn at every distance: hiding far stretches showed as patches switching on Squaw (Dec 25); only their shadows are skipped (cullStep) */ scene.add(inst); sageAll.push(inst); } }
   // flatten: an index of every bush by where it stands, so the General can press down the ones under its wheels
   const sageIdx = new Map(), sk = (x, z) => Math.floor(x / 6) * 73856093 ^ Math.floor(z / 6) * 19349663;
   for (const inst of sageAll) { const m = new THREE.Matrix4(); for (let k = 0; k < inst.count; k++) { inst.getMatrixAt(k, m); const x = m.elements[12], z = m.elements[14]; const key = sk(x, z); let a = sageIdx.get(key); if (!a) sageIdx.set(key, a = []); a.push([inst, k, x, z]); } }

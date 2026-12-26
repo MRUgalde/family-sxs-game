@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261225-2148';
+export const VERSION = '20261226-0116';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -107,6 +107,24 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'Smoother driving: the game skips drawing what you can\'t see, and if the phone is working hard it softens the picture a little, then sharpens it again once it can.',
+    'The menus, the pause screen and the finish card let the phone rest, so it stays cooler.',
+    'The General now grips differently on each kind of ground on every run, the way it felt in Test drive.',
+    'Test drive: the finish card also shows the slowest stretch of the run, and you can try the game with edge smoothing off.' ] },
+  { v: '20261225-2351', items: [
+    'Granite Mountain should start more smoothly: the game loads the aspens only for the runs that have them, and gets the picture ready while it loads.',
+    'If the phone ever runs short of memory for the picture, the game says so and takes you back to the menu.',
+    'The Christmas lights sit on the General\'s roof and rack now, not in the air beside it.',
+    'The Back to the trail arrow shows whenever you are off the road, not only away from the shortcuts.',
+    'The steering, pedals, light bar and horn take a thumb that lands a little low.',
+    'Home Screen app: the empty strip under the tabs fills in when the phone allows it, and taps stay lined up when the page shifts.' ] },
+  { v: '20261225-2233', items: [
+    'New sounds for earning a badge, the light bar switch, the postcard camera and flipping your license.',
+    'Barrett barks with his real voice now.',
+    'If the game ever stops while starting up, a Start fresh button gets you going again and keeps your driver, times and badges.' ] },
+  { v: '20261225-2216', items: [
+    'Fixed: with Test drive and Touch check both on, the game could stop on the loading screen.' ] },
+  { v: '20261225-2148', items: [
     'A new logo and loading screen with the sundown General, and the postcards show the whole sunset again.',
     'Pop-ups now show what you got, and questions like turning off Test drive use the game\'s own yes-or-no card.',
     'The horn switch shows a horn.' ] },
