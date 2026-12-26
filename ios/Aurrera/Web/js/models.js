@@ -7,6 +7,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // head = which way the animal's head points in the file (x, z); the game wants heads at -z.
 // fit = which size to set: 'len' (longest flat side), 'h' (height). size in meters.
+// can-sized things on the road need no bigger pictures than a hand's width of screen (Dec 26, phone memory)
+const AH_TEX = { map: 512, emissiveMap: 512, normalMap: 256, roughnessMap: 256 };
 const CFG = {
   // Michael's approved, cleaned-up aspens (Dec 21, ledger B07): a single tree and a clump, each in summer green, fall gold and winter bare.
   // Only the sets the phone's season needs are fetched (see aspenSets below).
@@ -21,8 +23,8 @@ const CFG = {
   outcrop: { fit: 'len', size: 1, metal: 0 }, rimrock: { fit: 'len', size: 1, metal: 0 },
   watertower: { fit: 'h', size: 12 }, jaliscos: { fit: 'len', size: 12, lazy: 'old' }, jaliscos3: { scene: true, tex: { normalMap: 512, roughnessMap: 512 } },   /* Michael's approved Jalisco's building (Dec 21), sized in the game */ empirestore: { fit: 'len', size: 25 }, countryhearth: { fit: 'len', size: 14 }, stockadecabin: { fit: 'len', size: 5 },
   'riders/michael': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 }, 'riders/irene': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 }, 'riders/payton': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 }, 'riders/landon': { head: [0, 1], fit: 'h', size: 1.32, metal: 0 },
-  'vehicles/truck': { head: [-1, 0], fit: 'len', size: 6.75 }, 'vehicles/expedition': { head: [0, 1], fit: 'len', size: 5.0, lazy: true }, 'vehicles/old-ford': { head: [0, 1], fit: 'len', size: 5.4, lazy: true }, 'scenery/ugalde-crest': { scene: true, lazy: 'room' }, 'vehicles/trailer': { scene: true },
-  'props/arrowhead-white': { fit: 'len', size: .6, metal: 0 }, 'props/arrowhead-red': { fit: 'len', size: .6, metal: 0 }, 'props/arrowhead-dark': { fit: 'len', size: .6, metal: 0 },
+  'vehicles/truck': { head: [-1, 0], fit: 'len', size: 6.75, tex: { normalMap: 1024 } }, 'vehicles/expedition': { head: [0, 1], fit: 'len', size: 5.0, lazy: true }, 'vehicles/old-ford': { head: [0, 1], fit: 'len', size: 5.4, lazy: true }, 'scenery/ugalde-crest': { scene: true, lazy: 'room' }, 'vehicles/trailer': { scene: true },
+  'props/arrowhead-white': { fit: 'len', size: .6, metal: 0, tex: AH_TEX }, 'props/arrowhead-red': { fit: 'len', size: .6, metal: 0, tex: AH_TEX }, 'props/arrowhead-dark': { fit: 'len', size: .6, metal: 0, tex: AH_TEX },
   'barrett-standing': { head: [0, 1], fit: 'len', size: 1.46 },
   'scenery/high-rock-hilton': { scene: true },
   'scenery/stockade-cabin': { scene: true }, 'scenery/stockade-shed': { scene: true },   // Stockade finish buildings (Meshy, Dec 22), real size   // the Little High Rock Hilton (Meshy, Dec 22), real size, door toward +z
@@ -65,7 +67,9 @@ function slim(mat, rule) { if (!rule || !mat) return; for (const k in rule) { co
     const im = t.image, big = Math.max(im?.width || 0, im?.height || 0); if (!big || big <= m) continue; const f = m / big, cv = document.createElement('canvas'); cv.width = Math.round(im.width * f); cv.height = Math.round(im.height * f); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
     const nt = t.clone(); nt.image = cv; nt.needsUpdate = true; t.dispose(); for (const j of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) if (mat[j] === t) mat[j] = nt; }
   mat.needsUpdate = true; }
-function prep(name, gltf, lo, mid = null) { if (CFG[name]?.tex) gltf.scene.traverse(o => { if (o.isMesh) [].concat(o.material).forEach(m => slim(m, CFG[name].tex)); });
+// the last run's own models (animals, the ranch's vehicles and horses) keep their color pictures, with smaller bump pictures (Dec 26, phone memory)
+const FAR_TEX = { normalMap: 512, roughnessMap: 512 };
+function prep(name, gltf, lo, mid = null) { const rule = CFG[name]?.tex || (CFG[name]?.lazy === true && !CFG[name].aspen2 ? FAR_TEX : null); if (rule) gltf.scene.traverse(o => { if (o.isMesh) [].concat(o.material).forEach(m => slim(m, rule)); });
   let src = null; gltf.scene.traverse(o => { if (o.isMesh && !src) src = o; }); if (!src) return null;
   const c = CFG[name], geo = src.geometry.clone(); src.updateWorldMatrix(true, false); geo.applyMatrix4(src.matrixWorld); if (lo) lo.applyMatrix4(src.matrixWorld); if (mid) mid.applyMatrix4(src.matrixWorld);
   const mat = src.material; mat.side = THREE.DoubleSide; mat.shadowSide = THREE.FrontSide;
@@ -93,6 +97,7 @@ function flat(src) { const g = new THREE.BufferGeometry(); for (const k of ['pos
   if (src.index) g.setIndex(new THREE.BufferAttribute(src.index.array.slice(), 1)); return g; }
 // a model whose parts move (Batch 24): the whole file is kept, turned head to -z, set on the ground and sized like its still twin
 function prepRig(name, gltf) { const c0 = CFG[name], c = { ...(CFG[c0.rigOf] || {}), ...c0 };
+  gltf.scene.traverse(o => { if (o.isMesh) [].concat(o.material).forEach(m => slim(m, c.tex || { normalMap: 512, roughnessMap: 512 })); });   /* the moving models keep full color pictures, with smaller bump pictures (Dec 26, phone memory) */
   gltf.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; const m = o.material; m.side = THREE.DoubleSide; m.shadowSide = THREE.FrontSide;
     m.metalness = c.metal !== undefined ? c.metal : Math.min(m.metalness, .25); m.roughness = Math.max(m.roughness, .55); for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) if (m[k]) m[k].anisotropy = 4; } });
   const fix = new THREE.Group(); fix.add(gltf.scene); if (c.head) fix.rotation.y = Math.PI - Math.atan2(c.head[0], c.head[1]);
