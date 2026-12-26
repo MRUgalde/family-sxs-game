@@ -1113,7 +1113,7 @@ function honk() { A.horn(run?.tut ? 'stock' : hornFor(app.driver)); haptic('ligh
     MO.howl(3.6); A.barrettHowl().then(d => { if (d && run === R) setTimeout(() => { if (run === R) earn('howl'); }, d * 1000); }); }
   if (W.sheep) { const [x, z] = W.sheep.center(); if (Math.hypot(x - cp.x, z - cp.z) < 45) W.sheep.hurry = 6; }
   { const nb = W.animals.filter(a => !a.gone && a.state !== 'flee' && Math.hypot(a.g.position.x - cp.x, a.g.position.z - cp.z) < 35); if (nb.some(a => a.kind === 'cattle')) setTimeout(() => A.moo?.(.8), 250); else if (nb.some(a => a.kind === 'wild horses' || a.kind === 'burros')) setTimeout(() => A.whinny?.(.7), 250); }   // Batch 20
-  for (const a of W.animals) if (a.kind !== 'rattlesnake' && !a.gone && Math.hypot(a.g.position.x - cp.x, a.g.position.z - cp.z) < 35) { if (a.kind === 'cattle' && run.state === 'go') earn('cattle'); a.state = 'flee'; a.fleeDir = Math.atan2(a.g.position.x - cp.x, -(a.g.position.z - cp.z)); }
+  for (const a of W.animals) if (a.kind !== 'rattlesnake' && a.role !== 'joe' && !a.gone && Math.hypot(a.g.position.x - cp.x, a.g.position.z - cp.z) < 35) { if (a.kind === 'cattle' && run.state === 'go') earn('cattle'); a.state = 'flee'; a.fleeDir = Math.atan2(a.g.position.x - cp.x, -(a.g.position.z - cp.z)); }
 }
 
 // ---------- sunset postcards ----------
@@ -1585,6 +1585,7 @@ function unstickAnimals(w) { const free = (g, r) => { if (!solidAt(g.position.x,
 function animal(a, dt, R) {
   if (a.gone) return; const g = a.g;
   if (!a.seenB && R.state === 'go' && !R.tut && Math.hypot(R.x - g.position.x, R.z - g.position.z) < 45) { a.seenB = 1; seeCritter(a.kind); }   // Critter Spotter (Batch 23)
+  if (a.joeCalf && !a.joeSeen && R.state === 'go' && !R.tut && Math.abs(R.v) < 9 && Math.hypot(R.x - g.position.x, R.z - g.position.z) < 16) { a.joeSeen = 1; earn('joe'); }   /* Grandad Joe's Brand: slow down by the calf */
   if (a.role === 'mustang' && (a.state === 'graze' || a.state === 'gallop')) {
     if (a.state === 'graze') { a.t += dt; a.legs.forEach(l => l.rotation.x = 0); g.children[3] && (g.children[3].position.y += Math.sin(a.t * 2 + a.x) * .0015); return; }
     a.t += dt; { const H = R.bk?.herd; if (H && a === H.herd[0] && R.state === 'go') { R.bk.herdT += dt; const pm = H.herd.some(h => h.painted); if (R.bk.herdT > 10 && !R.bk.h10) { R.bk.h10 = 1; earn('horses', pm ? 3 : 1); } if (R.bk.herdT > 30 && !R.bk.h30) { R.bk.h30 = 1; earn('horses', pm ? 3 : 2); } } }

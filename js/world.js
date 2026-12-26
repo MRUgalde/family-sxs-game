@@ -972,6 +972,14 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   const hexSpot = (() => { const i = atS(L * .55); const sd = rnd() < .5 ? -1 : 1; const lat = (ROAD_W / 2 - 1.2) * sd; return { x: PX[i] + Math.cos(PH[i]) * lat, z: PZ[i] + Math.sin(PH[i]) * lat }; })();
   prof('before 6');
   for (const sc of secrets) if (sc.herd) animals.push(...sc.herd);
+  /* Grandad Joe's Brand (Batch 25): out in cattle country one small herd grazes off the road, two cows and their calf, all carrying his
+     brand on the left hip. Placed without touching rnd(), so the rest of the trail stays the same. */
+  if (!far && JOE_TRAILS.includes(trail.id)) { const h1 = JOE_ODDS(L, 1), h2 = JOE_ODDS(L, 2), sd = h2 < .5 ? -1 : 1; const s0 = L * (.3 + .4 * h1);
+    for (let k = 0; k < 14; k++) { const i = atS(s0 + k * 37 * (k % 2 ? -1 : 1)), d = ROAD_W * .5 + 20 + 8 * JOE_ODDS(L, 3 + k); const cx = PX[i] + Math.cos(PH[i]) * d * sd, cz = PZ[i] + Math.sin(PH[i]) * d * sd;
+      const spots = [[0, 0], [3.2, 1.4], [1.4, 2.6]].map(([u, v]) => [cx + Math.cos(PH[i]) * u * sd - Math.sin(PH[i]) * v, cz + Math.sin(PH[i]) * u * sd + Math.cos(PH[i]) * v]);
+      if (!spots.every(([x, z]) => roomAt(x, z))) continue;
+      spots.forEach(([x, z], n) => { const a = makeAnimal(scene, 'cattle', x, z, ground(x, z), PH[i], -sd, -1e6, () => .5); if (!a.rig) return; a.state = 'graze'; a.role = 'joe'; a.g.rotation.y = PH[i] + (JOE_ODDS(L, 20 + n) - .5) * 2.4;
+        joeMark(a, n === 2); animals.push(a); taken.push({ x, z }); }); break; } }
   // ---------- solid buildings (Michael, Dec 21: "I shouldn't be able to drive through buildings.") ----------
   // Every building, landmark, parked rig, wagon and fence gets a box on the ground that the General can't pass through.
   // Boxes come from the walls that reach the ground, so overhanging signs, roofs and trees don't block anything.
@@ -1306,6 +1314,30 @@ export function modelBody(g, name, legs, opts = {}) { const m = MD.mesh(name); i
 const SHED_FACE = Math.PI;   // turn that puts the shed's open front toward the road
 // put another moving model on an animal (Payton's all-black horse, Batch 24); false if it has no moving model
 export function swapRig(a, name) { if (!a?.rig) return false; const rg = MD.rig('moving/' + name); if (!rg) return false; MO.stop(a.rig); a.g.remove(a.rig.root); a.g.add(rg.root); MO.animate(rg, 'quad', { big: true }); a.rig = rg; return true; }
+// ---------- Grandad Joe's Brand: the Lazy J Standing Quartercircle on the LEFT HIP, burned into the hide ----------
+// The mask (red = scar, green = dark hair edge, blue = blotches) is laid on from the cow's left side in the body's own space, so it bends
+// over the hip and moves with her. Only where x > 0, so it is never mirrored on the right side. Same placement as the approved pictures.
+const JOE_TRAILS = ['red', 'squaw', 'stockade', 'fox', 'boulder', 'vya', 'cedarville', 'alturas'];
+const JOE_ODDS = (L, s) => { const v = Math.sin(L * 12.9898 + s * 78.233) * 43758.5453; return v - Math.floor(v); };
+let joeTex = null;
+function joeBrand(mesh) { if (!mesh?.isMesh) return; joeTex ||= new THREE.TextureLoader().load(new URL('../img/brand/joe-mask.png', import.meta.url).href);
+  const m = mesh.material.clone(); mesh.material = m; const MW3 = { value: new THREE.Matrix3() };
+  mesh.onBeforeRender = () => MW3.value.setFromMatrix4(mesh.matrixWorld);
+  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { bMask: { value: joeTex }, bC: { value: new THREE.Vector2(-.64, .33) }, bS: { value: .24 }, bSide: { value: 1 }, MW3 });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOp; varying vec3 vOn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOp = position; vOn = normal;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      uniform mat3 MW3; varying vec3 vOp; varying vec3 vOn; uniform sampler2D bMask; uniform vec2 bC; uniform float bS, bSide;
+      vec2 bUv() { return vec2((bC.x - vOp.z) * bSide, vOp.y - bC.y) / bS + .5; }
+      float bIn() { vec2 u = bUv(); return step(0., vOp.x * bSide) * smoothstep(.12, .4, vOn.x * bSide) * step(0., u.x) * step(u.x, 1.) * step(0., u.y) * step(u.y, 1.); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      { vec4 k = texture2D(bMask, bUv()); float i = bIn(); vec3 hide = diffuseColor.rgb;
+        vec3 scar = mix(hide * 1.15, vec3(.285, .135, .092), .80) * (.62 + .72 * k.b); diffuseColor.rgb = mix(hide, scar, k.r * i * .92); diffuseColor.rgb = mix(diffuseColor.rgb, hide * .52, k.g * i * .62); }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .56, texture2D(bMask, bUv()).r * bIn());')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { float e = 1. / 512.; vec2 u = bUv(); float h0 = texture2D(bMask, u).r; float hx = texture2D(bMask, u + vec2(e * 2., 0.)).r - h0, hy = texture2D(bMask, u + vec2(0., e * 2.)).r - h0; vec3 zz = normalize((viewMatrix * vec4(MW3 * vec3(0., 0., -bSide), 0.)).xyz), yy = normalize((viewMatrix * vec4(MW3 * vec3(0., 1., 0.), 0.)).xyz); normal = normalize(normal + (zz * hx + yy * hy) * bIn() * .42); }`); };
+  m.customProgramCacheKey = () => 'joebrand'; }
+function joeMark(a, calf) { if (!a?.rig) return; a.joe = true; joeBrand(a.rig.body);
+  if (calf) { a.joeCalf = true; a.rig.root.scale.multiplyScalar(.56); a.r *= .6; a.speed *= .9; } }
 export function makeAnimal(scene, kind, x, z, y, roadHead, dir, sAt, rnd) {
   const s = LOOK[kind]; const g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
   // Batch 24: the moving model (legs, head and tail move; js/motion.js), when it loaded
