@@ -565,12 +565,12 @@ function drawHome() {
   { const d = app.driver, hx = heldBy(d).length > 0, pr = $('paintRow'), cur = paintFor(d), P = paintsFor(d), RWS = rewardsFor(d), HN = hornsFor(d), on = rwOn(d), hc = hornFor(d); let h = '';
     const chip = (attr, val, label, pressed, cls = '') => `<button class="btn sm secondary ${cls}" data-${attr}="${val}" aria-pressed="${pressed}">${esc(label)}</button>`;
     h += `<div class="xrow wrap"><span>Paint</span>${P.map(([k, l, c]) => chip('p', k, l, cur === k, c ? 'pt ' + c : 'pt')).join('')}</div>`;
-    if (RWS.length) h += `<div class="xrow wrap"><span>Earned</span>${RWS.map(r => chip('r', r.k, r.name, !!on[r.k])).join('')}</div>`;
+    if (RWS.length) h += `<div class="xrow wrap"><span>Earned</span>${RWS.map(r => chip('r', r.k, r.name, !!(r.k in on ? on[r.k] : r.k !== 'amber'))).join('')}</div>`;
     if (HN.length > 1) h += `<div class="xrow wrap"><span>Horn</span>${HN.map(([k, l]) => chip('horn', k, l, hc === k)).join('')}</div>`;
     if (hx) { const po = powOn(d); h += `<div class="xrow"><span>Loose Hex powers</span>${chip('h', 0, 'Off', !po)}${chip('h', 1, 'On', po)}</div>`; }
     pr.hidden = false; pr.innerHTML = h; $('extrasLbl').hidden = false;
     pr.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { localStorage.setItem('sxs-paint-' + d, b.dataset.p); drawHome(); });
-    pr.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const o = rwOn(d); o[b.dataset.r] = !o[b.dataset.r]; localStorage.setItem('sxs-rw-' + d, JSON.stringify(o)); drawHome(); });
+    pr.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const o = rwOn(d), k = b.dataset.r; o[k] = !(k in o ? o[k] : k !== 'amber'); localStorage.setItem('sxs-rw-' + d, JSON.stringify(o)); drawHome(); });
     pr.querySelectorAll('[data-horn]').forEach(b => b.onclick = () => { localStorage.setItem('sxs-horn-' + d, b.dataset.horn); A.unlock?.(); A.horn(b.dataset.horn); drawHome(); });
     pr.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { localStorage.setItem('sxs-hexpow-' + d, b.dataset.h); drawHome(); }); G.paint(cur); G.setRewards?.(rwLive(d)); }
   document.querySelectorAll('#drivers .tile').forEach(b => b.onclick = async () => { app.driver = +b.dataset.slot; localStorage.setItem('sxs-driver', app.driver); app.progress = await S.getProgress(app.driver).catch(() => ({})); app.realProgress = S.sandbox ? await S.getRealProgress(app.driver).catch(() => ({})) : app.progress; $('tbWipe').hidden = !S.sandbox || S.mode !== 'online' || app.driver !== 1; app.badges = app.allBadges['s' + app.driver] || {}; app.beaten = await S.getBeaten(app.driver).catch(() => []); app.challenges = await S.getChallenges(app.driver).catch(() => []); G.seat(app.driver); $('drvSheet').hidden = true; $('drvChip').setAttribute('aria-expanded', false); drawHome(); });
@@ -1502,10 +1502,10 @@ function paintsFor(slot) { const m = badgesOf(slot), out = BASIC.slice();
 const paintFor = slot => { const c = localStorage.getItem('sxs-paint-' + slot); return paintsFor(slot).some(p => p[0] === c) ? c : 'stock'; };
 // the gear badges earn, each switched on or off by its driver
 const REWARDS = [{ k: 'wheels', name: 'Black wheels', b: 'clean', lv: 3 }, { k: 'amber', name: 'Amber light bar', b: 'night', lv: 3 }, { k: 'bandana', name: "Barrett's bandana", b: 'goodboy', lv: 3 },
-  { k: 'goggles', name: "Barrett's goggles", b: 'fetch', lv: 3 }, { k: 'whip', name: 'Whip flag', b: 'first', lv: 3 }];
+  { k: 'goggles', name: "Barrett's goggles", b: 'fetch', lv: 3 }, { k: 'whip', name: 'Whip flag', b: 'first', lv: 3 }, { k: 'stripe', name: 'Gold pinstripe', b: 'needle', lv: 1 }];
 const rewardsFor = slot => { const m = badgesOf(slot); return REWARDS.filter(r => lvOf(r.b, m) >= r.lv); };
-const rwOn = slot => { try { return JSON.parse(localStorage.getItem('sxs-rw-' + slot) || 'null') || { wheels: 1, amber: 0, bandana: 1, goggles: 1, whip: 1 }; } catch { return {}; } };
-const rwLive = slot => { const o = rwOn(slot), out = {}; for (const r of rewardsFor(slot)) out[r.k] = !!o[r.k]; return out; };
+const rwOn = slot => { try { return JSON.parse(localStorage.getItem('sxs-rw-' + slot) || 'null') || { wheels: 1, amber: 0, bandana: 1, goggles: 1, whip: 1, stripe: 1 }; } catch { return {}; } };
+const rwLive = slot => { const o = rwOn(slot), out = {}; for (const r of rewardsFor(slot)) out[r.k] = r.k in o ? !!o[r.k] : r.k !== 'amber'; return out; };   /* a reward newer than the saved switches starts on */
 const HORNS = [['stock', 'Stock'], ['moo', 'Cow moo', 'cattle', 3], ['bell', "Ewe's bell", 'sheep', 3], ['whistle', 'Sheepdog whistle', 'sheepdog', 1]];
 const hornsFor = slot => { const m = badgesOf(slot); return HORNS.filter(h => !h[2] || lvOf(h[2], m) >= h[3]); };
 const hornFor = slot => { const c = localStorage.getItem('sxs-horn-' + slot); return hornsFor(slot).some(h => h[0] === c) ? c : 'stock'; };

@@ -210,7 +210,7 @@ float dH(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y
 float dN(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(dH(i),dH(i+vec3(1,0,0)),f.x),mix(dH(i+vec3(0,1,0)),dH(i+vec3(1,1,0)),f.x),f.y),mix(mix(dH(i+vec3(0,0,1)),dH(i+vec3(1,0,1)),f.x),mix(dH(i+vec3(0,1,1)),dH(i+vec3(1,1,1)),f.x),f.y),f.z);}
 `;
 function dirtVS(sh){sh.vertexShader='varying vec3 vDP;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vDP=position;')}
-let meshy=null;const paintU={uBody:{value:new THREE.Color('#5a5e64')},uAcc:{value:new THREE.Color('#e8621c')},uOn:{value:0}};
+let meshy=null;const paintU={uBody:{value:new THREE.Color('#5a5e64')},uAcc:{value:new THREE.Color('#e8621c')},uOn:{value:0},uStripe:{value:0},uStripeY:{value:.93}};
 function upgrade(p,dogMesh,dogRig){if(meshy||!p)return false;RW.head=dogRig?.head||null;
  const S=2.1,Y=1.178,src=p.geo,pos=src.attributes.position,idx=src.index.array,keep=[];const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),n=new THREE.Vector3();
  // the file is turned so the nose points -z: original x = z, original z = -x
@@ -226,11 +226,14 @@ function upgrade(p,dogMesh,dogRig){if(meshy||!p)return false;RW.head=dogRig?.hea
   keep.push(idx[i],idx[i+1],idx[i+2])}
  const geo=src.clone();geo.setIndex(keep);geo.scale(S,S,S);geo.translate(0,Y,0);geo.computeBoundingSphere();
  const mat=p.mat.clone();mat.side=THREE.DoubleSide;mat.metalness=Math.min(mat.metalness,.35);mat.roughness=Math.max(mat.roughness,.45);
- mat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,paintU);sh.fragmentShader='uniform vec3 uBody;uniform vec3 uAcc;uniform float uOn;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+ mat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,paintU);sh.fragmentShader='uniform vec3 uBody;uniform vec3 uAcc;uniform float uOn;uniform float uStripe;uniform float uStripeY;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
   { vec3 cc=diffuseColor.rgb; float mx=max(cc.r,max(cc.g,cc.b)),mn=min(cc.r,min(cc.g,cc.b)),sat=(mx-mn)/max(mx,1e-4); float lum=dot(cc,vec3(.2126,.7152,.0722));
     float org=smoothstep(.5,.75,sat)*step(cc.b*1.6,cc.g)*step(cc.g,cc.r*.8)*smoothstep(.04,.1,mx);
     float gry=(1.-smoothstep(.12,.28,sat))*smoothstep(.016,.04,mx)*(1.-smoothstep(.3,.55,mx));
-    diffuseColor.rgb=mix(diffuseColor.rgb,uAcc*(lum/.2),org*uOn); diffuseColor.rgb=mix(diffuseColor.rgb,uBody*min(lum/.055,1.6),gry*uOn); }
+    diffuseColor.rgb=mix(diffuseColor.rgb,uAcc*(lum/.2),org*uOn); diffuseColor.rgb=mix(diffuseColor.rgb,uBody*min(lum/.055,1.6),gry*uOn);
+    /* Thread the Needle reward (Batch 25): one thin gold pinstripe along each side of the body panels */
+    float ln=(1.-smoothstep(.006,.011,abs(vDP.y-uStripeY)))*smoothstep(.42,.5,abs(vDP.x))*(1.-smoothstep(1.55,1.75,abs(vDP.z)))*max(gry,org);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.66,.25),ln*uStripe); }
   { float dn=dN(vDP*6.5)*.6+dN(vDP*21.)*.4; float low=1.-smoothstep(.45,1.5,vDP.y); float cov=uDirt*(.28+.95*low);
     gDirt=clamp((cov*1.3-(1.-dn)*.78)*3.2,0.,1.)*smoothstep(0.,.06,uDirt); vec3 dc=mix(uDustC,uMudC,uWet);
     diffuseColor.rgb=mix(diffuseColor.rgb,dc*(1.-.25*dn),gDirt*.8); }`).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,1.-uWet*.45,gDirt);').replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n metalnessFactor*=1.-gDirt;');
@@ -273,7 +276,7 @@ function setRewards(o={}){
  const D=RW.pose||{band:[-.25,1.49,-.02],gog:[-.39,1.63,.1],whip:[-.66,1.92,1.86],ry:-.785};RW.gog.scale.setScalar(1.35);RW.band.position.set(...D.band);RW.gog.position.set(...D.gog);RW.whip.position.set(...D.whip);RW.band.rotation.y=RW.gog.rotation.y=D.ry;
  // Batch 24: Barrett's head turns now, so the goggles ride on it (put in place on the still pose first, then handed to the head)
  if(RW.head){barrett.updateMatrixWorld(true);RW.head.attach(RW.gog)}
- RW.band.visible=!!o.bandana;RW.gog.visible=!!o.goggles;RW.whip.visible=!!o.whip}
+ paintU.uStripe.value=o.stripe?1:0;RW.band.visible=!!o.bandana;RW.gog.visible=!!o.goggles;RW.whip.visible=!!o.whip}
 const G0={car,body,wheels,steerWheel,glows,spots,tailGlow,barMat,ledMat,headMat,roofMat,barrett,seat,paint,upgrade,setRiders,setDirt,setRewards,RW,get dirt(){return dirtU.uDirt.value},get meshy(){return meshy},wheelR:()=>meshy?.42:.385};
 return G0;
 }
