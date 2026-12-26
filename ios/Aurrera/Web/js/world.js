@@ -2,14 +2,14 @@
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as MD from './models.js?v=20261226-1704';
-import * as FAR from './far.js?v=20261226-1704';
+import * as MD from './models.js?v=20261226-1833';
+import * as FAR from './far.js?v=20261226-1833';
 /* hidden copies that are drawn only while shadows are made: marked here, found per scene and shown by game.js while it draws shadows */
 export const SO = { gen: 0 };
 export function shadowOnly(o) { o.visible = false; o.castShadow = true; o.receiveShadow = false; o.userData.shadowOnly = true; o.userData.noCull = true; SO.gen++; return o; }
-import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp, stoneBoy } from './basque.js?v=20261226-1704';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261226-1704';
-import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261226-1704';
+import { buildStoneBoys, buildCarvings, buildSheepBand, buildSheepCamp, stoneBoy } from './basque.js?v=20261226-1833';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261226-1833';
+import { buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261226-1833';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -832,7 +832,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
         c.set(cp < .5 ? '#c9cdb8' : cp < .8 ? '#b8bd9c' : '#d8d2b4').multiplyScalar(.82 + br * .22); if (((br * 9.17 + cp * 3.3) % 1) < MID.rb) c.set(MID.rbc).multiplyScalar(.85 + br * .2); else c.multiply(MID.st); inst.setColorAt(k, c); k++; made++; } };
     place(rnd, count);
     { let sd = (trail.seed * 7919 + 13) % 2147483647 || 1; place(() => (sd = (sd * 16807) % 2147483647) / 2147483647, extra); }
-    inst.count = k; inst.castShadow = true; inst.receiveShadow = true; scene.add(inst); sageAll.push(inst);
+    inst.count = k; inst.castShadow = true; inst.receiveShadow = true; inst.userData.sage = true; scene.add(inst); sageAll.push(inst);
     /* smoothness (Dec 26): this one group spans the whole run, so its shadow was drawn for every bush on every frame. Its shadow now
        comes from hidden copies cut into 64 m squares, drawn only while shadows are made, so only the squares near the General count */
     if (!globalThis.__fullSageShadow) { inst.castShadow = false; const cells = new Map(), mm = new THREE.Matrix4(), twin = new Array(k);
