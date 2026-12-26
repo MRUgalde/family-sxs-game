@@ -1,17 +1,17 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261226-0116';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261226-0116';
-import * as M3 from './models.js?v=20261226-0116';
-import * as FAR from './far.js?v=20261226-0116';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle } from './world.js?v=20261226-0116';
-import * as S from './store.js?v=20261226-0116';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261226-0116';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261226-0116';
-import * as A from './audio.js?v=20261226-0116';
-import { licenseFront, licenseBack } from './license.js?v=20261226-0116';
-import * as BR from './brand.js?v=20261226-0116';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261226-0116';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261226-0550';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261226-0550';
+import * as M3 from './models.js?v=20261226-0550';
+import * as FAR from './far.js?v=20261226-0550';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle } from './world.js?v=20261226-0550';
+import * as S from './store.js?v=20261226-0550';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261226-0550';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261226-0550';
+import * as A from './audio.js?v=20261226-0550';
+import { licenseFront, licenseBack } from './license.js?v=20261226-0550';
+import * as BR from './brand.js?v=20261226-0550';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261226-0550';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
