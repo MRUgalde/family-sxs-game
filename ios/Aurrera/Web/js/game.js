@@ -1,18 +1,18 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261226-2114';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261226-2114';
-import * as NAT from './nature.js?v=20261226-2114';
-import * as M3 from './models.js?v=20261226-2114';
-import * as FAR from './far.js?v=20261226-2114';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys } from './world.js?v=20261226-2114';
-import * as S from './store.js?v=20261226-2114';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261226-2114';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261226-2114';
-import * as A from './audio.js?v=20261226-2114';
-import { licenseFront, licenseBack } from './license.js?v=20261226-2114';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261226-2114';
-import * as BR from './brand.js?v=20261226-2114';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261226-2240';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261226-2240';
+import * as NAT from './nature.js?v=20261226-2240';
+import * as M3 from './models.js?v=20261226-2240';
+import * as FAR from './far.js?v=20261226-2240';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys } from './world.js?v=20261226-2240';
+import * as S from './store.js?v=20261226-2240';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261226-2240';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261226-2240';
+import * as A from './audio.js?v=20261226-2240';
+import { licenseFront, licenseBack } from './license.js?v=20261226-2240';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261226-2240';
+import * as BR from './brand.js?v=20261226-2240';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -58,8 +58,8 @@ const stage = $('stage');
 // edge smoothing can be switched off from Test drive to compare on the phone (it can only change when the game reloads); noaa: test pictures
 const renderer = new THREE.WebGLRenderer({ antialias: !((TEST && params.has('noaa')) || localStorage.getItem('sxs-noaa') === '1'), powerPreference: 'high-performance' });
 const BASE_PR = Math.min(devicePixelRatio, 1.5);   /* Michael's pick C (Dec 26): the 3D picture draws at 1.5x, 44% fewer dots than 2x for smoother driving; menus, the dash and the license cards are page text and pictures and stay full sharp */
-/* the step-down starts from 1.5x and never goes below 1x on a sharp screen */
-const prAt = lv => Math.max(Math.min(BASE_PR, 1), BASE_PR * QL[lv]);
+/* the step-down starts from 1.5x and never goes below 1.3x, the softest look Michael was shown (the last notch also halves shadow detail) */
+const prAt = lv => Math.max(Math.min(BASE_PR, 1.3), BASE_PR * QL[lv]);
 renderer.setPixelRatio(BASE_PR);
 // Steady frames on a warm phone (Dec 25: 24 frames a second on Squaw, 27 on Granite, phone hot): while driving, if frames run long for two
 // seconds the picture steps down a notch (fewer pixels; at the last notch softer shadow detail); once it holds 60 for 8 seconds it tries one notch
@@ -1717,13 +1717,17 @@ async function speedCheck() { if (!S.sandbox || SPD.on) return; const tr = TRAIL
   scene.traverse(o => { if (o.userData?.cullWide || o.userData?.sage) sage.push(o); });   /* the roadside band and the run-wide sagebrush */
   const setOld = v => { FX.old = v; document.documentElement.classList.toggle('fxold', v); $('pBar').style.width = ''; $('pBar').style.transform = ''; $('pGhost').style.left = ''; $('pGhost').style.transform = ''; R.pbF = -1; R.pgX = -1; };
   const prSet = k => { renderer.setPixelRatio(BASE_PR * k); resize(); };
+  /* Dec 26: which aspens cost the time, the near and middle trees or the far ones; a level is hidden by drawing none of its trees (its shadow copies too) */
+  const aspSaved = new Map(); const aspLv = pick => { scene.traverse(o => { if (!o.isLOD || o.userData.model !== 'aspen') return; o.levels.forEach((l, i) => l.object.traverse(q => { if (!q.isInstancedMesh) return;
+    if (!aspSaved.has(q)) aspSaved.set(q, q.count); q.count = pick && pick(i) ? 0 : aspSaved.get(q); })); }); };
   const TESTS = [
     ['Full picture', () => {}, () => {}],
-    ['Old dash effects', () => setOld(true), () => setOld(false)],
     ['Dash hidden', () => { $('hud').style.visibility = 'hidden'; }, () => { $('hud').style.visibility = ''; }],
     ['Shadows off', () => { sun.castShadow = false; }, () => { sun.castShadow = true; }],
     ['Shadows every 2nd frame', () => { renderer.shadowMap.autoUpdate = false; SPD.every = 2; }, () => { renderer.shadowMap.autoUpdate = true; SPD.every = 1; }],
     ['Aspens off', () => vis(asp, false), () => vis(asp, true)],
+    ['Near aspens off', () => aspLv(l => l < 2), () => aspLv(null)],
+    ['Far aspens off', () => aspLv(l => l === 2), () => aspLv(null)],
     ['Sagebrush off', () => vis(sage, false), () => vis(sage, true)],
     ['Half resolution', () => prSet(.5), () => prSet(1)],
     ['Empty scene', () => { scene.children.forEach(o => { if (o.visible && !o.isLight) { hide.push(o); o.visible = false; } }); }, () => { hide.forEach(o => o.visible = true); hide.length = 0; }],
