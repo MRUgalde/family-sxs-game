@@ -197,7 +197,7 @@ function show(id) { if (id !== 'badgeScreen') { const bd = document.getElementBy
 function tab(name) { document.querySelectorAll('#tabbar .tab').forEach(b => { b.classList.toggle('on', b.dataset.tab === name); b.setAttribute('aria-selected', b.dataset.tab === name); });
   document.querySelectorAll('#home .tabpane').forEach(p => p.hidden = p.dataset.pane !== name); $('home').scrollTop = 0; if (name === 'family') drawPostcards(); }
 document.querySelectorAll('#tabbar .tab').forEach(b => b.onclick = () => tab(b.dataset.tab));
-function aurrera() { A.aurrera(); let el = $('aurrera'); if (!el) { el = document.createElement('div'); el.id = 'aurrera'; el.textContent = 'Aurrera!'; document.body.appendChild(el); }   // the boost's word flashes big and gold (Batch 17)
+function aurrera() { A.aurrera(); let el = $('aurrera'); if (!el) { el = document.createElement('div'); el.id = 'aurrera'; el.innerHTML = 'Aurrera!<small>Forward!</small>'; document.body.appendChild(el); }   // the boost's word flashes big and gold (Batch 17)
   el.classList.remove('on'); el.offsetHeight; el.classList.add('on'); }
 function toast(a, b) { if (run?.tut) return; const t = $('toast'); $('earnMini').hidden = $('flatMini').hidden = true; $('toT1').textContent = a; $('toT2').textContent = b || ''; $('toHex').innerHTML = BR.bannerPic(a, b, ICON) || BR.mark(); $('toHex').classList.toggle('pic', !$('toHex').querySelector('.bmark')); t.hidden = false; t.style.animation = 'none'; t.offsetHeight; t.style.animation = ''; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 3000); }
 async function award(id) { if (BX[id]) return earn(id); const slot = app.driver; if (app.badges[id] || run?.tut) return; app.badges[id] = Date.now(); haptic('success');
@@ -602,6 +602,15 @@ function drawAppIcon() { const box = $('appIconBox'); box.hidden = !inApp; if (!
   document.querySelectorAll('#appIconPick [data-icon]').forEach(b => b.onclick = () => { setAppIcon(b.dataset.icon); drawAppIcon(); });
   $('appVer').textContent = appInfo ? `App ${appInfo.version} (${appInfo.build})` : ''; }
 $('aboutBack').onclick = () => show('home');
+/* Dec 27 (Michael): Basque words and history, from the home screen and from About. The three secret badges' words show only once
+   this driver has earned that badge, so the page never gives a secret away. */
+const BQ_SECRET = [['artzaina', 'Artzaina', 'ahr-TSAI-nah', 'The shepherd', 'Artzain means shepherd. The name of a secret badge you have earned.'],
+  ['hordago', 'Hordago', 'or-DAH-goh', 'There it is', 'The all-in bet in mus, a Basque card game first recorded in 1745. The name of a secret badge you have earned.'],
+  ['zazpiak', 'Zazpiak Bat', 'SAHS-pee-ahk BAHT', 'The seven are one', 'A motto for the seven historic Basque provinces, four in Spain and three in France, first cited in 1836. The name of a secret badge you have earned.']];
+function basquePage(back) { const mine = rwBadges(app.driver);
+  $('bqSecret').innerHTML = BQ_SECRET.filter(([id]) => lvOf(id, mine) > 0).map(([, w, say, mean, body]) => `<div class="bq"><h4>${w}</h4><p class="say">${say}</p><p class="mean">${mean}</p><p>${body}</p></div>`).join('');
+  $('basqueBack').onclick = () => { if (back === 'about') { show('aboutScreen'); } else show('home'); window.scrollTo(0, 0); }; show('basqueScreen'); window.scrollTo(0, 0); }
+$('basqueOn').onclick = () => basquePage('home'); $('basqueFromAbout').onclick = () => basquePage('about');
 $('badgeRow').onclick = () => { drawBadges(); drawCaches(); show('badgeScreen'); };
 
 // bring the open finish line, Start button included, into view
@@ -1577,7 +1586,7 @@ function step(dt) {
     pickup: (kind, n, of) => { A.pickup(); if (kind === 'shamrock') { R.boost = Math.max(R.boost, 6); toast('Shamrock!', 'Six seconds of luck'); } else if (kind === 'heart') { R.bar = Math.min(100, R.bar + 15); toast('A heart for Barrett', 'He settled right down'); } else toast(`Egg ${n} of ${of}`, n === of ? 'You found them all!' : 'Keep looking along the trail'); } });
   if (R.deco) R.deco.update(R.t, Math.abs(R.v));
   // family Easter eggs
-  if (R.bday) { R.bday.update(R.t, dt); const ck = R.bday.cake; if (!ck.taken && Math.hypot(R.x - ck.x, R.z - ck.z) < 2.4) { ck.taken = true; ck.o.visible = false; A.click(); R.boost = Math.max(R.boost, 6); toast(`Happy birthday, ${nameOf(app.driver)}!`, 'Zorionak! Cake makes you faster'); } }
+  if (R.bday) { R.bday.update(R.t, dt); const ck = R.bday.cake; if (!ck.taken && Math.hypot(R.x - ck.x, R.z - ck.z) < 2.4) { ck.taken = true; ck.o.visible = false; A.click(); R.boost = Math.max(R.boost, 6); toast(`Happy birthday, ${nameOf(app.driver)}!`, 'Zorionak, congratulations! Cake makes you faster'); } }
   if (R.school) R.school.update(dt);
   { const b = R.ball; b.update(R.t); if (!b.taken && R.state === 'go' && Math.hypot(R.x - b.x, R.z - b.z) < 2.3) { b.taken = true; b.g.visible = false; if (!R.trail.far) addMark('fetch', 'fe_' + R.trail.id); A.bark(); haptic('success'); R.bar = Math.min(100, R.bar + 20); toast('Fetch!', "Barrett's got his tennis ball"); } }
   if (w.farScene && R.state !== 'replay') farSky(w, Math.min(1, Math.max(0, (inf.s - 300) / (R.trail.len - 450))));
@@ -1687,7 +1696,7 @@ function basqueStep(R, w, dt, go) {
   if (!go || R.tut) return;
   // stone boys: count each one you drive within sight of
   for (const b of w.stoneBoys || []) if (!b.found && Math.hypot(R.x - b.x, R.z - b.z) < 80) { b.found = true; { const b4 = lvOf('stoneboys'); keepVal('n_sbspot', (+app.badges.n_sbspot || 0) + 1); levelUp('stoneboys', b4); } const n = w.stoneBoys.filter(x => x.found).length;
-    toast(n === w.stoneBoys.length ? 'All the stone boys!' : `Stone boy ${n} of ${w.stoneBoys.length}`, 'Harri mutilak on the skyline');
+    toast(n === w.stoneBoys.length ? 'All the stone boys!' : `Stone boy ${n} of ${w.stoneBoys.length}`, 'Harri mutilak, stone boys, on the skyline');
     if (n === w.stoneBoys.length) markTrail('sb_', R.trail.id, 'stoneboys', 3); }
   // aspen carvings
   const cv = w.aspens?.carvings; if (cv) for (const c of cv) if (!c.seen && Math.hypot(R.x - c.x, R.z - c.z) < 11) { c.seen = true; const n = cv.filter(x => x.seen).length; toast(`Aspen carving ${n} of ${cv.length}`, 'A sheepherder was here'); addCount('aspen'); if (n === cv.length) earn('aspen', 3); }
