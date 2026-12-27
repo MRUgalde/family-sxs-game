@@ -698,7 +698,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     aspens = buildAspens(scene, ground, spots, rnd, offRoad, nearRoad, { muiu: (x, z) => (creekAt(x, z)?.dd ?? 99) > 7 });
     const clearOf = (x, z, r) => { const n = info(x, z), sc = nearShort(x, z), sp = nearSpur(x, z); return n.d > ROAD_W / 2 + r + 3 && !(sc && sc.d < r + 4) && !(sp && sp.d < ROAD_W / 2 + r + 3); };
     buildGraniteCliffs(scene, ground, cliffs, rnd, clearOf);
-    aspens.carvings = buildCarvings(scene, aspens.list, nearRoad, rnd);
+    aspens.carvings = buildCarvings(scene, aspens.list, nearRoad, rnd, undefined, env.initials || '');
     // Batch 24: Michael's approved old plank shed (Dec 21, ledger B06, his photos IMG_5359-5360): weathered boards, sagging patched roof,
     // open front toward the road, at the edge of an aspen grove partway up the mountain. Its own random stream, so nothing else moves.
     { const sm = MD.mesh('props/shed', 3.2); if (sm) { const sr = (() => { let q = 5359; return () => (q = q * 16807 % 2147483647) / 2147483647; })();
