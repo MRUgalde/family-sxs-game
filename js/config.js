@@ -107,6 +107,7 @@ export const HEXES = [
 // What's new: the newest release first. Add an entry with every update.
 export const NEWS = [
   { v: 'current', items: [
+    'A new app icon: the wheel, with a silver lauburu and an orange ring over the Basque flag.',
     'Badges: one honeycomb wall with all 61 badges. Each stays walnut until you earn it, then turns over to its color, and new ones join at the bottom.',
     'New secret badges are hidden around the runs. Each shows only a clue until someone earns it.',
     'Family Cup: a new twist every week, season points (4, 3, 2, 1) toward a season champion, a podium for the winners, and the Cup flag on last week\'s winner\'s General.',

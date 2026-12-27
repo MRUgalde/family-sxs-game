@@ -598,7 +598,7 @@ function cardShow(d, on) { d.hidden = !on; try { if (on && d.showPopover && !d.m
 $('badgeBack').onclick = () => { cardShow($('badgeDetail'), false); show('home'); };
 $('aboutOn').onclick = () => { drawAppIcon(); show('aboutScreen'); window.scrollTo(0, 0); };
 function drawAppIcon() { const box = $('appIconBox'); box.hidden = !inApp; if (!inApp) return; const cur = appInfo?.icon || 'sundown';
-  $('appIconPick').innerHTML = [['sundown', 'Sundown', 'icon-180.png'], ['hex', 'Hex badge', 'icon-hex-180.png']].map(([k, l, src]) => `<button class="iconpick" data-icon="${k}" aria-pressed="${k === cur}"><img src="${src}" alt=""><span>${l}</span></button>`).join('');
+  $('appIconPick').innerHTML = [['sundown', 'The Wheel', 'icon-180.png'], ['hex', 'Hex badge', 'icon-hex-180.png']].map(([k, l, src]) => `<button class="iconpick" data-icon="${k}" aria-pressed="${k === cur}"><img src="${src}" alt=""><span>${l}</span></button>`).join('');
   document.querySelectorAll('#appIconPick [data-icon]').forEach(b => b.onclick = () => { setAppIcon(b.dataset.icon); drawAppIcon(); });
   $('appVer').textContent = appInfo ? `App ${appInfo.version} (${appInfo.build})` : ''; }
 $('aboutBack').onclick = () => show('home');
