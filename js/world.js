@@ -949,7 +949,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   // stream, so nothing else on the trail moves.
   const treats = []; { const tr = (() => { let q = trail.seed * 7919 + 17; return () => (q = q * 16807 % 2147483647) / 2147483647; })();
     const n = far ? 0 : trail.id === 'stockade' ? 5 : 3 + (D >= .5 ? 1 : 0) + (D >= .8 ? 1 : 0);
-    const boneM = M({ color: '#efe3c8', roughness: .7, emissive: '#5a4a30', emissiveIntensity: .35 }), shaft = new THREE.CylinderGeometry(.075, .075, .44, 8), knob = new THREE.SphereGeometry(.1, 10, 8);
+    const boneM = M({ color: '#f3dcab', roughness: .7, emissive: '#5a4a30', emissiveIntensity: .35 }), shaft = new THREE.CylinderGeometry(.075, .075, .44, 8), knob = new THREE.SphereGeometry(.1, 10, 8);
     // (Batch 17) when a stretch is crowded, a treat looks anywhere on the run instead of being lost
     for (let k = 0, t = 0, tk = 0; k < n && t < 1200; t++, tk++) { const sAt = tk > 80 ? L * (.08 + tr() * .84) : L * (.1 + (k + .2 + tr() * .6) * .82 / n), i = atS(sAt), lat = (tr() - .5) * (ROAD_W - 2.6); const x = PX[i] + Math.cos(PH[i]) * lat, z = PZ[i] + Math.sin(PH[i]) * lat;
       if (creekAt(x, z) || [...obstacles, ...pickups].some(o => Math.hypot(o.x - x, o.z - z) < 7) || !roomAt(x, z)) continue; taken.push({ x, z });

@@ -322,7 +322,10 @@ function badgeFull(b) { const e = $('earn'); $('earnMedal').innerHTML = medal(b,
   if (run) run.slow = 1.4; clearTimeout(badgeToast.h); badgeToast.h = setTimeout(() => e.hidden = true, 3200); }
 function oldBadgeToast(b) { const t = $('toast'); t.classList.add('badge'); $('toT1').textContent = b.name; $('toT2').textContent = 'Trail Badge earned'; t.querySelector('.hex').style.background = b.color; t.querySelector('.hex').innerHTML = svg(b.icon);
   t.hidden = false; t.style.animation = 'none'; t.offsetHeight; t.style.animation = ''; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; t.classList.remove('badge'); t.querySelector('.hex').style.background = ''; t.querySelector('.hex').innerHTML = ''; }, 3600); }
-function alertMsg(s) { const a = $('alert'); if (a.textContent !== s) a.textContent = s; clearTimeout(alertMsg.h); alertMsg.h = setTimeout(() => a.textContent = '', 1400); }
+/* Dec 27: alerts, warnings and splits all show in the middle of the top strip, one at a time, then the ghost's name and gap come back */
+function midMsg(lbl, val, cls, ms) { const m = $('hMsg'), h = $('hMid'); if (!m) return; if ($('hMsgV').textContent !== val || $('hMsgL').textContent !== lbl || m.hidden) { $('hMsgL').textContent = lbl; $('hMsgV').textContent = val; m.className = 'hmsg ' + (cls || ''); m.hidden = false; h.classList.add('msg'); }
+  clearTimeout(midMsg.h); midMsg.h = setTimeout(() => { m.hidden = true; h.classList.remove('msg'); }, ms); }
+function alertMsg(s) { midMsg('', s, 'warn', 1400); }
 const fmt = t => { if (t == null) return '–'; const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(2).padStart(5, '0')}`; };
 const nameOf = slot => app.players['s' + slot]?.nick || app.players['s' + slot]?.name || SLOTS[slot - 1].hint;   // a trail nickname, when there is one (Batch 17)
 const realOf = slot => app.players['s' + slot]?.name || SLOTS[slot - 1].hint;   // the license always carries the real first name
@@ -449,14 +452,14 @@ const TUT = [
   { id: 'steer', hi: 'steerZone', t: 'Slide to steer', s: 'Slide your left thumb on the pad. Try left, then right.', done: (R, T) => { const a = input.ax ?? (input.r - input.l); if (a < -.35) T.L = 1; if (a > .35) T.R = 1; return T.L && T.R; } },
   { id: 'brake', hi: 'cB', t: 'Tap BRAKE', s: 'Brake to slow down before rough spots and animals.', done: (R, T) => input.b && (T.ok += T.dt) > .5 },
   { id: 'horn', hi: 'cHorn', t: 'Tap the horn', s: 'Honking moves cattle off the road.', done: (R, T) => T.honked },
-  { id: 'barrett', hi: 'mBarrett', t: "Barrett's meter", s: 'Big bumps scare him. If it empties, or you hit something head-on fast, he hops out and the run ends.', wait: 7 },
+  { id: 'barrett', hi: 'mBarrett', t: "Barrett's hex", s: 'The ring around his bone is his meter. Big bumps scare him. If it empties, or you hit something head-on fast, he hops out and the run ends.', wait: 7 },
   /* Dec 27 (Michael: "Yes, add them"): grab these, avoid these, and what low looks like, each with the game's real things on the road */
   { id: 'grab', hi: 'mFuel', hi2: 'mWater', t: 'Grab these', s: 'Red cans are fuel, white cans are water, bone treats settle Barrett and the gold lauburu is four seconds of speed. Good things bob and shine. Drive through them.', place: 'grab', max: 22,
     done: (R, T) => T.items?.length && T.items.every(o => o.taken) && (T.ok += T.dt) > .6 && T.at > 6 },
   { id: 'avoid', t: 'Steer around these', s: 'Bad things sit dark and still: rocks, arrowheads, coiled rattlesnakes and washboard. An arrowhead gives you a flat, and hard hits slow you and scare Barrett. Brake for animals.', place: 'avoid', max: 14,
     done: (R, T) => T.past && R.s > T.past && T.at > 5 },
-  { id: 'low', hi: 'mFuel', hi2: 'mWater', hi3: 'mBarrett', t: 'When you run low', s: 'A low meter blinks and grows. Low fuel or water slows the General down, and an empty one stops you until you find a can.', wait: 12.5, low: true },
-  { id: 'ghost', hi: 'tTime', t: 'Race the ghost', s: "A see-through General replays someone's best run. The number under your time shows how far ahead or behind you are.", wait: 7 },
+  { id: 'low', hi: 'mFuel', hi2: 'mWater', hi3: 'mBarrett', t: 'When you run low', s: 'Each ring is green when full, orange under half, and red when low, and a low one grows and glows. Low fuel or water slows the General down, and an empty tank stops you until you find a can.', wait: 12.5, low: true },
+  { id: 'ghost', hi: 'hMid', t: 'Race the ghost', s: "A see-through General replays someone's best run. Their name and the gap beside your time show how far ahead or behind you are, and a small blue arrow marks where they are.", wait: 7 },
   { id: 'y', t: 'The Y', s: 'Every run starts here in Gerlach. North of town the road splits at the Y. Steer left or right for your finish line.', wait: 6 } ];
 let tutHi = [];
 function tutShow(R) { const T = R.tut, st = TUT[T.i]; tutHi.forEach(e => e.classList.remove('tut-hi')); tutHi = [st.hi, st.hi2, st.hi3].filter(Boolean).map(id => $(id)); tutHi.forEach(e => e.classList.add('tut-hi'));
@@ -485,8 +488,8 @@ function tutStep(R, dt) { const T = R.tut; if (T.end) return; R.bar = Math.max(R
   /* "When you run low": the real warnings one at a time (fuel, then water, then Barrett barking), then every meter back to full */
   if (st.low) { const ph = T.at < 3.4 ? 0 : T.at < 6.8 ? 1 : T.at < 10.2 ? 2 : 3;
     if (ph === 0) R.fuel = 14; else if (ph === 1) R.water = 14; else if (ph === 2) R.bar = 34; else { R.fuel = R.water = R.bar = 100; }
-    if (ph !== T.ph) { T.ph = ph; $('coS').textContent = ['Low fuel: the fuel meter blinks and the General slows. Look for a red can.', 'Low water: the engine runs hot and slows you. Look for a white can.',
-      'Barrett slipping: he barks and his meter blinks. Ease off and drive smooth, and he settles back down.', 'Meters full again. Keep an eye on them every run.'][ph]; } }
+    if (ph !== T.ph) { T.ph = ph; $('coS').textContent = ['Low fuel: the red can\'s ring turns red and the General slows. Look for a red can.', 'Low water: the white drop\'s ring turns red and the engine runs hot. Look for a white can.',
+      'Barrett slipping: he barks and his ring turns red. Ease off and drive smooth, and he settles back down.', 'All full again. Keep an eye on the rings every run.'][ph]; } }
   if (st.wait ? T.at > st.wait : st.done(R, T) || (st.max && T.at > st.max)) tutNext(R); }
 async function tutDone(R) { const T = R.tut; T.end = true; tutHi.forEach(e => e.classList.remove('tut-hi')); tutHi = [];
   $('coach').classList.add('done'); $('coSkip').hidden = true; $('coStep').textContent = 'TRAINING COMPLETE'; $('coT').textContent = 'Nice driving'; $('coS').textContent = 'Your Trail License is ready.'; $('coNext').hidden = true; $('coDots').innerHTML = '';
@@ -1104,7 +1107,7 @@ async function startRun(trail, opts = {}) {
   const held = new Set(heldBy(app.driver)); const tokens = [];
   for (const h of HEXES) { const r = app.hexes[h.id]; if (r?.holder) continue; const onTrail = (r?.trail || h.trail) === trail.id; const lock = app.hexLocks[`${h.id}_s${app.driver}`] || 0;
     if (onTrail && lock <= 0) { let x = r?.x ?? w.hexSpot.x, z = r?.z ?? w.hexSpot.z; { const hi = w.info(x, z); if (hi.s > w.length - 8 || hi.d > 40) { x = w.hexSpot.x; z = w.hexSpot.z; } }   /* a hex dropped on a run that got shorter goes back on the road */ tokens.push({ id: h.id, x, z, g: makeHexToken(sc, x, z, w.ground(x, z)) }); } }
-  $('heldHex').innerHTML = [...held].map(id => `<span title="${HEXES.find(h => h.id === id).name}">${BR.hexPic(id)}</span>`).join('');
+  drawHeld(held); requestAnimationFrame(placeDashHex);
   $('cBoost').hidden = !(powOn(app.driver) && held.has('spark'));
   if (powOn(app.driver) && held.has('lantern') && WEATHER[wx].night) G.spots.forEach((s, i) => s.intensity *= 1.6);
   const marks = []; if (powOn(app.driver) && held.has('lantern') && WEATHER[wx].night) for (const p of [...w.secrets, w.cache]) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: dustTex, color: '#ffe08a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.position.set(p.x, w.ground(p.x, p.z) + 2, p.z); m.scale.setScalar(3); sc.add(m); marks.push(m); }
@@ -1133,7 +1136,7 @@ async function startRun(trail, opts = {}) {
   if (renderer.compileAsync && !opts.replay) { try { await Promise.race([renderer.compileAsync(sc, camera), new Promise(r => setTimeout(r, 6000))]); } catch (e) { console.warn('compile', e); } }
   if (!opts.replay && !trail.far && !globalThis.__noWarm) { try { warmUp(sc); } catch (e) { console.warn('warm', e); } }
   $('hud').hidden = false; show(null); $('pBar').style.width = FX.old ? '0%' : ''; $('pBar').style.transform = FX.old ? '' : 'scaleX(0)'; $('pGhost').style.left = ''; $('pGhost').style.transform = ''; FX.pw = 0; setTimeout(() => { FX.pw = $('pBar').parentElement.clientWidth; }, 0); $('pGhost').style.display = ghostRun ? 'block' : 'none';
-  $('tGhost').textContent = ghostRun ? `vs ${nameOf(ghostRun.slot)} ${fmt(ghostRun.t)}` : (record ? `Record ${fmt(record.t)}` : 'No record yet'); $('tGap').hidden = true; $('gTag').hidden = true;
+  $('tGhost').textContent = ghostRun ? `vs ${nameOf(ghostRun.slot)} ${fmt(ghostRun.t)}` : (record ? `Record ${fmt(record.t)}` : 'No record yet'); $('tGap').hidden = true; $('gLine').hidden = true; $('hMsg').hidden = true; $('hMid').classList.remove('msg'); $('gTag').hidden = true;
   const tc = $('titleCard'); if (opts.quick) { tc.hidden = true; } else { $('tcName').textContent = opts.tutorial ? 'Driver training' : trail.name; $('tcSky').textContent = WEATHER[wx].label + (hols.length ? ' · ' + HOLIDAYS.find(h => h.id === hols[0]).name : ''); tc.hidden = false; tc.style.animation = 'none'; tc.offsetHeight; tc.style.animation = '';
   setTimeout(() => tc.hidden = true, 2800); }
   if (!opts.replay) A.startUp();
@@ -1424,7 +1427,7 @@ function step(dt) {
   for (const tk of R.tokens) { if (tk.taken) continue; tk.g.rotation.y += dt * 1.2; tk.y0 ??= tk.g.position.y; tk.g.position.y = tk.y0 + Math.sin(R.t * 2.4 + tk.x) * .08; twinkle(tk.g, R.t);
     if (!R.tut && Math.hypot(R.x - tk.x, R.z - tk.z) < 2.2) { tk.taken = true; tk.g.visible = false; R.held.add(tk.id); const h = HEXES.find(x => x.id === tk.id);
       app.hexes[tk.id] = { holder: app.driver, trail: R.trail.id, at: Date.now() }; S.setHex(tk.id, app.hexes[tk.id]).catch(() => {});
-      $('heldHex').innerHTML = [...R.held].map(id => `<span>${BR.hexPic(id)}</span>`).join(''); if (tk.id === 'spark' && R.powers) $('cBoost').hidden = false;
+      drawHeld(R.held, { got: tk.id }); if (tk.id === 'spark' && R.powers) $('cBoost').hidden = false;
       toast(h.name, h.power); A.click(); } }
   // --- geocache ---
   if (w.cache && !R.cacheDone) { const d = Math.hypot(R.x - w.cache.x, R.z - w.cache.z); if (d < 7 && Math.abs(R.v) < .8) { R.cacheT += dt; if (R.cacheT > 1) { R.cacheDone = true; signCache(R.trail); } } else R.cacheT = 0; }
@@ -1461,7 +1464,7 @@ function step(dt) {
   if (R.trail.far) { R.dmg = 0; R.bar = 100; R.fuel = 100; R.water = 100; R.thrown = false; }
   // Barrett warnings and the hop-out
   if (go && R.bar < 45 && R.barkCool <= 0) { R.bk.barked = true; R.bk.barkT = R.t; A.bark('warn'); R.barkCool = 2.4; alertMsg("Ease off, Barrett's slipping"); }
-  $('mBarrett').classList.toggle('warn', R.bar < 45); $('mFuel').classList.toggle('warn', R.fuel < 25); $('mWater').classList.toggle('warn', R.water < 25); $('mDamage').classList.toggle('warn', R.dmg > 70);
+  $('mBarrett').classList.toggle('warn', R.bar < 45); $('mFuel').classList.toggle('warn', R.fuel < 25); $('mWater').classList.toggle('warn', R.water < 25);
   if (R.thrown && !R.tut) R.bar = 0;   // one big hit: nothing settles him back in
   if (go && R.bar <= 0 && !R.tut) { R.bar = 0; R.state = 'lost'; R.lostT = 0; barrettHopsOut(); A.bark('out'); if (!R.replay) A.shutOff(.9, true); haptic('error'); }
   if (R.state === 'lost') { R.lostT += dt; R.v *= Math.pow(.2, dt); if (R.lostT > 2.6 && !R.cardShown) { R.cardShown = true; endRun(false); } }
@@ -1518,9 +1521,8 @@ function step(dt) {
   R.s = Math.max(R.s, inf.s); const L = w.finish.s;
   { const f = Math.min(1, Math.max(0, R.s / L)); if (FX.old) $('pBar').style.width = f * 100 + '%'; else if (Math.abs(f - (R.pbF ?? -1)) > .0005) { R.pbF = f; $('pBar').style.transform = `scaleX(${f.toFixed(4)})`; } }
   while (go && !R.tut && !R.trail.far && R.cpI < R.cps.length && R.s >= R.cps[R.cpI]) { const k = R.cpI++; const el = $('split'); const g = R.gcp[k];
-    if (g != null) { const d = R.t - g; if (k === R.cps.length - 1) R.hordago = d > 0; A.split(d <= 0); haptic('light'); el.className = 'split ' + (d <= 0 ? 'ahead' : 'behind'); $('splitLbl').textContent = `Split ${k + 1} vs ${nameOf(R.ghostRun.slot)}`; $('splitVal').textContent = (d <= 0 ? '−' : '+') + Math.abs(d).toFixed(2); }
-    else { el.className = 'split'; $('splitLbl').textContent = `Split ${k + 1}`; $('splitVal').textContent = fmt(R.t); }
-    el.hidden = false; clearTimeout(step.sh); step.sh = setTimeout(() => el.hidden = true, 2600); }
+    if (g != null) { const d = R.t - g; if (k === R.cps.length - 1) R.hordago = d > 0; A.split(d <= 0); haptic('light'); midMsg(`Split ${k + 1}`, (d <= 0 ? '−' : '+') + Math.abs(d).toFixed(2) + ' s', d <= 0 ? 'ahead' : 'behind', 2600); }
+    else midMsg(`Split ${k + 1}`, fmt(R.t), '', 2600); el.hidden = true; }
   if (R.tut) tutStep(R, dt);
   else if (go && !R.trail.roam && inf.s >= L && inf.d < ROAD_W * 2) { R.state = 'done'; R.finClk = R.clk; MO.cheer(); endRun(true); }
   // ghost playback
@@ -1536,7 +1538,7 @@ function step(dt) {
     // time gap: when did the ghost pass the spot you're at now?
     const gm = R.ghostRun.gms; let lo = 0, hi = gm.length - 1; if (gm[hi] < R.s) lo = hi; else while (lo < hi) { const m = (lo + hi) >> 1; if (gm[m] < R.s) lo = m + 1; else hi = m; }
     const gt = lo > 0 && gm[lo] > gm[lo - 1] ? (lo - 1 + (R.s - gm[lo - 1]) / (gm[lo] - gm[lo - 1])) * .1 : lo * .1; const dGap = R.t - gt; R.gap = dGap;
-    if (R.t > 2) { const el = $('tGap'), tx = (dGap <= 0 ? '−' : '+') + Math.abs(dGap).toFixed(1) + ' s', cl = 'gap ' + (dGap <= 0 ? 'ahead' : 'behind'); if (FX.old || el.hidden) el.hidden = false; if (FX.old || el.className !== cl) el.className = cl; if (FX.old || el.textContent !== tx) el.textContent = tx; } }
+    if (R.t > 2) { const el = $('tGap'), tx = (dGap <= 0 ? '−' : '+') + Math.abs(dGap).toFixed(1) + ' s', cl = 'gap ' + (dGap <= 0 ? 'ahead' : 'behind'); if (FX.old || el.hidden) { el.hidden = false; $('gLine').hidden = false; $('gName').textContent = nameOf(R.ghostRun.slot); } if (FX.old || el.className !== cl) el.className = cl; if (FX.old || el.textContent !== tx) el.textContent = tx; } }
   // Barrett falling (family friendly: he hops out and sits by the trail, fine)
   const fb = G.barrett.userData.fall; if (fb) { fb.t += dt; const b = G.barrett; fb.vy -= 12 * dt; b.position.x += fb.vx * dt; b.position.z += fb.vz * dt; b.position.y += fb.vy * dt;
     const gy = w.ground(b.position.x, b.position.z) - .15; if (b.position.y < gy) { b.position.y = gy; fb.vy = 0; fb.vx *= .5; fb.vz *= .5; } b.rotation.y += dt * 2 * Math.max(0, 1 - fb.t);
@@ -1557,7 +1559,7 @@ function step(dt) {
   // HUD
   if (go || R.state === 'count') { const tx = fmt(R.t); if (FX.old || tx !== R.ttShown) { R.ttShown = tx; $('tTime').textContent = tx; } }
   { const mph = Math.round(Math.abs(R.v) * 2.237); if (mph !== R.mphShown) { R.mphShown = mph; $('tSpeed').textContent = mph; $('mphArc').setAttribute('d', mphArc(mph)); } }
-  setM('mDamage', R.dmg); setM('mBarrett', R.bar); setM('mFuel', R.fuel); setM('mWater', R.water);
+  setM('mBarrett', R.bar); setM('mFuel', R.fuel); setM('mWater', R.water);
   { const yN = G.car.position.y; let vy = dt > 0 && R.sndY != null ? (yN - R.sndY) / dt : 0; if (Math.abs(vy) > 12) vy = 0;   /* a jump back to the trail isn't a landing */ R.sndY = yN; R.sndVy = (R.sndVy || 0) + (vy - (R.sndVy || 0)) * Math.min(1, dt * 20);   // Batch 20: what's under the tires and how the General moves, for the sound
     const sk = R.surf || (w.surfaceAt && !R.trail.far ? w.surfaceAt(R.x, R.z, inf).k : null), onRd = inf.d != null && inf.d <= 4.1, wash = onRd && w.washAt && inf.i != null ? w.washAt(inf.i) : 0;
     A.update(Math.abs(R.v), R.state === 'count' ? input.g : thr, offroad, Math.max(wx.wind, woK * .9), R.state !== 'lost' || R.lostT < 2.3, Math.abs(R.drift || 0) + (offroad ? .04 : 0),
@@ -1613,7 +1615,7 @@ function step(dt) {
 function dropHex(R) { if (R.tut) return; const ids = [...R.held]; const id = ids[Math.floor(Math.random() * ids.length)]; R.dropped = true; R.held.delete(id); const h = HEXES.find(x => x.id === id);
   app.hexes[id] = { holder: 0, trail: R.trail.id, x: R.x + Math.cos(R.yaw) * 3, z: R.z + Math.sin(R.yaw) * 3, lostBy: app.driver, at: Date.now() }; app.hexLocks[`${id}_s${app.driver}`] = 3;
   S.setHex(id, app.hexes[id]).catch(() => {}); S.setHexLock(`${id}_s${app.driver}`, 3).catch(() => {});
-  $('heldHex').innerHTML = [...R.held].map(i => `<span>${BR.hexPic(i)}</span>`).join(''); if (id === 'spark') $('cBoost').hidden = true;
+  drawHeld(R.held, { lost: id }); if (id === 'spark') $('cBoost').hidden = true;
   toast(`Lost the ${h.name}!`, `It's lying on ${R.trail.name} now`); }
 async function signCache(trail) { if (run?.tut) return; const c = await S.signCache(trail.id, app.driver).catch(() => null); if (c) app.caches[trail.id] = c; else { app.caches[trail.id] = { ...(app.caches[trail.id] || {}), ['s' + app.driver]: Date.now() }; }
   const who = SLOTS.filter(s => app.caches[trail.id]['s' + s.slot]).map(s => nameOf(s.slot)).join(', '); toast(`Geocache: ${CACHES[trail.id]}`, `Logbook: ${who}`); A.click();
@@ -1732,7 +1734,10 @@ function mphArc(mph) { const f = Math.min(1, mph / 60); if (f < .01) return ''; 
 /* smoothness (Dec 26, round 2): the four bars were rewritten every frame, and the fuel bar drains a little every frame, so the dash
    was laid out and repainted every frame. A bar is now rewritten only when it moves a quarter of a percent, which is under a pixel. */
 const mShown = {};
-function setM(id, v) { const w = Math.round(Math.max(0, Math.min(100, id === 'mDamage' ? 100 - v : v)) * 4) / 4; if (mShown[id] === w && !FX.old) return; mShown[id] = w; const i = $(id).firstElementChild.nextElementSibling; i.style.width = w + '%'; }
+/* Dec 27: the hex meters. The ring's drawn length is the value; it turns orange under half; a refill makes the hex pop once */
+function setM(id, v) { const w = Math.round(Math.max(0, Math.min(100, v)) * 4) / 4; const was = mShown[id]; if (was === w && !FX.old) return; mShown[id] = w; const e = $(id); if (!e) return;
+  const r = e._hv || (e._hv = e.querySelector('.hv')); r.style.strokeDasharray = w + ' 200'; const half = w < 50; if (e._half !== half) { e._half = half; e.classList.toggle('half', half); }
+  if (was != null && w > was + 4) { e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); clearTimeout(e._pt); e._pt = setTimeout(() => e.classList.remove('pop'), 400); } }
 
 function hit(power, what) { haptic('hit', power / 25); if (run?.cupTw === 'clean' && run.state === 'go' && power > 3) run.cupHits = (run.cupHits || 0) + 1; if (TEST) (run.hits = run.hits || []).push([what, +power.toFixed(1), +run.t.toFixed(1), run._av || 0, W.obstacles.map(o => [+(o.x - run.x).toFixed(1), +(o.z - run.z).toFixed(1), o.r]).filter(a => Math.hypot(a[0], a[1]) < 6), +run.yaw.toFixed(2)]);
   const R = run; R.hitCool = .6; R.dmg = Math.min(100, R.dmg + 2 + power * .6);   /* Dec 27 (Michael: wrench out): no meter and no slowdown any more; kept only to count a clean run for the Clean badges */
@@ -1785,6 +1790,27 @@ function animal(a, dt, R) {
 
 // ---------- the ghost's name tag: over the ghost when you can see it, pinned to the screen edge pointing at it when you can't ----------
 const tagV = new THREE.Vector3();
+/* Dec 27: the hex stack never covers the General. A few times a second, if the General's outline on screen comes near the stack, the stack shrinks */
+const _hp = new THREE.Vector3(), HEXBOX = new THREE.Box3(new THREE.Vector3(-1.05, .15, -2.1), new THREE.Vector3(1.05, 1.9, 2.1)); let _hk = 0;
+function hexClear() { if ((_hk = (_hk + 1) % 8)) return; const hx = $('hexes'); if (!hx || !G.car) return; G.car.updateMatrixWorld(); const lb = HEXBOX;   /* the General's body only, not its light beams or roof bar, so the stack shrinks only when the body itself comes near */ let minX = 1e9;
+  for (let i = 0; i < 8; i++) { _hp.set(i & 1 ? lb.max.x : lb.min.x, i & 2 ? lb.max.y : lb.min.y, i & 4 ? lb.max.z : lb.min.z).applyMatrix4(G.car.matrixWorld).project(camera); if (_hp.z < 1) minX = Math.min(minX, (_hp.x + 1) / 2 * innerWidth); }
+  const tight = hx.classList.contains('tight'), rb = hx.getBoundingClientRect(), w = rb.left + rb.width / (tight ? .82 : 1); const want = tight ? w > minX - 20 : w > minX - 6; if (want !== tight) hx.classList.toggle('tight', want); }
+/* Dec 27: the held Loose Hexes sit in six small sockets on the dash above the brake, always in the same order. Held ones glow orange; a lost one pops off toward the road as the turquoise token it was, and a new one snaps into its slot */
+const DH_ORDER = ['spark', 'horseshoe', 'turquoise', 'feather', 'dollar', 'lantern'], DH_R = 9;
+const dhPoly = r => Array.from({ length: 6 }, (_, i) => `${(r * Math.sin(i * Math.PI / 3)).toFixed(2)},${(-r * Math.cos(i * Math.PI / 3)).toFixed(2)}`).join(' ');
+const dhIcon = id => BR.hexPic(id).replace('<svg viewBox="0 0 24 24" aria-hidden="true">', '<svg class="ic" x="-5.4" y="-5.4" width="10.8" height="10.8" viewBox="0 0 24 24">');
+function drawHeld(held, ev) { const box = $('dashHex'); if (!box) return;
+  if (!box.children.length) { const px = DH_R * 2 * .866 + 1.7, py = DH_R * 1.5 + 1.4;
+    box.innerHTML = DH_ORDER.map((id, i) => { const row = i < 3 ? 0 : 1, c = i % 3, x = (c - 1) * px + (row ? px / 4 : -px / 4), y = row * py;
+      return `<i class="dhx" data-k="${id}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px"><svg viewBox="-13 -13 26 26"><polygon class="sk" points="${dhPoly(DH_R)}"/><polygon class="skin" points="${dhPoly(DH_R - .5)}"/><path class="sklip" d="M${-DH_R * .866},${DH_R * .5} L0,${DH_R} L${DH_R * .866},${DH_R * .5}"/><g class="on"><polygon class="g1" points="${dhPoly(DH_R + 3)}"/><polygon class="g2" points="${dhPoly(DH_R + 1.6)}"/><polygon class="face" points="${dhPoly(DH_R - .5)}"/>${dhIcon(id)}</g></svg></i>`; }).join(''); }
+  for (const el of box.children) { if (!el.dataset.k) continue; const on = held.has(el.dataset.k); if (el.classList.contains('held') !== on) el.classList.toggle('held', on); }
+  if (ev?.got) { const el = box.querySelector(`[data-k="${ev.got}"]`); if (el) { el.classList.remove('snap'); void el.offsetWidth; el.classList.add('snap'); setTimeout(() => el.classList.remove('snap'), 450); } }
+  if (ev?.lost) { const el = box.querySelector(`[data-k="${ev.lost}"]`); if (el) { const f = document.createElement('i'); f.className = 'dhfly'; f.style.left = el.style.left; f.style.top = el.style.top;
+    f.innerHTML = `<svg viewBox="-13 -13 26 26"><polygon class="tg" points="${dhPoly(DH_R + 2.5)}"/><polygon class="tf" points="${dhPoly(DH_R - .5)}"/>${dhIcon(ev.lost)}</svg>`; box.appendChild(f); setTimeout(() => f.remove(), 900); } } }
+/* the sockets' upper row tops line up with the tops of the light bar and horn buttons, centered over the brake */
+function placeDashHex() { const box = $('dashHex'), d = $('dash'), b = $('cB'), r = $('cBar'); if (!box || !d || !b || !r || !d.offsetWidth) return; const dr = d.getBoundingClientRect(), br = b.getBoundingClientRect(), rr = r.getBoundingClientRect();
+  box.style.left = (br.left + br.width / 2 - dr.left) + 'px'; box.style.top = (rr.top - dr.top + DH_R) + 'px'; }
+addEventListener('resize', () => requestAnimationFrame(placeDashHex));
 function ghostTag(R) { const el = $('gTag'); if (!R.ghostRun || R.state !== 'go' || R.gap == null || R.t < 2 || (R.ghostRun.t && R.t > R.ghostRun.t + .5)) { el.hidden = true; return; }   // gone once the ghost has finished its run
   camera.updateMatrixWorld(); tagV.copy(ghost.position); tagV.y += 2.4; tagV.project(camera); const W2 = innerWidth, H2 = innerHeight; let x = (tagV.x + 1) / 2 * W2, y = (1 - tagV.y) / 2 * H2;
   const behindCam = tagV.z > 1; if (behindCam) { x = W2 - x; y = H2 * 2; }
@@ -1796,8 +1822,9 @@ function ghostTag(R) { const el = $('gTag'); if (!R.ghostRun || R.state !== 'go'
       for (const r of [id === 'alert' ? (e.firstChild && e.firstChild.nodeType === 3 ? (() => { const rg = document.createRange(); rg.selectNodeContents(e); return rg.getBoundingClientRect(); })() : e.getBoundingClientRect()) : e.getBoundingClientRect()]) {
         if (r.width && x + tw > r.left && x - tw < r.right && y + th > r.top && y - th < r.bottom) y = Math.min(bot + th, r.bottom + th); } } }
   el.hidden = false; el.style.left = x + 'px'; el.style.top = y + 'px'; el.className = 'gtag ' + (R.gap <= 0 ? 'ahead' : 'behind');
+  { const dd = Math.hypot(ghost.position.x - R.x, ghost.position.z - R.z), o = off ? '1' : String(Math.min(1, Math.max(0, (dd - 14) / 16)).toFixed(2)); if (el.style.opacity !== o) el.style.opacity = o; }   /* close enough to see the ghost itself: the arrow fades out */
   el.firstElementChild.style.setProperty('--a', (off ? Math.atan2(y - cy, x - cx) * 180 / Math.PI + 90 : 180) + 'deg');
-  $('gTagName').textContent = nameOf(R.ghostRun.slot); $('gTagGap').textContent = (R.gap <= 0 ? '−' : '+') + Math.abs(R.gap).toFixed(1) + 's'; }
+}
 
 // ---------- distance culling (smooth on every phone): small props far down the trail drop out of the draw list ----------
 // Uses the camera's layer only, so game code that shows or hides things keeps working.
@@ -1830,7 +1857,7 @@ function render(dt) {
   if (R.state === 'unload') { const cp = c.position, a = Math.min(1, R.unT / 5);   // low, ahead and off to the side, watching the General come down the ramp
     camera.position.set(-8.2 + a * 1.2, R.rig.groundY + 2.4 - a * .4, -.6 + a * .4); camera.lookAt(cp.x * .5, cp.y + .9 - a * .2, cp.z + (1 - a) * 1.5);
     sun.position.copy(cp).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(cp); renderer.render(scene, camera); return; }
-  if (!dashPx) { dashPx = $('dash').offsetHeight; setBand(); } setLift(dashPx * (innerWidth > innerHeight ? 1.2 : .55));
+  if (!dashPx) { placeDashHex(); dashPx = $('dash').offsetHeight; document.documentElement.style.setProperty('--dashH', dashPx + 'px'); setBand(); } setLift(dashPx * (innerWidth > innerHeight ? 1.2 : .55));
   const k = 1 + Math.min(1, Math.abs(R.v) / 26) * .1; const portrait = innerWidth < innerHeight;
   R.lauE = (R.lauE || 0) + ((R.lau > 0 ? 1 : 0) - (R.lauE || 0)) * Math.min(1, dt * (R.lau > 0 ? 3 : 1.2));   // the camera eases back a little while the boost runs
   const wide = (R.trail.far ? 1.24 : 1) * (1 + .13 * R.lauE), back = (portrait ? 8.6 : 7.4) * k * wide, up = (portrait ? 4.6 : 3.7) * k * (R.trail.far ? 1.14 : 1); R.glow?.update(performance.now() / 1000, camera, R.frp || R.state === 'done' ? 0 : 1 - (Math.hypot(R.x, R.z + 330) - 650) / 300);   // classic chase view, low behind the General (Michael, Dec 20)
@@ -1857,7 +1884,7 @@ function render(dt) {
       const m = Math.max(.25, lo); p.set(cp.x + (p.x - cp.x) * m, Math.max(p.y, cp.y + 2.2), cp.z + (p.z - cp.z) * m); } }
   { const gy = W.surf ? W.surf(camera.position.x, camera.position.z) : W.ground(camera.position.x, camera.position.z); if (camera.position.y < gy + 1) camera.position.y = gy + 1; }
   if (R.shake > 0) { camera.position.x += (Math.random() - .5) * R.shake; camera.position.y += (Math.random() - .5) * R.shake * .5; R.shake = Math.max(0, R.shake - dt * 2); }
-  const look = c.position.clone().addScaledVector(fwd, (portrait ? 13 : 12) * k); look.y += 1.5; camera.lookAt(look); ghostTag(R);
+  const look = c.position.clone().addScaledVector(fwd, (portrait ? 13 : 12) * k); look.y += 1.5; camera.lookAt(look); ghostTag(R); hexClear();
   tmpS.copy(c.position).addScaledVector(fwd, 10); sun.position.copy(tmpS).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(tmpS);   /* the shadow box sits a little ahead, where the camera looks (Dec 25) */
   renderer.render(scene, camera);
   if (woK > .004) { if (!woFx) woFx = FAR.makeWhiteout(); const U = woFx.U; U.k.value = Math.min(1, woOv * 1.05); U.thin.value = woThin; { const v = G.car.position.clone(); v.y += 1; v.project(camera); U.car.value.set(v.x * .5 + .5, v.y * .5 + .5); } U.col.value.copy(_woC).convertLinearToSRGB(); U.steam.value = Math.max(0, (woTint - .55) / .45); U.t.value = performance.now() / 1000; U.asp.value = innerWidth / innerHeight;
