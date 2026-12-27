@@ -1389,9 +1389,9 @@ const tagV = new THREE.Vector3();
 const _hp = new THREE.Vector3(), HEXBOX = new THREE.Box3(new THREE.Vector3(-.95, .25, -1.95), new THREE.Vector3(.95, 1.85, 1.95)); 
 function hexClear() { const hx = $('hexes'); if (!hx || !G.car || !hx.offsetParent) return; G.car.updateMatrixWorld(); camera.updateMatrixWorld();   /* this frame's camera, not last frame's */  const lb = HEXBOX; let minX = 1e9;   /* the General's body only, not its light beams or roof bar */
   for (let i = 0; i < 8; i++) { _hp.set(i & 1 ? lb.max.x : lb.min.x, i & 2 ? lb.max.y : lb.min.y, i & 4 ? lb.max.z : lb.min.z).applyMatrix4(G.car.matrixWorld).project(camera); if (_hp.z < 1) minX = Math.min(minX, (_hp.x + 1) / 2 * innerWidth); }
-  const L = hx.offsetLeft, full = L + hx.offsetWidth, small = L + hx.offsetWidth * .82;   /* layout sizes, so a shrink in progress doesn't confuse the check */
-  const tight = hx.classList.contains('tight'), wantT = tight ? full > minX - 26 : full > minX - 14; if (wantT !== tight) hx.classList.toggle('tight', wantT);
-  const faded = hx.classList.contains('fade'), wantF = wantT && (faded ? small > minX - 22 : small > minX - 10); if (wantF !== faded) hx.classList.toggle('fade', wantF); }   /* in a wild slide even the small stack would touch him, so it fades back until he swings away */
+  const L = hx.offsetLeft, w = hx.offsetWidth, full = L + w * .871, small = L + w * .82 * .871;   /* right edge of the hex shape itself (not its square box), from layout sizes so a shrink in progress doesn't confuse the check */
+  const tight = hx.classList.contains('tight'), wantT = tight ? full > minX - 28 : full > minX - 20; if (wantT !== tight) hx.classList.toggle('tight', wantT);
+  const faded = hx.classList.contains('fade'), wantF = wantT && (faded ? small > minX - 20 : small > minX - 14); if (wantF !== faded) hx.classList.toggle('fade', wantF); }   /* in a wild slide even the small stack would touch him, so it fades back until he swings away */
 /* Dec 27: the held Loose Hexes sit in six small sockets on the dash above the brake, always in the same order. Held ones glow orange; a lost one pops off toward the road as the turquoise token it was, and a new one snaps into its slot */
 const DH_ORDER = ['spark', 'horseshoe', 'turquoise', 'feather', 'dollar', 'lantern'], DH_R = 9;
 const dhPoly = r => Array.from({ length: 6 }, (_, i) => `${(r * Math.sin(i * Math.PI / 3)).toFixed(2)},${(-r * Math.cos(i * Math.PI / 3)).toFixed(2)}`).join(' ');
