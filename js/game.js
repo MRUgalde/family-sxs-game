@@ -450,19 +450,44 @@ const TUT = [
   { id: 'brake', hi: 'cB', t: 'Tap BRAKE', s: 'Brake to slow down before rough spots and animals.', done: (R, T) => input.b && (T.ok += T.dt) > .5 },
   { id: 'horn', hi: 'cHorn', t: 'Tap the horn', s: 'Honking moves cattle off the road.', done: (R, T) => T.honked },
   { id: 'barrett', hi: 'mBarrett', t: "Barrett's meter", s: 'Big bumps scare him. If it empties, or you hit something head-on fast, he hops out and the run ends.', wait: 7 },
-  { id: 'cans', hi: 'mFuel', hi2: 'mWater', t: 'Fuel and water', s: 'Red cans are fuel and white cans are water. Drive through them to top up.', wait: 6 },
+  /* Dec 27 (Michael: "Yes, add them"): grab these, avoid these, and what low looks like, each with the game's real things on the road */
+  { id: 'grab', hi: 'mFuel', hi2: 'mWater', t: 'Grab these', s: 'Red cans are fuel, white cans are water, bone treats settle Barrett and the gold lauburu is four seconds of speed. Good things bob and shine. Drive through them.', place: 'grab', max: 22,
+    done: (R, T) => T.items?.length && T.items.every(o => o.taken) && (T.ok += T.dt) > .6 && T.at > 6 },
+  { id: 'avoid', t: 'Steer around these', s: 'Bad things sit dark and still: rocks, arrowheads, coiled rattlesnakes and washboard. An arrowhead gives you a flat, and hard hits hurt the General and scare Barrett. Brake for animals.', place: 'avoid', max: 14,
+    done: (R, T) => T.past && R.s > T.past && T.at > 5 },
+  { id: 'low', hi: 'mFuel', hi2: 'mWater', hi3: 'mBarrett', t: 'When you run low', s: 'A low meter blinks and grows. Low fuel or water slows the General down, and an empty one stops you until you find a can.', wait: 12.5, low: true },
   { id: 'ghost', hi: 'tTime', t: 'Race the ghost', s: "A see-through General replays someone's best run. The number under your time shows how far ahead or behind you are.", wait: 7 },
   { id: 'y', t: 'The Y', s: 'Every run starts here in Gerlach. North of town the road splits at the Y. Steer left or right for your finish line.', wait: 6 } ];
 let tutHi = [];
-function tutShow(R) { const T = R.tut, st = TUT[T.i]; tutHi.forEach(e => e.classList.remove('tut-hi')); tutHi = [st.hi, st.hi2].filter(Boolean).map(id => $(id)); tutHi.forEach(e => e.classList.add('tut-hi'));
+function tutShow(R) { const T = R.tut, st = TUT[T.i]; tutHi.forEach(e => e.classList.remove('tut-hi')); tutHi = [st.hi, st.hi2, st.hi3].filter(Boolean).map(id => $(id)); tutHi.forEach(e => e.classList.add('tut-hi'));
   $('coach').hidden = false; $('coSkip').hidden = false; $('coach').classList.remove('done'); $('coStep').textContent = `TRAINING · ${T.i + 1} OF ${TUT.length}`; $('coT').textContent = st.t; $('coS').textContent = st.s; $('coNext').hidden = !st.wait;
-  $('coDots').innerHTML = TUT.map((_, i) => `<i class="${i <= T.i ? 'on' : ''}"></i>`).join(''); T.ok = 0; T.at = 0; T.L = T.R = 0; T.honked = false; }
+  $('coDots').innerHTML = TUT.map((_, i) => `<i class="${i <= T.i ? 'on' : ''}"></i>`).join(''); T.ok = 0; T.at = 0; T.L = T.R = 0; T.honked = false; T.items = null; T.past = 0; if (st.place) tutPlace(R, st.place); }
+/* puts real pickups or hazards on the road just ahead of the General for a training step (moved there from further along the run;
+   training never saves, so nothing is lost) */
+function tutPlace(R, kind) { const w = W; if (!w?.PS) return; const T = R.tut;
+  /* placed on the line the General is driving now (a player steers toward them anyway; this keeps them in reach of a slow, careful first drive) */
+  let ci = 0; for (let k = 0; k < w.PS.length; k++) if (Math.hypot(w.PX[k] - R.x, w.PZ[k] - R.z) < Math.hypot(w.PX[ci] - R.x, w.PZ[ci] - R.z)) ci = k;   /* the road point beside the General */
+  const myLat = Math.max(-2.2, Math.min(2.2, (R.x - w.PX[ci]) * Math.cos(w.PH[ci]) + (R.z - w.PZ[ci]) * Math.sin(w.PH[ci])));
+  const at = (d, lat0) => { const s = w.PS[ci] + d, lat = lat0 * .5 + myLat; let i = 0; for (let k = 0; k < w.PS.length; k++) if (Math.abs(w.PS[k] - s) < Math.abs(w.PS[i] - s)) i = k; return { x: w.PX[i] + Math.cos(w.PH[i]) * lat, z: w.PZ[i] + Math.sin(w.PH[i]) * lat, s: w.PS[i] }; };
+  const put = (o, d, lat) => { if (!o) return null; const p = at(d, lat), dy = w.ground(p.x, p.z) - w.ground(o.x, o.z), dx = p.x - o.x, dz = p.z - o.z;
+    const objs = Object.values(o).filter(v => v?.isObject3D && v.parent), inside = v => objs.some(u => { if (u === v) return false; let p = v.parent; while (p) { if (p === u) return true; p = p.parent; } return false; });
+    for (const v of objs) if (!inside(v)) { v.position.x += dx; v.position.y += dy; v.position.z += dz; }   /* a part inside another moved part goes along with it */
+    if (o.y0 != null) o.y0 += dy; if (o.y != null) o.y += dy; o.x = p.x; o.z = p.z; o.taken = false; o.hit = false; o.tut = true; if (o.g) o.g.visible = true; return o; };
+  if (kind === 'grab') { const far = list => list.filter(o => !o.taken).sort((a, b) => Math.hypot(b.x - R.x, b.z - R.z) - Math.hypot(a.x - R.x, a.z - R.z))[0];
+    T.items = [put(far(w.pickups.filter(p => p.type === 'fuel')), 24, -1.1), put(far(w.pickups.filter(p => p.type === 'water')), 36, 1.1), put(far([...(w.treats || [])]), 48, -.7), put(far(w.boosts || []), 62, 0)].filter(Boolean); }
+  if (kind === 'avoid') { const ar = w.arrows.filter(a => !a.hit).sort((a, b) => Math.hypot(b.x - R.x, b.z - R.z) - Math.hypot(a.x - R.x, a.z - R.z))[0]; put(ar, 30, -.9);
+    const sn = w.animals.find(a => a.kind === 'rattlesnake' && !a.gone); put(sn, 46, 1.1); T.past = at(56, 0).s; } }
 function tutNext(R) { if (!R?.tut || R.tut.end) return; A.click(); R.tut.i++; if (R.tut.i >= TUT.length) return tutDone(R); tutShow(R); }
 $('coNext').onclick = () => tutNext(run);
 $('coSkip').onclick = () => { if (!run?.tut) return; tutHi.forEach(e => e.classList.remove('tut-hi')); $('coach').hidden = true; home(); };
 function tutStep(R, dt) { const T = R.tut; if (T.end) return; R.bar = Math.max(R.bar, 40); R.fuel = Math.max(R.fuel, 60); R.water = Math.max(R.water, 60);   // training can't be lost
   if (R.state !== 'go') return; const st = TUT[T.i]; T.dt = dt; T.at += dt;
-  if (st.wait ? T.at > st.wait : st.done(R, T)) tutNext(R); }
+  /* "When you run low": the real warnings one at a time (fuel, then water, then Barrett barking), then every meter back to full */
+  if (st.low) { const ph = T.at < 3.4 ? 0 : T.at < 6.8 ? 1 : T.at < 10.2 ? 2 : 3;
+    if (ph === 0) R.fuel = 14; else if (ph === 1) R.water = 14; else if (ph === 2) R.bar = 34; else { R.fuel = R.water = R.bar = 100; }
+    if (ph !== T.ph) { T.ph = ph; $('coS').textContent = ['Low fuel: the fuel meter blinks and the General slows. Look for a red can.', 'Low water: the engine runs hot and slows you. Look for a white can.',
+      'Barrett slipping: he barks and his meter blinks. Ease off and drive smooth, and he settles back down.', 'Meters full again. Keep an eye on them every run.'][ph]; } }
+  if (st.wait ? T.at > st.wait : st.done(R, T) || (st.max && T.at > st.max)) tutNext(R); }
 async function tutDone(R) { const T = R.tut; T.end = true; tutHi.forEach(e => e.classList.remove('tut-hi')); tutHi = [];
   $('coach').classList.add('done'); $('coSkip').hidden = true; $('coStep').textContent = 'TRAINING COMPLETE'; $('coT').textContent = 'Nice driving'; $('coS').textContent = 'Your Trail License is ready.'; $('coNext').hidden = true; $('coDots').innerHTML = '';
   A.split(true); haptic('success'); const slot = app.driver; if (!app.licenses['s' + slot]) { const issued = Date.now(); app.licenses['s' + slot] = { issued }; await S.setLicense(slot, issued).catch(() => {}); }
@@ -1397,7 +1422,7 @@ function step(dt) {
   for (const m of R.marks) m.material.opacity = .5 + .5 * Math.sin(R.t * 3);
   // --- arrowheads ---
   for (const ar of w.arrows) { if (ar.hit) continue;   // hazards don't glow or pulse (Batch 14): they're dark, with a shadow under them
-    if (Math.hypot(R.x - ar.x, R.z - ar.z) < 1.15 && Math.abs(R.v) > 2) { ar.hit = true; R.flat = 14; R.v *= .8; R.slip += (Math.random() < .5 ? -1 : 1) * .5; A.thump(.8); A.flat(); flatMini(w.arrows.pics?.[ar.kind || 0]); } }
+    if (Math.hypot(R.x - ar.x, R.z - ar.z) < 1.15 && Math.abs(R.v) > 2) { ar.hit = true; R.flat = R.tut ? 5 : 14; R.v *= .8; R.slip += (Math.random() < .5 ? -1 : 1) * .5; A.thump(.8); A.flat(); flatMini(w.arrows.pics?.[ar.kind || 0]); } }
   // --- creeks ---
   if (inf.inCreek && !R.inCreek) { R.inCreek = true; R.creekClean = true; R.creekV = Math.abs(R.v); if (Math.abs(R.v) > 8) { R.shake = .3; R.bar -= 6; } alertMsg('Creek crossing!'); }
   if (R.inCreek && R.barkCool > 2) R.creekClean = false;
@@ -1564,7 +1589,7 @@ function step(dt) {
       else { const sNow = w.info(R.x, R.z).s; if (R.sJ == null) R.sJ = sNow; const db = sNow - R.sJ; WT = R.cred == null ? sm(18, 230, db) : 1; Wk = WT < 1 ? 1 : 0; tint = .55 + .45 * sm(0, 14, db); }
       w.farScene.wall = { a: wa, x: R.x, z: wz, y: w.ground(R.x, R.z) - 3 }; whiteout(Wk, tint, WT); }
     w.farScene.update(performance.now() / 1000, dt, R, camera, renderer.domElement.height); if (w.farScene.spotted && !R.spotDone && go) { R.spotDone = true; award(FAR.SPOT.id); } if (w.farScene.faithful && !R.faithDone && go) { R.faithDone = true; setTimeout(() => award(FAR.FAITH.id), 2500); } }
-  { const T = w.treats; if (T) { T.update(R.t); if (R.state === 'go' && !R.tut) for (const q of T) if (!q.taken && Math.hypot(R.x - q.x, R.z - q.z) < 2.3) { q.taken = true; q.g.visible = false; A.pickup('treat'); haptic('light'); R.bar = Math.min(100, R.bar + 8); toast('Treat!', 'Barrett +8'); } } }   // Barrett's bone treats (Dec 22)
+  { const T = w.treats; if (T) { T.update(R.t); if (R.state === 'go') for (const q of T) if ((!R.tut || q.tut) && !q.taken && Math.hypot(R.x - q.x, R.z - q.z) < 2.3) { q.taken = true; q.g.visible = false; A.pickup('treat'); haptic('light'); R.bar = Math.min(100, R.bar + 8); toast('Treat!', 'Barrett +8'); } } }   // Barrett's bone treats (Dec 22)
   { const F = R.flags; F.update(R.t); if (R.state === 'go' && !R.tut) for (const f of F.flags) if (!f.taken && Math.hypot(R.x - f.x, R.z - f.z) < 2.4) { f.taken = true; f.g.visible = false; F.got++; A.click(); haptic('light');
       if (F.got >= 3) addMark('flags', 'fl_' + R.trail.id); if (F.got < 3) toast(`Nevada flag ${F.got} of 3`, 'Battle Born'); else if (bbOK(app.driver)) toast('All three Nevada flags', 'Battle Born'); else { app.badges.bb_flags = Date.now(); saveBadges('bb_flags').catch(() => {}); haptic('success'); toast('Battle Born paint unlocked', 'Blue and silver. Pick it under Paint on the home screen'); } } }
   if (R.jack) R.jack.step(R, dt, { seen: () => { earn('jack'); const k = 'sxs-jack-s' + app.driver, n = (+localStorage.getItem(k) || 0) + 1; localStorage.setItem(k, n); haptic('success'); toast('A jackalope!', n > 1 ? `You've seen it ${n} times now` : 'Hardly anybody ever sees one'); } });
@@ -2113,16 +2138,17 @@ async function speedCheck() { if (!S.sandbox || SPD.on) return; const tr = TRAIL
   const setOld = v => { FX.old = v; document.documentElement.classList.toggle('fxold', v); $('pBar').style.width = ''; $('pBar').style.transform = ''; $('pGhost').style.left = ''; $('pGhost').style.transform = ''; R.pbF = -1; R.pgX = -1; };
   const prSet = k => { renderer.setPixelRatio(BASE_PR * k); resize(); };
   /* Dec 26: which aspens cost the time, the near and middle trees or the far ones; a level is hidden by drawing none of its trees (its shadow copies too) */
-  const aspSaved = new Map(); const aspLv = pick => { scene.traverse(o => { if (!o.isLOD || o.userData.model !== 'aspen') return; o.levels.forEach((l, i) => l.object.traverse(q => { if (!q.isInstancedMesh) return;
-    if (!aspSaved.has(q)) aspSaved.set(q, q.count); q.count = pick && pick(i) ? 0 : aspSaved.get(q); })); }); };
+  /* Dec 27: near and far go by each grove's distance from the parked General (70 m), not by its drawing level, so the rows mean the
+     same in every season (bare winter trees have one level only, so "far" used to hide nothing in winter) */
+  const aspLv = pick => { const c = camera.getWorldPosition(new THREE.Vector3()); scene.traverse(o => { if (!o.isLOD || o.userData.model !== 'aspen') return;
+    if (o.userData.vis0 === undefined) o.userData.vis0 = o.visible; o.visible = pick ? o.userData.vis0 && !pick(o.getWorldPosition(new THREE.Vector3()).distanceTo(c)) : o.userData.vis0; }); };
   const TESTS = [
     ['Full picture', () => {}, () => {}],
     ['Dash hidden', () => { $('hud').style.visibility = 'hidden'; }, () => { $('hud').style.visibility = ''; }],
     ['Shadows off', () => { sun.castShadow = false; }, () => { sun.castShadow = true; }],
-    ['Shadows every 2nd frame', () => { renderer.shadowMap.autoUpdate = false; SPD.every = 2; }, () => { renderer.shadowMap.autoUpdate = true; SPD.every = 1; }],
     ['Aspens off', () => vis(asp, false), () => vis(asp, true)],
-    ['Near aspens off', () => aspLv(l => l < 2), () => aspLv(null)],
-    ['Far aspens off', () => aspLv(l => l >= 2), () => aspLv(null)],
+    ['Near aspens off', () => aspLv(d => d < 70), () => aspLv(null)],
+    ['Far aspens off', () => aspLv(d => d >= 70), () => aspLv(null)],
     ['Sagebrush off', () => vis(sage, false), () => vis(sage, true)],
     ['Half resolution', () => prSet(.5), () => prSet(1)],
     ['Empty scene', () => { scene.children.forEach(o => { if (o.visible && !o.isLight) { hide.push(o); o.visible = false; } }); }, () => { hide.forEach(o => o.visible = true); hide.length = 0; }],
@@ -2134,11 +2160,17 @@ async function speedCheck() { if (!S.sandbox || SPD.on) return; const tr = TRAIL
      between parts, so each part is compared with the full picture right before and after it, and the drift over the check shows */
   const settle = async () => { try { renderer.compile(scene, camera); } catch { } const f0 = SPD.fr2; const t0 = performance.now(); await wait(1200); while (SPD.fr2 - f0 < 12 && performance.now() - t0 < 8000) await wait(100); };
   const fulls = [];
-  try { msg('Warming up…'); await settle(); await wait(2000);
-    const full = async () => { msg('Timing: full picture'); const r = await measure(2500); fulls.push(r); return r; };
+  /* Dec 27: steadier numbers. A longer warm-up, each timing split in three parts and the middle one kept (a hiccup or a heat dip
+     lands in one part only), and the parts tested from both ends of the list toward the middle, so the phone warming up over the
+     check doesn't always land on the same rows. Driving stays last, since it moves the General. */
+  const med = async ms => { const p = []; for (let k = 0; k < 3; k++) p.push(await measure(ms / 3)); p.sort((x, y) => x.fps - y.fps); return p[1]; };
+  const mid = TESTS.slice(1, -1), order = []; for (let i = 0, j = mid.length - 1; i <= j; i++, j--) { order.push(mid[i]); if (j !== i) order.push(mid[j]); } order.push(TESTS.at(-1));
+  try { msg('Warming up…'); await settle(); await wait(4000);
+    const full = async () => { msg('Timing: full picture'); const r = await med(3000); fulls.push(r); return r; };
     let before = await full();
-    for (const [name, on, off] of TESTS.slice(1)) { if (!run || run !== R) break; msg(`Testing: ${name}`); on(); await settle(); const r = await measure(3000); off(); await settle(); const after = await full();
+    for (const [name, on, off] of order) { if (!run || run !== R) break; msg(`Testing: ${name}`); on(); await settle(); const r = await med(3600); off(); await settle(); const after = await full();
       rows.push([name, r, (before.fps + after.fps) / 2]); before = after; }
+    rows.sort((x, y) => TESTS.findIndex(t => t[0] === x[0]) - TESTS.findIndex(t => t[0] === y[0]));   /* shown in the usual order */
   } finally { SPD.on = SPD.hold = SPD.auto = false; SPD.every = 1; setOld(false); setQ(lv0); }
   const aa = localStorage.getItem('sxs-noaa') === '1' ? 'off' : 'on', f1 = n => n.toFixed(1);
   out.innerHTML = `<div class="spdbox"><div class="spdhead"><b>Speed check</b><span>${VERSION} · Granite 47% · ${SEASONS[R.season] || R.season} · draws ${+renderer.getPixelRatio().toFixed(2)}x on a ${devicePixelRatio}x screen · edge smoothing ${aa}</span></div>
