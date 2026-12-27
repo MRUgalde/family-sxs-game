@@ -1,6 +1,7 @@
 // The family's General: built from the concept render (gray/orange, light bar, rack, Rotopax, Barrett).
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { buildExtras } from './extras.js?v=20261227-0305';
 const C=h=>new THREE.Color(h);
 function canvasTex(w,h,draw,srgb=true){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');draw(g,w,h);const t=new THREE.CanvasTexture(c);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
 const M=(o)=>new THREE.MeshStandardMaterial(o);
@@ -211,12 +212,12 @@ glow(0,1.97,-.8,2.3,.55,'#f4f7ff');glow(0,.68,-2.2,1.2,.4,'#f4f7ff');
 // and the turning steering wheel stay, and so do the riders, Barrett, the lamps and the paint schemes.
 // dust and mud that build up as you drive, washed partly off in creeks (Batch 10)
 const dirtU={uDirt:{value:0},uWet:{value:0},uDustC:{value:new THREE.Color('#b9a17c')},uMudC:{value:new THREE.Color('#4b3a2a')}};
-const DIRT_GLSL=`uniform float uDirt;uniform float uWet;uniform vec3 uDustC;uniform vec3 uMudC;varying vec3 vDP;float gDirt;
+const DIRT_GLSL=`uniform float uDirt;uniform float uWet;uniform vec3 uDustC;uniform vec3 uMudC;varying vec3 vDP;float gDirt;float gPax=0.;
 float dH(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float dN(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(dH(i),dH(i+vec3(1,0,0)),f.x),mix(dH(i+vec3(0,1,0)),dH(i+vec3(1,1,0)),f.x),f.y),mix(mix(dH(i+vec3(0,0,1)),dH(i+vec3(1,0,1)),f.x),mix(dH(i+vec3(0,1,1)),dH(i+vec3(1,1,1)),f.x),f.y),f.z);}
 `;
 function dirtVS(sh){sh.vertexShader='varying vec3 vDP;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vDP=position;')}
-let meshy=null;const paintU={uBody:{value:new THREE.Color('#5a5e64')},uAcc:{value:new THREE.Color('#e8621c')},uOn:{value:0},uStripe:{value:0},uStripeY:{value:.93}};
+let meshy=null;const paintU={uBody:{value:new THREE.Color('#5a5e64')},uAcc:{value:new THREE.Color('#e8621c')},uOn:{value:0},uStripe:{value:0},uStripeY:{value:.93},uPin:{value:0},uSnake:{value:0},uGoldPax:{value:0}};
 function upgrade(p,dogMesh,dogRig){if(meshy||!p)return false;RW.head=dogRig?.head||null;
  const S=2.1,Y=1.178,src=p.geo,pos=src.attributes.position,idx=src.index.array,keep=[];const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),n=new THREE.Vector3();
  // the file is turned so the nose points -z: original x = z, original z = -x
@@ -241,17 +242,34 @@ function upgrade(p,dogMesh,dogRig){if(meshy||!p)return false;RW.head=dogRig?.hea
   keep.length=0;keep.push(...out);G0.slivers=drop}
  const geo=src.clone();geo.setIndex(keep);geo.scale(S,S,S);geo.translate(0,Y,0);geo.computeBoundingSphere();
  const mat=p.mat.clone();mat.side=THREE.DoubleSide;mat.metalness=Math.min(mat.metalness,.35);mat.roughness=Math.max(mat.roughness,.45);
- mat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,paintU);sh.fragmentShader='uniform vec3 uBody;uniform vec3 uAcc;uniform float uOn;uniform float uStripe;uniform float uStripeY;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+ mat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,paintU);sh.fragmentShader='uniform vec3 uBody;uniform vec3 uAcc;uniform float uOn;uniform float uStripe;uniform float uStripeY;uniform float uPin;uniform float uSnake;uniform float uGoldPax;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
   { vec3 cc=diffuseColor.rgb; float mx=max(cc.r,max(cc.g,cc.b)),mn=min(cc.r,min(cc.g,cc.b)),sat=(mx-mn)/max(mx,1e-4); float lum=dot(cc,vec3(.2126,.7152,.0722));
     float org=smoothstep(.5,.75,sat)*step(cc.b*1.6,cc.g)*step(cc.g,cc.r*.8)*smoothstep(.04,.1,mx);
     float gry=(1.-smoothstep(.12,.28,sat))*smoothstep(.016,.04,mx)*(1.-smoothstep(.3,.55,mx));
     diffuseColor.rgb=mix(diffuseColor.rgb,uAcc*(lum/.2),org*uOn); diffuseColor.rgb=mix(diffuseColor.rgb,uBody*min(lum/.055,1.6),gry*uOn);
     /* Thread the Needle reward (Batch 25): one thin gold pinstripe along each side of the body panels */
     float ln=(1.-smoothstep(.006,.011,abs(vDP.y-uStripeY)))*smoothstep(.42,.5,abs(vDP.x))*(1.-smoothstep(1.55,1.75,abs(vDP.z)))*max(gry,org);
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.66,.25),ln*uStripe); }
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.66,.25),ln*uStripe);
+    /* Dec 27 rewards. Picon Punch: two orange pinstripes either side of the gold one's line */
+    float side=smoothstep(.42,.5,abs(vDP.x))*(1.-smoothstep(1.55,1.75,abs(vDP.z)))*max(gry,org);
+    float pn=max(1.-smoothstep(.005,.009,abs(vDP.y-uStripeY-.03)),1.-smoothstep(.005,.009,abs(vDP.y-uStripeY+.03)))*side;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.42,.1),pn*uPin);
+    /* Snake Dodger: snakeskin covers on the four seats (cushions and backs), the seat shapes unchanged */
+    { float ax=abs(vDP.x); float inx=smoothstep(.1,.13,ax)*(1.-smoothstep(.62,.65,ax));
+      float cu=(step(-.52,vDP.z)*step(vDP.z,-.02)+step(.22,vDP.z)*step(vDP.z,.72))*step(.8,vDP.y)*step(vDP.y,.98);
+      float bk=(step(-.08,vDP.z)*step(vDP.z,.2)+step(.66,vDP.z)*step(vDP.z,.98))*step(.95,vDP.y)*step(vDP.y,1.62);
+      float seat=inx*clamp(cu+bk,0.,1.)*(1.-smoothstep(.05,.14,mx))*uSnake;
+      vec2 q=vec2(vDP.x*95.,(vDP.z+vDP.y)*95.); vec2 r=vec2(q.x+q.y,q.x-q.y)*.5; vec2 f=fract(r)-.5; float sc=smoothstep(.5,.36,max(abs(f.x),abs(f.y)));
+      float n=dN(vec3(vDP.x*13.,(vDP.z+vDP.y)*9.,vDP.y*5.))*.7+dN(vec3(vDP.x*29.,(vDP.z+vDP.y)*21.,1.))*.3;
+      float bl=smoothstep(.56,.6,n), ol=smoothstep(.5,.54,n)-bl;
+      vec3 sk=mix(vec3(.2,.15,.09),vec3(.09,.06,.035),bl); sk=mix(sk,vec3(.025,.018,.012),clamp(ol,0.,1.)); sk*=.78+.22*sc;
+      diffuseColor.rgb=mix(diffuseColor.rgb,sk,seat); }
+    /* Can Collector at gold: the General's own two cans on the bed sides turn gold */
+    { float px=step(.57,abs(vDP.x))*step(abs(vDP.x),.77)*step(1.25,vDP.y)*step(vDP.y,1.71)*step(1.27,vDP.z)*step(vDP.z,1.83)*smoothstep(.3,.45,lum)*uGoldPax; gPax=px;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.72,.3)*(.55+.6*lum),px); } }
   { float dn=dN(vDP*6.5)*.6+dN(vDP*21.)*.4; float low=1.-smoothstep(.45,1.5,vDP.y); float cov=uDirt*(.28+.95*low);
     gDirt=clamp((cov*1.3-(1.-dn)*.78)*3.2,0.,1.)*smoothstep(0.,.06,uDirt); vec3 dc=mix(uDustC,uMudC,uWet);
-    diffuseColor.rgb=mix(diffuseColor.rgb,dc*(1.-.25*dn),gDirt*.8); }`).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,1.-uWet*.45,gDirt);').replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n metalnessFactor*=1.-gDirt;');
+    diffuseColor.rgb=mix(diffuseColor.rgb,dc*(1.-.25*dn),gDirt*.8); }`).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,1.-uWet*.45,gDirt);').replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n metalnessFactor*=1.-gDirt; metalnessFactor=mix(metalnessFactor,.85,gPax);');
   Object.assign(sh.uniforms,dirtU);sh.fragmentShader=DIRT_GLSL+sh.fragmentShader;dirtVS(sh)};
  mat.customProgramCacheKey=()=>'generalPaintDirt';
  meshy=new THREE.Mesh(geo,mat);meshy.castShadow=true;meshy.receiveShadow=true;
@@ -310,7 +328,9 @@ function setRewards(o={}){
   const tl=new THREE.Mesh(new THREE.ConeGeometry(.035,.08,8),yl);tl.position.set(0,.05,.14);tl.rotation.x=-1.1;g.add(tl);
   g.traverse(m=>{if(m.isMesh)m.castShadow=true});g.position.set(.3,2.07,-.7);g.rotation.y=.25;g.scale.setScalar(1.05);car.add(g);RW.chicken=g}
  RW.cupflag.position.set(.66,1.92,1.86);RW.cupflag.visible=!!o.cupflag;RW.chicken.visible=!!o.chicken;
- paintU.uStripe.value=o.stripe?1:0;RW.band.visible=!!o.bandana;RW.gog.visible=!!o.goggles;RW.whip.visible=!!o.whip}
-const G0={car,body,wheels,steerWheel,glows,spots,tailGlow,barMat,ledMat,headMat,roofMat,barrett,seat,paint,upgrade,setRiders,setDirt,setRewards,RW,get dirt(){return dirtU.uDirt.value},get meshy(){return meshy},wheelR:()=>meshy?.42:.385};
+ paintU.uStripe.value=o.stripe?1:0;paintU.uPin.value=o.pin2&&meshy?1:0;paintU.uSnake.value=o.snake&&meshy?1:0;paintU.uGoldPax.value=o.goldpax&&meshy?1:0;RW.band.visible=!!o.bandana;RW.gog.visible=!!o.goggles;RW.whip.visible=!!o.whip;
+ /* Dec 27: the rest of the badge rewards (js/extras.js) */
+ if(!RW.ex)RW.ex=buildExtras({car,body,barrett,riders:()=>riders,RW});RW.ex.set(o,meshy)}
+const G0={cooler:m=>{if(!RW.ex)RW.ex=buildExtras({car,body,barrett,riders:()=>riders,RW});RW.ex.setCooler(m)},car,body,wheels,steerWheel,glows,spots,tailGlow,barMat,ledMat,headMat,roofMat,barrett,seat,paint,upgrade,setRiders,setDirt,setRewards,RW,get dirt(){return dirtU.uDirt.value},get meshy(){return meshy},wheelR:()=>meshy?.42:.385};
 return G0;
 }

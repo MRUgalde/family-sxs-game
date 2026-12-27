@@ -136,6 +136,7 @@
   <h3 class="lbl">Geocaches <span id="cacheCount" class="lbl-note"></span></h3>
   <div id="cacheList" class="cachelist"></div>
   <div id="badgeDetail" class="bdetail" popover="manual" hidden></div>
+  <div id="wildPage" class="bdetail wild" popover="manual" hidden></div>
 </section>
 
 <section id="newsScreen" class="screen">
@@ -245,6 +246,12 @@
 <div id="toast" class="toast" hidden><div class="thex" id="toHex" data-mark></div><div><b id="toT1"></b><span id="toT2"></span></div></div>
 <section id="card" class="screen overlay">
   <div class="fcard">
+    <div id="fCamp" class="fcamp" hidden aria-hidden="true"><svg viewBox="0 0 320 96"><defs><radialGradient id="fcG" cx=".5" cy=".85" r=".7"><stop offset="0" stop-color="#ff9a3a" stop-opacity=".55"/><stop offset="1" stop-color="#ff9a3a" stop-opacity="0"/></radialGradient></defs>
+      <rect width="320" height="96" fill="#0c1220"/><g fill="#f3ecd6"><circle cx="24" cy="14" r="1.2"/><circle cx="70" cy="30" r="1"/><circle cx="118" cy="10" r="1.4"/><circle cx="196" cy="22" r="1"/><circle cx="248" cy="12" r="1.3"/><circle cx="292" cy="34" r="1"/><circle cx="150" cy="38" r=".9"/><circle cx="40" cy="44" r=".8"/></g>
+      <path d="M0 74 60 52 104 66 160 46 214 64 262 50 320 70V96H0Z" fill="#141a22"/><ellipse cx="160" cy="84" rx="130" ry="40" fill="url(#fcG)"/>
+      <g fill="#3a2a1c"><rect x="132" y="80" width="56" height="7" rx="3" transform="rotate(-12 160 84)"/><rect x="132" y="80" width="56" height="7" rx="3" transform="rotate(12 160 84)"/></g>
+      <g fill="#6b6259"><ellipse cx="128" cy="86" rx="7" ry="4"/><ellipse cx="192" cy="86" rx="7" ry="4"/><ellipse cx="144" cy="90" rx="6" ry="3.5"/><ellipse cx="176" cy="90" rx="6" ry="3.5"/></g>
+      <g class="fl"><path d="M160 34c10 14 18 24 14 38-2 8-8 12-14 12s-12-4-14-12c-3-12 8-20 14-38Z" fill="#e8501c"/><path d="M160 50c6 9 10 15 8 24-1 5-4 7-8 7s-7-2-8-7c-2-8 4-13 8-24Z" fill="#f9a826"/><path d="M160 62c3 5 5 8 4 13-1 2-2 4-4 4s-3-2-4-4c-1-5 2-8 4-13Z" fill="#ffe07a"/></g></svg></div>
     <small id="fKind">TRAIL COMPLETE</small>
     <h2 id="fName"></h2>
     <div id="fTime" class="ftime"></div>
