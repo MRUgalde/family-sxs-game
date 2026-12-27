@@ -191,7 +191,7 @@ const WARP = 3.4;
 const app = { cup: {}, challenges: [], caches: {}, hexes: {}, hexLocks: {}, ghostPick: localStorage.getItem('sxs-ghost') || 'record', beaten: [], badges: {}, allBadges: {}, players: {}, driver: +localStorage.getItem('sxs-driver') || 1, me: +localStorage.getItem('sxs-me') || 0, trail: localStorage.getItem('sxs-trail') || TRAILS[0].id, progress: {}, bests: {}, lastWx: '', nextWx: {} };
 
 // ---------- screens ----------
-function show(id) { if (id === 'home' || id === 'family' || id === 'code') { window.__booted = true; const bf = document.getElementById('bootFail'); if (bf) { bf.hidden = true; bf.style.display = 'none'; } }   // the start-up safety net in index.html stands down
+function show(id) { if (id !== 'badgeScreen') { const bd = document.getElementById('badgeDetail'); if (bd && typeof cardShow === 'function') cardShow(bd, false); } if (id === 'home' || id === 'family' || id === 'code') { window.__booted = true; const bf = document.getElementById('bootFail'); if (bf) { bf.hidden = true; bf.style.display = 'none'; } }   // the start-up safety net in index.html stands down
   for (const s of document.querySelectorAll('.screen')) s.classList.toggle('show', s.id === id); document.body.classList.toggle('on-home', id === 'home'); }
 function tab(name) { document.querySelectorAll('#tabbar .tab').forEach(b => { b.classList.toggle('on', b.dataset.tab === name); b.setAttribute('aria-selected', b.dataset.tab === name); });
   document.querySelectorAll('#home .tabpane').forEach(p => p.hidden = p.dataset.pane !== name); $('home').scrollTop = 0; if (name === 'family') drawPostcards(); }
@@ -550,18 +550,20 @@ function drawBadges() { const o = window.__wall, d = app.driver; const xb = Obje
 // the card for one badge: its level, how to earn it, the levels, its reward, and who in the family has it at which level
 function badgeCard(id) { const b = BX[id]; if (!b) return; const v = lvOf(id), sec = b.secret && !v, pg = lvProg(id);
   const who = SLOTS.map(sl => { const w = lvOf(id, app.allBadges['s' + sl.slot] || (sl.slot === app.driver ? app.badges : {})); return `<span class="${w ? 'has lv' + w : ''}">${esc(nameOf(sl.slot))}${w && b.tiered ? ' · ' + LVN[w] : ''}</span>`; }).join('');
-  const d = $('badgeDetail'); d.hidden = false;
+  const d = $('badgeDetail'); cardShow(d, true);
   d.innerHTML = `${medal(b, v)}<h3>${esc(sec ? 'Secret badge' : b.name)}</h3><small class="bring">${esc(RING_NAME[b.ring] === 'Center' ? 'Your first run' : RING_NAME[b.ring])} · ${esc(lvLabel(b, v))}</small>
     <p>${esc(sec ? 'Clue: ' + (b.hint || 'Keep your eyes open.') : b.how)}</p>${b.tiered && !sec ? `<p class="tiers">${esc(b.tiers)}</p>` : ''}
     ${pg && !sec ? `<div class="prog"><i style="width:${Math.min(100, pg[0] / pg[1] * 100)}%"></i></div><small class="pgt">${pg[0]} of ${pg[1]} for ${LVN[v + 1]}</small>` : ''}
     ${sec ? '' : `<p class="reward"><b>Reward:</b> ${esc(b.unlock)}</p>`}<div class="who">${who}</div><button class="btn secondary">Close</button>`;
-  d.querySelector('button').onclick = () => d.hidden = true; }
+  d.querySelector('button').onclick = () => cardShow(d, false); }
 function badgeDetail(id) { const b = [...BADGES, FAR.BADGE, FAR.SPOT, FAR.FAITH].find(x => x.id === id); const mine = app.badges; const has = !!mine[id]; const [p, g] = badgeProgress(b, mine);
   const who = SLOTS.map(s => `<span class="${app.allBadges['s' + s.slot]?.[id] ? 'has' : ''}">${esc(nameOf(s.slot))}</span>`).join('');
-  const d = $('badgeDetail'); d.hidden = false;
+  const d = $('badgeDetail'); cardShow(d, true);
   d.innerHTML = `${medal(b, has)}<h3>${b.secret && !has ? 'Secret badge' : esc(b.name)}</h3><p>${esc(b.hint)}</p>${g > 1 ? `<div class="prog"><i style="width:${p / g * 100}%"></i></div>` : ''}<div class="who">${who}</div><button class="btn secondary">Close</button>`;
-  d.querySelector('button').onclick = () => d.hidden = true; }
-$('badgeBack').onclick = () => { $('badgeDetail').hidden = true; show('home'); };
+  d.querySelector('button').onclick = () => cardShow(d, false); }
+/* the badge card sits in the top layer where the phone has it (Dec 27), so the wall's turning tiles can never cover it */
+function cardShow(d, on) { d.hidden = !on; try { if (on && d.showPopover && !d.matches(':popover-open')) d.showPopover(); if (!on && d.hidePopover && d.matches(':popover-open')) d.hidePopover(); } catch (e) {} }
+$('badgeBack').onclick = () => { cardShow($('badgeDetail'), false); show('home'); };
 $('aboutOn').onclick = () => { drawAppIcon(); show('aboutScreen'); window.scrollTo(0, 0); };
 function drawAppIcon() { const box = $('appIconBox'); box.hidden = !inApp; if (!inApp) return; const cur = appInfo?.icon || 'sundown';
   $('appIconPick').innerHTML = [['sundown', 'Sundown', 'icon-180.png'], ['hex', 'Hex badge', 'icon-hex-180.png']].map(([k, l, src]) => `<button class="iconpick" data-icon="${k}" aria-pressed="${k === cur}"><img src="${src}" alt=""><span>${l}</span></button>`).join('');
@@ -631,7 +633,7 @@ function drawHome() {
   brHome();
   // Family Cup card
   const cup = cupInfo(); const lead = cupLeader(cup.key); const mineCup = app.cup[`${cup.key}_s${app.driver}`]?.t; const daysLeft = Math.max(0, Math.ceil((cup.ends - Date.now()) / 864e5));
-  $('cup').hidden = false; $('cup').innerHTML = `${CUP_SVG}<span><small>FAMILY CUP · THIS WEEK</small><b>${cup.trail.name}<br>${WEATHER[cup.wx].label}</b><span class="sub twist">Twist: ${esc(cup.twist.name)}</span><span class="sub">${lead ? `Leader: ${esc(nameOf(lead.slot))} ${fmt(lead.t)}` : 'No times yet. Set the first one'}${mineCup ? ` · Yours ${fmt(mineCup)}` : ''} · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left</span></span><span class="go">Run the Cup ›</span>`;
+  $('cup').hidden = false; $('cup').innerHTML = `${CUP_SVG}<span><small>FAMILY CUP · THIS WEEK</small><b>${esc(cup.trail.name)}</b><span class="sub twist">${esc(WEATHER[cup.wx].label)} · Twist: ${esc(cup.twist.name)}</span><span class="sub">${lead ? `Leader: ${esc(nameOf(lead.slot))} ${fmt(lead.t)}` : 'No times yet. Set the first one'}${mineCup ? ` · Yours ${fmt(mineCup)}` : ''} · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left</span></span><span class="go">Run the Cup ›</span>`;
   $('cup').onclick = () => { A.unlock(); startRun(cup.trail, { cup: cup.key, wx: cup.wx }); };
   // a challenge waiting for this driver
   const ch = (app.challenges || []).at(-1); const cb = $('challenge');
