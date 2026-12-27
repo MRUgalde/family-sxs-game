@@ -1,20 +1,20 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261227-0051';
-import { BSET, RING_FIELD, RING_NAME, SPOTS } from './badgeset.js?v=20261227-0051';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261227-0051';
-import * as NAT from './nature.js?v=20261227-0051';
-import * as M3 from './models.js?v=20261227-0051';
-import * as MO from './motion.js?v=20261227-0051';
-import * as FAR from './far.js?v=20261227-0051';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys, swapRig } from './world.js?v=20261227-0051';
-import * as S from './store.js?v=20261227-0051';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261227-0051';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261227-0051';
-import * as A from './audio.js?v=20261227-0051';
-import { licenseFront, licenseBack } from './license.js?v=20261227-0051';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261227-0051';
-import * as BR from './brand.js?v=20261227-0051';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261227-0305';
+import { BSET, RING_FIELD, RING_NAME, SPOTS } from './badgeset.js?v=20261227-0305';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261227-0305';
+import * as NAT from './nature.js?v=20261227-0305';
+import * as M3 from './models.js?v=20261227-0305';
+import * as MO from './motion.js?v=20261227-0305';
+import * as FAR from './far.js?v=20261227-0305';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys, swapRig } from './world.js?v=20261227-0305';
+import * as S from './store.js?v=20261227-0305';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261227-0305';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261227-0305';
+import * as A from './audio.js?v=20261227-0305';
+import { licenseFront, licenseBack } from './license.js?v=20261227-0305';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261227-0305';
+import * as BR from './brand.js?v=20261227-0305';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -524,7 +524,7 @@ function badgeProgress(b, mine) { if (b.id === 'stoneboys') { const n = Object.k
 // with its level, and the other finds that aren't on the board.
 const XTRA = ['jaquith', 'caches', 'scout', 'creek', 'arrow'];
 const lvLabel = (b, lv) => lv ? (b.tiered ? LVN[lv] : 'Earned') : 'Not yet';
-import * as WALL from './wall.js?v=20261227-0051';
+import * as WALL from './wall.js?v=20261227-0305';
 // Batch 25: the honeycomb wall (Michael, Dec 25: "Yes, that's final"). 61 badges in the frozen order, walnut until earned, then the
 // color badge. A badge earned since this driver last looked turns over once. Tap any tile for its card. Bragging Rights sits above.
 // window.__wall = { lv: {id: level}, crown } is for pictures only.
@@ -1401,7 +1401,7 @@ function step(dt) {
           else { R.secretsDone[sc.id] = 1; if (sc.id === 'fishin' && w.trout) w.trout.t = 0; secretFound(sc.id, R); } } } }
     if (sc.need === 'slow' && d < sc.r + 8) { if (Math.abs(R.v) < 6.5 && d < sc.r) { R.secretsDone[sc.id] = 1; R.mustangT = 0; for (const h of sc.herd) { h.state = 'gallop'; h.t = 0; } toast('The mustangs run with you', 'Keep it easy, they stay as long as you do'); R.bk.herd = sc; }
       else if (Math.abs(R.v) > 9 && !R.warned[sc.id]) { R.warned[sc.id] = 1; R.secretsDone[sc.id] = 1; for (const h of sc.herd) { h.state = 'flee'; h.t = 0; h.fleeDir = Math.atan2(h.g.position.x - R.x, -(h.g.position.z - R.z)); } toast('Too fast, the horses spooked', 'Come back slow next time'); } } }
-  if (w.fire) { const on = wx.night || wx.golden; w.fire.light.intensity = on ? 9 + Math.sin(R.t * 13) * 2 + Math.sin(R.t * 7.3) * 1.5 : 0; w.fire.flame.visible = w.fire.inner.visible = on;
+  if (w.fire) { const on = wx.night || wx.golden; w.fire.light.intensity = on ? 4.5 + Math.sin(R.t * 13) * 1 + Math.sin(R.t * 7.3) * .8 : 0;   /* Dec 27: softer, so the ring stones keep their color by the fire */ w.fire.flame.visible = w.fire.inner.visible = on;
     w.fire.flame.scale.set(1 + Math.sin(R.t * 11) * .08, 2.1 + Math.sin(R.t * 9) * .25, 1 + Math.cos(R.t * 10) * .08); }
   if (w.trout) { const tr = w.trout; tr.t += dt; const p = tr.t % 5; tr.g.visible = p < .9; if (p < .9) { const u = p / .9; tr.g.position.set(tr.base.x, tr.base.y + Math.sin(u * Math.PI) * 1.1, tr.base.z - u * 1.2); tr.g.rotation.x = (u - .5) * 2.2; } }
   for (const wt of w.waters) wt.offset.y -= dt * .35;

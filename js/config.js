@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261227-0051';
+export const VERSION = '20261227-0305';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -113,7 +113,8 @@ export const NEWS = [
     'Call-outs: challenge someone\'s time and they get 48 hours to beat it. Whoever loses wears the rubber chicken on the light bar until they win it back.',
     'Scenery: rush clumps along the Hole in the Ground creek, a wandering Red Mountain creek with dry grass and rougher cliffs, windows all the way around the Alturas hotel, and snow on the Fox and Vya hills when it snows.',
     'Rain rings now show on the road too, and cattle and horses call now and then when you drive near them.',
-    'The Badges tab counts all 61 badges.' ] },
+    'The Badges tab counts all 61 badges.',
+    'The Granite campfire burns with real-looking flames, and no aspens grow up through its stone ring.' ] },
   { v: '20261226-2312', items: [
     'The General now sounds like the real one: its own startup, idle, revs and shutoff, from your recording and Landon\'s drive.',
     'When the phone is working hard, the picture now softens no further than 1.3x.',

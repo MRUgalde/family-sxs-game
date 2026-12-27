@@ -98,6 +98,18 @@ function flat(src) { const g = new THREE.BufferGeometry(); for (const k of ['pos
   const n = a.count, sz = a.itemSize, arr = new Float32Array(n * sz); for (let i = 0; i < n; i++) for (let c = 0; c < sz; c++) arr[i * sz + c] = a.getComponent ? a.getComponent(i, c) : [a.getX(i), a.getY(i), a.getZ(i)][c]; g.setAttribute(k, new THREE.BufferAttribute(arr, sz)); }
   if (src.index) g.setIndex(new THREE.BufferAttribute(src.index.array.slice(), 1)); return g; }
 // a model whose parts move (Batch 24): the whole file is kept, turned head to -z, set on the ground and sized like its still twin
+// Barrett's file cuts the moving head above the jaw, so a turned or lifted head left his jaw and tongue behind (a second muzzle).
+// The jaw and tongue in front of the neck move to the head here, once, in their rest place, so the whole face turns together.
+function jawToHead(fix) { const body = fix.getObjectByName('Body'), head = fix.getObjectByName('Head'); if (!body?.isMesh || !head || !body.geometry.index) return;
+  fix.updateMatrixWorld(true); const f = body.userData?.front || [0, 0, 1], front = new THREE.Vector3(f[0], 0, f[2]).normalize();
+  const T = new THREE.Matrix4().copy(head.matrixWorld).invert().multiply(body.matrixWorld), g = body.geometry, pos = g.attributes.position, ix = g.index;
+  const keep = [], move = [], v = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let t = 0; t < ix.count; t += 3) { c.set(0, 0, 0); for (let k = 0; k < 3; k++) c.add(v.fromBufferAttribute(pos, ix.getX(t + k)).applyMatrix4(T)); c.multiplyScalar(1 / 3);
+    (c.dot(front) > .02 && c.y > -.2 && c.y < .6 ? move : keep).push(ix.getX(t), ix.getX(t + 1), ix.getX(t + 2)); }
+  if (!move.length) return; g.setIndex(keep); g.computeBoundingSphere();
+  const jg = new THREE.BufferGeometry(); for (const k in g.attributes) jg.setAttribute(k, g.attributes[k]); jg.setIndex(move); jg.computeBoundingBox(); jg.computeBoundingSphere();
+  const jaw = new THREE.Mesh(jg, body.material); jaw.name = 'Jaw'; jaw.castShadow = body.castShadow; jaw.receiveShadow = body.receiveShadow;
+  T.decompose(jaw.position, jaw.quaternion, jaw.scale); head.add(jaw); }
 function prepRig(name, gltf) { const c0 = CFG[name], c = { ...(CFG[c0.rigOf] || {}), ...c0 };
   gltf.scene.traverse(o => { if (o.isMesh) [].concat(o.material).forEach(m => slim(m, c.tex || { normalMap: 512, roughnessMap: 512 })); });   /* the moving models keep full color pictures, with smaller bump pictures (Dec 26, phone memory) */
   gltf.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; const m = o.material; m.side = THREE.DoubleSide; m.shadowSide = THREE.FrontSide;
@@ -106,6 +118,7 @@ function prepRig(name, gltf) { const c0 = CFG[name], c = { ...(CFG[c0.rigOf] || 
   fix.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(fix), sz = b.getSize(new THREE.Vector3());
   const k = c.size / ((c.fit === 'h' ? sz.y : Math.max(sz.x, sz.z)) || 1); fix.scale.setScalar(k); fix.position.set(-(b.min.x + b.max.x) / 2 * k, -b.min.y * k, -(b.min.z + b.max.z) / 2 * k);
   fix.updateMatrixWorld(true);
+  if (c0.rigOf === 'barrett') jawToHead(fix);
   // its still twin comes from the same file (all the parts in their rest pose, joined), so the still uses need no second download
   if (!store[c0.rigOf]) { const gs = [], ms = []; fix.traverse(o => { if (o.isMesh) { const g = flat(o.geometry).applyMatrix4(o.matrixWorld); gs.push(g); ms.push(o.material); } });
     const one = ms.every(m => m === ms[0]), geo = gs.length ? mergeGeometries(gs, !one) : null;
