@@ -954,9 +954,17 @@ export function buildRedFinish(scene, o) {
     if (geos.length) { const m = place(new THREE.Mesh(mergeGeometries(geos, false), M({ color: '#b3aba0', roughness: 1 }))); m.castShadow = true; geos.forEach(q => q.dispose()); } }
   // the creek: a narrow ribbon of clear water over the cobbles, just left of the tracks
   if (o.waterMat) { const pos = [], uv = [], idx = []; let n = 0;
-    for (let t = L - 86; t <= L + 20; t += 1) { const fade = Math.min(1, (t - (L - 86)) / 8, (L + 20 - t) / 6), hw = (.75 + .25 * Math.sin(t * .11 + 1.7)) * fade + .05;
-      for (const sd of [-1, 1]) { const p = at(t, wd(t) + sd * (hw + fade * (.32 * Math.sin(t * .29 + sd * 2.3) + .14 * Math.sin(t * 1.07 + sd * 5.1)))); pos.push(p.x - cx, topY(p.x, p.z) + .05 - cy, p.z - cz); uv.push(sd < 0 ? 0 : 1, t / 12); }
+    /* Dec 27 review: the banks stair-stepped where the ground poked up through the water between its points, with a quick wiggle on each
+       edge. Now each edge curves gently, and the water's level is the highest ground across its width, eased along its length, so it lies
+       flat over the cobbles and meets each bank in a smooth curve */
+    for (let t = L - 86; t <= L + 20; t += .75) { const fade = Math.min(1, (t - (L - 86)) / 8, (L + 20 - t) / 6), hw = (.75 + .25 * Math.sin(t * .11 + 1.7)) * fade + .05;
+      const ed = [-1, 1].map(sd => wd(t) + sd * (hw + fade * (.3 * Math.sin(t * .23 + sd * 2.3) + .1 * Math.sin(t * .47 + sd * 5.1))));
+      let y = -1e9; for (let k = 0; k <= 4; k++) { const p = at(t, ed[0] + (ed[1] - ed[0]) * k / 4); y = Math.max(y, topY(p.x, p.z)); }
+      for (const [j, sd] of [[0, -1], [1, 1]]) { const p = at(t, ed[j]); pos.push(p.x - cx, y + .06 - cy, p.z - cz); uv.push(sd < 0 ? 0 : 1, t / 12); }
       if (n) { const a = (n - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } n++; }
+    { const ys = []; for (let k = 0; k < n; k++) ys.push(pos[k * 6 + 1]); let cur = ys.slice();   /* eased along its length, so the surface slopes evenly instead of stepping */
+      for (let pass = 0; pass < 4; pass++) { const nx = cur.map((_, k) => { let s = 0, w = 0; for (let d = -5; d <= 5; d++) { const q = cur[Math.min(n - 1, Math.max(0, k + d))], ww = 6 - Math.abs(d); s += q * ww; w += ww; } return s / w; }); cur = nx.map((v, k) => Math.max(v, ys[k] - .05)); }
+      for (let k = 0; k < n; k++) pos[k * 6 + 1] = pos[k * 6 + 4] = cur[k]; }
     /* Batch 25: the water had no texture coordinates, so the whole ribbon drew as the pale foam of a bank edge and read as a path; now ripples in the middle and foam only at the edges, like the other creeks */
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
     const wm = place(new THREE.Mesh(geo, o.waterMat)); wm.renderOrder = 2; wm.name = 'redCreekWater'; }
