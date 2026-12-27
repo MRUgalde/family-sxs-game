@@ -1,6 +1,6 @@
 // Family data: Firebase Realtime Database behind the family code, with a local
 // fallback so the game still plays if the phone is offline.
-import { firebaseConfig, LAYOUT_AT, TRAILS } from './config.js?v=20261226-2312';
+import { firebaseConfig, LAYOUT_AT, TRAILS } from './config.js?v=20261227-0615';
 
 const V = '10.12.2';
 let fb = null, db = null, auth = null, uid = null;
@@ -130,8 +130,10 @@ export async function markDone(slot, trailId) { const p = await getProgress(slot
 // runs from before the Y went in were driven on other roads (Empire is unchanged)
 // Batch 19 (Michael, Dec 24: "Yes, start them over"): ten runs changed length, so best times, records, ghosts and challenges saved on
 // their old layout no longer count there. Nothing is deleted: entries saved from now on carry lay: 19, and older ones on those runs are skipped.
-const LAY = 19, relaid = new Set(TRAILS.filter(t => t.relaid).map(t => t.id));
-const fresh = (trail, at, lay) => { const id = String(trail).split('_')[0]; if (relaid.has(id)) return (lay || 0) >= LAY; return id === 'empire' || (at || 0) >= LAYOUT_AT; };
+// Dec 27 (Michael: "optimize each run time for each run to maximize fun and playability for a phone game"): ten runs got shorter, so their
+// times start over again the same way. New saves carry lay: 27; on those ten runs anything saved before is skipped, never deleted.
+const LAY = 27, relaid = new Set(TRAILS.filter(t => t.relaid).map(t => t.id)), relaid27 = new Set(TRAILS.filter(t => t.relaid27).map(t => t.id));
+const fresh = (trail, at, lay) => { const id = String(trail).split('_')[0]; if (relaid27.has(id)) return (lay || 0) >= 27; if (relaid.has(id)) return (lay || 0) >= 19; return id === 'empire' || (at || 0) >= LAYOUT_AT; };
 export async function getBests() { const b = (await rget(fam('best'))) || {}; for (const k of Object.keys(b)) if (!fresh(k, b[k]?.at, b[k]?.lay)) delete b[k]; return b; }
 export async function setBest(trailId, slot, t, hex = []) { await rset(fam(`best/${trailId}_s${slot}`), { t, at: Date.now(), trail: trailId, slot, hex, lay: LAY }); }
 export async function getRecord(trailId) { const r = await rget(fam(`record/${trailId}`)); return r && fresh(trailId, r.at, r.lay) ? r : undefined; }
@@ -187,4 +189,4 @@ export async function addRun(slot, trailId, finished, miles) { const p = fam(`st
   const id = queue({ p, delta: { runs: 1, fin: finished ? 1 : 0, miles, tr: { [trailId]: 1 } } }); if (mode === 'online') await send(p, st, id); return st; }
 
 export async function getCup() { return (await rget(fam('cup'))) || {}; }
-export async function setCup(key, slot, t) { await rset(fam(`cup/${key}_s${slot}`), { t, at: Date.now() }); }
+export async function setCup(key, slot, t) { await rset(fam(`cup/${key}_s${slot}`), { t, at: Date.now(), lay: LAY }); }
