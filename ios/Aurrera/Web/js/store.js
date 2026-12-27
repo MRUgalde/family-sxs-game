@@ -1,6 +1,6 @@
 // Family data: Firebase Realtime Database behind the family code, with a local
 // fallback so the game still plays if the phone is offline.
-import { firebaseConfig, LAYOUT_AT, TRAILS } from './config.js?v=20261227-0653';
+import { firebaseConfig, LAYOUT_AT, TRAILS } from './config.js?v=20261227-0955';
 
 const V = '10.12.2';
 let fb = null, db = null, auth = null, uid = null;
@@ -155,6 +155,8 @@ export function unpackGhost(str) {
 // Trail Badges, per family member: family/badges/s<slot> = { badgeId: time, sc_<trail>: time }
 export async function getBadges(slot) { return (await rget(fam(`badges/s${slot}`))) || {}; }
 export async function getAllBadges() { return (await rget(fam('badges'))) || {}; }
+// the real badges, read past Test drive's own storage: rewards on the General come only from badges earned in real runs (Dec 27)
+export async function getRealAllBadges() { return (await rget(fam('badges'), true)) || {}; }
 // Batch 23: a badge's level (lv_<id>), a count (n_<id>) or another number kept beside the badges
 export async function setBadgeVal(slot, key, val) { const b = await getBadges(slot); if (b[key] === val) return; b[key] = val; await rset(fam(`badges/s${slot}`), b); }
 export async function putBadges(slot, obj) { await rset(fam(`badges/s${slot}`), obj); }

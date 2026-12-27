@@ -13,7 +13,7 @@
 
 <title>Aurrera!</title>
 <link href="vendor/fonts.css" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261227-0653">
+<link rel="stylesheet" href="style.css?v=20261227-0955">
 </head>
 <body>
 <div id="spdOut" class="spdout" hidden></div>
@@ -117,7 +117,7 @@
   <h3 class="lbl">Family board</h3>
   <div id="board" class="board"></div>
   </div>
-  <p class="foot muted small">Slide your left thumb to steer. Gas and brake are on the right. Add to Home Screen to play full screen.<br><button id="tutOn" class="linkbtn">Driver training</button> · <button id="tbOn" class="linkbtn">Test drive mode</button> · <button id="aboutOn" class="linkbtn">About</button> · <button id="calibOn" class="linkbtn" hidden>Button check</button> · <button id="musOn" class="linkbtn">Music: On</button><br><span id="verTag"></span> · <button id="newsOn" class="linkbtn">What's new</button></p>
+  <p class="foot muted small">Slide your left thumb to steer. Gas and brake are on the right. Add to Home Screen to play full screen.<br><button id="tutOn" class="linkbtn">Driver training</button> · <button id="tbOn" class="linkbtn">Test drive mode</button> · <button id="basqueOn" class="linkbtn">Basque words</button> · <button id="aboutOn" class="linkbtn">About</button> · <button id="calibOn" class="linkbtn" hidden>Button check</button> · <button id="musOn" class="linkbtn">Music: On</button><br><span id="verTag"></span> · <button id="newsOn" class="linkbtn">What's new</button></p>
 </section>
 
 <!-- when the chosen finish line's Start button is scrolled out of view, the same Start rides just above the tabs (Batch 17) -->
@@ -151,10 +151,38 @@
     <h3 class="lbl">About the name</h3>
     <p><b>Aurrera!</b> is Basque for "Forward!" or "Onward!"</p>
     <p><b>How to say it:</b> ow-RREH-rah. Say "au" like the "ow" in cow, and roll the double r.</p>
-    <p>Basque, called Euskara, is one of the oldest languages in Europe. "Aurrera!" is the cheer to push on, the word you hear from family, at festivals and at Basque sports.</p>
-    <p>Basque sheepherders came to Nevada's high desert in the late 1800s and early 1900s, and their families are still here. Our family is Basque, and our kids are fifth-generation Nevadans.</p>
+    <p>Our family is Basque, and our kids are fifth-generation Nevadans.</p>
+    <p><button id="basqueFromAbout" class="linkbtn">Basque words and history ›</button></p>
     <p>So the name fits a family pushing forward together, down the dirt roads out of Gerlach. Aurrera!</p>
     <div class="wipebox"><button id="tbWipe" class="linkbtn" hidden>Clear earlier runs from the family board</button></div>
+  </div>
+</section>
+
+<section id="basqueScreen" class="screen">
+  <header class="top"><div><small class="kick">EUSKARA</small><h2 class="h2">Basque words and history</h2></div><button id="basqueBack" class="btn secondary sm">Back</button></header>
+  <div class="about bqpage">
+    <p class="muted">Basque is said the way it is spelled. Z sounds like s, x like sh, j close to y, and rr is rolled.</p>
+    <h3 class="lbl">Words</h3>
+      <div class="bq"><h4>Aurrera!</h4><p class="say">ow-RREH-rah</p><p class="mean">Forward! Onward!</p><p>The cheer to push on, heard from family, at festivals and at Basque sports. It flashes on screen when you grab a gold lauburu, and it is the name of this game.</p></div>
+      <div class="bq"><h4>Ongi etorri</h4><p class="say">OHN-gee eh-TOH-rree</p><p class="mean">Welcome</p><p>Painted on the wooden sign at every finish line.</p></div>
+      <div class="bq"><h4>Zorionak</h4><p class="say">soh-ree-OH-nahk</p><p class="mean">Congratulations</p><p>Said for birthdays, weddings and any good news.</p></div>
+      <div class="bq"><h4>Harri mutilak</h4><p class="say">HAH-rree moo-TEE-lahk</p><p class="mean">Stone boys</p><p>The stacked-stone figures on the skylines of every run. See Stone boys below.</p></div>
+      <div class="bq"><h4>Euskara</h4><p class="say">eh-oos-KAH-rah</p><p class="mean">The Basque language</p><p>Linguists class it as a language isolate, related to no other living language. It is spoken on both sides of the western Pyrenees, in Spain and France.</p></div>
+      <div class="bq"><h4>Words carved on the aspens</h4><p class="mean">On the trees in Granite Mountain's groves</p>
+        <p><b>EUSKADI</b> <span class="say">eh-oos-KAH-dee</span>: the Basque Country.<br><b>GERNIKA</b> <span class="say">gehr-NEE-kah</span>: the town in Bizkaia where the laws of Bizkaia were made under an oak tree until 1876. On April 26, 1937, German and Italian air forces bombed it.<br><b>AITA</b> <span class="say">EYE-tah</span>: father.<br><b>BILBAO</b> <span class="say">beel-BAH-oh</span>: the largest city in the Basque Country, Bilbo in Basque.<br><b>ONGI ETORRI</b>: welcome.</p></div>
+    <div id="bqSecret"></div>
+    <h3 class="lbl">Symbols and customs</h3>
+      <div class="bq"><h4>Lauburu</h4><p class="say">low-BOO-roo</p><p class="mean">Four heads</p><p>Lau means four and buru means head. The oldest dated examples come from Lower Navarre in the late 1500s or early 1600s, and it grew common on chests, doorways and gravestones in the 1600s and 1700s. Its origin is unknown, and it has long been taken as a sign of good luck. In the game it is the gold boost.</p></div>
+      <div class="bq"><h4>Ikurriña</h4><p class="say">ee-koo-RREE-nyah</p><p class="mean">The Basque flag</p><p>Brothers Luis and Sabino Arana designed it in 1894 for Bizkaia, and it was first raised in Bilbao. Red stands for the Basque people, the green cross for the Oak of Gernika and the old laws, and the white cross for God. It was banned under Franco from 1938 and became legal again in 1977. In the game it is a paint you can earn.</p></div>
+      <div class="bq"><h4>Stone boys</h4><p class="say">Harri mutilak</p><p class="mean">Stacked-stone figures on ridgetops</p><p>Basque sheepherders built them across the Great Basin to mark their routes and to pass the long days alone with the sheep. They stand on the skyline of every run, and two mark each finish line.</p></div>
+      <div class="bq"><h4>Aspen carvings</h4><p class="say">Arborglyphs</p><p class="mean">Messages in the bark</p><p>Alone with a band of sheep for months, Basque herders carved into the smooth white bark of aspens with a knife or a nail. They left names, dates, home villages, news, gossip, directions and jokes, and drawings from houses to crude humor. Most date from about 1890 to 1920. An aspen lives about a hundred years, so many carvings are already gone.</p></div>
+      <div class="bq"><h4>Sheep wagon and bread</h4><p class="say">Camp on wheels</p><p class="mean">The herder's home</p><p>A sheep wagon held a bed, a table and a wood stove, pulled by horses at first and later by a pickup. Herders baked bread and cooked lamb in a Dutch oven set in a hole dug in the ground, and those pits can still be found in the mountains of Nevada, Idaho, Montana and California.</p></div>
+      <div class="bq"><h4>Picon Punch</h4><p class="say">pee-KOHN punch</p><p class="mean">A Basque-American drink</p><p>Served at Basque restaurants across Nevada, it is made with Amer Picon, a French bitter orange aperitif, with grenadine, soda and brandy. It began in the Basque communities of the American West, and Nevada named it the official state drink in 2025.</p></div>
+      <div class="bq"><h4>Jota</h4><p class="say">HOH-tah</p><p class="mean">A Basque folk dance</p><p>Fast and found at nearly every Basque gathering, danced in circles or by couples facing each other, arms raised and fingers snapping. It is almost always danced to live music, such as the txistu, a three-hole flute, with a drum, or the trikitixa, a small accordion with a tambourine. Its origin is debated.</p></div>
+    <h3 class="lbl">History</h3>
+      <div class="bq"><h4>Basque sheepherders</h4><p class="say">From the 1890s</p><p class="mean">Nevada's Basques</p><p>Basques came to Nevada with the gold rush and in larger numbers from about 1890, and the last big wave came after World War II. Many herded sheep on the open range: one herder, a couple of dogs and a band of hundreds or thousands of sheep, alone in the hills for months. Basque boarding houses in towns like Elko and Winnemucca gave them a bed, meals and their own language between jobs. Elko still holds the National Basque Festival.</p></div>
+      <div class="bq"><h4>Jaquith, 1852</h4><p class="say">High Rock Canyon</p><p class="mean">A name on the canyon wall</p><p>High Rock Canyon is part of the Applegate Trail, opened in 1846 as a southern route into Oregon. John C. Frémont came through the area in 1843, Peter Lassen's route to California followed the canyon from 1848, and gold seekers came with it in 1849. Emigrants scratched their names into the rock, and one still reads Jaquith with the year 1852. It is on the High Rock run, and stopping to look earns a badge.</p></div>
+    <p class="muted small bqsrc">Sources: Nevada State Historic Preservation Office (Basque sheepherders; historical marker 149, High Rock Canyon); National Park Service, Great Basin National Park (aspen carvings); Western Horseman (stone boys); NPR (sheep camps and bread; Picon Punch); Smithsonian Center for Folklife and Cultural Heritage (Picon Punch); Nevada Magazine (Basque history in Nevada); Basque Tourism, Basque Government (words); Buber's Basque Page (lauburu); Southern California Folk Dance Federation (the jota); Black Rock Desert Wiki (Jaquith); Wikipedia (Lauburu, Ikurriña, Gernika, Mus, Zazpiak Bat).</p>
   </div>
 </section>
 
@@ -230,7 +258,7 @@
 
 <!-- big moments: title card, finish card, pause -->
 <div id="replayBar" class="replaybar" hidden><div><small>REPLAY</small><b id="rpName"></b></div><button id="rpSpeed" class="btn secondary sm">1x</button><button id="rpExit" class="btn primary sm">Done</button></div>
-<div id="finTitle" class="ftitle" hidden><small>ONGI ETORRI</small><i></i><b id="ftName"></b><i></i></div>
+<div id="finTitle" class="ftitle" hidden><small>ONGI ETORRI</small><em class="ftw">Welcome</em><i></i><b id="ftName"></b><i></i></div>
 <div id="titleCard" class="tcard" hidden><small id="tcWhere">GERLACH</small><b id="tcName"></b><span id="tcSky"></span></div>
 <div id="count" class="count" hidden></div>
 <!-- Test drive only: shows where the game registers each finger, and the screen measurements, for one screenshot -->
@@ -287,6 +315,6 @@
 })();
 </script>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
-<script type="module" src="js/game.js?v=20261227-0653"></script>
+<script type="module" src="js/game.js?v=20261227-0955"></script>
 </body>
 </html>

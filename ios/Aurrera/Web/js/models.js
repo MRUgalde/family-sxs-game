@@ -69,22 +69,22 @@ function slim(mat, rule) { if (!rule || !mat) return; for (const k in rule) { co
     const nt = t.clone(); nt.image = cv; nt.needsUpdate = true; t.dispose(); for (const j of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) if (mat[j] === t) mat[j] = nt; }
   mat.needsUpdate = true; }
 // the last run's own models (animals, the ranch's vehicles and horses) keep their color pictures, with smaller bump pictures (Dec 26, phone memory)
-function prep(name, gltf, lo, mid = null) { const rule = CFG[name]?.tex || (CFG[name]?.lazy === true && !CFG[name].aspen2 ? FAR_TEX : null); if (rule) gltf.scene.traverse(o => { if (o.isMesh) [].concat(o.material).forEach(m => slim(m, rule)); });
+function prep(name, gltf, lo, mid = null, far = null) { const rule = CFG[name]?.tex || (CFG[name]?.lazy === true && !CFG[name].aspen2 ? FAR_TEX : null); if (rule) gltf.scene.traverse(o => { if (o.isMesh) [].concat(o.material).forEach(m => slim(m, rule)); });
   let src = null; gltf.scene.traverse(o => { if (o.isMesh && !src) src = o; }); if (!src) return null;
-  const c = CFG[name], geo = src.geometry.clone(); src.updateWorldMatrix(true, false); geo.applyMatrix4(src.matrixWorld); if (lo) lo.applyMatrix4(src.matrixWorld); if (mid) mid.applyMatrix4(src.matrixWorld);
+  const c = CFG[name], geo = src.geometry.clone(); src.updateWorldMatrix(true, false); geo.applyMatrix4(src.matrixWorld); if (lo) lo.applyMatrix4(src.matrixWorld); if (mid) mid.applyMatrix4(src.matrixWorld); if (far) far.applyMatrix4(src.matrixWorld);
   const mat = src.material; mat.side = THREE.DoubleSide; mat.shadowSide = THREE.FrontSide;
   if (c.metal !== undefined) mat.metalness = c.metal; else mat.metalness = Math.min(mat.metalness, .25);
   mat.roughness = Math.max(mat.roughness, .55);
   for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) if (mat[k]) mat[k].anisotropy = 4;
   if (c.raw) { geo.rotateY(c.yaw); return { geo, mat, raw: true }; }
-  const both = f => { f(geo); if (lo) f(lo); if (mid) f(mid); };
+  const both = f => { f(geo); if (lo) f(lo); if (mid) f(mid); if (far) f(far); };
   if (c.head) both(g => g.rotateY(Math.PI - Math.atan2(c.head[0], c.head[1])));
   geo.computeBoundingBox(); let b = geo.boundingBox; const s = b.getSize(new THREE.Vector3());
   const k = (c.fit === 'h' ? s.y : Math.max(s.x, s.z)) || 1;
   /* each shape sits on its own base: the lighter aspen shapes come centred on their middle, so moving them by the full shape's box
      left them half a tree too low past 30 m (found Dec 26) */
   both(g => { let bb = b; if (g !== geo) { g.computeBoundingBox(); bb = g.boundingBox; } g.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2); g.scale(c.size / k, c.size / k, c.size / k); g.computeBoundingBox(); g.computeBoundingSphere(); });
-  return { geo, lo: lo || null, mid: mid || null, mat, size: geo.boundingBox.getSize(new THREE.Vector3()) };
+  return { geo, lo: lo || null, mid: mid || null, far: far || null, mat, size: geo.boundingBox.getSize(new THREE.Vector3()) };
 }
 
 const loader = new GLTFLoader();
@@ -128,8 +128,9 @@ function prepRig(name, gltf) { const c0 = CFG[name], c = { ...(CFG[c0.rigOf] || 
 const MID = new Set(['aspen2/single-summer', 'aspen2/single-fall', 'aspen2/clump-summer', 'aspen2/clump-fall']);
 function loadOne(name) {
   const mid = MID.has(name) ? fetch(new URL('mid/' + name + '.bin', base).href).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && loGeo(b)).catch(() => null) : Promise.resolve(null);
+  const far = MID.has(name) && !globalThis.__noFar ? fetch(new URL('far/' + name + '.bin', base).href).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && loGeo(b)).catch(() => null) : Promise.resolve(null);   /* Dec 27: a tiny copy for groves past 220 m */
   const lo = LO.has(name) ? fetch(new URL('lo/' + name + '.bin', base).href).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && loGeo(b)).catch(() => null) : Promise.resolve(null);
-  return Promise.all([loader.loadAsync(new URL(name + '.glb', base).href), lo, mid]).then(([g, l, md]) => { { const rule = CFG[name].tex || (CFG[name].lazy === true && !CFG[name].aspen2 ? FAR_TEX : null); if (CFG[name].scene && rule) g.scene.traverse(o => { if (o.isMesh) [].concat(o.material).forEach(m => slim(m, rule)); }); } if (CFG[name].rigOf) { store[name] = prepRig(name, g); return; } if (CFG[name].scene) { g.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material.side = THREE.DoubleSide; o.material.metalness = Math.min(o.material.metalness, .3); } }); store[name] = { scene: g.scene }; return; } const p = prep(name, g, l, md); if (p) store[name] = p; }).catch(e => console.warn('model', name, e?.message || e));
+  return Promise.all([loader.loadAsync(new URL(name + '.glb', base).href), lo, mid, far]).then(([g, l, md, fa]) => { { const rule = CFG[name].tex || (CFG[name].lazy === true && !CFG[name].aspen2 ? FAR_TEX : null); if (CFG[name].scene && rule) g.scene.traverse(o => { if (o.isMesh) [].concat(o.material).forEach(m => slim(m, rule)); }); } if (CFG[name].rigOf) { store[name] = prepRig(name, g); return; } if (CFG[name].scene) { g.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material.side = THREE.DoubleSide; o.material.metalness = Math.min(o.material.metalness, .3); } }); store[name] = { scene: g.scene }; return; } const p = prep(name, g, l, md, fa); if (p) store[name] = p; }).catch(e => console.warn('model', name, e?.message || e));
 }
 // the General and Barrett first (every run), then the rest
 // (Batch 24: the moving model first; its still twin is made from it, and the old still file is fetched only if the moving one fails)

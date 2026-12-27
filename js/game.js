@@ -1,20 +1,20 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261227-0653';
-import { BSET, RING_FIELD, RING_NAME, SPOTS } from './badgeset.js?v=20261227-0653';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261227-0653';
-import * as NAT from './nature.js?v=20261227-0653';
-import * as M3 from './models.js?v=20261227-0653';
-import * as MO from './motion.js?v=20261227-0653';
-import * as FAR from './far.js?v=20261227-0653';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys, swapRig } from './world.js?v=20261227-0653';
-import * as S from './store.js?v=20261227-0653';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261227-0653';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261227-0653';
-import * as A from './audio.js?v=20261227-0653';
-import { licenseFront, licenseBack } from './license.js?v=20261227-0653';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261227-0653';
-import * as BR from './brand.js?v=20261227-0653';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261227-0955';
+import { BSET, RING_FIELD, RING_NAME, SPOTS } from './badgeset.js?v=20261227-0955';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261227-0955';
+import * as NAT from './nature.js?v=20261227-0955';
+import * as M3 from './models.js?v=20261227-0955';
+import * as MO from './motion.js?v=20261227-0955';
+import * as FAR from './far.js?v=20261227-0955';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys, swapRig } from './world.js?v=20261227-0955';
+import * as S from './store.js?v=20261227-0955';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261227-0955';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261227-0955';
+import * as A from './audio.js?v=20261227-0955';
+import { licenseFront, licenseBack } from './license.js?v=20261227-0955';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261227-0955';
+import * as BR from './brand.js?v=20261227-0955';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -550,7 +550,7 @@ function badgeProgress(b, mine) { if (b.id === 'stoneboys') { const n = Object.k
 // with its level, and the other finds that aren't on the board.
 const XTRA = ['jaquith', 'caches', 'scout', 'creek', 'arrow'];
 const lvLabel = (b, lv) => lv ? (b.tiered ? LVN[lv] : 'Earned') : 'Not yet';
-import * as WALL from './wall.js?v=20261227-0653';
+import * as WALL from './wall.js?v=20261227-0955';
 // Batch 25: the honeycomb wall (Michael, Dec 25: "Yes, that's final"). 61 badges in the frozen order, walnut until earned, then the
 // color badge. A badge earned since this driver last looked turns over once. Tap any tile for its card. Bragging Rights sits above.
 // window.__wall = { lv: {id: level}, crown } is for pictures only.
@@ -2135,7 +2135,7 @@ async function speedCheck() { if (!S.sandbox || SPD.on) return; const tr = TRAIL
   const out = $('spdOut'); out.hidden = false; out.innerHTML = '<div class="spdbox"><b>Speed check</b><p id="spdMsg">Loading Granite Mountain…</p></div>';
   const wait = ms => new Promise(r => setTimeout(r, ms));
   await startRun(tr, { wx: 'midday', quick: true }); out.hidden = false;
-  for (let k = 0; k < 200 && !(run && run.state === 'go'); k++) await wait(100);
+  for (let k = 0; k < 600 && !(run && run.state === 'go'); k++) await wait(100);
   if (!run || run.state !== 'go') { $('spdMsg').textContent = "The run didn't start. Close and try again."; return; }
   SPD.on = true; SPD.hold = true; const R = run, w = W, lv0 = QG.lv; setQ(0);
   const park = () => { const s = w.length * .47; let bi = 0; for (let i = 0; i < w.PS.length; i++) if (Math.abs(w.PS[i] - s) < Math.abs(w.PS[bi] - s)) bi = i; const j = Math.min(w.PX.length - 1, bi + 3);

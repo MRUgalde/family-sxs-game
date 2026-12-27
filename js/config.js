@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261227-0653';
+export const VERSION = '20261227-0955';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -115,6 +115,16 @@ export const NEWS = [
     'Rain rings now show on the road too, and cattle and horses call now and then when you drive near them.',
     'The Badges tab counts all 61 badges.',
     'The Granite campfire burns with real-looking flames, and no aspens grow up through its stone ring.',
+    'Bragging Rights: earn every badge on the wall and the crown above it carries your name. Everyone else sees who claimed it.',
+    'Rewards: every badge card\'s reward is real now, from trail stickers, flames and a jackalope hood ornament to snakeskin seats, a second Rotopax, Barrett\'s harness and the riders\' dust goggles. Switch each one on or off under Extras, plus earned paints and colors for everyone.',
+    'The family cooler rides strapped down in the bed, beside Barrett.',
+    'Animals walk, swish their tails and turn their heads, and Barrett\'s whole face turns with him.',
+    'More of your approved art in the runs: the MU + IU carving on a Granite aspen, sheep bands, the plank shed, Fly Geyser, and new fuel and water cans.',
+    'Driver training has three new steps: what to grab, what to steer around, and what a low meter looks like.',
+    'Basque words and history: a new page from the home screen and About, with how to say each word, what the symbols mean, the sheepherders and the Jaquith carving. Basque words in play now show their English too.',
+    'Smoother driving in Granite\'s far aspen groves, with the same trees.',
+    'Speed check (Test drive): steadier numbers, and the near and far aspen rows work in every season.' ] },
+  { v: '20261227-0615', items: [
     'Shorter runs, built for a phone: Red Mountain through Alturas now take about 1:20 to 3:00, rising a little each run, with the quiet road in the middle taken out. Every run keeps its creeks, shortcuts, finds and finish.',
     'Best times and ghosts start fresh on those ten runs. Empire and Granite keep theirs, and every badge, unlock and Family Cup win stays.' ] },
   { v: '20261226-2312', items: [

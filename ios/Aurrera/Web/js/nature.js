@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { M, canvasTex, shrubs, SO, shadowOnly } from './world.js?v=20261227-0653';
-import * as MD from './models.js?v=20261227-0653';
+import { M, canvasTex, shrubs, SO, shadowOnly } from './world.js?v=20261227-0955';
+import * as MD from './models.js?v=20261227-0955';
 
 const barkTex = () => canvasTex(128, 512, g => {
   g.fillStyle = '#e9e6dc'; g.fillRect(0, 0, 128, 512);
@@ -17,6 +17,7 @@ const barkTex = () => canvasTex(128, 512, g => {
 // spots: [{ x, z, r, n, lean: { x, z, a } }]; offRoad(x, z) says if a trunk can stand there
 // stand-ins drawn only into the shadow map (the game shows them just while the shadow map is drawn)
 export { SO };
+const FAR_A = globalThis.__farA || 220, FAR_DIM = globalThis.__farDim || .88;   /* Dec 27: past this a grove draws its tiny copy, about 320 triangles a tree */
 export function buildAspens(scene, ground, spots, rnd, offRoad, nearRoad = null, opts = {}) {
   const trees = [];
   for (const [si, sp] of spots.entries()) for (let k = 0, tries = 0; k < sp.n && tries < sp.n * 6; tries++) {
@@ -70,7 +71,7 @@ export function buildAspens(scene, ground, spots, rnd, offRoad, nearRoad = null,
   // bare as it ends, with gold leaves on the ground. Winter: bare white trunks. opts.gold keeps a set of trees gold all year (the ranch drive).
   const A2 = globalThis.__noA2 ? false : ['summer', 'fall', 'winter'].some(v => MD.has('aspen2/single-' + v) && MD.has('aspen2/clump-' + v));
   const a2 = { lods: [], mats: {}, built: null };
-  const a2Mat = (P, key, spring) => a2.mats[key] || (a2.mats[key] = (() => { const m = P.mat.clone(); m.side = THREE.DoubleSide; m.alphaTest = .4;
+  const a2Mat = (P, key, spring, dim = 1) => a2.mats[key] || (a2.mats[key] = (() => { const m = P.mat.clone(); m.side = THREE.DoubleSide; m.alphaTest = .4; if (dim !== 1) m.color.multiplyScalar(dim);
     m.onBeforeCompile = sh => { sh.uniforms.uT = uT; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       float ph = float(gl_InstanceID) * 1.7; float hh = max(position.y - .3, 0.); transformed.x += sin(uT * 1.3 + ph) * hh * hh * .04; transformed.z += cos(uT * 1.1 + ph) * hh * hh * .03;`);
       if (spring) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
@@ -86,7 +87,7 @@ export function buildAspens(scene, ground, spots, rnd, offRoad, nearRoad = null,
     for (const { kind, v, list } of groups.values()) { const P = MD.get('aspen2/' + kind + '-' + v); if (!P) continue; const spring = season === 'spring' && v === 'summer' && !opts.gold; const mat = a2Mat(P, kind + v + (spring ? 's' : ''), spring);
       const cx = list.reduce((a, t) => a + t.x, 0) / list.length, cz = list.reduce((a, t) => a + t.z, 0) / list.length, cy = list.reduce((a, t) => a + t.y, 0) / list.length;
       const lod = new THREE.LOD(); lod.position.set(cx, cy, cz); lod.userData.model = 'aspen';
-      for (const [lvl, far, sh] of [['geo', 0, true], ['mid', 30, true], ['lo', 70, false]]) { const g2 = lvl === 'lo' ? P.lo : lvl === 'mid' ? (globalThis.__noMid ? null : P.mid) : P.geo; if (!g2) continue; const im = new THREE.InstancedMesh(g2, mat, list.length); im.castShadow = sh; im.receiveShadow = true;
+      for (const [lvl, far, sh] of [['geo', 0, true], ['mid', 30, true], ['lo', 70, false], ['far', FAR_A, false]]) { const g2 = lvl === 'far' ? P.far : lvl === 'lo' ? P.lo : lvl === 'mid' ? (globalThis.__noMid ? null : P.mid) : P.geo; if (!g2) continue; const im = new THREE.InstancedMesh(g2, lvl === 'far' ? a2Mat(P, kind + v + (spring ? 's' : '') + 'f', spring, FAR_DIM) : mat, list.length); im.castShadow = sh; im.receiveShadow = true;
         list.forEach((t, i) => { tiltQ(t); tmp.position.set(t.x - cx, t.y - .15 - cy, t.z - cz); tmp.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(up, t.ldir * 3.1 + t.x)); const k = t.h * (kind === 'clump' ? 1.0 : 1.1) * (opts.scale || 1); tmp.scale.set(k * .85, k, k * .85); tmp.updateMatrix(); im.setMatrixAt(i, tmp.matrix); });
         im.computeBoundingSphere(); im.userData.cull = true;
         /* Dec 26, smoothness: up close the full tree is drawn, but its shadow comes from the lighter mid tree, drawn only into the shadow map,
