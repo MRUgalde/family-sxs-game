@@ -1034,7 +1034,7 @@ body.nightrun #hud .controls.dash{background:url(img/dash-grain.png) 0 0/80px 80
 .dhx .ic path{fill:#ffc08a}.dhx .ic path[stroke]{fill:none;stroke:#ffc08a}
 .dhx.snap .on{animation:dhsnap .4s ease-out}
 @keyframes dhsnap{0%{opacity:0;transform:scale(1.5)}55%{opacity:1;transform:scale(.92);filter:brightness(1.9)}100%{transform:scale(1)}}
-.dhfly{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;pointer-events:none;z-index:3;animation:dhfly .85s cubic-bezier(.2,.7,.4,1) forwards}
+.dhfly{position:fixed;width:26px;height:26px;margin:-13px 0 0 -13px;pointer-events:none;z-index:30;animation:dhfly .85s cubic-bezier(.2,.7,.4,1) forwards}
 .dhfly svg{display:block;width:26px;height:26px;overflow:visible}
 .dhfly .tf{fill:url(#dhxT);stroke:#c9fff6;stroke-opacity:.75;stroke-width:.55}.dhfly .tg{fill:#5fffe6;fill-opacity:.3}.dhfly .ic path{fill:#fff}.dhfly .ic path[stroke]{fill:none;stroke:#fff}
 @keyframes dhfly{0%{transform:translate(0,0) scale(1) rotate(0);opacity:1}25%{transform:translate(-8px,-22px) scale(1.15) rotate(-12deg);opacity:1}100%{transform:translate(-44px,-120px) scale(1.25) rotate(-50deg);opacity:0}}
