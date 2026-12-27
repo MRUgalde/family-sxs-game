@@ -1005,7 +1005,7 @@ function step(dt) {
       if (inf.spurU > .9 && R.v > 1) { if (R.v > 6) { A.thump(.5); R.shake = .4; } R.v = Math.min(R.v, 1); } } }
   const overheat = R.water <= 0, empty = R.fuel <= 0;
   const SURF = gripOn() && w.surfaceAt ? w.surfaceAt(R.x, R.z, inf) : null; R.surf = SURF?.k;
-  let maxV = 29.5 * (offroad ? .55 : 1) * (SURF ? SURF.drag : 1) * (1 - R.dmg / 100 * .4) * (overheat ? .6 : 1) * (R.water < 25 && !overheat ? .85 : 1) * (R.fuel < 15 && !empty ? .85 : 1) * (wx.slow || 1);
+  let maxV = 29.5 * (offroad ? .55 : 1) * (SURF ? SURF.drag : 1) * (overheat ? .6 : 1) * (R.water < 25 && !overheat ? .85 : 1) * (R.fuel < 15 && !empty ? .85 : 1) * (wx.slow || 1);
   if (w.farScene && w.farScene.cap < maxV) maxV = Math.max(0, w.farScene.cap);
   if (R.flat > 0) { maxV *= .68; R.flat -= go ? dt : 0; if (R.flat <= 0) toast('Tire plugged', 'Back up to speed'); }
   if (R.boost > 0) R.boost -= go ? dt : 0; if (R.lau > 0) R.lau -= go ? dt : 0;
@@ -1060,7 +1060,7 @@ function step(dt) {
       else if ((Math.sin(R.yaw) * -dx + -Math.cos(R.yaw) * -dz) * Math.sign(R.v) > .2 * d) R.v *= Math.pow(.05, dt); } }
   // --- buildings, the parked rig, wagons and fences are solid (Michael, Dec 21) ---
   // The General is three circles along its length; each one is pushed out of any box it gets into. Driving in hard is a crash
-  // like a rock: a hit on the damage meter and on Barrett, and the General stops dead. Scraping along a wall only slows it.
+  // like a rock: a hit on Barrett, and the General stops dead. Scraping along a wall only slows it.
   if (w.solids) for (const b of w.solids) { const ddx = R.x - b.x, ddz = R.z - b.z; if (ddx * ddx + ddz * ddz > (b.r + 3) ** 2) continue;
     for (const k of [-1.05, 0, 1.05]) { const px = R.x + fwd.x * k, pz = R.z + fwd.z * k, dx = px - b.x, dz = pz - b.z, u = dx * b.ax + dz * b.az, v = dx * b.bx + dz * b.bz, rr = .85;
       if (Math.abs(u) > b.hu + rr || Math.abs(v) > b.hv + rr) continue;
@@ -1334,8 +1334,8 @@ const mShown = {};
 function setM(id, v) { const w = Math.round(Math.max(0, Math.min(100, id === 'mDamage' ? 100 - v : v)) * 4) / 4; if (mShown[id] === w && !FX.old) return; mShown[id] = w; const i = $(id).firstElementChild.nextElementSibling; i.style.width = w + '%'; }
 
 function hit(power, what) { haptic('hit', power / 25); if (TEST) (run.hits = run.hits || []).push([what, +power.toFixed(1), +run.t.toFixed(1), run._av || 0, W.obstacles.map(o => [+(o.x - run.x).toFixed(1), +(o.z - run.z).toFixed(1), o.r]).filter(a => Math.hypot(a[0], a[1]) < 6), +run.yaw.toFixed(2)]);
-  const R = run; R.hitCool = .6; R.dmg = Math.min(100, R.dmg + (2 + power * .6) * (hasPow(R, 'horseshoe') ? .75 : 1));
-  const barLoss = 4 + power * 1.0; if (barLoss > 12 && hasPow(R, 'feather') && !R.featherUsed) { R.featherUsed = true; toast('Sage Hen Feather', 'Barrett shrugged it off'); } else { R.bar -= barLoss; if (power >= 20) R.thrown = true; }   // one big hit (about 45 mph into a rock or a cow) throws Barrett out
+  const R = run; R.hitCool = .6; R.dmg = Math.min(100, R.dmg + 2 + power * .6);   /* Dec 27 (Michael: wrench out): no meter and no slowdown any more; kept only for the finish card's hit count */
+  const barLoss = 4 + power * 1.0; if (barLoss > 12 && hasPow(R, 'feather') && !R.featherUsed) { R.featherUsed = true; toast('Sage Hen Feather', 'Barrett shrugged it off'); } else { R.bar -= barLoss * (hasPow(R, 'horseshoe') ? .75 : 1);   /* the Lucky Horseshoe now spares Barrett a quarter of each hit */ if (power >= 20) R.thrown = true; }   // one big hit (about 45 mph into a rock or a cow) throws Barrett out
   if (power > 15 && R.held.size && !R.dropped) dropHex(R); R.shake = Math.min(1, .2 + power * .03); A.thump(power / 8);
   if (power > 8) alertMsg(what === 'rock' ? 'Rock!' : what === 'building' ? 'Crash!' : 'Look out!');
 }
