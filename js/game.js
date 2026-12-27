@@ -794,7 +794,7 @@ async function startRun(trail, opts = {}) {
       if (!TEST) localStorage.setItem('sxs-unload-day', day); run.state = 'unload'; run.unT = 0; run.rig = rig; rig.setOpen(0); document.body.classList.add('unloading');
       const skip = () => { if (run?.state === 'unload') run.unT = 99; }; document.addEventListener('pointerdown', skip, { once: true, capture: true }); run.unSkip = skip; } }
   document.body.classList.toggle('tut', !!opts.tutorial); if (opts.tutorial) { run.tut = { i: 0, at: 0, ok: 0 }; tutShow(run); } else $('coach').hidden = true;
-  $('cPhoto').hidden = !WEATHER[wx].golden || !!opts.tutorial;
+  $('cPhoto').hidden = !WEATHER[wx].golden || !!opts.tutorial; $('hud').classList.toggle('tutrun', !!opts.tutorial);   /* the SLIDE TO STEER words show only in the tutorial */
   try { unstickAnimals(w); } catch (e) { console.warn('unstick', e); }
   G.setDirt(opts.replay ? .3 : 0, WEATHER[wx].wet ? .7 : 0, WEATHER[wx].precip === 'snow' ? '#8a8072' : DUST_COL[trail.id] || '#bba37e');
   // build every shader while the loading screen still shows, so the first look at the trail doesn't stall the phone (Granite froze at the start, Dec 25)
@@ -1124,6 +1124,8 @@ function step(dt) {
   // Barrett warnings and the hop-out
   if (go && R.bar < 45 && R.barkCool <= 0) { A.bark('warn'); R.barkCool = 2.4; alertMsg("Ease off, Barrett's slipping"); }
   $('mBarrett').classList.toggle('warn', R.bar < 45); $('mFuel').classList.toggle('warn', R.fuel < 25); $('mWater').classList.toggle('warn', R.water < 25);
+  /* Dec 27 (his final driving screen): say it once in the top strip when fuel or water first runs low */
+  if (go && !R.tut) { const lf = R.fuel < 25, lw = R.water < 25; if (lf && !R.lowF) midMsg('', 'Low on gas', 'warn', 2600); else if (lw && !R.lowW) midMsg('', 'Low on water', 'warn', 2600); R.lowF = lf; R.lowW = lw; }
   if (R.thrown && !R.tut) R.bar = 0;   // one big hit: nothing settles him back in
   if (go && R.bar <= 0 && !R.tut) { R.bar = 0; R.state = 'lost'; R.lostT = 0; barrettHopsOut(); A.bark('out'); if (!R.replay) A.shutOff(.9, true); haptic('error'); }
   if (R.state === 'lost') { R.lostT += dt; R.v *= Math.pow(.2, dt); if (R.lostT > 2.6 && !R.cardShown) { R.cardShown = true; endRun(false); } }
