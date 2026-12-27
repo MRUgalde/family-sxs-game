@@ -155,21 +155,40 @@ export function buildShepherd(scene, ground, T, boys) { const sb = boys[1] || bo
     const hem = part(new THREE.TorusGeometry(.235, .028, 5, 20), fleece, 0, .565, 0); hem.rotation.x = Math.PI / 2; hem.scale.set(1, .72, 1);
     const face = M({ color: '#7d5038', roughness: .8 }), eye = M({ color: '#1a1410', roughness: .6 });
     const nose = part(new THREE.ConeGeometry(.02, .05, 6), face, 0, 1.64, .1); nose.rotation.x = Math.PI / 2;
-    for (const sx of [-1, 1]) { part(new THREE.SphereGeometry(.011, 6, 4), eye, sx * .034, 1.675, .088); const br = part(new THREE.BoxGeometry(.03, .007, .01), eye, sx * .034, 1.694, .09); br.rotation.z = sx * -.15;
+    for (const sx of [-1, 1]) { part(new THREE.SphereGeometry(.011, 6, 4), eye, sx * .034, 1.675, .088); const br = part(new THREE.BoxGeometry(.036, .011, .014), eye, sx * .034, 1.696, .09); br.rotation.z = sx * -.15;
       const ear = part(new THREE.SphereGeometry(.024, 6, 5), skin, sx * .094, 1.655, 0); ear.scale.set(.5, 1, .8); }
-    part(new THREE.BoxGeometry(.075, .014, .02), M({ color: '#2a2018', roughness: .9 }), 0, 1.612, .094); }
+    /* Dec 27 review: a fuller face: a drooping moustache, a jaw and chin, heavier brows and a stronger nose, so it reads as a face from the road */
+    { const ms = part(new THREE.TorusGeometry(.034, .008, 5, 12, Math.PI), M({ color: '#2a2018', roughness: .9 }), 0, 1.6, .104); ms.scale.set(1, .6, .7);   /* an arch over the mouth, ends hanging down */ }
+    { const jw = part(new THREE.SphereGeometry(.075, 12, 8), skin, 0, 1.59, .015); jw.scale.set(1.05, .6, .95); }
+    { const nb = part(new THREE.BoxGeometry(.022, .045, .03), face, 0, 1.652, .093); nb.rotation.x = .25; } }
   { const hd = part(new THREE.SphereGeometry(.105, 14, 12), skin, 0, 1.65, .01); hd.scale.set(.9, 1.08, .95); }   // head
   const beret = part(new THREE.CylinderGeometry(.16, .12, .045, 16), dark, 0, 1.755, -.015); beret.rotation.x = -.14; beret.rotation.z = .1;   // txapela, wide and a little tipped
   part(new THREE.SphereGeometry(.016, 6, 4), dark, 0, 1.785, -.02);                    // its little stem
-  const lArm = new THREE.Group(); lArm.position.set(-.2, 1.43, 0); g.add(lArm); part(new THREE.CylinderGeometry(.066, .056, .52, 8), coat, 0, -.26, 0, lArm); { const cf = part(new THREE.TorusGeometry(.055, .016, 5, 10), M({ color: '#d9cdb4', roughness: 1 }), 0, -.52, 0, lArm); cf.rotation.x = Math.PI / 2; } part(new THREE.SphereGeometry(.042, 8, 6), skin, 0, -.57, .01, lArm); lArm.rotation.z = -.12;
-  const rArm = new THREE.Group(); rArm.position.set(.2, 1.43, 0); g.add(rArm); part(new THREE.CylinderGeometry(.066, .056, .52, 8), coat, 0, -.26, 0, rArm); { const cf = part(new THREE.TorusGeometry(.055, .016, 5, 10), M({ color: '#d9cdb4', roughness: 1 }), 0, -.52, 0, rArm); cf.rotation.x = Math.PI / 2; } part(new THREE.SphereGeometry(.042, 8, 6), skin, 0, -.57, .03, rArm);
-  const staff = part(new THREE.CylinderGeometry(.018, .022, 1.35, 6), wood, 0, -.3, .05, rArm); staff.rotation.x = .08;   // the makila
-  part(new THREE.SphereGeometry(.03, 6, 5), M({ color: '#8f7a52', roughness: .5, metalness: .4 }), 0, .38, .05, rArm);   // its pommel
+  /* Dec 27 review: shaped arms (upper arm, elbow, forearm bent a little forward, wool cuff) with real hands, and a proper makila: a slim
+     medlar walking stick to his hip, brass-capped handle with a braided leather loop, brass ferrule at the foot, planted on the ground */
+  const cuffM = M({ color: '#d9cdb4', roughness: 1 }), brass = M({ color: '#b08d48', roughness: .45, metalness: .55 }), strap = M({ color: '#3a2618', roughness: .8 });
+  const arm = (sx) => { const a = new THREE.Group(); a.position.set(sx * .2, 1.43, 0); g.add(a);
+    part(new THREE.CylinderGeometry(.068, .06, .3, 9), coat, 0, -.15, 0, a); part(new THREE.SphereGeometry(.06, 9, 7), coat, 0, -.3, 0, a);
+    const fo = new THREE.Group(); fo.position.set(0, -.3, 0); fo.rotation.x = -.38; a.add(fo);
+    part(new THREE.CylinderGeometry(.058, .05, .26, 9), coat, 0, -.13, 0, fo); { const cf = part(new THREE.TorusGeometry(.05, .016, 5, 12), cuffM, 0, -.255, 0, fo); cf.rotation.x = Math.PI / 2; }
+    part(new THREE.CylinderGeometry(.03, .034, .05, 8), skin, 0, -.285, 0, fo);   /* wrist */
+    const palm = part(new THREE.BoxGeometry(.062, .075, .032), skin, 0, -.34, .004, fo); palm.rotation.y = sx * .15;
+    const fing = part(new THREE.BoxGeometry(.058, .05, .028), skin, 0, -.39, .016, fo); fing.rotation.x = -.35;   /* fingers, a little curled */
+    const th = part(new THREE.CylinderGeometry(.011, .012, .045, 6), skin, -sx * .034, -.335, .02, fo); th.rotation.z = -sx * .5;
+    return [a, fo]; };
+  const [lArm, lFore] = arm(-1); lArm.rotation.z = -.1;
+  const [rArm, rFore] = arm(1);
+  { const mk = new THREE.Group(); mk.position.set(0, -.36, .028); mk.rotation.x = .38; rFore.add(mk);   /* stands upright when the arm hangs; the hand grips it below the handle */
+    part(new THREE.CylinderGeometry(.013, .016, .98, 7), wood, 0, -.38, 0, mk);   /* the medlar shaft, from the hand down to the ground */
+    part(new THREE.CylinderGeometry(.017, .016, .05, 8), brass, 0, -.89, 0, mk); part(new THREE.ConeGeometry(.016, .04, 8), brass, 0, -.935, 0, mk).rotation.x = Math.PI;   /* ferrule and point */
+    part(new THREE.CylinderGeometry(.018, .015, .1, 8), brass, 0, .1, 0, mk); part(new THREE.SphereGeometry(.022, 8, 6), brass, 0, .155, 0, mk);   /* the brass handle and its cap */
+    const lp = part(new THREE.TorusGeometry(.04, .005, 4, 12), strap, 0, .05, .022, mk); lp.rotation.y = Math.PI / 2; lp.scale.set(1, 1.3, 1);   /* braided leather loop */
+    mk.name = 'makila'; }
   /* the parts of the body, and of each arm, become one mesh each with colours per vertex: a handful of models instead of seventeen, so the run stays in its memory budget */
   const bake = par => { const ms = par.children.filter(c => c.isMesh); if (ms.length < 2) return; const geos = ms.map(m => { m.updateMatrix(); let q = m.geometry.clone().applyMatrix4(m.matrix); q = q.index ? q.toNonIndexed() : q; if (q.attributes.uv) q.deleteAttribute('uv');
       const c = m.material.color, n = q.attributes.position.count, cl = new Float32Array(n * 3); for (let k = 0; k < n; k++) cl.set([c.r, c.g, c.b], k * 3); q.setAttribute('color', new THREE.BufferAttribute(cl, 3)); return q; });
     const one = new THREE.Mesh(mergeGeometries(geos, false), M({ vertexColors: true, roughness: .9 })); one.castShadow = true; ms.forEach(m => { par.remove(m); m.geometry.dispose(); }); geos.forEach(q => q.dispose()); par.add(one); };
-  bake(g); bake(lArm); bake(rArm);
+  bake(g); bake(lArm); bake(rArm); bake(lFore); bake(rFore); bake(rFore.getObjectByName('makila'));
   rArm.rotation.z = .1; g.traverse(o => { o.userData.noCull = true; });   /* far up on the ridge: always drawn, so he's there when you look */
   let t = -1; return { x: sb.x, z: sb.z, g, wave() { if (t < 0) t = 0; }, get busy() { return t >= 0; }, update(dt) { if (t < 0) return; t += dt;
     const up = Math.min(1, t / .6) * (t > 3.6 ? Math.max(0, 1 - (t - 3.6) / .6) : 1); rArm.rotation.z = .1 + up * 2.75 + Math.sin(t * 7) * .35 * up; if (t > 4.3) { t = -1; rArm.rotation.z = .1; } } }; }
