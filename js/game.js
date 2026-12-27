@@ -1051,7 +1051,7 @@ async function startRun(trail, opts = {}) {
   if (ghostRun) { let ms = -1e9, k = 0; ghostRun.gms = new Float32Array(ghostRun.s.length); ghostRun.s.forEach((p, i) => { ms = Math.max(ms, w.info(p[0], p[1]).s); ghostRun.gms[i] = ms; while (k < CP.length && ms >= CP[k]) { gcp[k] = i * .1; k++; } }); }
   if (ghostRun) sc.add(ghost);
   // Run With the Herd (Batch 23): about one run in four, a rare painted mustang runs with the Red Mountain herd
-  { const mh = w.secrets.find(x => x.id === 'mustang'); if (mh && !opts.replay && Math.random() < .25) { const pm = mh.herd[mh.herd.length - 1]; pm.painted = true; pm.g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set('#efe6d6'); } }); } }
+  { const mh = w.secrets.find(x => x.id === 'mustang'); if (mh && !opts.replay && Math.random() < .25) { const pm = mh.herd[mh.herd.length - 1]; pm.painted = true; pinto(pm); } }
   // Payton loves black horses: when she drives, an all-black horse leads the herds, and sometimes one runs alongside her
   let blackHorse = null;
   if (app.driver === 3) { const paint = a => swapRig(a, 'blackhorse') || a.mdl && M3.has('blackhorse') ? (a.mdl.geometry = M3.get('blackhorse').geo, a.mdl.material = M3.get('blackhorse').mat) : a.g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set('#111214'); o.material.roughness = .45; } });
@@ -1059,7 +1059,7 @@ async function startRun(trail, opts = {}) {
     w.animals.filter(a => a.kind === 'wild horses' && a.role !== 'mustang').forEach((a, k) => { if (k % 3 === 0) paint(a); });
     if (Math.random() < .6) blackHorse = { at: trail.len * (.25 + Math.random() * .45), a: null, t: 0, paint, msg: ['A black mustang runs with you', 'Stay smooth and she keeps pace'] }; }
   /* Run With the Herd at gold (Dec 27): a painted mustang runs beside you into every finish, when its switch is on */
-  const finHorse = !opts.replay && !opts.tutorial && !trail.far && !trail.roam && rwLive(app.driver).mustang ? { at: Math.max(0, trail.len - 150), a: null, t: 0, life: 30, paint: a => a.g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set('#efe6d6'); } }) } : null;
+  const finHorse = !opts.replay && !opts.tutorial && !trail.far && !trail.roam && rwLive(app.driver).mustang ? { at: Math.max(0, trail.len - 150), a: null, t: 0, life: 30, paint: pinto } : null;
   // The Country Hearth opens only for someone ahead of the family record when they pull into the lot
   let hearthT = null;
   w.town?.jal?.setNight?.(!!WEATHER[wx].night); w.town?.jal?.set?.(app.badges?.jalisco && WEATHER[wx].night && !opts.tutorial ? 1 : 0);   // Jalisco's stays lit on every night run once you've earned it (Batch 23) w.finDecor?.setDark(!!(WEATHER[wx].night || WEATHER[wx].golden));
@@ -1628,6 +1628,14 @@ const ikOK = slot => Object.keys((slot === app.driver ? app.badges : app.allBadg
 const gripOn = () => true;
 const powOn = slot => localStorage.getItem('sxs-hexpow-' + slot) === '1';
 const hasPow = (R, id) => !!(R && R.powers && R.held && R.held.has(id));
+// a painted (pinto) horse: big white patches laid over the horse's own coat, so it reads as a paint from the road (Dec 27: the old tint was lost on the textured model)
+const pintoMaps = new Map();
+function pinto(a) { a.g.traverse(o => { if (!o.isMesh || !o.material) return; const m = o.material.clone(); const src = m.map?.image;
+    if (src && src.width) { let t = pintoMaps.get(src); if (!t) { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const x = c.getContext('2d'); x.drawImage(src, 0, 0); const W = c.width, H = c.height;
+        let r = 7; const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280; x.fillStyle = '#f3eee4';
+        for (let k = 0; k < 9; k++) { const cx = rnd() * W, cy = rnd() * H, rr = (.07 + rnd() * .1) * W; x.beginPath(); for (let j = 0; j <= 14; j++) { const an = j / 14 * Math.PI * 2, q = rr * (.7 + rnd() * .5); x[j ? 'lineTo' : 'moveTo'](cx + Math.cos(an) * q, cy + Math.sin(an) * q * .8); } x.closePath(); x.fill(); }
+        t = m.map.clone(); t.image = c; t.needsUpdate = true; pintoMaps.set(src, t); } m.map = t; }
+    else m.color.set('#efe6d6'); o.material = m; }); }
 function paceHorse(R, w, dt, go, key = 'blackHorse') { const B = R[key]; if (!B || !go) return;
   if (!B.a) { if (R.s < B.at || R.v < 8 || R.inCreek) return; const rx = Math.cos(R.yaw), rz = Math.sin(R.yaw); const x = R.x + rx * 7, z = R.z + rz * 7;
     B.a = makeAnimal(scene, 'wild horses', x, z, w.ground(x, z), 0, 1, 1e9, Math.random); B.paint(B.a); B.side = 1; if (B.msg) toast(...B.msg); return; }
