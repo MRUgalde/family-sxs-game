@@ -1045,3 +1045,4 @@ body.nightrun #hud .controls.dash{background:url(img/dash-grain.png) 0 0/80px 80
 #hud .dash .switches:has(#cBoost:not([hidden])) .rocker{width:42px}
 .hmsg.ahead b,.hmsg.behind b{text-transform:none}
 #hud:not(.tutrun) .dash .steerzone small{visibility:hidden}   /* keeps its room, so the wheel stays where it was laid out */
+.hexes.gone{opacity:0;transition:opacity .06s}
