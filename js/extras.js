@@ -3,11 +3,13 @@
 // tailgate face z 1.96 between x -0.5 and 0.5, cage top rails y 1.88 at x +-0.6, roof y 1.93 from z -0.75 to 1.15.
 // Nothing here goes in the bed (Barrett, and room for the family's cooler) or in front of the windshield.
 import * as THREE from 'three';
+/* Dec 27: one shape per size, shared by every part that uses it (stickers, goggles, straps), so the rewards add few graphics pieces */
+const GEO = new Map(); const geo = (C, ...a) => { const k = C.name + JSON.stringify(a); if (!GEO.has(k)) GEO.set(k, new C(...a)); return GEO.get(k); };
 function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 const M = o => new THREE.MeshStandardMaterial(o);
 const decalMat = (map, o = {}) => M({ map, transparent: true, alphaTest: .35, roughness: .5, metalness: .1, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, depthWrite: false, ...o });
 const mesh = (geo, mat, par, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; par.add(m); return m; };
-const tube = (a, b, r, mat, par) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, A.distanceTo(B), 8), mat);
+const tube = (a, b, r, mat, par) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), m = new THREE.Mesh(geo(THREE.CylinderGeometry, r, r, A.distanceTo(B), 8), mat);
   m.position.copy(A).add(B).multiplyScalar(.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()); m.castShadow = true; par.add(m); return m; };
 
 // the trail stickers: one per trail, a little badge-shaped sticker with the trail's mark and short name; gold foil at gold
@@ -68,55 +70,55 @@ export function buildExtras(ctx) { const { car, body, barrett, RW } = ctx; const
   const paxWhite = M({ color: '#e4e2da', roughness: .5, metalness: .05 }), paxGold = M({ color: '#d9ab45', roughness: .28, metalness: .85 });
   { const g = new THREE.Group(); const shape = new THREE.Shape(), w = .22, h = .19, r = .06;
     shape.moveTo(-w + r, -h); shape.lineTo(w - r, -h); shape.quadraticCurveTo(w, -h, w, -h + r); shape.lineTo(w, h - r); shape.quadraticCurveTo(w, h, w - r, h); shape.lineTo(-w + r, h); shape.quadraticCurveTo(-w, h, -w, h - r); shape.lineTo(-w, -h + r); shape.quadraticCurveTo(-w, -h, -w + r, -h);
-    const parts = [mesh(new THREE.ExtrudeGeometry(shape, { depth: .09, bevelEnabled: true, bevelSize: .014, bevelThickness: .014, bevelSegments: 2, curveSegments: 6 }), paxWhite, g, 0, 0, -.045)];
+    const parts = [mesh(geo(THREE.ExtrudeGeometry, shape, { depth: .09, bevelEnabled: true, bevelSize: .014, bevelThickness: .014, bevelSegments: 2, curveSegments: 6 }), paxWhite, g, 0, 0, -.045)];
     const rib = new THREE.Shape(); rib.absarc(0, 0, .12, 0, Math.PI * 2); const hole = new THREE.Path(); hole.absarc(0, 0, .1, 0, Math.PI * 2, true); rib.holes.push(hole);
-    parts.push(mesh(new THREE.ExtrudeGeometry(rib, { depth: .012, bevelEnabled: false, curveSegments: 20 }), paxWhite, g, 0, 0, .058));
-    mesh(new THREE.CylinderGeometry(.032, .032, .035, 12), black, g, .15, .2, 0); mesh(new THREE.CylinderGeometry(.014, .014, .1, 8), black, g, 0, 0, .06, Math.PI / 2, 0, 0);
+    parts.push(mesh(geo(THREE.ExtrudeGeometry, rib, { depth: .012, bevelEnabled: false, curveSegments: 20 }), paxWhite, g, 0, 0, .058));
+    mesh(geo(THREE.CylinderGeometry, .032, .032, .035, 12), black, g, .15, .2, 0); mesh(geo(THREE.CylinderGeometry, .014, .014, .1, 8), black, g, 0, 0, .06, Math.PI / 2, 0, 0);
     g.position.set(.815, 1.48, 1.55); g.rotation.y = Math.PI / 2; g.userData.parts = parts; root.add(g); X.pax = g; }
   // --- rack gear: the fishing pole along the right top rail, the street sign on the right rail, camp chairs on the left rail, the loaf on the roof ---
   { const g = new THREE.Group(); const rod = M({ color: '#2a2622', roughness: .4 }), cork = M({ color: '#b48a5a', roughness: .9 }), reel = M({ color: '#9aa0a6', roughness: .3, metalness: .8 });
-    tube([.68, 1.95, -.55], [.68, 1.95, 1.9], .007, rod, g); tube([.68, 1.95, 1.55], [.68, 1.95, 1.85], .016, cork, g); mesh(new THREE.CylinderGeometry(.03, .03, .03, 14), reel, g, .68, 1.92, 1.5, 0, 0, Math.PI / 2);
-    for (const z of [.2, 1.0, 1.7]) mesh(new THREE.TorusGeometry(.03, .006, 4, 10), strap, g, .68, 1.93, z, 0, Math.PI / 2, 0); root.add(g); X.pole = g; }
+    tube([.68, 1.95, -.55], [.68, 1.95, 1.9], .007, rod, g); tube([.68, 1.95, 1.55], [.68, 1.95, 1.85], .016, cork, g); mesh(geo(THREE.CylinderGeometry, .03, .03, .03, 14), reel, g, .68, 1.92, 1.5, 0, 0, Math.PI / 2);
+    for (const z of [.2, 1.0, 1.7]) mesh(geo(THREE.TorusGeometry, .03, .006, 4, 10), strap, g, .68, 1.93, z, 0, Math.PI / 2, 0); root.add(g); X.pole = g; }
   { const g = new THREE.Group(); const post = M({ color: '#8d9298', roughness: .4, metalness: .7 }); tube([.62, 1.88, 1.42], [.62, 2.16, 1.42], .012, post, g);
-    const blade = mesh(new THREE.PlaneGeometry(.46, .1), M({ map: doobieTex(), roughness: .45, metalness: .2, side: THREE.DoubleSide }), g, .62, 2.12, 1.42, 0, Math.PI / 2, 0); blade.castShadow = true; root.add(g); X.doobie = g; }
+    const blade = mesh(geo(THREE.PlaneGeometry, .46, .1), M({ map: doobieTex(), roughness: .45, metalness: .2, side: THREE.DoubleSide }), g, .62, 2.12, 1.42, 0, Math.PI / 2, 0); blade.castShadow = true; root.add(g); X.doobie = g; }
   { const g = new THREE.Group(); const bag = M({ color: '#2f4a3a', roughness: .85 }), cap = M({ color: '#1f2e26', roughness: .85 });
-    for (const [x, c] of [[-.66, bag], [-.54, M({ color: '#5a3a2a', roughness: .85 })]]) { mesh(new THREE.CylinderGeometry(.05, .05, .78, 12), c, g, x, 1.95, 1.4, Math.PI / 2, 0, 0);
-      for (const z of [1.02, 1.78]) mesh(new THREE.CylinderGeometry(.052, .052, .02, 12), cap, g, x, 1.95, z, Math.PI / 2, 0, 0); }
-    for (const z of [1.15, 1.65]) mesh(new THREE.TorusGeometry(.115, .008, 4, 14, Math.PI), strap, g, -.6, 1.93, z, 0, 0, 0); root.add(g); X.chairs = g; }
+    for (const [x, c] of [[-.66, bag], [-.54, M({ color: '#5a3a2a', roughness: .85 })]]) { mesh(geo(THREE.CylinderGeometry, .05, .05, .78, 12), c, g, x, 1.95, 1.4, Math.PI / 2, 0, 0);
+      for (const z of [1.02, 1.78]) mesh(geo(THREE.CylinderGeometry, .052, .052, .02, 12), cap, g, x, 1.95, z, Math.PI / 2, 0, 0); }
+    for (const z of [1.15, 1.65]) mesh(geo(THREE.TorusGeometry, .115, .008, 4, 14, Math.PI), strap, g, -.6, 1.93, z, 0, 0, 0); root.add(g); X.chairs = g; }
   { const g = new THREE.Group(); const crust = M({ color: '#b97a3a', roughness: .8 }), top = M({ color: '#d8a868', roughness: .85 });
-    const b = mesh(new THREE.SphereGeometry(.12, 18, 12), crust, g); b.scale.set(1, .55, 1); for (const a of [0, Math.PI / 2]) { const s = mesh(new THREE.BoxGeometry(.2, .012, .012), top, g, 0, .062, 0, 0, a, 0); }
-    mesh(new THREE.TorusGeometry(.125, .007, 4, 18), strap, g, 0, 0, 0, Math.PI / 2, 0, 0); g.position.set(.28, 2.0, .85); root.add(g); X.loaf = g; }
+    const b = mesh(geo(THREE.SphereGeometry, .12, 18, 12), crust, g); b.scale.set(1, .55, 1); for (const a of [0, Math.PI / 2]) { const s = mesh(geo(THREE.BoxGeometry, .2, .012, .012), top, g, 0, .062, 0, 0, a, 0); }
+    mesh(geo(THREE.TorusGeometry, .125, .007, 4, 18), strap, g, 0, 0, 0, Math.PI / 2, 0, 0); g.position.set(.28, 2.0, .85); root.add(g); X.loaf = g; }
   // --- the jackalope hood ornament: a bronze jackrabbit sitting up on its haunches, long ears back, a pair of antlers, on a round base ---
   { const g = new THREE.Group(); const br = M({ color: '#d8a860', roughness: .25, metalness: .9 });
-    const haunch = mesh(new THREE.SphereGeometry(.05, 14, 10), br, g, 0, .05, .025); haunch.scale.set(.85, .9, 1.2);
-    const chest = mesh(new THREE.SphereGeometry(.036, 14, 10), br, g, 0, .1, -.018); chest.scale.set(.8, 1.25, .9);
-    const head = mesh(new THREE.SphereGeometry(.026, 14, 10), br, g, 0, .148, -.04); head.scale.set(.8, .85, 1.3);
-    mesh(new THREE.SphereGeometry(.012, 8, 6), br, g, 0, .14, -.072);
-    for (const sx of [-1, 1]) { const ear = mesh(new THREE.SphereGeometry(.011, 10, 8), br, g, sx * .014, .192, .002, .75, 0, sx * -.22); ear.scale.set(.75, 4.2, .4);
+    const haunch = mesh(geo(THREE.SphereGeometry, .05, 14, 10), br, g, 0, .05, .025); haunch.scale.set(.85, .9, 1.2);
+    const chest = mesh(geo(THREE.SphereGeometry, .036, 14, 10), br, g, 0, .1, -.018); chest.scale.set(.8, 1.25, .9);
+    const head = mesh(geo(THREE.SphereGeometry, .026, 14, 10), br, g, 0, .148, -.04); head.scale.set(.8, .85, 1.3);
+    mesh(geo(THREE.SphereGeometry, .012, 8, 6), br, g, 0, .14, -.072);
+    for (const sx of [-1, 1]) { const ear = mesh(geo(THREE.SphereGeometry, .011, 10, 8), br, g, sx * .014, .192, .002, .75, 0, sx * -.22); ear.scale.set(.75, 4.2, .4);
       tube([sx * .008, .168, -.045], [sx * .028, .232, -.06], .0038, br, g); tube([sx * .028, .232, -.06], [sx * .044, .262, -.052], .003, br, g); tube([sx * .02, .205, -.054], [sx * .05, .22, -.08], .003, br, g); tube([sx * .03, .24, -.058], [sx * .022, .27, -.078], .0026, br, g);
-      mesh(new THREE.CapsuleGeometry(.009, .03, 4, 8), br, g, sx * .028, .07, -.04, -.3, 0, 0); mesh(new THREE.CapsuleGeometry(.012, .05, 4, 8), br, g, sx * .03, .02, -.01, Math.PI / 2, 0, 0); }
-    mesh(new THREE.SphereGeometry(.014, 8, 6), br, g, 0, .04, .085); mesh(new THREE.CylinderGeometry(.04, .046, .016, 16), black, g, 0, .004, 0);
+      mesh(geo(THREE.CapsuleGeometry, .009, .03, 4, 8), br, g, sx * .028, .07, -.04, -.3, 0, 0); mesh(geo(THREE.CapsuleGeometry, .012, .05, 4, 8), br, g, sx * .03, .02, -.01, Math.PI / 2, 0, 0); }
+    mesh(geo(THREE.SphereGeometry, .014, 8, 6), br, g, 0, .04, .085); mesh(geo(THREE.CylinderGeometry, .04, .046, .016, 16), black, g, 0, .004, 0);
     g.position.set(0, 1.115, -1.72); g.rotation.x = -.21; g.scale.setScalar(1.35); root.add(g); X.jack = g; }
   // --- decals: flames on both front sides, the dust devil on the hood, the sheep wagon on the tailgate, the trail stickers along its bottom ---
-  { const g = new THREE.Group(); const L = mesh(new THREE.PlaneGeometry(1.45, .33), decalMat(flameTex(false)), g, -.83, .86, -.55, 0, -Math.PI / 2, 0); const R = mesh(new THREE.PlaneGeometry(1.45, .33), decalMat(flameTex(true)), g, .83, .86, -.55, 0, Math.PI / 2, 0);
+  { const g = new THREE.Group(); const L = mesh(geo(THREE.PlaneGeometry, 1.45, .33), decalMat(flameTex(false)), g, -.83, .86, -.55, 0, -Math.PI / 2, 0); const R = mesh(geo(THREE.PlaneGeometry, 1.45, .33), decalMat(flameTex(true)), g, .83, .86, -.55, 0, Math.PI / 2, 0);
     L.castShadow = R.castShadow = false; root.add(g); X.flames = g; }
-  { const m = mesh(new THREE.PlaneGeometry(.3, .3), decalMat(devilTex()), root, 0, 1.232, -1.47, -Math.PI / 2 - .26, 0, 0); m.castShadow = false; X.devil = m; }
-  { const m = mesh(new THREE.PlaneGeometry(.44, .2), decalMat(wagonTex()), root, 0, 1.13, 1.995, 0, 0, 0); m.castShadow = false; X.wagon = m; }
-  X.stk = {}; STICKER_TRAILS.forEach((id, k) => { const x = -.475 + k * .095; const m = mesh(new THREE.PlaneGeometry(.082, .082), decalMat(null), root, x, .985, 1.985); m.castShadow = false; m.visible = false; X.stk[id] = m; });
+  { const m = mesh(geo(THREE.PlaneGeometry, .3, .3), decalMat(devilTex()), root, 0, 1.232, -1.47, -Math.PI / 2 - .26, 0, 0); m.castShadow = false; X.devil = m; }
+  { const m = mesh(geo(THREE.PlaneGeometry, .44, .2), decalMat(wagonTex()), root, 0, 1.13, 1.995, 0, 0, 0); m.castShadow = false; X.wagon = m; }
+  X.stk = {}; STICKER_TRAILS.forEach((id, k) => { const x = -.475 + k * .095; const m = mesh(geo(THREE.PlaneGeometry, .082, .082), decalMat(null), root, x, .985, 1.985); m.castShadow = false; m.visible = false; X.stk[id] = m; });
   const stkTex = {};
   // --- Barrett's orange harness and the working-dog bandana; the bread heel by his front paws ---
   const harnessMat = M({ color: '#f26a1b', roughness: .6 });
-  { const g = new THREE.Group(); const band = mesh(new THREE.TorusGeometry(.105, .018, 6, 22), harnessMat, g); band.scale.set(1, 1.2, 1);
-    mesh(new THREE.BoxGeometry(.045, .018, .26), harnessMat, g, 0, .125, .1); mesh(new THREE.TorusGeometry(.02, .005, 6, 12), M({ color: '#9aa0a6', metalness: .8, roughness: .3 }), g, 0, .14, .03, Math.PI / 2, 0, 0);
+  { const g = new THREE.Group(); const band = mesh(geo(THREE.TorusGeometry, .105, .018, 6, 22), harnessMat, g); band.scale.set(1, 1.2, 1);
+    mesh(geo(THREE.BoxGeometry, .045, .018, .26), harnessMat, g, 0, .125, .1); mesh(geo(THREE.TorusGeometry, .02, .005, 6, 12), M({ color: '#9aa0a6', metalness: .8, roughness: .3 }), g, 0, .14, .03, Math.PI / 2, 0, 0);
     g.position.set(-.1, 1.33, -.16); g.rotation.y = -.785; barrett.add(g); X.harness = g; }
-  { const g = new THREE.Group(); const wm = M({ map: workTex(), roughness: .85, side: THREE.DoubleSide }); const t = mesh(new THREE.ConeGeometry(.1, .15, 3), wm, g, 0, -.08, .1, Math.PI, 0, 0); t.scale.z = .35;
-    const k = mesh(new THREE.TorusGeometry(.1, .022, 6, 18), wm, g, 0, 0, 0, Math.PI / 2, 0, 0); g.position.set(-.25, 1.49, -.02); g.rotation.y = -.785; barrett.add(g); X.workband = g; }
-  { const g = new THREE.Group(); const c = mesh(new THREE.SphereGeometry(.06, 14, 10, 0, Math.PI), M({ color: '#b97a3a', roughness: .8, side: THREE.DoubleSide }), g); c.scale.set(1, .6, 1);
-    mesh(new THREE.CircleGeometry(.06, 14), M({ color: '#efe1c2', roughness: .95 }), g, 0, 0, 0, 0, 0, 0).scale.set(1, .6, 1); g.position.set(-.3, 1.29, 1.8); g.rotation.set(-.5, -.9, 0); root.add(g); X.heel = g; }
+  { const g = new THREE.Group(); const wm = M({ map: workTex(), roughness: .85, side: THREE.DoubleSide }); const t = mesh(geo(THREE.ConeGeometry, .1, .15, 3), wm, g, 0, -.08, .1, Math.PI, 0, 0); t.scale.z = .35;
+    const k = mesh(geo(THREE.TorusGeometry, .1, .022, 6, 18), wm, g, 0, 0, 0, Math.PI / 2, 0, 0); g.position.set(-.25, 1.49, -.02); g.rotation.y = -.785; barrett.add(g); X.workband = g; }
+  { const g = new THREE.Group(); const c = mesh(geo(THREE.SphereGeometry, .06, 14, 10, 0, Math.PI), M({ color: '#b97a3a', roughness: .8, side: THREE.DoubleSide }), g); c.scale.set(1, .6, 1);
+    mesh(geo(THREE.CircleGeometry, .06, 14), M({ color: '#efe1c2', roughness: .95 }), g, 0, 0, 0, 0, 0, 0).scale.set(1, .6, 1); g.position.set(-.3, 1.29, 1.8); g.rotation.set(-.5, -.9, 0); root.add(g); X.heel = g; }
   // --- dust goggles for the four riders: amber lenses on a strap, set over each rider's eyes and riding on the head ---
   const gogMat = M({ color: '#1a1b1d', roughness: .35, metalness: .3 }), amb = M({ color: '#c88a2a', roughness: .1, metalness: .5, emissive: '#2a1600', transparent: true, opacity: .85 });
-  X.rg = []; const riderGog = () => { const g = new THREE.Group(); for (const sx of [-1, 1]) { mesh(new THREE.TorusGeometry(.024, .008, 6, 14), gogMat, g, sx * .03, 0, 0); mesh(new THREE.CircleGeometry(.022, 14), amb, g, sx * .03, 0, -.002, 0, Math.PI, 0); }
-    mesh(new THREE.TorusGeometry(.082, .005, 4, 24), gogMat, g, 0, 0, .078, Math.PI / 2, 0, 0); return g; };
+  X.rg = []; const riderGog = () => { const g = new THREE.Group(); for (const sx of [-1, 1]) { mesh(geo(THREE.TorusGeometry, .024, .008, 6, 14), gogMat, g, sx * .03, 0, 0); mesh(geo(THREE.CircleGeometry, .022, 14), amb, g, sx * .03, 0, -.002, 0, Math.PI, 0); }
+    mesh(geo(THREE.TorusGeometry, .082, .005, 4, 24), gogMat, g, 0, 0, .078, Math.PI / 2, 0, 0); return g; };
   X.fitRiders = () => { X.rg.forEach(g => g.parent?.remove(g)); X.rg = []; const riders = ctx.riders(); X.rgFor = riders; if (!riders) return; body.updateMatrixWorld(true);
     riders.traverse(o => { if (o.name !== 'Head' || !o.isMesh) return; const q = o.quaternion.clone(); if (o.userData.q0) { o.quaternion.copy(o.userData.q0); body.updateMatrixWorld(true); } o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld), inv = new THREE.Matrix4().copy(body.matrixWorld).invert(); bb.applyMatrix4(inv);
       const c = new THREE.Vector3(); bb.getCenter(c); const sz = new THREE.Vector3(); bb.getSize(sz); const gg = riderGog(); gg.scale.setScalar(.95);
@@ -129,7 +131,7 @@ export function buildExtras(ctx) { const { car, body, barrett, RW } = ctx; const
     geo.computeVertexNormals(); geo.computeBoundingBox(); geo.computeBoundingSphere(); const c = new THREE.Mesh(geo, m.material); c.castShadow = true; c.receiveShadow = true;
     const g = new THREE.Group(); g.add(c); c.scale.copy(m.scale).multiplyScalar(.95); const h = (geo.boundingBox.max.y) * c.scale.y;
     const web = M({ color: '#2b2d2a', roughness: .85 }), hook = M({ color: '#8d9298', roughness: .35, metalness: .8 });
-    for (const zz of [-.15, .15]) { mesh(new THREE.BoxGeometry(.33, .006, .035), web, g, 0, h + .004, zz); for (const sx of [-1, 1]) { mesh(new THREE.BoxGeometry(.006, h, .035), web, g, sx * .165, h / 2, zz); mesh(new THREE.TorusGeometry(.016, .004, 4, 10), hook, g, sx * .17, .012, zz, Math.PI / 2, 0, 0); } }
+    for (const zz of [-.15, .15]) { mesh(geo(THREE.BoxGeometry, .33, .006, .035), web, g, 0, h + .004, zz); for (const sx of [-1, 1]) { mesh(geo(THREE.BoxGeometry, .006, h, .035), web, g, sx * .165, h / 2, zz); mesh(geo(THREE.TorusGeometry, .016, .004, 4, 10), hook, g, sx * .17, .012, zz, Math.PI / 2, 0, 0); } }
     g.position.set(.45, 1.275, 1.655); g.rotation.y = Math.PI / 2; root.add(g); X.cooler = g; };
   // set by the game with the driver's switches (and the earned levels, for the stickers)
   X.set = (o = {}, meshy) => { const on = k => !!o[k] && !!meshy; root.visible = !!meshy;
