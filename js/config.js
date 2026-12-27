@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261227-0305';
+export const VERSION = '20261227-0653';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -26,18 +26,18 @@ export const TRAILS = [
   // Empire about 1:00, each run about 14 s longer, Alturas the longest at about 3:30 in a clean test drive, so a real drive stays under 4:00.
   { id: 'empire',    name: 'Empire',            len: 1500, seed: 37, side: -1, hills: .5, shortcut: true },
   { id: 'granite',   name: 'Granite Mountain',  len: 1715, relaid: true, seed: 11, side: -1, hills: .6, climb: .07, creeks: [.32, .68], shortcut: 'Doobie Lane', secrets: ['fishin', 'campfire'], fork: 'R' },
-  { id: 'red',       name: 'Red Mountain',      len: 2285, relaid: true, seed: 23, side: 1,  hills: .8, creeks: [.5], secrets: ['mustang'], fork: 'R' },
-  { id: 'squaw',     name: 'Squaw Reservoir',   len: 2635, relaid: true, seed: 53, side: -1, hills: .7, creeks: [.45], shortcut: true, lake: 'lava', fork: 'L', overcast: .35 },
-  { id: 'stockade',  name: 'Stockade',          len: 2565, relaid: true, seed: 83, side: 1,  hills: .8, fork: 'L' },
-  { id: 'fox',       name: 'Fox Mountain',      len: 3315, relaid: true, seed: 41, side: 1,  hills: .9, fork: 'L' },
-  { id: 'hole',      name: 'Hole in the Ground',len: 3580, relaid: true, seed: 71, side: -1, hills: 1, shortcut: true, creeks: [.975], fork: 'L' },
-  { id: 'boulder',   name: 'Boulder Reservoir', len: 3745, relaid: true, seed: 67, side: 1,  hills: .7, lake: 'pond', golden: .5, fork: 'R' },
+  { id: 'red',       name: 'Red Mountain',      len: 1879, relaid27: true, oldLen: 2285, relaid: true, seed: 23, side: 1,  hills: .8, creeks: [.5], secrets: ['mustang'], fork: 'R' },
+  { id: 'squaw',     name: 'Squaw Reservoir',   len: 2109, relaid27: true, oldLen: 2635, relaid: true, seed: 53, side: -1, hills: .7, creeks: [.45], shortcut: true, lake: 'lava', fork: 'L', overcast: .35 },
+  { id: 'stockade',  name: 'Stockade',          len: 2262, relaid27: true, oldLen: 2565, relaid: true, seed: 83, side: 1,  hills: .8, fork: 'L' },
+  { id: 'fox',       name: 'Fox Mountain',      len: 2692, relaid27: true, oldLen: 3315, relaid: true, seed: 41, side: 1,  hills: .9, fork: 'L' },
+  { id: 'hole',      name: 'Hole in the Ground',len: 2868, relaid27: true, oldLen: 3580, relaid: true, seed: 71, side: -1, hills: 1, shortcut: true, creeks: [.975], fork: 'L' },
+  { id: 'boulder',   name: 'Boulder Reservoir', len: 3012, relaid27: true, oldLen: 3745, relaid: true, seed: 67, side: 1,  hills: .7, lake: 'pond', golden: .5, fork: 'R' },
   // High Rock Canyon (Michael, Dec 21, Batch 3): the canyon that used to sit near the end of the Squaw run, as its own run, ending just past the
   // canyon at the Little High Rock Hilton. Michael, Dec 22 (Batch 5): it unlocks after Boulder Reservoir and before Vya, and finishing it opens Vya.
-  { id: 'highrock',  name: 'High Rock Canyon',  len: 3965, relaid: true, seed: 53, side: -1, hills: .7, creeks: [.569], secrets: ['jaquith'], fork: 'L', overcast: .35, added: true, after: 'boulder', gate: true },
-  { id: 'vya',       name: 'Vya',               len: 4425, relaid: true, seed: 97, side: -1, hills: .9, creeks: [.6], shortcut: true, secrets: ['geyser'], fork: 'R' },
-  { id: 'cedarville',name: 'Cedarville',        len: 4990, relaid: true, seed: 101,side: 1,  hills: 1, fork: 'L' },
-  { id: 'alturas',   name: 'Alturas',           len: 4760, seed: 113,side: -1, hills: .8, creeks: [.3], shortcut: true, fork: 'L' }
+  { id: 'highrock',  name: 'High Rock Canyon',  len: 3333, relaid27: true, oldLen: 3965, relaid: true, seed: 53, side: -1, hills: .7, creeks: [.569], secrets: ['jaquith'], fork: 'L', overcast: .35, added: true, after: 'boulder', gate: true },
+  { id: 'vya',       name: 'Vya',               len: 3511, relaid27: true, oldLen: 4425, relaid: true, seed: 97, side: -1, hills: .9, creeks: [.6], shortcut: true, secrets: ['geyser'], fork: 'R' },
+  { id: 'cedarville',name: 'Cedarville',        len: 3771, relaid27: true, oldLen: 4990, relaid: true, seed: 101,side: 1,  hills: 1, fork: 'L' },
+  { id: 'alturas',   name: 'Alturas',           len: 3814, relaid27: true, oldLen: 4760, seed: 113,side: -1, hills: .8, creeks: [.3], shortcut: true, fork: 'L' }
 ];
 
 // Family slots. Real names are typed in once and saved in the family database.
@@ -114,7 +114,9 @@ export const NEWS = [
     'Scenery: rush clumps along the Hole in the Ground creek, a wandering Red Mountain creek with dry grass and rougher cliffs, windows all the way around the Alturas hotel, and snow on the Fox and Vya hills when it snows.',
     'Rain rings now show on the road too, and cattle and horses call now and then when you drive near them.',
     'The Badges tab counts all 61 badges.',
-    'The Granite campfire burns with real-looking flames, and no aspens grow up through its stone ring.' ] },
+    'The Granite campfire burns with real-looking flames, and no aspens grow up through its stone ring.',
+    'Shorter runs, built for a phone: Red Mountain through Alturas now take about 1:20 to 3:00, rising a little each run, with the quiet road in the middle taken out. Every run keeps its creeks, shortcuts, finds and finish.',
+    'Best times and ghosts start fresh on those ten runs. Empire and Granite keep theirs, and every badge, unlock and Family Cup win stays.' ] },
   { v: '20261226-2312', items: [
     'The General now sounds like the real one: its own startup, idle, revs and shutoff, from your recording and Landon\'s drive.',
     'When the phone is working hard, the picture now softens no further than 1.3x.',

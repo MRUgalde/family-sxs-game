@@ -2,15 +2,15 @@
 // sagebrush, rocks, pickups and wildlife. Everything is built from the trail's seed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as MD from './models.js?v=20261227-0305';
-import * as MO from './motion.js?v=20261227-0305';
-import * as FAR from './far.js?v=20261227-0305';
+import * as MD from './models.js?v=20261227-0653';
+import * as MO from './motion.js?v=20261227-0653';
+import * as FAR from './far.js?v=20261227-0653';
 /* hidden copies that are drawn only while shadows are made: marked here, found per scene and shown by game.js while it draws shadows */
 export const SO = { gen: 0 };
 export function shadowOnly(o) { o.visible = false; o.castShadow = true; o.receiveShadow = false; o.userData.shadowOnly = true; o.userData.noCull = true; SO.gen++; return o; }
-import { buildStoneBoys, buildShepherd, buildCarvings, buildSheepBand, buildSheepCamp, stoneBoy } from './basque.js?v=20261227-0305';
-import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261227-0305';
-import { setTownSnow, buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261227-0305';
+import { buildStoneBoys, buildShepherd, buildCarvings, buildSheepBand, buildSheepCamp, stoneBoy } from './basque.js?v=20261227-0653';
+import { buildAspens, buildGraniteCliffs, buildFlyGeyser, buildLake, buildRockCanyon, buildGraniteClearing } from './nature.js?v=20261227-0653';
+import { setTownSnow, buildCedarville, buildWelcomeSign, buildWaterTower, buildMinersClub, buildBlackRock, buildJoes, buildThrasher, buildMarker, buildDoobieLane, buildForkSign, buildForkGate, buildHoleCamp, buildVyaRanch, buildAlturas, buildEmpire, buildStockade, buildRedCreek, buildRedSummit, buildRedFinish, buildCampFinish, buildJaquith, buildFoxMountain } from './towns.js?v=20261227-0653';
 
 export const C = h => new THREE.Color(h);
 export const M = o => new THREE.MeshStandardMaterial(o);
@@ -698,7 +698,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     aspens = buildAspens(scene, ground, spots, rnd, offRoad, nearRoad, { muiu: (x, z) => (creekAt(x, z)?.dd ?? 99) > 7 });
     const clearOf = (x, z, r) => { const n = info(x, z), sc = nearShort(x, z), sp = nearSpur(x, z); return n.d > ROAD_W / 2 + r + 3 && !(sc && sc.d < r + 4) && !(sp && sp.d < ROAD_W / 2 + r + 3); };
     buildGraniteCliffs(scene, ground, cliffs, rnd, clearOf);
-    aspens.carvings = buildCarvings(scene, aspens.list, nearRoad, rnd);
+    aspens.carvings = buildCarvings(scene, aspens.list, nearRoad, rnd, undefined, env.initials || '');
     // Batch 24: Michael's approved old plank shed (Dec 21, ledger B06, his photos IMG_5359-5360): weathered boards, sagging patched roof,
     // open front toward the road, at the edge of an aspen grove partway up the mountain. Its own random stream, so nothing else moves.
     { const sm = MD.mesh('props/shed', 3.2); if (sm) { const sr = (() => { let q = 5359; return () => (q = q * 16807 % 2147483647) / 2147483647; })();
@@ -1441,15 +1441,26 @@ function buildCamp(scene, ground, x, z) {
   for (let k = 0; k < 3; k++) { const l = new THREE.Mesh(new THREE.CapsuleGeometry(.07, .6, 4, 8), logM); l.rotation.set(Math.PI / 2 - .5, k * 2.1, 0); l.position.y = .18; g.add(l); }
   /* Dec 27 polish: real-looking flames (soft licks of light that glow and always face you) in place of the solid yellow egg; the game still
      sizes and flickers `flame` and shows both only around sunset and after dark */
-  const tongue = (hot) => canvasTex(64, 128, (c, w, h) => { c.beginPath(); c.moveTo(w * .5, 2); c.bezierCurveTo(w * .62, h * .32, w * .98, h * .55, w * .86, h * .8); c.quadraticCurveTo(w * .7, h - 2, w * .5, h - 2);
-      c.quadraticCurveTo(w * .3, h - 2, w * .14, h * .8); c.bezierCurveTo(w * .02, h * .55, w * .38, h * .32, w * .5, 2); c.closePath(); c.clip();
-      const gr = c.createRadialGradient(w * .5, h * .82, 2, w * .5, h * .7, h * .62); if (hot) { gr.addColorStop(0, 'rgba(255,252,225,1)'); gr.addColorStop(.35, 'rgba(255,214,120,.95)'); gr.addColorStop(1, 'rgba(255,150,40,0)'); }
-      else { gr.addColorStop(0, 'rgba(255,200,90,1)'); gr.addColorStop(.45, 'rgba(255,120,30,.85)'); gr.addColorStop(1, 'rgba(200,50,10,0)'); } c.fillStyle = gr; c.fillRect(0, 0, w, h); });
-  const fsM = hot => new THREE.SpriteMaterial({ map: tongue(hot), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true });
+  /* each texture is a cluster of ragged licks of fire with uneven tips, so the outline breaks up; every sprite sways and flickers on its own */
+  const tongue = (hot, seed) => canvasTex(96, 160, (c, w, h) => { let sd = seed * 9301 + 49297; const r = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
+      c.beginPath(); const licks = hot ? 3 : 5;
+      for (let k = 0; k < licks; k++) { const bx = w * (.5 + (k - (licks - 1) / 2) * (hot ? .1 : .13)), tip = h * (.04 + r() * (hot ? .35 : .42)), wd = w * (hot ? .16 : .17) * (.8 + r() * .5), lean = (r() - .5) * w * .22;
+        c.moveTo(bx - wd, h - 4); c.bezierCurveTo(bx - wd * 1.1, h * .62, bx + lean - wd * .35, h * .42, bx + lean, tip); c.bezierCurveTo(bx + lean + wd * .4, h * .42, bx + wd * 1.1, h * .62, bx + wd, h - 4); c.closePath(); }
+      c.clip(); const gr = c.createLinearGradient(0, h, 0, 0);
+      if (hot) { gr.addColorStop(0, 'rgba(255,250,215,1)'); gr.addColorStop(.45, 'rgba(255,212,110,.95)'); gr.addColorStop(1, 'rgba(255,150,40,0)'); }
+      else { gr.addColorStop(0, 'rgba(255,190,80,1)'); gr.addColorStop(.4, 'rgba(255,118,28,.9)'); gr.addColorStop(.8, 'rgba(210,60,12,.5)'); gr.addColorStop(1, 'rgba(160,30,8,0)'); }
+      c.fillStyle = gr; c.fillRect(0, 0, w, h);
+      const side = c.createLinearGradient(0, 0, w, 0); side.addColorStop(0, 'rgba(0,0,0,.55)'); side.addColorStop(.3, 'rgba(0,0,0,0)'); side.addColorStop(.7, 'rgba(0,0,0,0)'); side.addColorStop(1, 'rgba(0,0,0,.55)');
+      c.globalCompositeOperation = 'destination-out'; c.fillStyle = side; c.fillRect(0, 0, w, h); });
+  const lick = (hot, seed, x, z, sw, sh, op) => { const m = new THREE.SpriteMaterial({ map: tongue(hot, seed), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: op, fog: true });
+    const sp = new THREE.Sprite(m); sp.center.set(.5, 0); sp.position.set(x, -.05, z); sp.scale.set(sw, sh, 1); const ph = seed * 1.7, fq = 7 + (seed % 5);
+    sp.onBeforeRender = () => { const t = performance.now() / 1000; const f = .5 + .5 * Math.sin(t * fq + ph) * Math.sin(t * (fq * .61) + ph * 2.3);
+      sp.scale.set(sw * (.9 + .2 * f), sh * (.78 + .44 * f), 1); sp.position.x = x + Math.sin(t * 3.1 + ph) * .025; m.rotation = Math.sin(t * 2.3 + ph) * .09; m.opacity = op * (.75 + .25 * f); };
+    return sp; };
   const flame = new THREE.Group(); flame.position.y = .3; g.add(flame);
-  for (const [x, z, s, o] of [[0, 0, 1, .95], [.12, .06, .72, .8], [-.11, -.05, .66, .8]]) { const sp = new THREE.Sprite(fsM(false)); sp.material.opacity = o; sp.center.set(.5, 0); sp.scale.set(.5 * s, .5 * s, 1); sp.position.set(x, -.05, z); flame.add(sp); }
+  for (const [x, z, sw, sh, op, sd] of [[0, 0, .5, .5, .9, 1], [.13, .07, .36, .36, .8, 2], [-.12, -.05, .34, .38, .8, 3], [.03, -.1, .3, .3, .7, 4], [-.05, .1, .28, .33, .7, 5]]) flame.add(lick(false, sd, x, z, sw, sh, op));
   flame.scale.set(1, 2.1, 1);
-  const inner = new THREE.Group(); inner.position.y = .26; g.add(inner); { const sp = new THREE.Sprite(fsM(true)); sp.center.set(.5, 0); sp.scale.set(.32, .5, 1); inner.add(sp); }
+  const inner = new THREE.Group(); inner.position.y = .26; g.add(inner); inner.add(lick(true, 7, 0, 0, .34, .48, 1), lick(true, 8, .06, .04, .24, .34, .9));
   const light = new THREE.PointLight(0xff8a3a, 0, 16, 2); light.position.y = 1.1; g.add(light);
   for (const [cx, cz, ry, col] of [[1.8, .4, -1.8, '#8a2e3b'], [-1.6, .9, 1.4, '#2f7f86'], [.2, -1.9, 3.1, '#556070']]) { const ch = new THREE.Group(); ch.position.set(cx, 0, cz); ch.rotation.y = ry; g.add(ch); buildChair(ch, col); }
   const log2 = new THREE.Mesh(new THREE.CapsuleGeometry(.18, 1.6, 4, 10), logM); log2.rotation.z = Math.PI / 2; log2.position.set(.3, .18, 1.9); g.add(log2);

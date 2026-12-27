@@ -2,9 +2,9 @@
 // and a sheep wagon camp with bread in the dutch oven. Sheep always move off unharmed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { M, canvasTex } from './world.js?v=20261227-0305';
-import * as MD from './models.js?v=20261227-0305';
-import * as MO from './motion.js?v=20261227-0305';
+import { M, canvasTex } from './world.js?v=20261227-0653';
+import * as MD from './models.js?v=20261227-0653';
+import * as MO from './motion.js?v=20261227-0653';
 
 // ---------- stone boys (harri mutilak): tall stacked-rock cairns on the high ground ----------
 export function stoneBoy(rnd) {
@@ -23,7 +23,7 @@ export function buildStoneBoys(scene, ground, T, rnd) {
 
 // ---------- carvings left in the aspen bark by Basque sheepherders ----------
 const CARVE = [['J.B.', '1938'], ['EUSKADI', '♥'], ['M.U.', '1952'], ['ONGI', 'ETORRI'], ['BILBAO', '1927'], ['P.E.', '1946'], ['GERNIKA', ''], ['AITA', '♥']];
-export function buildCarvings(scene, trees, nearRoad, rnd, dry = () => true) {
+export function buildCarvings(scene, trees, nearRoad, rnd, dry = () => true, initials = '') {
   const out = []; const picks = trees.filter(t => { const d = nearRoad(t.x, t.z); return d > 4.5 && d < 11 && Math.abs(t.lean) < .3; });
   const step = Math.max(1, Math.floor(picks.length / 6));
   for (let k = 0; k < picks.length && out.length < 6; k += step) { const t = picks[k]; const [a, b] = CARVE[out.length % CARVE.length];
@@ -37,11 +37,22 @@ export function buildCarvings(scene, trees, nearRoad, rnd, dry = () => true) {
   // facing the trail, about 35 cm wide, curved around the trunk. The tree keeps a hand-built trunk (picked in buildAspens) so the carving
   // sits right on its bark. It isn't one of the six Aspen Letters finds.
   { const t = trees.find(t => t.muiu); if (t) { const a = nearRoad.dir(t.x, t.z), dx = Math.sin(a), dz = -Math.cos(a), y = t.y + 1.5, R = t.r * (1 - .2 * 1.7 / (t.h * .92)) + .006;
-      const W = .35, H = W * 309 / 256, th = Math.min(W / R, 2.6), geo = new THREE.CylinderGeometry(R, R, H, 16, 1, true, -th / 2, th);
-      const mat = new THREE.MeshStandardMaterial({ map: new THREE.TextureLoader().load(new URL('../models/props/carving-mu-iu.png', import.meta.url).href, tx => { tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; }), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+      /* Dec 27: no wider than about 83 degrees of the trunk, so every letter faces the trail and reads from where you stop */
+      const th = Math.min(1.45, .32 / R), W = th * R, H = W * 309 / 256, geo = new THREE.CylinderGeometry(R, R, H, 20, 1, true, -th / 2, th); globalThis.__muiuR = R;
+      const mat = new THREE.MeshStandardMaterial({ map: new THREE.TextureLoader().load(new URL('../models/props/carving-mu-iu.png', import.meta.url).href, tx => { tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; mat.emissiveMap = tx; mat.needsUpdate = true; }), emissive: '#ffffff', emissiveIntensity: .32, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
       // the trunk leans a little (as buildAspens tilts it), so the carving follows the trunk's own line, 1.7 m up from its foot
       const tq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.cos(t.ldir), 0, -Math.sin(t.ldir)), t.lean), up = new THREE.Vector3(0, 1.7, 0).applyQuaternion(tq);
       const m = new THREE.Mesh(geo, mat); m.renderOrder = 3; m.position.set(t.x + up.x, t.y - .2 + up.y, t.z + up.z); m.quaternion.copy(tq).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(dx, dz))); m.name = 'muiu'; scene.add(m); out.muiu = { x: t.x + dx * R, z: t.z + dz * R, y }; } }
+  // Aspen Carvings reward (Dec 27): the driver's own initials cut into an aspen near the MU + IU tree, facing the trail, scarred like the real one
+  if (initials) { const used = new Set(out.map(o => o.x + ',' + o.z)), m0 = trees.find(t => t.muiu); const cands = trees.filter(t => !t.muiu && !used.has(t.x + ',' + t.z) && Math.abs(t.lean) < .25 && t.r > .18 && (() => { const d = nearRoad(t.x, t.z); return d > 3.5 && d < 9; })());
+    if (m0) cands.sort((a, b) => Math.hypot(a.x - m0.x, a.z - m0.z) - Math.hypot(b.x - m0.x, b.z - m0.z)); const t = cands[0];
+    if (t) { const tex = canvasTex(256, 160, (c, W, H) => { c.clearRect(0, 0, W, H); c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 104px "Barlow Condensed", "Arial Narrow", sans-serif'; c.lineJoin = 'round';
+        c.lineWidth = 16; c.strokeStyle = 'rgba(40,28,18,.95)'; c.strokeText(initials, W / 2, H / 2 + 4); c.fillStyle = '#7a5434'; c.fillText(initials, W / 2, H / 2 + 4);
+        c.globalCompositeOperation = 'source-atop'; for (let k = 0; k < 140; k++) { c.fillStyle = k % 3 ? 'rgba(196,160,112,.5)' : 'rgba(60,40,24,.45)'; c.fillRect(Math.random() * W, Math.random() * H, 2 + Math.random() * 7, 1 + Math.random() * 2); } });
+      const a = nearRoad.dir(t.x, t.z), R = t.r * (1 - .2 * 1.5 / (t.h * .92)) + .007, th = Math.min(1.7, .34 / R), W = th * R, H = W * .62;
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 16, 1, true, -th / 2, th), new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: .3, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: .25 }));
+      const tq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.cos(t.ldir || 0), 0, -Math.sin(t.ldir || 0)), t.lean || 0), up = new THREE.Vector3(0, 1.5, 0).applyQuaternion(tq);
+      m.position.set(t.x + up.x, t.y - .2 + up.y, t.z + up.z); m.quaternion.copy(tq).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(Math.sin(a), -Math.cos(a)))); m.name = 'initials'; scene.add(m); out.initials = { x: t.x, z: t.z }; } }
   return out;
 }
 

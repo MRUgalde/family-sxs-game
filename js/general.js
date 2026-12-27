@@ -1,7 +1,7 @@
 // The family's General: built from the concept render (gray/orange, light bar, rack, Rotopax, Barrett).
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { buildExtras } from './extras.js?v=20261227-0305';
+import { buildExtras } from './extras.js?v=20261227-0653';
 const C=h=>new THREE.Color(h);
 function canvasTex(w,h,draw,srgb=true){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');draw(g,w,h);const t=new THREE.CanvasTexture(c);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
 const M=(o)=>new THREE.MeshStandardMaterial(o);

@@ -1,20 +1,20 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261227-0305';
-import { BSET, RING_FIELD, RING_NAME, SPOTS } from './badgeset.js?v=20261227-0305';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261227-0305';
-import * as NAT from './nature.js?v=20261227-0305';
-import * as M3 from './models.js?v=20261227-0305';
-import * as MO from './motion.js?v=20261227-0305';
-import * as FAR from './far.js?v=20261227-0305';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys, swapRig } from './world.js?v=20261227-0305';
-import * as S from './store.js?v=20261227-0305';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261227-0305';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261227-0305';
-import * as A from './audio.js?v=20261227-0305';
-import { licenseFront, licenseBack } from './license.js?v=20261227-0305';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261227-0305';
-import * as BR from './brand.js?v=20261227-0305';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261227-0653';
+import { BSET, RING_FIELD, RING_NAME, SPOTS } from './badgeset.js?v=20261227-0653';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261227-0653';
+import * as NAT from './nature.js?v=20261227-0653';
+import * as M3 from './models.js?v=20261227-0653';
+import * as MO from './motion.js?v=20261227-0653';
+import * as FAR from './far.js?v=20261227-0653';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys, swapRig } from './world.js?v=20261227-0653';
+import * as S from './store.js?v=20261227-0653';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261227-0653';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261227-0653';
+import * as A from './audio.js?v=20261227-0653';
+import { licenseFront, licenseBack } from './license.js?v=20261227-0653';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261227-0653';
+import * as BR from './brand.js?v=20261227-0653';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -148,6 +148,7 @@ function useModels() { if (G.meshy || !M3.has('general')) return; const dr = M3.
   if (Object.values(RIDER_FILE).every(n => M3.has(n))) G.setRiders((slot, h, seat) => { const r = M3.rig(RIDER_FILE[slot].replace('riders/', 'riders/moving/'), h); if (r) { MO.animate(r, 'rider', { seat, driver: seat === 'driver' }); return r.root; } return M3.mesh(RIDER_FILE[slot], h); });
   ghost.clear(); for (const ch of G.car.children) ghost.add(ch.clone(true)); ghost.traverse(o => { if (o.isMesh) { o.material = ghostMat; o.castShadow = false; } if (o.isLight) o.visible = false; if (o.isSprite) o.visible = false; }); }
 M3.ready.then(useModels);
+M3.ready.then(() => M3.need('props/cooler')).then(() => G.cooler(M3.mesh('props/cooler'))).catch(() => {});   /* the family's cooler in the bed (Dec 27) */
 
 // sky dome (same look as the concept render)
 const skyU = { zen: { value: C('#2f6fc0') }, hor: { value: C('#bcd0de') }, gnd: { value: C('#8a7a62') }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: C('#fff3d6') }, glow: { value: 1 },
@@ -191,7 +192,7 @@ const WARP = 3.4;
 const app = { cup: {}, challenges: [], caches: {}, hexes: {}, hexLocks: {}, ghostPick: localStorage.getItem('sxs-ghost') || 'record', beaten: [], badges: {}, allBadges: {}, players: {}, driver: +localStorage.getItem('sxs-driver') || 1, me: +localStorage.getItem('sxs-me') || 0, trail: localStorage.getItem('sxs-trail') || TRAILS[0].id, progress: {}, bests: {}, lastWx: '', nextWx: {} };
 
 // ---------- screens ----------
-function show(id) { if (id === 'home' || id === 'family' || id === 'code') { window.__booted = true; const bf = document.getElementById('bootFail'); if (bf) { bf.hidden = true; bf.style.display = 'none'; } }   // the start-up safety net in index.html stands down
+function show(id) { if (id !== 'badgeScreen') { const bd = document.getElementById('badgeDetail'); if (bd && typeof cardShow === 'function') cardShow(bd, false); } { const wp = document.getElementById('wildPage'); if (wp && !wp.hidden && typeof cardShow === 'function') cardShow(wp, false); } if (id === 'home' || id === 'family' || id === 'code') { window.__booted = true; const bf = document.getElementById('bootFail'); if (bf) { bf.hidden = true; bf.style.display = 'none'; } }   // the start-up safety net in index.html stands down
   for (const s of document.querySelectorAll('.screen')) s.classList.toggle('show', s.id === id); document.body.classList.toggle('on-home', id === 'home'); }
 function tab(name) { document.querySelectorAll('#tabbar .tab').forEach(b => { b.classList.toggle('on', b.dataset.tab === name); b.setAttribute('aria-selected', b.dataset.tab === name); });
   document.querySelectorAll('#home .tabpane').forEach(p => p.hidden = p.dataset.pane !== name); $('home').scrollTop = 0; if (name === 'family') drawPostcards(); }
@@ -524,7 +525,7 @@ function badgeProgress(b, mine) { if (b.id === 'stoneboys') { const n = Object.k
 // with its level, and the other finds that aren't on the board.
 const XTRA = ['jaquith', 'caches', 'scout', 'creek', 'arrow'];
 const lvLabel = (b, lv) => lv ? (b.tiered ? LVN[lv] : 'Earned') : 'Not yet';
-import * as WALL from './wall.js?v=20261227-0305';
+import * as WALL from './wall.js?v=20261227-0653';
 // Batch 25: the honeycomb wall (Michael, Dec 25: "Yes, that's final"). 61 badges in the frozen order, walnut until earned, then the
 // color badge. A badge earned since this driver last looked turns over once. Tap any tile for its card. Bragging Rights sits above.
 // window.__wall = { lv: {id: level}, crown } is for pictures only.
@@ -539,7 +540,7 @@ function drawBadges() { const o = window.__wall, d = app.driver; const xb = Obje
   const extra = xf.length ? `<h3 class="lbl">Other finds</h3><div class="blist">${xf.map(b => { const has = !!app.badges[b.id]; const [p, g] = badgeProgress(b, app.badges);
     return `<button class="brow2" data-x="${b.id}">${medal(b, has)}<span><b>${esc(b.secret && !has ? 'Secret' : b.name)}</b><small>${has ? 'Earned' : g > 1 ? `${p} of ${g}` : 'Not yet'}</small></span></button>`; }).join('')}</div>` : '';
   $('badgeGrid').className = 'bboard'; $('badgeGrid').innerHTML = WALL.wallHTML(L, { medal, ICON, esc, label: b => lvLabel(BX[b.id] || b, b.lv) }) + extra;
-  const crown = o ? (o.crown ? crownMedal(true, nameOf(1)) : '') : brCell(); if (crown) document.querySelector('.hwall').insertAdjacentHTML('afterbegin', `<div class="wallcrown">${crown}</div>`);
+  const crown = o ? (o.crown ? (o.crown === 'other' ? crownMedal(false, nameOf(3)) : crownMedal(true, nameOf(1))) : '') : brCell();   /* test pictures: o.crown true = your own, 'other' = Payton holds it */ if (crown) document.querySelector('.hwall').insertAdjacentHTML('afterbegin', `<div class="wallcrown">${crown}</div>`);
   /* a badge earned since the last look starts on the walnut side and turns over, one after another */
   [...fresh].forEach((id, k) => { const t = document.querySelector(`#badgeGrid .tl[data-id="${id}"]`); if (!t) return; t.classList.remove('won');
     setTimeout(() => t.classList.add('turn'), 450 + k * 380); });
@@ -550,18 +551,26 @@ function drawBadges() { const o = window.__wall, d = app.driver; const xb = Obje
 // the card for one badge: its level, how to earn it, the levels, its reward, and who in the family has it at which level
 function badgeCard(id) { const b = BX[id]; if (!b) return; const v = lvOf(id), sec = b.secret && !v, pg = lvProg(id);
   const who = SLOTS.map(sl => { const w = lvOf(id, app.allBadges['s' + sl.slot] || (sl.slot === app.driver ? app.badges : {})); return `<span class="${w ? 'has lv' + w : ''}">${esc(nameOf(sl.slot))}${w && b.tiered ? ' · ' + LVN[w] : ''}</span>`; }).join('');
-  const d = $('badgeDetail'); d.hidden = false;
+  const d = $('badgeDetail'); cardShow(d, true);
   d.innerHTML = `${medal(b, v)}<h3>${esc(sec ? 'Secret badge' : b.name)}</h3><small class="bring">${esc(RING_NAME[b.ring] === 'Center' ? 'Your first run' : RING_NAME[b.ring])} · ${esc(lvLabel(b, v))}</small>
     <p>${esc(sec ? 'Clue: ' + (b.hint || 'Keep your eyes open.') : b.how)}</p>${b.tiered && !sec ? `<p class="tiers">${esc(b.tiers)}</p>` : ''}
     ${pg && !sec ? `<div class="prog"><i style="width:${Math.min(100, pg[0] / pg[1] * 100)}%"></i></div><small class="pgt">${pg[0]} of ${pg[1]} for ${LVN[v + 1]}</small>` : ''}
     ${sec ? '' : `<p class="reward"><b>Reward:</b> ${esc(b.unlock)}</p>`}<div class="who">${who}</div><button class="btn secondary">Close</button>`;
-  d.querySelector('button').onclick = () => d.hidden = true; }
+  d.querySelector('button').onclick = () => cardShow(d, false); }
 function badgeDetail(id) { const b = [...BADGES, FAR.BADGE, FAR.SPOT, FAR.FAITH].find(x => x.id === id); const mine = app.badges; const has = !!mine[id]; const [p, g] = badgeProgress(b, mine);
   const who = SLOTS.map(s => `<span class="${app.allBadges['s' + s.slot]?.[id] ? 'has' : ''}">${esc(nameOf(s.slot))}</span>`).join('');
-  const d = $('badgeDetail'); d.hidden = false;
+  const d = $('badgeDetail'); cardShow(d, true);
   d.innerHTML = `${medal(b, has)}<h3>${b.secret && !has ? 'Secret badge' : esc(b.name)}</h3><p>${esc(b.hint)}</p>${g > 1 ? `<div class="prog"><i style="width:${p / g * 100}%"></i></div>` : ''}<div class="who">${who}</div><button class="btn secondary">Close</button>`;
-  d.querySelector('button').onclick = () => d.hidden = true; }
-$('badgeBack').onclick = () => { $('badgeDetail').hidden = true; show('home'); };
+  d.querySelector('button').onclick = () => cardShow(d, false); }
+/* the badge card sits in the top layer where the phone has it (Dec 27), so the wall's turning tiles can never cover it */
+// Critter Spotter's reward: a page with every animal this driver has seen, and the day each was first seen
+const CRIT_NAME = { cattle: 'Cattle', 'mule deer': 'Mule deer', pronghorn: 'Pronghorn', 'wild horses': 'Wild horses', burros: 'Burros', coyote: 'Coyote', jackrabbit: 'Jackrabbit', rattlesnake: 'Rattlesnake' };
+function wildShow(slot) { const m = badgesOf(slot), d = $('wildPage'), day = t => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  d.innerHTML = `<h3>${esc(nameOf(slot))}'s wildlife</h3><p class="sub">Every animal you've driven past on the trails.</p><ul class="wl">${CRITTERS.map(k => { const t = m['cr_' + k.replace(/ /g, '_')];
+    return `<li class="${t ? 'seen' : ''}"><b>${CRIT_NAME[k]}</b><small>${t ? 'First seen ' + day(t) : 'Not seen yet'}</small></li>`; }).join('')}</ul><button class="btn secondary" id="wildClose">Close</button>`;
+  cardShow(d, true); $('wildClose').onclick = () => cardShow(d, false); }
+function cardShow(d, on) { d.hidden = !on; try { if (on && d.showPopover && !d.matches(':popover-open')) d.showPopover(); if (!on && d.hidePopover && d.matches(':popover-open')) d.hidePopover(); } catch (e) {} }
+$('badgeBack').onclick = () => { cardShow($('badgeDetail'), false); show('home'); };
 $('aboutOn').onclick = () => { drawAppIcon(); show('aboutScreen'); window.scrollTo(0, 0); };
 function drawAppIcon() { const box = $('appIconBox'); box.hidden = !inApp; if (!inApp) return; const cur = appInfo?.icon || 'sundown';
   $('appIconPick').innerHTML = [['sundown', 'Sundown', 'icon-180.png'], ['hex', 'Hex badge', 'icon-hex-180.png']].map(([k, l, src]) => `<button class="iconpick" data-icon="${k}" aria-pressed="${k === cur}"><img src="${src}" alt=""><span>${l}</span></button>`).join('');
@@ -585,7 +594,9 @@ function drawHome() {
     if (RWS.length) h += `<div class="xrow wrap"><span>Earned</span>${RWS.map(r => chip('r', r.k, r.name, !!(r.k in on ? on[r.k] : r.k !== 'amber'))).join('')}</div>`;
     if (HN.length > 1) h += `<div class="xrow wrap"><span>Horn</span>${HN.map(([k, l]) => chip('horn', k, l, hc === k)).join('')}</div>`;
     if (hx) { const po = powOn(d); h += `<div class="xrow"><span>Loose Hex powers</span>${chip('h', 0, 'Off', !po)}${chip('h', 1, 'On', po)}</div>`; }
+    if (lvOf('critter', badgesOf(d)) >= 3) h += `<div class="xrow"><span>Critter Spotter</span><button class="btn sm secondary" id="wildOpen">Wildlife page</button></div>`;
     pr.hidden = false; pr.innerHTML = h; $('extrasLbl').hidden = false;
+    $('wildOpen')?.addEventListener('click', () => wildShow(d));
     pr.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { localStorage.setItem('sxs-paint-' + d, b.dataset.p); drawHome(); });
     pr.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const o = rwOn(d), k = b.dataset.r; o[k] = !(k in o ? o[k] : k !== 'amber'); localStorage.setItem('sxs-rw-' + d, JSON.stringify(o)); drawHome(); });
     pr.querySelectorAll('[data-horn]').forEach(b => b.onclick = () => { localStorage.setItem('sxs-horn-' + d, b.dataset.horn); A.unlock?.(); A.horn(b.dataset.horn); drawHome(); });
@@ -630,8 +641,8 @@ function drawHome() {
     bb.onclick = () => { localStorage.setItem('sxs-seen-s' + app.driver, Date.now()); app.trail = nb.trail; app.ghostPick = 's' + nb.by; drawHome(); showOpenFL('center'); }; } else bb.hidden = true;
   brHome();
   // Family Cup card
-  const cup = cupInfo(); const lead = cupLeader(cup.key); const mineCup = app.cup[`${cup.key}_s${app.driver}`]?.t; const daysLeft = Math.max(0, Math.ceil((cup.ends - Date.now()) / 864e5));
-  $('cup').hidden = false; $('cup').innerHTML = `${CUP_SVG}<span><small>FAMILY CUP · THIS WEEK</small><b>${cup.trail.name}<br>${WEATHER[cup.wx].label}</b><span class="sub twist">Twist: ${esc(cup.twist.name)}</span><span class="sub">${lead ? `Leader: ${esc(nameOf(lead.slot))} ${fmt(lead.t)}` : 'No times yet. Set the first one'}${mineCup ? ` · Yours ${fmt(mineCup)}` : ''} · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left</span></span><span class="go">Run the Cup ›</span>`;
+  const cup = cupInfo(); const lead = cupLeader(cup.key); const mineCup = (v => v && !cupOld(cup.key, v) ? v.t : undefined)(app.cup[`${cup.key}_s${app.driver}`]); const daysLeft = Math.max(0, Math.ceil((cup.ends - Date.now()) / 864e5));
+  $('cup').hidden = false; $('cup').innerHTML = `${CUP_SVG}<span><small>FAMILY CUP · THIS WEEK</small><b>${esc(cup.trail.name)}</b><span class="sub twist">${esc(WEATHER[cup.wx].label)} · Twist: ${esc(cup.twist.name)}</span><span class="sub">${lead ? `Leader: ${esc(nameOf(lead.slot))} ${fmt(lead.t)}` : 'No times yet. Set the first one'}${mineCup ? ` · Yours ${fmt(mineCup)}` : ''} · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left</span></span><span class="go">Run the Cup ›</span>`;
   $('cup').onclick = () => { A.unlock(); startRun(cup.trail, { cup: cup.key, wx: cup.wx }); };
   // a challenge waiting for this driver
   const ch = (app.challenges || []).at(-1); const cb = $('challenge');
@@ -654,7 +665,7 @@ function drawHome() {
   // family board for this trail
   const rowsB = SLOTS.map(s => ({ s: s.slot, t: app.bests[`${t.id}_s${s.slot}`]?.t })).sort((a, b) => (a.t ?? 1e9) - (b.t ?? 1e9));
   const myT = app.bests[`${t.id}_s${app.driver}`]?.t;
-  $('board').innerHTML = rowsB.map((r, i) => `<div><span>${i === 0 && r.t ? '<span class="crown lead1" role="img" aria-label="Family record">' + BR.pic('star') + '</span> ' : ''}${esc(nameOf(r.s))}</span><span><b>${fmt(r.t)}${app.bests[`${t.id}_s${r.s}`]?.hex?.length ? '<span class="hexmark" role="img" aria-label="Set while holding a Loose Hex"></span>' : ''}</b>${r.t ? `<button class="mini" data-watch="${r.s}">Watch</button>` : ''}${r.s !== app.driver && myT ? `<button class="mini" data-ch="${r.s}">Challenge</button>` : ''}</span></div>`).join('');
+  $('board').innerHTML = rowsB.map((r, i) => `<div><span>${i === 0 && r.t ? '<span class="crown lead1" role="img" aria-label="Family record">' + BR.pic('star') + '</span> ' : ''}${esc(nameOf(r.s))}${rowIcons(r.s)}</span><span><b>${fmt(r.t)}${app.bests[`${t.id}_s${r.s}`]?.hex?.length ? '<span class="hexmark" role="img" aria-label="Set while holding a Loose Hex"></span>' : ''}</b>${r.t ? `<button class="mini" data-watch="${r.s}">Watch</button>` : ''}${r.s !== app.driver && myT ? `<button class="mini" data-ch="${r.s}">Challenge</button>` : ''}</span></div>`).join('');
   document.querySelectorAll('#board [data-ch]').forEach(b => b.onclick = () => sendChallenge(+b.dataset.ch, t));
   document.querySelectorAll('#board [data-watch]').forEach(b => b.onclick = async () => { const g = await S.getGhost(`${t.id}_s${b.dataset.watch}`).catch(() => null); if (!g?.d) { toast('No replay saved', 'Run it again to record one'); return; } startRun(t, { replay: { t: g.t, slot: g.slot, s: S.unpackGhost(g.d), wx: g.wx } }); });
   drawHexTray(); drawLicenses();
@@ -674,13 +685,15 @@ const cupTime = R => R.t + (R.cupTw === 'clean' ? 2 * (R.cupHits || 0) : 0) - (R
 // 2 season points: every finished week, 4 for first, 3, 2 and 1. Seasons follow the weather: winter Dec-Feb, spring, summer, fall.
 const cupSeason = d => { const m = d.getMonth(), y = d.getFullYear(); const q = m === 11 ? 0 : Math.floor((m + 1) / 3); return { key: (m === 11 ? y + 1 : y) + '-' + q, name: ['Winter', 'Spring', 'Summer', 'Fall'][q] }; };
 const weekDate = k => new Date(+k.slice(1, 5), +k.slice(5, 7) - 1, +k.slice(7, 9));
-function cupRank(key) { return Object.entries(app.cup).filter(([k]) => k.startsWith(key + '_s')).map(([k, v]) => ({ slot: +k.split('_s')[1], t: v.t })).sort((a, b) => a.t - b.t); }
+function cupRank(key) { return Object.entries(app.cup).filter(([k, v]) => k.startsWith(key + '_s') && !cupOld(key, v)).map(([k, v]) => ({ slot: +k.split('_s')[1], t: v.t })).sort((a, b) => a.t - b.t); }
 function seasonPoints(season) { const cur = cupInfo().key, pts = {}; const keys = new Set(Object.keys(app.cup).map(k => k.split('_s')[0]).filter(k => k < cur && cupSeason(weekDate(k)).key === season));
   for (const k of keys) cupRank(k).slice(0, 4).forEach((r, i) => { pts[r.slot] = (pts[r.slot] || 0) + [4, 3, 2, 1][i]; }); return pts; }
 function lastWeekKey() { const c = cupInfo(); return cupInfo(new Date(c.mon.getTime() - 3 * 864e5)).key; }
 // 3 the Cup flag flies on last week's winner's General all week
 const cupFlagSlot = () => cupRank(lastWeekKey())[0]?.slot || 0;
-function cupLeader(key) { let best = null; for (const [k, v] of Object.entries(app.cup)) { if (!k.startsWith(key + '_s')) continue; const slot = +k.split('_s')[1]; if (!best || v.t < best.t) best = { slot, t: v.t }; } return best; }
+/* Dec 27: ten runs got shorter. If this week's Cup run is one of them, times set on its old length don't count this week (past weeks stand) */
+const cupOld = (key, v) => key === cupInfo().key && cupInfo().trail.relaid27 && (v.lay || 0) < 27;
+function cupLeader(key) { let best = null; for (const [k, v] of Object.entries(app.cup)) { if (!k.startsWith(key + '_s') || cupOld(key, v)) continue; const slot = +k.split('_s')[1]; if (!best || v.t < best.t) best = { slot, t: v.t }; } return best; }
 function cupWins() { const cur = cupInfo().key; const keys = new Set(Object.keys(app.cup).map(k => k.split('_s')[0]).filter(k => k < cur)); const wins = {}; for (const k of keys) { const l = cupLeader(k); if (l) wins[l.slot] = (wins[l.slot] || 0) + 1; } return wins; }
 const CUP_SVG = '<svg class="cupic" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="cupG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6d2"/><stop offset=".3" stop-color="#f0c95e"/><stop offset=".58" stop-color="#b07a22"/><stop offset=".8" stop-color="#f7dc8a"/><stop offset="1" stop-color="#6e4710"/></linearGradient></defs><path d="M14 9H7v4a7 7 0 0 0 8 7M34 9h7v4a7 7 0 0 1-8 7" fill="none" stroke="url(#cupG)" stroke-width="3"/><path d="M13 5h22v11a11 11 0 0 1-22 0z" fill="url(#cupG)"/><path d="M16 7.5h3v9a8 8 0 0 0 1.5 4.7A8.5 8.5 0 0 1 16 14z" fill="#fff" opacity=".45"/><path d="M22 26h4v6h-4z" fill="#b07a22"/><path d="M17 32h14l2 4H15z" fill="url(#cupG)"/><rect x="12" y="36" width="24" height="6" rx="1.5" fill="#2a2018" stroke="url(#cupG)" stroke-width="1.2"/><path d="M24 8l5 2.9v5.7l-5 2.9-5-2.9v-5.7z" fill="#7a2e1a" stroke="#fff6d2" stroke-width="1"/></svg>';
 // ---------- rivalries ----------
@@ -1013,7 +1026,7 @@ async function startRun(trail, opts = {}) {
   // Granite's and Fox Mountain's aspens load now, only the season this run shows (they used to load at start-up for every run)
   if (trail.id === 'granite' || trail.id === 'fox') { const V = season === 'winter' ? ['winter'] : season === 'fall' ? ['summer', 'fall', 'winter'] : ['summer'];
     await Promise.race([Promise.all(V.flatMap(v => ['single', 'clump'].map(k => M3.need(`aspen2/${k}-${v}`)))), new Promise(r => setTimeout(r, 20000))]); }
-  const sc = new THREE.Scene(); const w = buildWorld(sc, trail, seeded(trail.seed * 7919), { snow: WEATHER[wx].precip === 'snow', wet: !!WEATHER[wx].wet });
+  const sc = new THREE.Scene(); const w = buildWorld(sc, trail, seeded(trail.seed * 7919), { snow: WEATHER[wx].precip === 'snow', wet: !!WEATHER[wx].wet, initials: trail.id === 'granite' && !opts.replay && rwLive(app.driver).initials ? (String(nameOf(app.driver) || '').charAt(0) + 'U').toUpperCase() : '' });
   if (w.aspens?.setSeason) w.aspens.setSeason(season); else if (w.aspens?.leaves) { if (season === 'winter') w.aspens.leaves.visible = false; else if (season === 'fall') { const c = new THREE.Color(), gold = ['#f2c21b', '#e8a21a', '#f4d03a', '#d8741a', '#f2b632']; for (let i = 0; i < w.aspens.leaves.count; i++) { c.set(gold[i % 5]); w.aspens.leaves.setColorAt(i, c); } w.aspens.leaves.instanceColor.needsUpdate = true; } }
   lightScene(sc, wx); scene = sc; MO.setScene(sc); MO.setFocus(G.car.position); W = w; if (trail.far && !opts.replay) farSky(w, trail.roam ? .55 : 0); A.score(false); A.amb?.(null); $('hud').classList.toggle('far', !!trail.far);
   const glowFx = !trail.far && !opts.tutorial && !opts.replay && farOpen() ? FAR.glow(sc, firstGlow ? 1 : .45) : null;
@@ -1044,7 +1057,9 @@ async function startRun(trail, opts = {}) {
   if (app.driver === 3) { const paint = a => swapRig(a, 'blackhorse') || a.mdl && M3.has('blackhorse') ? (a.mdl.geometry = M3.get('blackhorse').geo, a.mdl.material = M3.get('blackhorse').mat) : a.g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set('#111214'); o.material.roughness = .45; } });
     const mh = w.secrets.find(x => x.id === 'mustang'); if (mh) paint(mh.herd[0]);
     w.animals.filter(a => a.kind === 'wild horses' && a.role !== 'mustang').forEach((a, k) => { if (k % 3 === 0) paint(a); });
-    if (Math.random() < .6) blackHorse = { at: trail.len * (.25 + Math.random() * .45), a: null, t: 0, paint }; }
+    if (Math.random() < .6) blackHorse = { at: trail.len * (.25 + Math.random() * .45), a: null, t: 0, paint, msg: ['A black mustang runs with you', 'Stay smooth and she keeps pace'] }; }
+  /* Run With the Herd at gold (Dec 27): a painted mustang runs beside you into every finish, when its switch is on */
+  const finHorse = !opts.replay && !opts.tutorial && !trail.far && !trail.roam && rwLive(app.driver).mustang ? { at: Math.max(0, trail.len - 150), a: null, t: 0, life: 30, paint: a => a.g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set('#efe6d6'); } }) } : null;
   // The Country Hearth opens only for someone ahead of the family record when they pull into the lot
   let hearthT = null;
   w.town?.jal?.setNight?.(!!WEATHER[wx].night); w.town?.jal?.set?.(app.badges?.jalisco && WEATHER[wx].night && !opts.tutorial ? 1 : 0);   // Jalisco's stays lit on every night run once you've earned it (Batch 23) w.finDecor?.setDark(!!(WEATHER[wx].night || WEATHER[wx].golden));
@@ -1065,7 +1080,7 @@ async function startRun(trail, opts = {}) {
   if (bday) G.paint('bday' + app.driver);
   const H = buildHolidays(sc, w, hols); const deco = decorateGeneral(G, hols, H.flagTex || (() => null));
   run = { bk: { barked: false, barkT: -1, out: false, hot: false, weaves: 0, lastFlip: 0, devils: 0, sheepHit: false, sawBand: false, dooby: false, herdT: 0, collect: null }, ball, flags, jack, bday, school, wish, rabbit, wished: false, wishT: 0, season, hols, H, deco, trail, wx, w, t: 0, x: 0, z: 2, yaw: 0, v: 0, steer: 0, slip: 0, dmg: 0, bar: 100, fuel: 100, water: 100, state: 'count', countT: opts.quick ? 1.7 : 3.6, count0: opts.quick ? 1.7 : 3.6, rec: [], recT: 0, ghostRun, record, devils,
-    held, powers: powOn(app.driver), tokens, marks, boost: 0, boostUsed: false, turqUsed: false, featherUsed: false, dropped: false, cacheT: 0, cacheDone: false, cup: opts.cup || null, cupTw: opts.cup ? cupInfo().twist.id : null, cupHits: 0, cupCans: 0, cps: CP, gcp, cpI: 0, hearthT, hearthDone: false, blackHorse, slow: 0, hitCool: 0, barkCool: 0, flat: 0, inCreek: false, creekClean: true, creekV: 0, shortMin: 1, shortMax: 0, shortDone: false, stopT: 0, secretsDone: {}, mustangT: -1, warned: {}, shake: 0, bob: 0, bobV: 0, s: 0, dist: 0, lost: false, jal: false, camPos: null };
+    held, powers: powOn(app.driver), tokens, marks, boost: 0, boostUsed: false, turqUsed: false, featherUsed: false, dropped: false, cacheT: 0, cacheDone: false, cup: opts.cup || null, cupTw: opts.cup ? cupInfo().twist.id : null, cupHits: 0, cupCans: 0, cps: CP, gcp, cpI: 0, hearthT, hearthDone: false, blackHorse, finHorse, slow: 0, hitCool: 0, barkCool: 0, flat: 0, inCreek: false, creekClean: true, creekV: 0, shortMin: 1, shortMax: 0, shortDone: false, stopT: 0, secretsDone: {}, mustangT: -1, warned: {}, shake: 0, bob: 0, bobV: 0, s: 0, dist: 0, lost: false, jal: false, camPos: null };
   run.glow = glowFx;
   if (run.cupTw === 'tank') run.fuel = 50;   /* this week's Cup twist (Batch 25) */
   if (run.cupTw === 'noboost') for (const b of w.boosts || []) { b.taken = true; b.g.visible = false; }
@@ -1462,7 +1477,7 @@ function step(dt) {
   if (go) { R.recT += dt; while (R.recT >= .1) { R.recT -= .1; R.rec.push([R.x, R.z, R.yaw]); } }
   // progress and finish
   // --- Basque Nevada ---
-  basqueStep(R, w, dt, go); paceHorse(R, w, dt, go);
+  basqueStep(R, w, dt, go); paceHorse(R, w, dt, go); paceHorse(R, w, dt, go, 'finHorse');
   if (w.cedar && go && !R.hearthDone && Math.hypot(R.x - w.cedar.lot.x, R.z - w.cedar.lot.z) < 6) { R.hearthDone = true;
     if (R.hearthT === null || R.t < R.hearthT) { w.cedar.hearth.setOpen(true); if (app.badges.hearth) A.click(); else award('hearth'); R.hearth = true; R.state = 'done'; R.finClk = R.clk; endRun(true); return; }
     toast("Sorry, we're closed", 'Beat the family record to the porch and they open up'); }
@@ -1580,16 +1595,31 @@ function paintsFor(slot) { const m = badgesOf(slot), out = BASIC.slice();
 const paintFor = slot => { const c = localStorage.getItem('sxs-paint-' + slot); return paintsFor(slot).some(p => p[0] === c) ? c : 'stock'; };
 // the gear badges earn, each switched on or off by its driver
 const REWARDS = [{ k: 'wheels', name: 'Black wheels', b: 'clean', lv: 3 }, { k: 'amber', name: 'Amber light bar', b: 'night', lv: 3 }, { k: 'bandana', name: "Barrett's bandana", b: 'goodboy', lv: 3 },
-  { k: 'goggles', name: "Barrett's goggles", b: 'fetch', lv: 3 }, { k: 'whip', name: 'Whip flag', b: 'first', lv: 3 }, { k: 'stripe', name: 'Gold pinstripe', b: 'needle', lv: 1 }];
-const rewardsFor = slot => { const m = badgesOf(slot); return REWARDS.filter(r => lvOf(r.b, m) >= r.lv); };
+  { k: 'goggles', name: "Barrett's goggles", b: 'fetch', lv: 3 }, { k: 'whip', name: 'Whip flag', b: 'first', lv: 3 }, { k: 'stripe', name: 'Gold pinstripe', b: 'needle', lv: 1 },
+  /* Dec 27 (Michael: "Build them first"): every other reward a badge card names, each its own switch */
+  { k: 'stk', name: 'Trail stickers', b: '*trail', lv: 1 }, { k: 'rotopax', name: 'Second Rotopax', b: 'tank', lv: 3 }, { k: 'goldpax', name: 'Gold Rotopax', b: 'cans', lv: 3 },
+  { k: 'riderg', name: 'Dust goggles', b: 'storm', lv: 3 }, { k: 'doobie', name: 'Doobie Lane sign', b: 'dooby', lv: 3 }, { k: 'snake', name: 'Snakeskin seats', b: 'snake', lv: 3 },
+  { k: 'harness', name: "Barrett's harness", b: 'hangon', lv: 3 }, { k: 'jack', name: 'Jackalope ornament', b: 'jack', lv: 3 }, { k: 'flames', name: 'Flame decals', b: 'streak', lv: 3 },
+  { k: 'devil', name: 'Dust devil decal', b: 'devil', lv: 1 }, { k: 'pole', name: 'Fishing pole', b: 'fish', lv: 1 }, { k: 'trout', name: 'Trophy trout', b: 'fish', lv: 3 },
+  { k: 'chairs', name: 'Camp chairs', b: 'fire', lv: 1 }, { k: 'campcard', name: 'Campfire finish cards', b: 'fire', lv: 1 }, { k: 'workband', name: 'Working-dog bandana', b: 'sheepdog', lv: 1 },
+  { k: 'loaf', name: 'Bread loaf', b: 'bread', lv: 1 }, { k: 'heel', name: 'Barrett gets the heel', b: 'bread', lv: 3 }, { k: 'pin2', name: 'Orange pinstripes', b: 'picon', lv: 1 },
+  { k: 'wagon', name: 'Sheep wagon decal', b: 'wagon', lv: 3 }, { k: 'pie', name: 'Country Hearth pie', b: 'hearth', lv: 3 }, { k: 'trophy', name: 'Family trophy', b: 'champ', lv: 1 },
+  { k: 'mustang', name: 'Painted mustang', b: 'horses', lv: 3 }, { k: 'initials', name: 'Carved initials', b: 'aspen', lv: 1 }];
+// the family board extras on a driver's row: the Country Hearth pie, the family trophy and the trophy trout (each a switch under Extras)
+const ROWICON = { pie: ['Country Hearth pie', '<path d="M3 15h18l-1.5 3.5h-15Z" fill="#b97a3a"/><path d="M3.5 14.5C5 9 9 6.5 12 6.5S19 9 20.5 14.5Z" fill="#e0a95a"/><path d="M7 12l2-2M11 11l1.5-2M15 12l2-2" stroke="#8a5424" stroke-width="1.2" fill="none" stroke-linecap="round"/>'],
+  trophy: ['Family trophy', '<path d="M7 4h10v5a5 5 0 0 1-10 0Z" fill="#e3b54a"/><path d="M7 6H4.5a2.5 2.5 0 0 0 3 4M17 6h2.5a2.5 2.5 0 0 1-3 4" fill="none" stroke="#e3b54a" stroke-width="1.6"/><path d="M11 14h2v3h-2ZM8 17.5h8V20H8Z" fill="#c9952e"/>'],
+  trout: ['Trophy trout', '<path d="M3 12c3-4 9-5 13-2l4-3v10l-4-3c-4 3-10 2-13-2Z" fill="#8fa86a"/><path d="M6 12c3-1.5 7-1.5 10 0" stroke="#d86a6a" stroke-width="1.4" fill="none"/><circle cx="6.5" cy="11" r=".9" fill="#1c1c1c"/>'] };
+const rowIcons = slot => { const o = rwLive(slot); return Object.entries(ROWICON).filter(([k]) => o[k]).map(([k, [l, d]]) => `<svg class="rowico" viewBox="0 0 24 24" role="img" aria-label="${l}">${d}</svg>`).join(''); };
+const STICKERS = ['empire', 'granite', 'red', 'squaw', 'stockade', 'fox', 'hole', 'boulder', 'vya', 'cedarville', 'alturas'];
+const rewardsFor = slot => { const m = badgesOf(slot); return REWARDS.filter(r => r.b === '*trail' ? STICKERS.some(t => lvOf(t, m) >= 1) : lvOf(r.b, m) >= r.lv); };
 const rwOn = slot => { try { return JSON.parse(localStorage.getItem('sxs-rw-' + slot) || 'null') || { wheels: 1, amber: 0, bandana: 1, goggles: 1, whip: 1, stripe: 1 }; } catch { return {}; } };
-const rwLive = slot => { const o = rwOn(slot), out = {}; for (const r of rewardsFor(slot)) out[r.k] = r.k in o ? !!o[r.k] : r.k !== 'amber'; out.cupflag = cupFlagSlot() === slot; out.chicken = !!app.chicken?.['s' + slot]; return out; };   /* a reward newer than the saved switches starts on */
+const rwLive = slot => { const o = rwOn(slot), out = {}; for (const r of rewardsFor(slot)) out[r.k] = r.k in o ? !!o[r.k] : r.k !== 'amber'; { const m = badgesOf(slot); out.stickers = Object.fromEntries(STICKERS.map(t => [t, lvOf(t, m)])); } out.cupflag = cupFlagSlot() === slot; out.chicken = !!app.chicken?.['s' + slot]; if (TEST && window.__rwForce) Object.assign(out, window.__rwForce); return out; };   /* __rwForce: test pictures only */   /* a reward newer than the saved switches starts on */
 const HORNS = [['stock', 'Stock'], ['moo', 'Cow moo', 'cattle', 3], ['bell', "Ewe's bell", 'sheep', 3], ['whistle', 'Sheepdog whistle', 'sheepdog', 1]];
 const hornsFor = slot => { const m = badgesOf(slot); return HORNS.filter(h => !h[2] || lvOf(h[2], m) >= h[3]); };
 const hornFor = slot => { const c = localStorage.getItem('sxs-horn-' + slot); return hornsFor(slot).some(h => h[0] === c) ? c : 'stock'; };
 // a toast the first time a badge level brings a reward
 function rewardNote(id, now, before) { const got = [...EARNED_PAINT.filter(p => p[2] === id && now >= p[3] && before < p[3]).map(p => p[1] + ' paint'),
-    ...REWARDS.filter(r => r.b === id && now >= r.lv && before < r.lv).map(r => r.name), ...HORNS.filter(h => h[2] === id && now >= h[3] && before < h[3]).map(h => h[1] + ' horn')];
+    ...REWARDS.filter(r => r.b === id && now >= r.lv && before < r.lv).map(r => r.name), ...HORNS.filter(h => h[2] === id && now >= h[3] && before < h[3]).map(h => h[1] + ' horn'), ...(STICKERS.includes(id) && now >= 1 && before < 1 ? ['Trail sticker'] : []), ...(STICKERS.includes(id) && now >= 3 && before < 3 ? ['Gold trail sticker'] : [])];
   if (got.length) setTimeout(() => toast(`${got.join(', ')} unlocked`, 'Switch it on under Extras on the home screen'), 3400); }
 const ikOK = slot => Object.keys((slot === app.driver ? app.badges : app.allBadges['s' + slot]) || {}).filter(k => k.startsWith('sb_')).length >= BASE_TRAILS.length;
 // earned extras are optional: each driver turns them on in the Extras row on the home screen
@@ -1598,16 +1628,16 @@ const ikOK = slot => Object.keys((slot === app.driver ? app.badges : app.allBadg
 const gripOn = () => true;
 const powOn = slot => localStorage.getItem('sxs-hexpow-' + slot) === '1';
 const hasPow = (R, id) => !!(R && R.powers && R.held && R.held.has(id));
-function paceHorse(R, w, dt, go) { const B = R.blackHorse; if (!B || !go) return;
+function paceHorse(R, w, dt, go, key = 'blackHorse') { const B = R[key]; if (!B || !go) return;
   if (!B.a) { if (R.s < B.at || R.v < 8 || R.inCreek) return; const rx = Math.cos(R.yaw), rz = Math.sin(R.yaw); const x = R.x + rx * 7, z = R.z + rz * 7;
-    B.a = makeAnimal(scene, 'wild horses', x, z, w.ground(x, z), 0, 1, 1e9, Math.random); B.paint(B.a); B.side = 1; toast('A black mustang runs with you', 'Stay smooth and she keeps pace'); return; }
+    B.a = makeAnimal(scene, 'wild horses', x, z, w.ground(x, z), 0, 1, 1e9, Math.random); B.paint(B.a); B.side = 1; if (B.msg) toast(...B.msg); return; }
   const a = B.a, g = a.g; B.t += dt; const rx = Math.cos(R.yaw), rz = Math.sin(R.yaw), fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw);
   const off = B.t < 14 ? 5.2 + Math.sin(B.t * .7) * .6 : 5.2 + (B.t - 14) * 6, lead = 4 + Math.sin(B.t * .4) * 2.5 + (B.t < 14 ? 0 : (B.t - 14) * 3);
   const tx = R.x + rx * off + fx * lead, tz = R.z + rz * off + fz * lead; const px = g.position.x, pz = g.position.z;
   g.position.x += (tx - px) * Math.min(1, dt * 14); g.position.z += (tz - pz) * Math.min(1, dt * 14); g.position.y = w.surf(g.position.x, g.position.z);
   const mv = Math.hypot(g.position.x - px, g.position.z - pz); if (mv > .01) g.rotation.y = -Math.atan2(g.position.x - px, -(g.position.z - pz));
   const sp = mv / Math.max(dt, .001); const sw = Math.sin(R.t * Math.max(4, sp * .9)) * .8; a.legs.forEach((l, i) => l.rotation.x = (i % 2 ? sw : -sw));
-  if (B.t > 20) { g.visible = false; R.blackHorse = null; } }
+  if (B.t > (B.life || 20)) { g.visible = false; R[key] = null; } }
 const isOn = v => v > .55 ? 1 : v < -.55 ? -1 : 0;
 // Thread the Needle (Batch 25): drive between the two animals standing in the road with the gas held the whole way in (coasting never
 // counts), at 25 mph or more, touching neither, Barrett still aboard. A split second of slow motion when you make it.
@@ -2025,6 +2055,7 @@ async function endRun(finished) {
     rollCredits(R, () => { show('card'); award(FAR.BADGE.id); }); return; }
   const time = R.t; if (R.flat > 0) award('arrow');
   for (const h of HEXES) { const k = `${h.id}_s${slot}`; if ((app.hexLocks[k] || 0) > 0 && (app.hexes[h.id]?.trail || h.trail) === t.id) { app.hexLocks[k]--; S.setHexLock(k, app.hexLocks[k]).catch(() => {}); } }
+  $('fCamp').hidden = !(WEATHER[R.wx]?.night && rwLive(app.driver).campcard);   /* Around the Fire: the campfire scene on night finish cards */
   $('fKind').textContent = R.hearth ? 'SECRET FINISH · OPEN FOR YOU' : 'TRAIL COMPLETE'; $('fName').textContent = t.name; $('fTime').textContent = fmt(time);
   let note = '';
   const myBest = app.bests[`${t.id}_s${slot}`]?.t;
@@ -2041,7 +2072,7 @@ async function endRun(finished) {
       if (next && (!base.added || base.gate)) { $('fUnlock').hidden = false; $('fUnlock').textContent = `Unlocked: ${next.name}`; app.trail = next.id; localStorage.setItem('sxs-trail', next.id); }
       if (!wasAll && allDone(app.progress)) { $('fUnlock').hidden = true; localStorage.setItem('sxs-yg' + slot, '1'); } }
   } catch (e) { console.warn(e); note += ' (Saved on this phone; the family board will catch up.)'; }
-  if (R.cup && !R.hearth) { const ct = Math.max(1, cupTime(R)), k = `${R.cup}_s${slot}`; const prev = app.cup[k]?.t; if (!prev || ct < prev) { app.cup[k] = { t: ct }; await S.setCup(R.cup, slot, ct).catch(() => {}); } const l = cupLeader(R.cup);
+  if (R.cup && !R.hearth) { const ct = Math.max(1, cupTime(R)), k = `${R.cup}_s${slot}`; const prev = app.cup[k] && !cupOld(R.cup, app.cup[k]) ? app.cup[k].t : 0; if (!prev || ct < prev) { app.cup[k] = { t: ct, lay: 27 }; await S.setCup(R.cup, slot, ct).catch(() => {}); } const l = cupLeader(R.cup);
     if (Math.abs(ct - time) > .005) note += ` Cup time with this week's twist: ${fmt(ct)}.`; note += l && l.slot === slot ? ' You lead the Family Cup this week.' : ` Cup leader: ${nameOf(l.slot)} ${fmt(l.t)}.`; }
   const won = (app.challenges || []).filter(c => c.trail === t.id && time < c.t);
   if (won.length) { app.challenges = app.challenges.filter(c => !won.includes(c)); await S.setChallenges(slot, app.challenges).catch(() => {});
@@ -2116,6 +2147,6 @@ function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, in
   const want = Math.atan2(tx - R.x, -(tz - R.z));
   let d = want - R.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); input.l = d < -.03 ? 1 : 0; input.r = d > .03 ? 1 : 0; input.g = 1; input.b = 0;
   { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of w.animals) { if (a.gone || a.r < .8 || a.kind === 'rattlesnake' || a.role === 'pair') continue; const ox = a.g.position.x - R.x, oz = a.g.position.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 30 && Math.abs(lat) < 4) { if (R.v > 9) { input.g = 0; input.b = 1; } if (!R._hk || R.t - R._hk > 2) { R._hk = R.t; honk(); } } } } }   // test autopilot only: brake for big animals
-if (TEST) { window.__game = { roll() { if (run) rollCredits(run, () => {}); }, cupSet(o, ch) { app.cup = o; if (ch) app.chicken = ch; drawHome(); }, podium() { cupPodium(true); }, cupWeek: () => ({ now: cupInfo(), last: lastWeekKey() }), rewards(slot, extra) { G.setRewards?.({ ...rwLive(slot || app.driver), ...(extra || {}) }); }, badgeSet(o, slot) { if (slot) app.driver = slot; app.badges = o; app.allBadges['s' + app.driver] = o; drawBadges(); show('badgeScreen'); }, badgeCard: id => badgeCard(id), celebrate(id, lv) { const b = BX[id]; badgeFull({ ...b, lvl: lv, name: b.tiered ? `${b.name} · ${LVN[lv]}` : b.name }); }, lvOf: (id, m) => lvOf(id, m), stepOnly(dt) { if (run) step(dt); }, get shift() { return SHIFT; }, get shlog() { return SHLOG; }, audio: A, badgeDemo(n) { app.badges = app.badges || {}; BL().slice(0, n).forEach(b => app.badges[b.id] = 1); drawBadges(); show('badgeScreen'); }, get ghost() { return ghost; }, get rinfo() { return { ...renderer.info.render }; }, toast: (a, b) => toast(a, b), earnMini: id => badgeMini(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), earnFull: id => badgeFull(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) { step(.05); MO.tick(.05); } if (run) run.camPos = null; }, frame(dt = .05) { if (!run) return; if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } render(dt); }, get camera() { return camera; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun([...TRAILS, FAR.T, FAR.RANCH].find(t => t.id === id) || TRAILS[0], o || {}), FAR, input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, medal, fillWall, BADGES, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
+if (TEST) { window.__game = { G, roll() { if (run) rollCredits(run, () => {}); }, cupSet(o, ch) { app.cup = o; if (ch) app.chicken = ch; drawHome(); }, podium() { cupPodium(true); }, cupWeek: () => ({ now: cupInfo(), last: lastWeekKey() }), rewards(slot, extra) { G.setRewards?.({ ...rwLive(slot || app.driver), ...(extra || {}) }); }, badgeSet(o, slot) { if (slot) app.driver = slot; app.badges = o; app.allBadges['s' + app.driver] = o; drawBadges(); show('badgeScreen'); }, badgeCard: id => badgeCard(id), celebrate(id, lv) { const b = BX[id]; badgeFull({ ...b, lvl: lv, name: b.tiered ? `${b.name} · ${LVN[lv]}` : b.name }); }, lvOf: (id, m) => lvOf(id, m), stepOnly(dt) { if (run) step(dt); }, get shift() { return SHIFT; }, get shlog() { return SHLOG; }, audio: A, badgeDemo(n) { app.badges = app.badges || {}; BL().slice(0, n).forEach(b => app.badges[b.id] = 1); drawBadges(); show('badgeScreen'); }, get ghost() { return ghost; }, get rinfo() { return { ...renderer.info.render }; }, toast: (a, b) => toast(a, b), earnMini: id => badgeMini(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), earnFull: id => badgeFull(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) { step(.05); MO.tick(.05); } if (run) run.camPos = null; }, frame(dt = .05) { if (!run) return; if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } render(dt); }, get camera() { return camera; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun([...TRAILS, FAR.T, FAR.RANCH].find(t => t.id === id) || TRAILS[0], o || {}), FAR, input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, medal, fillWall, BADGES, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
 
 BR.dress(); boot().catch(e => { console.error(e); $('bootMsg').textContent = "The General won't start. Pull down to reload."; });

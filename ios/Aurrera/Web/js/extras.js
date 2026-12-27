@@ -1,0 +1,142 @@
+// Badge rewards on the General, built by hand (Michael, Dec 27: "Build them first"). Each is switched on by its driver under Extras,
+// once its badge earns it. Places are measured on the real General (nose is -z): hood top y 1.22 at z -1.5, door sides x 0.8,
+// tailgate face z 1.96 between x -0.5 and 0.5, cage top rails y 1.88 at x +-0.6, roof y 1.93 from z -0.75 to 1.15.
+// Nothing here goes in the bed (Barrett, and room for the family's cooler) or in front of the windshield.
+import * as THREE from 'three';
+function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+const M = o => new THREE.MeshStandardMaterial(o);
+const decalMat = (map, o = {}) => M({ map, transparent: true, alphaTest: .35, roughness: .5, metalness: .1, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, depthWrite: false, ...o });
+const mesh = (geo, mat, par, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; par.add(m); return m; };
+const tube = (a, b, r, mat, par) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, A.distanceTo(B), 8), mat);
+  m.position.copy(A).add(B).multiplyScalar(.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()); m.castShadow = true; par.add(m); return m; };
+
+// the trail stickers: one per trail, a little badge-shaped sticker with the trail's mark and short name; gold foil at gold
+const STK = { empire: ['EMPIRE', '#7a4a2a', 'tower'], granite: ['GRANITE', '#55606a', 'peak'], red: ['RED MTN', '#a33a24', 'peak'], squaw: ['SQUAW', '#2f6f8a', 'wave'],
+  stockade: ['STOCKADE', '#6b4a2a', 'cabin'], fox: ['FOX MTN', '#b8561c', 'fox'], hole: ['HOLE', '#5b4636', 'hole'], boulder: ['BOULDER', '#3d6a7a', 'wave'],
+  vya: ['VYA', '#6a6a3a', 'sun'], cedarville: ['CEDARVILLE', '#3e5a34', 'tree'], alturas: ['ALTURAS', '#4a4a6a', 'peak'] };
+export const STICKER_TRAILS = Object.keys(STK);
+function stickerTex(id, gold) { const [nm, col, mark] = STK[id]; return canvasTex(128, 128, (g, W, H) => {
+  const rim = gold ? '#f5d77a' : '#f3efe6', fill = gold ? '#b8862a' : col, ink = gold ? '#fff3c4' : '#f6f1e6';
+  g.fillStyle = rim; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.fillStyle = fill; g.beginPath(); g.arc(64, 64, 54, 0, 7); g.fill();
+  if (gold) { const gr = g.createLinearGradient(0, 0, 128, 128); gr.addColorStop(0, 'rgba(255,250,220,.55)'); gr.addColorStop(.5, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(90,50,0,.35)'); g.fillStyle = gr; g.beginPath(); g.arc(64, 64, 54, 0, 7); g.fill(); }
+  g.fillStyle = ink; g.strokeStyle = ink; g.lineWidth = 5; g.lineJoin = 'round';
+  if (mark === 'peak') { g.beginPath(); g.moveTo(22, 78); g.lineTo(50, 36); g.lineTo(64, 56); g.lineTo(76, 42); g.lineTo(106, 78); g.closePath(); g.fill(); }
+  else if (mark === 'wave') { for (const y of [52, 68]) { g.beginPath(); g.moveTo(24, y); for (let x = 24; x <= 104; x += 4) g.lineTo(x, y + Math.sin(x / 8) * 5); g.stroke(); } }
+  else if (mark === 'tower') { g.fillRect(46, 30, 36, 22); g.fillRect(52, 52, 4, 28); g.fillRect(72, 52, 4, 28); g.beginPath(); g.moveTo(42, 30); g.lineTo(64, 20); g.lineTo(86, 30); g.fill(); }
+  else if (mark === 'cabin') { g.beginPath(); g.moveTo(32, 54); g.lineTo(64, 30); g.lineTo(96, 54); g.fill(); g.fillRect(40, 54, 48, 26); g.fillStyle = fill; g.fillRect(58, 62, 12, 18); }
+  else if (mark === 'fox') { g.beginPath(); g.moveTo(40, 32); g.lineTo(52, 50); g.lineTo(76, 50); g.lineTo(88, 32); g.lineTo(84, 62); g.lineTo(64, 82); g.lineTo(44, 62); g.closePath(); g.fill(); }
+  else if (mark === 'hole') { g.beginPath(); g.ellipse(64, 60, 34, 16, 0, 0, 7); g.stroke(); g.beginPath(); g.ellipse(64, 62, 22, 8, 0, 0, 7); g.fill(); }
+  else if (mark === 'sun') { g.beginPath(); g.arc(64, 60, 14, 0, 7); g.fill(); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; g.beginPath(); g.moveTo(64 + Math.cos(a) * 20, 60 + Math.sin(a) * 20); g.lineTo(64 + Math.cos(a) * 30, 60 + Math.sin(a) * 30); g.stroke(); } }
+  else if (mark === 'tree') { g.beginPath(); g.moveTo(64, 26); g.lineTo(88, 72); g.lineTo(40, 72); g.closePath(); g.fill(); g.fillRect(60, 72, 8, 10); }
+  g.font = `800 ${nm.length > 8 ? 13 : 16}px "Barlow Condensed", "Arial Narrow", sans-serif`; g.textAlign = 'center'; g.fillStyle = ink; g.fillText(nm, 64, 100); }); }
+
+// the canvas sheep wagon on the tailgate: an old-style herder's wagon in a cream oval
+const wagonTex = () => canvasTex(512, 232, (g, W, H) => { g.fillStyle = '#efe6d2'; g.beginPath(); g.ellipse(256, 116, 250, 112, 0, 0, 7); g.fill();
+  g.strokeStyle = '#3a2a1c'; g.lineWidth = 10; g.beginPath(); g.ellipse(256, 116, 236, 100, 0, 0, 7); g.stroke();
+  g.fillStyle = '#3a2a1c'; g.beginPath(); g.moveTo(130, 140); g.lineTo(130, 96); g.bezierCurveTo(140, 40, 372, 40, 382, 96); g.lineTo(382, 140); g.closePath(); g.fill();
+  g.fillStyle = '#efe6d2'; g.beginPath(); g.moveTo(146, 134); g.lineTo(146, 98); g.bezierCurveTo(156, 56, 356, 56, 366, 98); g.lineTo(366, 134); g.closePath(); g.fill();
+  g.fillStyle = '#3a2a1c'; for (const x of [196, 256, 316]) g.fillRect(x - 3, 66, 6, 70); g.fillRect(120, 138, 272, 14); g.fillRect(388, 120, 26, 8); g.fillRect(232, 42, 10, 26);
+  for (const x of [176, 340]) { g.beginPath(); g.arc(x, 168, 26, 0, 7); g.lineWidth = 9; g.stroke(); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; g.beginPath(); g.moveTo(x, 168); g.lineTo(x + Math.cos(a) * 24, 168 + Math.sin(a) * 24); g.lineWidth = 4; g.stroke(); } }
+  g.beginPath(); g.moveTo(392, 146); g.lineTo(450, 176); g.lineWidth = 7; g.stroke(); });
+
+// flames: classic licks running back from the front fender along the lower door, orange to yellow with a dark edge
+const flameTex = flip => canvasTex(1024, 200, (g, W, H) => { if (flip) { g.translate(W, 0); g.scale(-1, 1); }
+  /* hot-rod flames: a solid front, then rounded tongues that swell, pinch and curl to a point as they run back */
+  const T = [[100, 560, 70, 34], [100, 760, 100, 40], [100, 640, 132, 32], [100, 470, 40, 24], [100, 520, 160, 22]];
+  const tongue = (x0, len, y, w, grow) => { const L = len + grow * 2.2, hw = w + grow; g.beginPath(); g.moveTo(x0, y - hw);
+    g.bezierCurveTo(x0 + L * .3, y - hw * 1.25, x0 + L * .55, y - hw * .2, x0 + L * .72, y - hw * .55); g.bezierCurveTo(x0 + L * .86, y - hw * .8, x0 + L * .95, y - hw * .9, x0 + L, y - hw * 1.3);
+    g.bezierCurveTo(x0 + L * .9, y - hw * .2, x0 + L * .8, y + hw * .25, x0 + L * .62, y + hw * .2); g.bezierCurveTo(x0 + L * .45, y + hw * .15, x0 + L * .25, y + hw * 1.1, x0, y + hw); g.closePath(); g.fill(); };
+  const layer = (col, grow) => { g.fillStyle = col; g.fillRect(0, 26 - grow, 110, 150 + grow * 2); T.forEach(([x, l, y, w]) => tongue(x, l, y, w, grow)); };
+  layer('#1f0a03', 6); layer('#c8301a', 0); layer('#ec6a1c', -6); layer('#f9a826', -12); layer('#ffe07a', -18); });
+// the dust devil: a tan swirl funnel with a few flecks
+const devilTex = () => canvasTex(256, 256, (g, W, H) => { const gr = g.createLinearGradient(0, 20, 0, 240); gr.addColorStop(0, 'rgba(240,214,162,.95)'); gr.addColorStop(1, 'rgba(176,128,72,.95)');
+  g.fillStyle = gr; g.beginPath(); g.moveTo(40, 26); g.bezierCurveTo(60, 120, 112, 170, 118, 236); g.lineTo(138, 236); g.bezierCurveTo(146, 170, 198, 120, 216, 26); g.bezierCurveTo(170, 44, 86, 44, 40, 26); g.fill();
+  g.strokeStyle = '#6e4a26'; g.lineWidth = 5; g.lineCap = 'round'; for (let k = 0; k < 6; k++) { const y = 46 + k * 32, hw = 78 - k * 12; g.beginPath(); g.moveTo(128 - hw, y); g.quadraticCurveTo(128, y + 14 - k, 128 + hw * .8, y - 6); g.stroke(); }
+  g.strokeStyle = '#3a2614'; g.lineWidth = 6; g.beginPath(); g.moveTo(40, 26); g.bezierCurveTo(60, 120, 112, 170, 118, 236); g.moveTo(216, 26); g.bezierCurveTo(198, 120, 146, 170, 138, 236); g.stroke();
+  g.fillStyle = '#6e4a26'; for (let k = 0; k < 10; k++) { g.beginPath(); g.arc(30 + (k * 61) % 196, 22 + (k * 29) % 60, 3, 0, 7); g.fill(); } });
+
+// the Doobie Lane street sign: a green blade with white letters, both faces
+const doobieTex = () => canvasTex(512, 112, (g, W, H) => { g.fillStyle = '#1c6a3a'; g.fillRect(0, 0, W, H); g.strokeStyle = '#f4f4ef'; g.lineWidth = 6; g.strokeRect(8, 8, W - 16, H - 16);
+  g.fillStyle = '#f4f4ef'; g.font = '700 64px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('DOOBIE LN', W / 2, H / 2 + 3); });
+
+// working-dog bandana: navy with white dots
+const workTex = () => canvasTex(128, 128, (g, W, H) => { g.fillStyle = '#1e3a68'; g.fillRect(0, 0, W, H); g.fillStyle = '#f2f2ee'; for (let y = 8; y < H; y += 18) for (let x = (y / 18 % 2) * 9 + 4; x < W; x += 18) { g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); } });
+
+export function buildExtras(ctx) { const { car, body, barrett, RW } = ctx; const X = {}; const root = new THREE.Group(); body.add(root);
+  const black = M({ color: '#141416', roughness: .5, metalness: .3 }), strap = M({ color: '#1b1b1d', roughness: .8 });
+  // --- Full Tank: a second flat can stacked on the outside of the General's own right-hand can (x 0.6 to 0.74, y 1.28 to 1.68, z 1.32 to 1.78) ---
+  const paxWhite = M({ color: '#e4e2da', roughness: .5, metalness: .05 }), paxGold = M({ color: '#d9ab45', roughness: .28, metalness: .85 });
+  { const g = new THREE.Group(); const shape = new THREE.Shape(), w = .22, h = .19, r = .06;
+    shape.moveTo(-w + r, -h); shape.lineTo(w - r, -h); shape.quadraticCurveTo(w, -h, w, -h + r); shape.lineTo(w, h - r); shape.quadraticCurveTo(w, h, w - r, h); shape.lineTo(-w + r, h); shape.quadraticCurveTo(-w, h, -w, h - r); shape.lineTo(-w, -h + r); shape.quadraticCurveTo(-w, -h, -w + r, -h);
+    const parts = [mesh(new THREE.ExtrudeGeometry(shape, { depth: .09, bevelEnabled: true, bevelSize: .014, bevelThickness: .014, bevelSegments: 2, curveSegments: 6 }), paxWhite, g, 0, 0, -.045)];
+    const rib = new THREE.Shape(); rib.absarc(0, 0, .12, 0, Math.PI * 2); const hole = new THREE.Path(); hole.absarc(0, 0, .1, 0, Math.PI * 2, true); rib.holes.push(hole);
+    parts.push(mesh(new THREE.ExtrudeGeometry(rib, { depth: .012, bevelEnabled: false, curveSegments: 20 }), paxWhite, g, 0, 0, .058));
+    mesh(new THREE.CylinderGeometry(.032, .032, .035, 12), black, g, .15, .2, 0); mesh(new THREE.CylinderGeometry(.014, .014, .1, 8), black, g, 0, 0, .06, Math.PI / 2, 0, 0);
+    g.position.set(.815, 1.48, 1.55); g.rotation.y = Math.PI / 2; g.userData.parts = parts; root.add(g); X.pax = g; }
+  // --- rack gear: the fishing pole along the right top rail, the street sign on the right rail, camp chairs on the left rail, the loaf on the roof ---
+  { const g = new THREE.Group(); const rod = M({ color: '#2a2622', roughness: .4 }), cork = M({ color: '#b48a5a', roughness: .9 }), reel = M({ color: '#9aa0a6', roughness: .3, metalness: .8 });
+    tube([.68, 1.95, -.55], [.68, 1.95, 1.9], .007, rod, g); tube([.68, 1.95, 1.55], [.68, 1.95, 1.85], .016, cork, g); mesh(new THREE.CylinderGeometry(.03, .03, .03, 14), reel, g, .68, 1.92, 1.5, 0, 0, Math.PI / 2);
+    for (const z of [.2, 1.0, 1.7]) mesh(new THREE.TorusGeometry(.03, .006, 4, 10), strap, g, .68, 1.93, z, 0, Math.PI / 2, 0); root.add(g); X.pole = g; }
+  { const g = new THREE.Group(); const post = M({ color: '#8d9298', roughness: .4, metalness: .7 }); tube([.62, 1.88, 1.42], [.62, 2.16, 1.42], .012, post, g);
+    const blade = mesh(new THREE.PlaneGeometry(.46, .1), M({ map: doobieTex(), roughness: .45, metalness: .2, side: THREE.DoubleSide }), g, .62, 2.12, 1.42, 0, Math.PI / 2, 0); blade.castShadow = true; root.add(g); X.doobie = g; }
+  { const g = new THREE.Group(); const bag = M({ color: '#2f4a3a', roughness: .85 }), cap = M({ color: '#1f2e26', roughness: .85 });
+    for (const [x, c] of [[-.66, bag], [-.54, M({ color: '#5a3a2a', roughness: .85 })]]) { mesh(new THREE.CylinderGeometry(.05, .05, .78, 12), c, g, x, 1.95, 1.4, Math.PI / 2, 0, 0);
+      for (const z of [1.02, 1.78]) mesh(new THREE.CylinderGeometry(.052, .052, .02, 12), cap, g, x, 1.95, z, Math.PI / 2, 0, 0); }
+    for (const z of [1.15, 1.65]) mesh(new THREE.TorusGeometry(.115, .008, 4, 14, Math.PI), strap, g, -.6, 1.93, z, 0, 0, 0); root.add(g); X.chairs = g; }
+  { const g = new THREE.Group(); const crust = M({ color: '#b97a3a', roughness: .8 }), top = M({ color: '#d8a868', roughness: .85 });
+    const b = mesh(new THREE.SphereGeometry(.12, 18, 12), crust, g); b.scale.set(1, .55, 1); for (const a of [0, Math.PI / 2]) { const s = mesh(new THREE.BoxGeometry(.2, .012, .012), top, g, 0, .062, 0, 0, a, 0); }
+    mesh(new THREE.TorusGeometry(.125, .007, 4, 18), strap, g, 0, 0, 0, Math.PI / 2, 0, 0); g.position.set(.28, 2.0, .85); root.add(g); X.loaf = g; }
+  // --- the jackalope hood ornament: a bronze jackrabbit sitting up on its haunches, long ears back, a pair of antlers, on a round base ---
+  { const g = new THREE.Group(); const br = M({ color: '#d8a860', roughness: .25, metalness: .9 });
+    const haunch = mesh(new THREE.SphereGeometry(.05, 14, 10), br, g, 0, .05, .025); haunch.scale.set(.85, .9, 1.2);
+    const chest = mesh(new THREE.SphereGeometry(.036, 14, 10), br, g, 0, .1, -.018); chest.scale.set(.8, 1.25, .9);
+    const head = mesh(new THREE.SphereGeometry(.026, 14, 10), br, g, 0, .148, -.04); head.scale.set(.8, .85, 1.3);
+    mesh(new THREE.SphereGeometry(.012, 8, 6), br, g, 0, .14, -.072);
+    for (const sx of [-1, 1]) { const ear = mesh(new THREE.SphereGeometry(.011, 10, 8), br, g, sx * .014, .192, .002, .75, 0, sx * -.22); ear.scale.set(.75, 4.2, .4);
+      tube([sx * .008, .168, -.045], [sx * .028, .232, -.06], .0038, br, g); tube([sx * .028, .232, -.06], [sx * .044, .262, -.052], .003, br, g); tube([sx * .02, .205, -.054], [sx * .05, .22, -.08], .003, br, g); tube([sx * .03, .24, -.058], [sx * .022, .27, -.078], .0026, br, g);
+      mesh(new THREE.CapsuleGeometry(.009, .03, 4, 8), br, g, sx * .028, .07, -.04, -.3, 0, 0); mesh(new THREE.CapsuleGeometry(.012, .05, 4, 8), br, g, sx * .03, .02, -.01, Math.PI / 2, 0, 0); }
+    mesh(new THREE.SphereGeometry(.014, 8, 6), br, g, 0, .04, .085); mesh(new THREE.CylinderGeometry(.04, .046, .016, 16), black, g, 0, .004, 0);
+    g.position.set(0, 1.115, -1.72); g.rotation.x = -.21; g.scale.setScalar(1.35); root.add(g); X.jack = g; }
+  // --- decals: flames on both front sides, the dust devil on the hood, the sheep wagon on the tailgate, the trail stickers along its bottom ---
+  { const g = new THREE.Group(); const L = mesh(new THREE.PlaneGeometry(1.45, .33), decalMat(flameTex(true)), g, -.83, .86, -.55, 0, -Math.PI / 2, 0); const R = mesh(new THREE.PlaneGeometry(1.45, .33), decalMat(flameTex(false)), g, .83, .86, -.55, 0, Math.PI / 2, 0);
+    L.castShadow = R.castShadow = false; root.add(g); X.flames = g; }
+  { const m = mesh(new THREE.PlaneGeometry(.3, .3), decalMat(devilTex()), root, 0, 1.232, -1.47, -Math.PI / 2 - .26, 0, 0); m.castShadow = false; X.devil = m; }
+  { const m = mesh(new THREE.PlaneGeometry(.44, .2), decalMat(wagonTex()), root, 0, 1.13, 1.995, 0, 0, 0); m.castShadow = false; X.wagon = m; }
+  X.stk = {}; STICKER_TRAILS.forEach((id, k) => { const x = -.475 + k * .095; const m = mesh(new THREE.PlaneGeometry(.082, .082), decalMat(null), root, x, .985, 1.985); m.castShadow = false; m.visible = false; X.stk[id] = m; });
+  const stkTex = {};
+  // --- Barrett's orange harness and the working-dog bandana; the bread heel by his front paws ---
+  const harnessMat = M({ color: '#f26a1b', roughness: .6 });
+  { const g = new THREE.Group(); const band = mesh(new THREE.TorusGeometry(.105, .018, 6, 22), harnessMat, g); band.scale.set(1, 1.2, 1);
+    mesh(new THREE.BoxGeometry(.045, .018, .26), harnessMat, g, 0, .125, .1); mesh(new THREE.TorusGeometry(.02, .005, 6, 12), M({ color: '#9aa0a6', metalness: .8, roughness: .3 }), g, 0, .14, .03, Math.PI / 2, 0, 0);
+    g.position.set(-.1, 1.33, -.16); g.rotation.y = -.785; barrett.add(g); X.harness = g; }
+  { const g = new THREE.Group(); const wm = M({ map: workTex(), roughness: .85, side: THREE.DoubleSide }); const t = mesh(new THREE.ConeGeometry(.1, .15, 3), wm, g, 0, -.08, .1, Math.PI, 0, 0); t.scale.z = .35;
+    const k = mesh(new THREE.TorusGeometry(.1, .022, 6, 18), wm, g, 0, 0, 0, Math.PI / 2, 0, 0); g.position.set(-.25, 1.49, -.02); g.rotation.y = -.785; barrett.add(g); X.workband = g; }
+  { const g = new THREE.Group(); const c = mesh(new THREE.SphereGeometry(.06, 14, 10, 0, Math.PI), M({ color: '#b97a3a', roughness: .8, side: THREE.DoubleSide }), g); c.scale.set(1, .6, 1);
+    mesh(new THREE.CircleGeometry(.06, 14), M({ color: '#efe1c2', roughness: .95 }), g, 0, 0, 0, 0, 0, 0).scale.set(1, .6, 1); g.position.set(-.3, 1.29, 1.8); g.rotation.set(-.5, -.9, 0); root.add(g); X.heel = g; }
+  // --- dust goggles for the four riders: amber lenses on a strap, set over each rider's eyes and riding on the head ---
+  const gogMat = M({ color: '#1a1b1d', roughness: .35, metalness: .3 }), amb = M({ color: '#c88a2a', roughness: .1, metalness: .5, emissive: '#2a1600', transparent: true, opacity: .85 });
+  X.rg = []; const riderGog = () => { const g = new THREE.Group(); for (const sx of [-1, 1]) { mesh(new THREE.TorusGeometry(.024, .008, 6, 14), gogMat, g, sx * .03, 0, 0); mesh(new THREE.CircleGeometry(.022, 14), amb, g, sx * .03, 0, -.002, 0, Math.PI, 0); }
+    mesh(new THREE.TorusGeometry(.082, .005, 4, 24), gogMat, g, 0, 0, .078, Math.PI / 2, 0, 0); return g; };
+  X.fitRiders = () => { X.rg.forEach(g => g.parent?.remove(g)); X.rg = []; const riders = ctx.riders(); X.rgFor = riders; if (!riders) return; body.updateMatrixWorld(true);
+    riders.traverse(o => { if (o.name !== 'Head' || !o.isMesh) return; const q = o.quaternion.clone(); if (o.userData.q0) { o.quaternion.copy(o.userData.q0); body.updateMatrixWorld(true); } o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld), inv = new THREE.Matrix4().copy(body.matrixWorld).invert(); bb.applyMatrix4(inv);
+      const c = new THREE.Vector3(); bb.getCenter(c); const sz = new THREE.Vector3(); bb.getSize(sz); const gg = riderGog(); gg.scale.setScalar(.95);
+      gg.position.set(c.x, bb.max.y - .125, bb.min.z + .03); body.add(gg); o.attach(gg); o.quaternion.copy(q); X.rg.push(gg); }); body.updateMatrixWorld(true); };
+  // --- the family's food cooler (Michael, Dec 27: "Yes, put it in"): every run, strapped down in the back right corner of the bed, beside Barrett.
+  // The handles are laid down over the lid so the top sits below the cage rail; width along the bed, the flag patch facing the middle.
+  X.setCooler = m => { if (!m || X.cooler) return; const geo = m.geometry.clone(), p = geo.attributes.position, top = .455, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); if (v.y <= top) continue; const dy = v.y - top, a = (v.z >= 0 ? 1 : -1) * 1.9; /* fold each handle out and down over its own side of the lid */
+      p.setXYZ(i, v.x, top + dy * Math.cos(a), v.z + dy * Math.sin(a)); }
+    geo.computeVertexNormals(); geo.computeBoundingBox(); geo.computeBoundingSphere(); const c = new THREE.Mesh(geo, m.material); c.castShadow = true; c.receiveShadow = true;
+    const g = new THREE.Group(); g.add(c); c.scale.copy(m.scale).multiplyScalar(.95); const h = (geo.boundingBox.max.y) * c.scale.y;
+    const web = M({ color: '#2b2d2a', roughness: .85 }), hook = M({ color: '#8d9298', roughness: .35, metalness: .8 });
+    for (const zz of [-.15, .15]) { mesh(new THREE.BoxGeometry(.33, .006, .035), web, g, 0, h + .004, zz); for (const sx of [-1, 1]) { mesh(new THREE.BoxGeometry(.006, h, .035), web, g, sx * .165, h / 2, zz); mesh(new THREE.TorusGeometry(.016, .004, 4, 10), hook, g, sx * .17, .012, zz, Math.PI / 2, 0, 0); } }
+    g.position.set(.45, 1.275, 1.655); g.rotation.y = Math.PI / 2; root.add(g); X.cooler = g; };
+  // set by the game with the driver's switches (and the earned levels, for the stickers)
+  X.set = (o = {}, meshy) => { const on = k => !!o[k] && !!meshy; root.visible = !!meshy;
+    X.pax.visible = on('rotopax'); X.pax.userData.parts.forEach(p => p.material = on('goldpax') ? paxGold : paxWhite);
+    X.pole.visible = on('pole'); X.doobie.visible = on('doobie'); X.chairs.visible = on('chairs'); X.loaf.visible = on('loaf'); X.jack.visible = on('jack');
+    X.flames.visible = on('flames'); X.devil.visible = on('devil'); X.wagon.visible = on('wagon');
+    const st = o.stickers || {}; for (const id of STICKER_TRAILS) { const lv = on('stk') ? st[id] || 0 : 0, m = X.stk[id]; m.visible = lv > 0; if (lv > 0) { const key = id + (lv >= 3 ? 'g' : ''); m.material.map = stkTex[key] ||= stickerTex(id, lv >= 3); m.material.needsUpdate = true; } }
+    X.harness.visible = !!o.harness; X.workband.visible = !!o.workband; if (RW.band && o.workband) RW.band.visible = false; X.heel.visible = on('heel');
+    if (o.riderg && (X.rgFor !== ctx.riders() || !X.rg.length)) X.fitRiders(); X.rg.forEach(g => g.visible = !!o.riderg); };
+  return X; }

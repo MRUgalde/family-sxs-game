@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { M, canvasTex, shrubs, SO, shadowOnly } from './world.js?v=20261227-0305';
-import * as MD from './models.js?v=20261227-0305';
+import { M, canvasTex, shrubs, SO, shadowOnly } from './world.js?v=20261227-0653';
+import * as MD from './models.js?v=20261227-0653';
 
 const barkTex = () => canvasTex(128, 512, g => {
   g.fillStyle = '#e9e6dc'; g.fillRect(0, 0, 128, 512);
@@ -30,7 +30,7 @@ export function buildAspens(scene, ground, spots, rnd, offRoad, nearRoad = null,
   if (MD.has('aspen')) { const carve = new Set(); if (nearRoad) { const picks = trees.filter(t => { const d = nearRoad(t.x, t.z); return d > 4.5 && d < 11 && Math.abs(t.lean) < .3; }); const st = Math.max(1, Math.floor(picks.length / 6)); for (let k = 0; k < picks.length && carve.size < 6; k += st) carve.add(picks[k]); }
     // Batch 24: one more hand-built trunk near the road, straight and thick enough, for Michael's real "MU + IU" carving (ledger B05)
     if (nearRoad && opts.muiu) { const ok = t => !carve.has(t) && !t.leanSpot && Math.abs(t.lean) < .12 && (offRoad ? offRoad(t.x, t.z) : true) && (typeof opts.muiu !== 'function' || opts.muiu(t.x, t.z)) && nearRoad(t.x, t.z) > 4 && nearRoad(t.x, t.z) < 11;
-      const mu = trees.filter(ok).sort((a, b) => b.r - a.r)[0]; if (mu) { carve.add(mu); mu.muiu = true; } }
+      const mu = trees.filter(ok).sort((a, b) => b.r - a.r)[0]; if (mu) { carve.add(mu); mu.muiu = true; mu.r = Math.max(mu.r, .22); } }   /* Dec 27: an old, thick aspen, so the carving can face the trail at full size */
     for (const t of trees) t.model = !t.leanSpot && !carve.has(t); }
   const group = new THREE.Group(); group.userData.aspens = true; scene.add(group);
   const tmp = new THREE.Object3D(), q = new THREE.Quaternion(), axis = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), col = new THREE.Color();
@@ -119,12 +119,22 @@ export function buildAspens(scene, ground, spots, rnd, offRoad, nearRoad = null,
         list.forEach((t, i) => { tiltQ(t); tmp.position.set(t.x - cx, t.y - .15 - cy, t.z - cz); tmp.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(up, t.ldir * 3.1 + t.x)); const k = t.h * 1.08; tmp.scale.set(k * .8, k, k * .8); tmp.updateMatrix(); im.setMatrixAt(i, tmp.matrix); });
         im.computeBoundingSphere(); im.userData.cull = true; lod.addLevel(im, far); }
       group.add(lod); } }
-  const setSeason = season => { seasonU.value = season === 'winter' ? 2 : season === 'fall' ? 1 : 0; if (A2 && mt.length && !opts.gold && a2.built !== season) buildA2(season, season === MD.aspenSeasonNow ? MD.aspenProgress : .5);
+  let flowerMesh = null;
+  const setSeason = season => { if (flowerMesh) flowerMesh.visible = season === 'spring' || season === 'summer'; seasonU.value = season === 'winter' ? 2 : season === 'fall' ? 1 : 0; if (A2 && mt.length && !opts.gold && a2.built !== season) buildA2(season, season === MD.aspenSeasonNow ? MD.aspenProgress : .5);
     if (season === 'winter') leaves.visible = false; else if (season === 'fall') { const c = new THREE.Color(), gold = ['#f2c21b', '#e8a21a', '#f4d03a', '#d8741a', '#f2b632']; for (let i = 0; i < leaves.count; i++) { c.set(gold[i % 5]); leaves.setColorAt(i, c); } if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true; } };
   // green undergrowth and yellow wildflowers under the groves
   const bg = new THREE.IcosahedronGeometry(1, 1); const bush = new THREE.InstancedMesh(bg, M({ color: '#ffffff', roughness: 1, flatShading: true }), spots.length * 26); let bi = 0;
   const gg = new THREE.ConeGeometry(.35, .7, 5); gg.translate(0, .3, 0); const grass = new THREE.InstancedMesh(gg, M({ color: '#ffffff', roughness: 1, flatShading: true }), spots.length * 140); let gi = 0;
-  const fg = new THREE.SphereGeometry(.09, 6, 4); const flowers = new THREE.InstancedMesh(fg, M({ color: '#f2cf2a', emissive: '#4a3a00', roughness: .7 }), spots.length * 60); let fl = 0;
+  /* Dec 27: each wildflower is a small yellow head on a thin green stem, standing on the ground (they were floating yellow balls);
+     they bloom in spring and summer only */
+  const fg = (() => { const col = (g, c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3), cc = new THREE.Color(c); for (let i = 0; i < n; i++) cc.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+    const stem = col(new THREE.CylinderGeometry(.006, .009, .34, 4, 1, true).translate(0, .17, 0), '#5f7a3a');
+    const head = col(new THREE.CircleGeometry(.045, 7).rotateX(-Math.PI / 2 + .35).translate(0, .345, .01), '#f2c62a');
+    const eye = col(new THREE.CircleGeometry(.016, 6).rotateX(-Math.PI / 2 + .35).translate(0, .349, .012), '#8a5a12');
+    const leaf = col(new THREE.PlaneGeometry(.03, .1).translate(0, .05, 0).rotateZ(.5).translate(.012, .06, 0), '#6d8a42');
+    return mergeGeometries([stem, head, eye, leaf].map(g => g.toNonIndexed())); })();
+  const flowers = new THREE.InstancedMesh(fg, M({ color: '#ffffff', vertexColors: true, roughness: .8, side: THREE.DoubleSide }), spots.length * 60); let fl = 0; flowerMesh = flowers;
+  flowers.visible = MD.aspenSeasonNow === 'spring' || MD.aspenSeasonNow === 'summer';
   const under = [];
   for (const sp of spots) { if (sp.lean) continue;
     for (let k = 0; k < 26; k++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * (sp.r + 3), x = sp.x + Math.cos(a) * d, z = sp.z + Math.sin(a) * d; if (!offRoad(x, z, false)) continue;
@@ -132,7 +142,7 @@ export function buildAspens(scene, ground, spots, rnd, offRoad, nearRoad = null,
     for (let k = 0; k < 140; k++) { if (k % 5) continue; const a = rnd() * 6.283, d = Math.sqrt(rnd()) * (sp.r + 5), x = sp.x + Math.cos(a) * d, z = sp.z + Math.sin(a) * d; if (!offRoad(x, z, false)) continue;
       under.push([x, ground(x, z), z, .35 + rnd() * .3, rnd() < .6 ? '#f2f6e2' : '#ffffe8']); }
     for (let k = 0; k < 60; k++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * (sp.r + 2), x = sp.x + Math.cos(a) * d, z = sp.z + Math.sin(a) * d; if (!offRoad(x, z, false)) continue;
-      tmp.position.set(x, ground(x, z) + .3 + rnd() * .3, z); tmp.rotation.set(0, 0, 0); tmp.scale.setScalar(1); tmp.updateMatrix(); flowers.setMatrixAt(fl++, tmp.matrix); } }
+      const hs = .75 + rnd() * .7; tmp.position.set(x, ground(x, z) - .01, z); tmp.rotation.set(0, a * 3.1, 0); tmp.scale.set(1, hs, 1); tmp.updateMatrix(); flowers.setMatrixAt(fl++, tmp.matrix); } }
   bush.count = bi; flowers.count = fl; grass.count = gi; grass.receiveShadow = true; group.add(flowers, shrubs('under', under, rnd));
   return { group, leaves, setSeason, trees: trees.length, list: trees, update(t) { uT.value = t; } };
 }

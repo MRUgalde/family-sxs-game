@@ -1,20 +1,20 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261227-0305';
-import { BSET, RING_FIELD, RING_NAME, SPOTS } from './badgeset.js?v=20261227-0305';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261227-0305';
-import * as NAT from './nature.js?v=20261227-0305';
-import * as M3 from './models.js?v=20261227-0305';
-import * as MO from './motion.js?v=20261227-0305';
-import * as FAR from './far.js?v=20261227-0305';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys, swapRig } from './world.js?v=20261227-0305';
-import * as S from './store.js?v=20261227-0305';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261227-0305';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261227-0305';
-import * as A from './audio.js?v=20261227-0305';
-import { licenseFront, licenseBack } from './license.js?v=20261227-0305';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261227-0305';
-import * as BR from './brand.js?v=20261227-0305';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261227-0653';
+import { BSET, RING_FIELD, RING_NAME, SPOTS } from './badgeset.js?v=20261227-0653';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261227-0653';
+import * as NAT from './nature.js?v=20261227-0653';
+import * as M3 from './models.js?v=20261227-0653';
+import * as MO from './motion.js?v=20261227-0653';
+import * as FAR from './far.js?v=20261227-0653';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys, swapRig } from './world.js?v=20261227-0653';
+import * as S from './store.js?v=20261227-0653';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261227-0653';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261227-0653';
+import * as A from './audio.js?v=20261227-0653';
+import { licenseFront, licenseBack } from './license.js?v=20261227-0653';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261227-0653';
+import * as BR from './brand.js?v=20261227-0653';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -525,7 +525,7 @@ function badgeProgress(b, mine) { if (b.id === 'stoneboys') { const n = Object.k
 // with its level, and the other finds that aren't on the board.
 const XTRA = ['jaquith', 'caches', 'scout', 'creek', 'arrow'];
 const lvLabel = (b, lv) => lv ? (b.tiered ? LVN[lv] : 'Earned') : 'Not yet';
-import * as WALL from './wall.js?v=20261227-0305';
+import * as WALL from './wall.js?v=20261227-0653';
 // Batch 25: the honeycomb wall (Michael, Dec 25: "Yes, that's final"). 61 badges in the frozen order, walnut until earned, then the
 // color badge. A badge earned since this driver last looked turns over once. Tap any tile for its card. Bragging Rights sits above.
 // window.__wall = { lv: {id: level}, crown } is for pictures only.
@@ -641,7 +641,7 @@ function drawHome() {
     bb.onclick = () => { localStorage.setItem('sxs-seen-s' + app.driver, Date.now()); app.trail = nb.trail; app.ghostPick = 's' + nb.by; drawHome(); showOpenFL('center'); }; } else bb.hidden = true;
   brHome();
   // Family Cup card
-  const cup = cupInfo(); const lead = cupLeader(cup.key); const mineCup = app.cup[`${cup.key}_s${app.driver}`]?.t; const daysLeft = Math.max(0, Math.ceil((cup.ends - Date.now()) / 864e5));
+  const cup = cupInfo(); const lead = cupLeader(cup.key); const mineCup = (v => v && !cupOld(cup.key, v) ? v.t : undefined)(app.cup[`${cup.key}_s${app.driver}`]); const daysLeft = Math.max(0, Math.ceil((cup.ends - Date.now()) / 864e5));
   $('cup').hidden = false; $('cup').innerHTML = `${CUP_SVG}<span><small>FAMILY CUP · THIS WEEK</small><b>${esc(cup.trail.name)}</b><span class="sub twist">${esc(WEATHER[cup.wx].label)} · Twist: ${esc(cup.twist.name)}</span><span class="sub">${lead ? `Leader: ${esc(nameOf(lead.slot))} ${fmt(lead.t)}` : 'No times yet. Set the first one'}${mineCup ? ` · Yours ${fmt(mineCup)}` : ''} · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left</span></span><span class="go">Run the Cup ›</span>`;
   $('cup').onclick = () => { A.unlock(); startRun(cup.trail, { cup: cup.key, wx: cup.wx }); };
   // a challenge waiting for this driver
@@ -685,13 +685,15 @@ const cupTime = R => R.t + (R.cupTw === 'clean' ? 2 * (R.cupHits || 0) : 0) - (R
 // 2 season points: every finished week, 4 for first, 3, 2 and 1. Seasons follow the weather: winter Dec-Feb, spring, summer, fall.
 const cupSeason = d => { const m = d.getMonth(), y = d.getFullYear(); const q = m === 11 ? 0 : Math.floor((m + 1) / 3); return { key: (m === 11 ? y + 1 : y) + '-' + q, name: ['Winter', 'Spring', 'Summer', 'Fall'][q] }; };
 const weekDate = k => new Date(+k.slice(1, 5), +k.slice(5, 7) - 1, +k.slice(7, 9));
-function cupRank(key) { return Object.entries(app.cup).filter(([k]) => k.startsWith(key + '_s')).map(([k, v]) => ({ slot: +k.split('_s')[1], t: v.t })).sort((a, b) => a.t - b.t); }
+function cupRank(key) { return Object.entries(app.cup).filter(([k, v]) => k.startsWith(key + '_s') && !cupOld(key, v)).map(([k, v]) => ({ slot: +k.split('_s')[1], t: v.t })).sort((a, b) => a.t - b.t); }
 function seasonPoints(season) { const cur = cupInfo().key, pts = {}; const keys = new Set(Object.keys(app.cup).map(k => k.split('_s')[0]).filter(k => k < cur && cupSeason(weekDate(k)).key === season));
   for (const k of keys) cupRank(k).slice(0, 4).forEach((r, i) => { pts[r.slot] = (pts[r.slot] || 0) + [4, 3, 2, 1][i]; }); return pts; }
 function lastWeekKey() { const c = cupInfo(); return cupInfo(new Date(c.mon.getTime() - 3 * 864e5)).key; }
 // 3 the Cup flag flies on last week's winner's General all week
 const cupFlagSlot = () => cupRank(lastWeekKey())[0]?.slot || 0;
-function cupLeader(key) { let best = null; for (const [k, v] of Object.entries(app.cup)) { if (!k.startsWith(key + '_s')) continue; const slot = +k.split('_s')[1]; if (!best || v.t < best.t) best = { slot, t: v.t }; } return best; }
+/* Dec 27: ten runs got shorter. If this week's Cup run is one of them, times set on its old length don't count this week (past weeks stand) */
+const cupOld = (key, v) => key === cupInfo().key && cupInfo().trail.relaid27 && (v.lay || 0) < 27;
+function cupLeader(key) { let best = null; for (const [k, v] of Object.entries(app.cup)) { if (!k.startsWith(key + '_s') || cupOld(key, v)) continue; const slot = +k.split('_s')[1]; if (!best || v.t < best.t) best = { slot, t: v.t }; } return best; }
 function cupWins() { const cur = cupInfo().key; const keys = new Set(Object.keys(app.cup).map(k => k.split('_s')[0]).filter(k => k < cur)); const wins = {}; for (const k of keys) { const l = cupLeader(k); if (l) wins[l.slot] = (wins[l.slot] || 0) + 1; } return wins; }
 const CUP_SVG = '<svg class="cupic" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="cupG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6d2"/><stop offset=".3" stop-color="#f0c95e"/><stop offset=".58" stop-color="#b07a22"/><stop offset=".8" stop-color="#f7dc8a"/><stop offset="1" stop-color="#6e4710"/></linearGradient></defs><path d="M14 9H7v4a7 7 0 0 0 8 7M34 9h7v4a7 7 0 0 1-8 7" fill="none" stroke="url(#cupG)" stroke-width="3"/><path d="M13 5h22v11a11 11 0 0 1-22 0z" fill="url(#cupG)"/><path d="M16 7.5h3v9a8 8 0 0 0 1.5 4.7A8.5 8.5 0 0 1 16 14z" fill="#fff" opacity=".45"/><path d="M22 26h4v6h-4z" fill="#b07a22"/><path d="M17 32h14l2 4H15z" fill="url(#cupG)"/><rect x="12" y="36" width="24" height="6" rx="1.5" fill="#2a2018" stroke="url(#cupG)" stroke-width="1.2"/><path d="M24 8l5 2.9v5.7l-5 2.9-5-2.9v-5.7z" fill="#7a2e1a" stroke="#fff6d2" stroke-width="1"/></svg>';
 // ---------- rivalries ----------
@@ -2070,7 +2072,7 @@ async function endRun(finished) {
       if (next && (!base.added || base.gate)) { $('fUnlock').hidden = false; $('fUnlock').textContent = `Unlocked: ${next.name}`; app.trail = next.id; localStorage.setItem('sxs-trail', next.id); }
       if (!wasAll && allDone(app.progress)) { $('fUnlock').hidden = true; localStorage.setItem('sxs-yg' + slot, '1'); } }
   } catch (e) { console.warn(e); note += ' (Saved on this phone; the family board will catch up.)'; }
-  if (R.cup && !R.hearth) { const ct = Math.max(1, cupTime(R)), k = `${R.cup}_s${slot}`; const prev = app.cup[k]?.t; if (!prev || ct < prev) { app.cup[k] = { t: ct }; await S.setCup(R.cup, slot, ct).catch(() => {}); } const l = cupLeader(R.cup);
+  if (R.cup && !R.hearth) { const ct = Math.max(1, cupTime(R)), k = `${R.cup}_s${slot}`; const prev = app.cup[k] && !cupOld(R.cup, app.cup[k]) ? app.cup[k].t : 0; if (!prev || ct < prev) { app.cup[k] = { t: ct, lay: 27 }; await S.setCup(R.cup, slot, ct).catch(() => {}); } const l = cupLeader(R.cup);
     if (Math.abs(ct - time) > .005) note += ` Cup time with this week's twist: ${fmt(ct)}.`; note += l && l.slot === slot ? ' You lead the Family Cup this week.' : ` Cup leader: ${nameOf(l.slot)} ${fmt(l.t)}.`; }
   const won = (app.challenges || []).filter(c => c.trail === t.id && time < c.t);
   if (won.length) { app.challenges = app.challenges.filter(c => !won.includes(c)); await S.setChallenges(slot, app.challenges).catch(() => {});
