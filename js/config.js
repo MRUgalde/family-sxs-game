@@ -97,8 +97,8 @@ export const CACHES = {
 // lost it has to run that trail 3 more times before it shows up for them again.
 export const HEXES = [
   { id: 'spark',     name: 'Spark Plug',      trail: 'empire',   power: 'Tap Boost once a run for 15 seconds of extra speed' },
-  { id: 'horseshoe', name: 'Lucky Horseshoe', trail: 'granite',  power: 'Take 25% less damage' },
-  { id: 'turquoise', name: 'Turquoise Stone', trail: 'red',      power: 'Pass through one animal a run with no damage' },
+  { id: 'horseshoe', name: 'Lucky Horseshoe', trail: 'granite',  power: 'Barrett takes 25% less from every hit' },
+  { id: 'turquoise', name: 'Turquoise Stone', trail: 'red',      power: 'Slip past one animal a run, and Barrett feels nothing' },
   { id: 'feather',   name: 'Sage Hen Feather',trail: 'squaw',    power: 'Barrett shrugs off one hard hit a run' },
   { id: 'dollar',    name: 'Silver Dollar',   trail: 'stockade', power: 'Fuel and water cans count double' },
   { id: 'lantern',   name: 'Mine Lantern',    trail: 'fox',      power: 'Brighter lights at night that show hidden things' }
@@ -108,6 +108,7 @@ export const HEXES = [
 export const NEWS = [
   { v: 'current', items: [
     'A new app icon: the wheel, with a silver lauburu and an orange ring over the Basque flag.',
+    'The wrench meter is gone. Hits still slow you and cost Barrett, and one big hit still throws him out, but a rough start no longer slows you to the finish. The Lucky Horseshoe now spares Barrett a quarter of every hit.',
     'Badges: one honeycomb wall with all 61 badges. Each stays walnut until you earn it, then turns over to its color, and new ones join at the bottom.',
     'New secret badges are hidden around the runs. Each shows only a clue until someone earns it.',
     'Family Cup: a new twist every week, season points (4, 3, 2, 1) toward a season champion, a podium for the winners, and the Cup flag on last week\'s winner\'s General.',

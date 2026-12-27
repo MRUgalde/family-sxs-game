@@ -453,7 +453,7 @@ const TUT = [
   /* Dec 27 (Michael: "Yes, add them"): grab these, avoid these, and what low looks like, each with the game's real things on the road */
   { id: 'grab', hi: 'mFuel', hi2: 'mWater', t: 'Grab these', s: 'Red cans are fuel, white cans are water, bone treats settle Barrett and the gold lauburu is four seconds of speed. Good things bob and shine. Drive through them.', place: 'grab', max: 22,
     done: (R, T) => T.items?.length && T.items.every(o => o.taken) && (T.ok += T.dt) > .6 && T.at > 6 },
-  { id: 'avoid', t: 'Steer around these', s: 'Bad things sit dark and still: rocks, arrowheads, coiled rattlesnakes and washboard. An arrowhead gives you a flat, and hard hits hurt the General and scare Barrett. Brake for animals.', place: 'avoid', max: 14,
+  { id: 'avoid', t: 'Steer around these', s: 'Bad things sit dark and still: rocks, arrowheads, coiled rattlesnakes and washboard. An arrowhead gives you a flat, and hard hits slow you and scare Barrett. Brake for animals.', place: 'avoid', max: 14,
     done: (R, T) => T.past && R.s > T.past && T.at > 5 },
   { id: 'low', hi: 'mFuel', hi2: 'mWater', hi3: 'mBarrett', t: 'When you run low', s: 'A low meter blinks and grows. Low fuel or water slows the General down, and an empty one stops you until you find a can.', wait: 12.5, low: true },
   { id: 'ghost', hi: 'tTime', t: 'Race the ghost', s: "A see-through General replays someone's best run. The number under your time shows how far ahead or behind you are.", wait: 7 },
@@ -1346,7 +1346,7 @@ function step(dt) {
       if (inf.spurU > .9 && R.v > 1) { if (R.v > 6) { A.thump(.5); R.shake = .4; if (!R.tut && R.state === 'go' && !(R.gateT > R.t - 4)) { R.gateT = R.t; const n = (+app.badges.n_wrongway || 0) + 1; keepVal('n_wrongway', n); if (n >= 3) earn('wrongway'); } } R.v = Math.min(R.v, 1); } } }
   const overheat = R.water <= 0, empty = R.fuel <= 0; if (R.state === 'go' && !R.tut) { if (empty) R.bk.out = true; if (overheat) R.bk.hot = true; }
   const SURF = gripOn() && w.surfaceAt ? w.surfaceAt(R.x, R.z, inf) : null; R.surf = SURF?.k;
-  let maxV = 29.5 * (offroad ? .55 : 1) * (SURF ? SURF.drag : 1) * (1 - R.dmg / 100 * .4) * (overheat ? .6 : 1) * (R.water < 25 && !overheat ? .85 : 1) * (R.fuel < 15 && !empty ? .85 : 1) * (wx.slow || 1);
+  let maxV = 29.5 * (offroad ? .55 : 1) * (SURF ? SURF.drag : 1) * (overheat ? .6 : 1) * (R.water < 25 && !overheat ? .85 : 1) * (R.fuel < 15 && !empty ? .85 : 1) * (wx.slow || 1);
   if (w.farScene && w.farScene.cap < maxV) maxV = Math.max(0, w.farScene.cap);
   if (R.flat > 0) { maxV *= .68; R.flat -= go ? dt : 0; if (R.flat <= 0) toast('Tire plugged', 'Back up to speed'); }
   if (R.boost > 0) R.boost -= go ? dt : 0; if (R.lau > 0) R.lau -= go ? dt : 0;
@@ -1401,7 +1401,7 @@ function step(dt) {
       else if ((Math.sin(R.yaw) * -dx + -Math.cos(R.yaw) * -dz) * Math.sign(R.v) > .2 * d) R.v *= Math.pow(.05, dt); } }
   // --- buildings, the parked rig, wagons and fences are solid (Michael, Dec 21) ---
   // The General is three circles along its length; each one is pushed out of any box it gets into. Driving in hard is a crash
-  // like a rock: a hit on the damage meter and on Barrett, and the General stops dead. Scraping along a wall only slows it.
+  // like a rock: a hit on Barrett, and the General stops dead. Scraping along a wall only slows it.
   if (w.solids) for (const b of w.solids) { const ddx = R.x - b.x, ddz = R.z - b.z; if (ddx * ddx + ddz * ddz > (b.r + 3) ** 2) continue;
     for (const k of [-1.05, 0, 1.05]) { const px = R.x + fwd.x * k, pz = R.z + fwd.z * k, dx = px - b.x, dz = pz - b.z, u = dx * b.ax + dz * b.az, v = dx * b.bx + dz * b.bz, rr = .85;
       if (Math.abs(u) > b.hu + rr || Math.abs(v) > b.hv + rr) continue;
@@ -1735,8 +1735,8 @@ const mShown = {};
 function setM(id, v) { const w = Math.round(Math.max(0, Math.min(100, id === 'mDamage' ? 100 - v : v)) * 4) / 4; if (mShown[id] === w && !FX.old) return; mShown[id] = w; const i = $(id).firstElementChild.nextElementSibling; i.style.width = w + '%'; }
 
 function hit(power, what) { haptic('hit', power / 25); if (run?.cupTw === 'clean' && run.state === 'go' && power > 3) run.cupHits = (run.cupHits || 0) + 1; if (TEST) (run.hits = run.hits || []).push([what, +power.toFixed(1), +run.t.toFixed(1), run._av || 0, W.obstacles.map(o => [+(o.x - run.x).toFixed(1), +(o.z - run.z).toFixed(1), o.r]).filter(a => Math.hypot(a[0], a[1]) < 6), +run.yaw.toFixed(2)]);
-  const R = run; R.hitCool = .6; R.dmg = Math.min(100, R.dmg + (2 + power * .6) * (hasPow(R, 'horseshoe') ? .75 : 1));
-  const barLoss = 4 + power * 1.0; if (barLoss > 12 && hasPow(R, 'feather') && !R.featherUsed) { R.featherUsed = true; toast('Sage Hen Feather', 'Barrett shrugged it off'); } else { R.bar -= barLoss; if (power >= 20) R.thrown = true; }   // one big hit (about 45 mph into a rock or a cow) throws Barrett out
+  const R = run; R.hitCool = .6; R.dmg = Math.min(100, R.dmg + 2 + power * .6);   /* Dec 27 (Michael: wrench out): no meter and no slowdown any more; kept only to count a clean run for the Clean badges */
+  const barLoss = 4 + power * 1.0; if (barLoss > 12 && hasPow(R, 'feather') && !R.featherUsed) { R.featherUsed = true; toast('Sage Hen Feather', 'Barrett shrugged it off'); } else { R.bar -= barLoss * (hasPow(R, 'horseshoe') ? .75 : 1);   /* the Lucky Horseshoe now spares Barrett a quarter of each hit */ if (power >= 20) R.thrown = true; }   // one big hit (about 45 mph into a rock or a cow) throws Barrett out
   if (power > 15 && R.held.size && !R.dropped) dropHex(R); R.shake = Math.min(1, .2 + power * .03); A.thump(power / 8);
   if (power > 8) alertMsg(what === 'rock' ? 'Rock!' : what === 'building' ? 'Crash!' : 'Look out!');
 }
