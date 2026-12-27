@@ -944,3 +944,6 @@ body.nightrun #hud .controls.dash{background:url(img/dash-grain.png) 0 0/80px 80
 @keyframes dhfly{0%{transform:translate(0,0) scale(1) rotate(0);opacity:1}25%{transform:translate(-8px,-22px) scale(1.15) rotate(-12deg);opacity:1}100%{transform:translate(-44px,-120px) scale(1.25) rotate(-50deg);opacity:0}}
 @media (prefers-reduced-motion:reduce){.dhfly{animation:dhfade .5s forwards}.dhx.snap .on{animation:dhfade .35s reverse}}
 @keyframes dhfade{from{opacity:1}to{opacity:0}}
+/* the stack fades back in a wild slide so it never sits over the General; with the Boost switch showing, all three switches narrow together so the box still clears the gauge */
+.hexes{transition:transform .2s,opacity .2s}.hexes.fade{opacity:.28}
+#hud .dash .switches:has(#cBoost:not([hidden])) .rocker{width:42px}
