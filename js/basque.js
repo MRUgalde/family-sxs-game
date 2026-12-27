@@ -46,10 +46,16 @@ export function buildCarvings(scene, trees, nearRoad, rnd, dry = () => true, ini
   // Aspen Carvings reward (Dec 27): the driver's own initials cut into an aspen near the MU + IU tree, facing the trail, scarred like the real one
   if (initials) { const used = new Set(out.map(o => o.x + ',' + o.z)), m0 = trees.find(t => t.muiu); const cands = trees.filter(t => !t.muiu && !used.has(t.x + ',' + t.z) && Math.abs(t.lean) < .25 && t.r > .18 && (() => { const d = nearRoad(t.x, t.z); return d > 3.5 && d < 9; })());
     if (m0) cands.sort((a, b) => Math.hypot(a.x - m0.x, a.z - m0.z) - Math.hypot(b.x - m0.x, b.z - m0.z)); const t = cands[0];
-    if (t) { const tex = canvasTex(256, 160, (c, W, H) => { c.clearRect(0, 0, W, H); c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 104px "Barlow Condensed", "Arial Narrow", sans-serif'; c.lineJoin = 'round';
-        c.lineWidth = 16; c.strokeStyle = 'rgba(40,28,18,.95)'; c.strokeText(initials, W / 2, H / 2 + 4); c.fillStyle = '#7a5434'; c.fillText(initials, W / 2, H / 2 + 4);
-        c.globalCompositeOperation = 'source-atop'; for (let k = 0; k < 140; k++) { c.fillStyle = k % 3 ? 'rgba(196,160,112,.5)' : 'rgba(60,40,24,.45)'; c.fillRect(Math.random() * W, Math.random() * H, 2 + Math.random() * 7, 1 + Math.random() * 2); } });
-      const a = nearRoad.dir(t.x, t.z), R = t.r * (1 - .2 * 1.5 / (t.h * .92)) + .007, th = Math.min(1.7, .34 / R), W = th * R, H = W * .62;
+    if (t) { /* Dec 27 review: cut like the real MU + IU on the next tree: straight-sided block letters cut through the bark to pale raw wood,
+       a dark scarred rim, and a darker ring of healed bark around them */
+      const tex = canvasTex(256, 160, (c, W, H) => { c.clearRect(0, 0, W, H); c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 146px "Arial Narrow", "Barlow Condensed", Impact, sans-serif'; c.lineJoin = 'miter'; const X = W / 2, Y = H / 2 + 6;
+        const wood = canvasTex(64, 64, (d, w, h) => { d.fillStyle = '#d6b496'; d.fillRect(0, 0, w, h); for (let k = 0; k < 40; k++) { d.fillStyle = k % 2 ? 'rgba(150,100,70,.35)' : 'rgba(240,215,190,.45)'; d.fillRect(Math.random() * w, 0, 1 + Math.random() * 2, h); } for (let k = 0; k < 30; k++) { d.fillStyle = 'rgba(110,70,45,.4)'; d.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 3 + Math.random() * 8); } }).image;
+        c.lineWidth = 26; c.strokeStyle = 'rgba(70,72,58,.32)'; c.strokeText(initials, X, Y);
+        c.lineWidth = 13; c.strokeStyle = '#3b2616'; c.strokeText(initials, X, Y);
+        c.fillStyle = c.createPattern(wood, 'repeat'); c.fillText(initials, X, Y);
+        c.globalCompositeOperation = 'source-atop'; c.lineWidth = 7; c.strokeStyle = 'rgba(70,40,22,.7)'; c.strokeText(initials, X - 3, Y - 3);
+        for (let k = 0; k < 90; k++) { c.fillStyle = k % 3 ? 'rgba(235,205,175,.5)' : 'rgba(60,36,20,.55)'; c.fillRect(Math.random() * W, Math.random() * H, 1 + Math.random() * 4, 2 + Math.random() * 6); } });
+      const a = nearRoad.dir(t.x, t.z), R = t.r * (1 - .2 * 1.5 / (t.h * .92)) + .007, th = Math.min(1.9, .44 / R), W = th * R, H = W * .62;
       const m = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 16, 1, true, -th / 2, th), new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: .3, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: .25 }));
       const tq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.cos(t.ldir || 0), 0, -Math.sin(t.ldir || 0)), t.lean || 0), up = new THREE.Vector3(0, 1.5, 0).applyQuaternion(tq);
       m.position.set(t.x + up.x, t.y - .2 + up.y, t.z + up.z); m.quaternion.copy(tq).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(Math.sin(a), -Math.cos(a)))); m.name = 'initials'; scene.add(m); out.initials = { x: t.x, z: t.z }; } }

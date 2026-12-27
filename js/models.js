@@ -105,7 +105,11 @@ function jawToHead(fix) { const body = fix.getObjectByName('Body'), head = fix.g
   const T = new THREE.Matrix4().copy(head.matrixWorld).invert().multiply(body.matrixWorld), g = body.geometry, pos = g.attributes.position, ix = g.index;
   const keep = [], move = [], v = new THREE.Vector3(), c = new THREE.Vector3();
   for (let t = 0; t < ix.count; t += 3) { c.set(0, 0, 0); for (let k = 0; k < 3; k++) c.add(v.fromBufferAttribute(pos, ix.getX(t + k)).applyMatrix4(T)); c.multiplyScalar(1 / 3);
-    (c.dot(front) > .02 && c.y > -.2 && c.y < .6 ? move : keep).push(ix.getX(t), ix.getX(t + 1), ix.getX(t + 2)); }
+    if (c.dot(front) > .02 && c.y > -.2 && c.y < .6) { /* Dec 27 review: drop the body's own second tongue, which reached from his lower jaw up to his nose as a dark bar;
+        the head keeps its own mouth, teeth and tongue */
+      let stray = true; for (let k = 0; k < 3; k++) { v.fromBufferAttribute(pos, ix.getX(t + k)).applyMatrix4(T); if (!(v.x < .05 && v.y > -.02 && v.y < .1 && v.z > .1)) stray = false; }
+      if (!stray) move.push(ix.getX(t), ix.getX(t + 1), ix.getX(t + 2)); }
+    else keep.push(ix.getX(t), ix.getX(t + 1), ix.getX(t + 2)); }
   if (!move.length) return; g.setIndex(keep); g.computeBoundingSphere();
   const jg = new THREE.BufferGeometry(); for (const k in g.attributes) jg.setAttribute(k, g.attributes[k]); jg.setIndex(move); jg.computeBoundingBox(); jg.computeBoundingSphere();
   const jaw = new THREE.Mesh(jg, body.material); jaw.name = 'Jaw'; jaw.castShadow = body.castShadow; jaw.receiveShadow = body.receiveShadow;

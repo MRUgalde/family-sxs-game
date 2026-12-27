@@ -7,6 +7,16 @@ import * as THREE from 'three';
 const GEO = new Map(); const geo = (C, ...a) => { const k = C.name + JSON.stringify(a); if (!GEO.has(k)) GEO.set(k, new C(...a)); return GEO.get(k); };
 function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 const M = o => new THREE.MeshStandardMaterial(o);
+/* Dec 27: gear that fits Barrett. A piece of his own head or body surface, the triangles a test picks, lifted off the fur along
+   its normals, so goggles, bandanas and harness straps lie on him and move with him. pick(cx, cy, cz) gets each triangle's middle in
+   the part's own frame; uvf(x, y, z) can give the cloth its own pattern coordinates. */
+export function furShell(src, pick, off, mat, uvf = null) { const g = src.geometry, P = g.attributes.position, N = g.attributes.normal, I = g.index; const tri = I ? I.count / 3 : P.count / 3;
+  const pos = [], nor = [], uv = []; const v = [0, 0, 0].map(() => new THREE.Vector3()), n = [0, 0, 0].map(() => new THREE.Vector3());
+  for (let t = 0; t < tri; t++) { for (let k = 0; k < 3; k++) { const i = I ? I.getX(t * 3 + k) : t * 3 + k; v[k].fromBufferAttribute(P, i); n[k].fromBufferAttribute(N, i); }
+    const cx = (v[0].x + v[1].x + v[2].x) / 3, cy = (v[0].y + v[1].y + v[2].y) / 3, cz = (v[0].z + v[1].z + v[2].z) / 3; if (!pick(cx, cy, cz)) continue;
+    for (let k = 0; k < 3; k++) { const q = v[k].clone().addScaledVector(n[k], off); pos.push(q.x, q.y, q.z); nor.push(n[k].x, n[k].y, n[k].z); if (uvf) uv.push(...uvf(v[k].x, v[k].y, v[k].z)); } }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); if (uvf) sg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  const m = new THREE.Mesh(sg, mat); m.castShadow = false; m.receiveShadow = true; src.add(m); return m; }
 const decalMat = (map, o = {}) => M({ map, transparent: true, alphaTest: .35, roughness: .5, metalness: .1, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, depthWrite: false, ...o });
 const mesh = (geo, mat, par, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; par.add(m); return m; };
 const tube = (a, b, r, mat, par) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), m = new THREE.Mesh(geo(THREE.CylinderGeometry, r, r, A.distanceTo(B), 8), mat);
@@ -64,6 +74,66 @@ const doobieTex = () => canvasTex(512, 112, (g, W, H) => { g.fillStyle = '#1c6a3
 // working-dog bandana: navy with white dots
 const workTex = () => canvasTex(128, 128, (g, W, H) => { g.fillStyle = '#1e3a68'; g.fillRect(0, 0, W, H); g.fillStyle = '#f2f2ee'; for (let y = 8; y < H; y += 18) for (let x = (y / 18 % 2) * 9 + 4; x < W; x += 18) { g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); } });
 
+/* Dec 27 (review): Barrett's gear, fitted. Goggles, bandanas and harness straps are pieces of Barrett's own head and body
+   surface, lifted a few millimetres off the fur, cut to shape per pixel. They lie on him and turn with his head. */
+function dogParts(barrett) { const p = {}; barrett.traverse(o => { if (o.isMesh && (o.name === 'Head' || o.name === 'Body') && !p[o.name]) p[o.name] = o; }); return p.Head && p.Body ? p : null; }
+/* a shell of the picked triangles, with one extra number per corner (aG) for the shader to shape it by */
+function gearShell(src, pickTri, gOf, off, mat) { const g = src.geometry, P = g.attributes.position, N = g.attributes.normal, I = g.index, tri = I ? I.count / 3 : P.count / 3;
+  const pos = [], nor = [], gg = [], v = new THREE.Vector3(), n = new THREE.Vector3(), ids = [0, 0, 0];
+  for (let t = 0; t < tri; t++) { for (let k = 0; k < 3; k++) ids[k] = I ? I.getX(t * 3 + k) : t * 3 + k; if (!pickTri(ids)) continue;
+    for (const i of ids) { v.fromBufferAttribute(P, i); n.fromBufferAttribute(N, i); pos.push(v.x + n.x * off, v.y + n.y * off, v.z + n.z * off); nor.push(n.x, n.y, n.z); gg.push(...gOf(i)); } }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); sg.setAttribute('aG', new THREE.Float32BufferAttribute(gg, 2));
+  const m = new THREE.Mesh(sg, mat); m.castShadow = false; m.receiveShadow = true; m.renderOrder = 2; src.add(m); return m; }
+/* a material whose shape and colours come from a bit of GLSL: SHAPE sets float gk (0 cut away, 1, 2, 3 = parts) from vec3 p (the
+   part's own frame) and float gA (the corner number); COLS gives each part's colour, roughness and sheen */
+function gearMat(key, SHAPE, COLS) { const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .7, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  m.onBeforeCompile = sh => { sh.vertexShader = 'attribute vec2 aG;\nvarying vec3 vGP; varying vec2 vGA;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGP = position; vGA = aG;');
+    sh.fragmentShader = 'varying vec3 vGP; varying vec2 vGA;\n' + sh.fragmentShader
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        vec3 p = vGP; float gA = vGA.x; float gB = vGA.y; float gk = 0.0; ${SHAPE} if (gk < .5) discard;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 gc; float gr; float gs; ${COLS} diffuseColor.rgb = pow(gc, vec3(2.2));`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = gr;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n { float fr = 1.0 - abs(dot(normalize(vNormal), vec3(0.0, 0.0, 1.0))); totalEmissiveRadiance += gs * (vec3(.20, .30, .34) * (.04 + .5 * pow(fr, 3.0))); }'); };
+  m.customProgramCacheKey = () => 'gear-' + key; return m; }
+export function buildDogGear(barrett) { const pt = dogParts(barrett); if (!pt) return null; const H = pt.Head, B = pt.Body, out = {};
+  const HP = H.geometry.attributes.position, HI = H.geometry.index, n = HP.count, V = i => new THREE.Vector3().fromBufferAttribute(HP, i);
+  /* the ring where the head joins the neck: the open edge of the head's surface behind the skull */
+  const key = i => [HP.getX(i), HP.getY(i), HP.getZ(i)].map(x => Math.round(x / .002)).join(','); const wid = new Map(), w = new Int32Array(n);
+  for (let i = 0; i < n; i++) { const k = key(i); if (!wid.has(k)) wid.set(k, wid.size); w[i] = wid.get(k); }
+  const ec = new Map(); const tri = HI.count / 3; for (let t = 0; t < tri; t++) { const a = w[HI.getX(t * 3)], b = w[HI.getX(t * 3 + 1)], c = w[HI.getX(t * 3 + 2)]; for (const [x, y] of [[a, b], [b, c], [c, a]]) { const k = x < y ? x + '_' + y : y + '_' + x; ec.set(k, (ec.get(k) || 0) + 1); } }
+  const edgeW = new Set(); for (const [k, c] of ec) if (c === 1) for (const s of k.split('_')) edgeW.add(+s);
+  const seam = []; for (let i = 0; i < n; i++) if (edgeW.has(w[i]) && HP.getZ(i) < -.02) seam.push(V(i));   /* the neck side only, not the mouth */
+  const dSeam = new Float32Array(n); for (let i = 0; i < n; i++) { const v = V(i); let d = 9; for (const s of seam) d = Math.min(d, v.distanceTo(s)); dSeam[i] = d; }
+  const sc = seam.reduce((a, s) => a.add(s), new THREE.Vector3()).multiplyScalar(1 / Math.max(1, seam.length)); out.seamC = sc;
+  /* bandanas: a band hugging the neck at the seam, and on the throat a point that hangs toward the chest */
+  const BAND = `float yc = ${sc.y.toFixed(3)}; float collar = 1.0 - step(.052, gA); float th = step(p.y, yc - .01) * (1.0 - step(.05 + .12 * max(0.0, 1.0 - abs(p.x) / .1), gA)); gk = max(collar, th);`;
+  const bandTri = ids => ids.some(i => dSeam[i] < .2);
+  out.red = gearShell(H, bandTri, i => [dSeam[i], 0], .007, gearMat('band-red', BAND, `gc = vec3(.62, .07, .06) * (gA < .012 ? .7 : 1.0); gr = .85; gs = 0.0;`));
+  out.navy = gearShell(H, bandTri, i => [dSeam[i], 0], .007, gearMat('band-navy', BAND, `gc = vec3(.07, .11, .24); { vec2 q = fract(vec2(p.x * 22.0 + p.y * 9.0, p.z * 22.0 - p.y * 7.0)) - .5; if (length(q) < .17) gc = vec3(.93); } if (gA < .012) gc *= .7; gr = .85; gs = 0.0;`));
+  /* goggles: one low frame across both eyes and the top of the muzzle, smoked lenses with a little shine, a strap back behind the ears */
+  const E = [.085, .205, .075];
+  const GOG = `vec3 e = vec3(sign(p.x) * ${E[0]}, ${E[1]}, ${E[2]}); float dl = length((p - e) * vec3(1.0, 1.4, 1.0));
+    float lens = 1.0 - step(.05, dl); float frame = (1.0 - step(.068, dl)) - lens; float bridge = (1.0 - step(.013, abs(p.y - .222))) * (1.0 - step(.085, abs(p.x))) * step(.03, p.z);
+    float strap = (1.0 - step(.012, abs(p.y - (${E[1]} - .25 * (${E[2]} - p.z) * .25)))) * (1.0 - step(.02, p.z));
+    gk = lens > .5 ? 1.0 : (frame + bridge > .5 ? 2.0 : (strap > .5 ? 3.0 : 0.0));`;
+  out.gog = gearShell(H, ids => ids.some(i => { const y = HP.getY(i), z = HP.getZ(i); return y > .1 && y < .32 && z > -.3 && z < .16; }), i => [0, 0], .009,
+    gearMat('gog', GOG, `if (gk < 1.5) { gc = vec3(.035, .06, .07); gr = .08; gs = 1.0; } else if (gk < 2.5) { gc = vec3(.07); gr = .4; gs = 0.0; } else { gc = vec3(.16, .15, .12); gr = .9; gs = 0.0; }`));
+  /* harness: a girth strap round the chest behind the front legs, a strap along the back, and the handle on top */
+  const BP = B.geometry.attributes.position, BI = B.geometry.index, AX = new THREE.Vector3(-.862, -.074, -.501), C0 = new THREE.Vector3(-.266, -.292, -.135);
+  const tOf = i => new THREE.Vector3().fromBufferAttribute(BP, i).sub(C0).dot(AX); const used = new Set(); for (let k = 0; k < BI.count; k++) used.add(BI.getX(k));
+  const top = new Map(); for (const i of used) { const b = Math.round(tOf(i) / .05); top.set(b, Math.max(top.get(b) ?? -9, BP.getY(i))); }
+  out.T0 = -.22; const LAX = new THREE.Vector3().crossVectors(AX, new THREE.Vector3(0, 1, 0)).normalize(), lOf = i => new THREE.Vector3().fromBufferAttribute(BP, i).sub(C0).dot(LAX);
+  const mid = new Map(); for (const i of used) { const b = Math.round(tOf(i) / .05), tp = top.get(b); if (BP.getY(i) > tp - .03) { const m = mid.get(b) || [0, 0]; m[0] += lOf(i); m[1]++; mid.set(b, m); } }
+  const midOf = t => { const b = t / .05, b0 = Math.floor(b), f = b - b0, m0 = mid.get(b0), m1 = mid.get(b0 + 1), a = m0 ? m0[0] / m0[1] : 0, c = m1 ? m1[0] / m1[1] : a; return a + (c - a) * f; };
+  const topOf = i => { const t = tOf(i), b = t / .05, b0 = Math.floor(b), f = b - b0, y0 = top.get(b0) ?? 0, y1 = top.get(b0 + 1) ?? y0; return BP.getY(i) < y0 + (y1 - y0) * f - .14 ? 9 : lOf(i) - midOf(t); };
+  const HARN = `float girth = 1.0 - step(.032, abs(gA - (${out.T0}))); float back = (1.0 - step(.026, abs(gB))) * step(${out.T0}, gA) * (1.0 - step(${out.T0} + .34, gA)); gk = max(girth, back);`;
+  out.harness = gearShell(B, ids => ids.some(i => { const t = tOf(i); return t > out.T0 - .08 && t < out.T0 + .42; }), i => [tOf(i), topOf(i)], .008,
+    gearMat('harness', HARN, `gc = vec3(.95, .42, .11) * (abs(gA - (${out.T0})) > .025 && abs(gA - (${out.T0})) < .033 ? .75 : 1.0); gr = .6; gs = 0.0;`));
+  /* where the handle sits: the top of his back, a little behind the girth strap */
+  { let bi = -1, by = -9; for (const i of used) { const t = tOf(i); if (Math.abs(t - (out.T0 + .1)) < .03 && BP.getY(i) > by) { by = BP.getY(i); bi = i; } } out.handleAt = bi >= 0 ? new THREE.Vector3().fromBufferAttribute(BP, bi) : null; out.body = B; out.axis = AX; }
+  for (const k of ['red', 'navy', 'gog', 'harness']) out[k].visible = false; return out; }
+
 export function buildExtras(ctx) { const { car, body, barrett, RW } = ctx; const X = {}; const root = new THREE.Group(); body.add(root);
   const black = M({ color: '#141416', roughness: .5, metalness: .3 }), strap = M({ color: '#1b1b1d', roughness: .8 });
   // --- Full Tank: a second flat can stacked on the outside of the General's own right-hand can (x 0.6 to 0.74, y 1.28 to 1.68, z 1.32 to 1.78) ---
@@ -86,8 +156,13 @@ export function buildExtras(ctx) { const { car, body, barrett, RW } = ctx; const
       for (const z of [1.02, 1.78]) mesh(geo(THREE.CylinderGeometry, .052, .052, .02, 12), cap, g, x, 1.95, z, Math.PI / 2, 0, 0); }
     for (const z of [1.15, 1.65]) mesh(geo(THREE.TorusGeometry, .115, .008, 4, 14, Math.PI), strap, g, -.6, 1.93, z, 0, 0, 0); root.add(g); X.chairs = g; }
   { const g = new THREE.Group(); const crust = M({ color: '#b97a3a', roughness: .8 }), top = M({ color: '#d8a868', roughness: .85 });
-    const b = mesh(geo(THREE.SphereGeometry, .12, 18, 12), crust, g); b.scale.set(1, .55, 1); for (const a of [0, Math.PI / 2]) { const s = mesh(geo(THREE.BoxGeometry, .2, .012, .012), top, g, 0, .062, 0, 0, a, 0); }
-    mesh(geo(THREE.TorusGeometry, .125, .007, 4, 18), strap, g, 0, 0, 0, Math.PI / 2, 0, 0); g.position.set(.28, 2.0, .85); root.add(g); X.loaf = g; }
+    /* a browned, flour-dusted crust with the cross scored into the top, painted on, so nothing floats above the loaf */
+    const loafTex = canvasTex(256, 128, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#7a4a1e'); gr.addColorStop(.45, '#a8692e'); gr.addColorStop(.75, '#c48a48'); gr.addColorStop(1, '#d9ab6c'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+      for (let k = 0; k < 4; k++) { const x = k * w / 4; const g2 = c.createLinearGradient(x - 5, 0, x + 5, 0); g2.addColorStop(0, 'rgba(0,0,0,0)'); g2.addColorStop(.5, '#e6c58e'); g2.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g2; c.fillRect(x - 5, 0, 10, h * .38); }
+      c.fillStyle = '#e6c58e'; c.fillRect(w - 5, 0, 5, h * .38); for (let k = 0; k < 400; k++) { c.fillStyle = `rgba(245,235,215,${Math.random() * .25})`; c.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5); } });
+    const b = mesh(geo(THREE.SphereGeometry, .12, 24, 14), M({ map: loafTex, roughness: .85 }), g); b.scale.set(1, .55, 1);
+    mesh(geo(THREE.TorusGeometry, .125, .007, 4, 18), strap, g, 0, 0, 0, Math.PI / 2, 0, 0); for (const sz of [-.07, .07]) mesh(geo(THREE.TorusGeometry, .035, .006, 4, 12), strap, g, 0, -.07, sz, 0, Math.PI / 2, 0);
+    g.position.set(-.6, 1.97, .55); root.add(g); X.loaf = g; }   /* Dec 27 review: sits on the left roof rail, strapped round it */
   // --- the jackalope hood ornament: a bronze jackrabbit sitting up on its haunches, long ears back, a pair of antlers, on a round base ---
   { const g = new THREE.Group(); const br = M({ color: '#d8a860', roughness: .25, metalness: .9 });
     const haunch = mesh(geo(THREE.SphereGeometry, .05, 14, 10), br, g, 0, .05, .025); haunch.scale.set(.85, .9, 1.2);
@@ -113,16 +188,33 @@ export function buildExtras(ctx) { const { car, body, barrett, RW } = ctx; const
     g.position.set(-.1, 1.33, -.16); g.rotation.y = -.785; barrett.add(g); X.harness = g; }
   { const g = new THREE.Group(); const wm = M({ map: workTex(), roughness: .85, side: THREE.DoubleSide }); const t = mesh(geo(THREE.ConeGeometry, .1, .15, 3), wm, g, 0, -.08, .1, Math.PI, 0, 0); t.scale.z = .35;
     const k = mesh(geo(THREE.TorusGeometry, .1, .022, 6, 18), wm, g, 0, 0, 0, Math.PI / 2, 0, 0); g.position.set(-.25, 1.49, -.02); g.rotation.y = -.785; barrett.add(g); X.workband = g; }
-  { const g = new THREE.Group(); const c = mesh(geo(THREE.SphereGeometry, .06, 14, 10, 0, Math.PI), M({ color: '#b97a3a', roughness: .8, side: THREE.DoubleSide }), g); c.scale.set(1, .6, 1);
-    mesh(geo(THREE.CircleGeometry, .06, 14), M({ color: '#efe1c2', roughness: .95 }), g, 0, 0, 0, 0, 0, 0).scale.set(1, .6, 1); g.position.set(-.3, 1.29, 1.8); g.rotation.set(-.5, -.9, 0); root.add(g); X.heel = g; }
+  /* the heel of the loaf (Dec 27 review): the end piece, crust down on the bed floor by his front paws, crumb side up */
+  { const g = new THREE.Group(); const crumbTex = canvasTex(128, 128, (c, w, h) => { c.fillStyle = '#e9dcbc'; c.fillRect(0, 0, w, h); for (let k = 0; k < 120; k++) { c.fillStyle = `rgba(150,120,80,${.15 + Math.random() * .3})`; c.beginPath(); c.ellipse(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 2, Math.random() * 3, 0, 7); c.fill(); }
+      c.strokeStyle = '#a0662c'; c.lineWidth = 12; c.beginPath(); c.arc(w / 2, h / 2, w / 2 - 6, 0, 7); c.stroke(); });
+    const c = mesh(geo(THREE.SphereGeometry, .07, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), M({ color: '#a8692e', roughness: .85, side: THREE.DoubleSide }), g, 0, 0, 0, Math.PI, 0, 0); c.scale.set(1, .5, .8);
+    mesh(geo(THREE.CircleGeometry, .07, 18), M({ map: crumbTex, roughness: .95 }), g, 0, .001, 0, -Math.PI / 2, 0, 0).scale.set(1, .8, 1);
+    g.position.set(-.42, 1.285 + .035, 1.72); g.rotation.set(0, .6, .08); root.add(g); X.heel = g; }
   // --- dust goggles for the four riders: amber lenses on a strap, set over each rider's eyes and riding on the head ---
   const gogMat = M({ color: '#1a1b1d', roughness: .35, metalness: .3 }), amb = M({ color: '#c88a2a', roughness: .1, metalness: .5, emissive: '#2a1600', transparent: true, opacity: .85 });
   X.rg = []; const riderGog = () => { const g = new THREE.Group(); for (const sx of [-1, 1]) { mesh(geo(THREE.TorusGeometry, .024, .008, 6, 14), gogMat, g, sx * .03, 0, 0); mesh(geo(THREE.CircleGeometry, .022, 14), amb, g, sx * .03, 0, -.002, 0, Math.PI, 0); }
     mesh(geo(THREE.TorusGeometry, .082, .005, 4, 24), gogMat, g, 0, 0, .078, Math.PI / 2, 0, 0); return g; };
   X.fitRiders = () => { X.rg.forEach(g => g.parent?.remove(g)); X.rg = []; const riders = ctx.riders(); X.rgFor = riders; if (!riders) return; body.updateMatrixWorld(true);
     riders.traverse(o => { if (o.name !== 'Head' || !o.isMesh) return; const q = o.quaternion.clone(); if (o.userData.q0) { o.quaternion.copy(o.userData.q0); body.updateMatrixWorld(true); } o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld), inv = new THREE.Matrix4().copy(body.matrixWorld).invert(); bb.applyMatrix4(inv);
-      const c = new THREE.Vector3(); bb.getCenter(c); const sz = new THREE.Vector3(); bb.getSize(sz); const gg = riderGog(); gg.scale.setScalar(.95);
-      gg.position.set(c.x, bb.max.y - .125, bb.min.z + .03); body.add(gg); o.attach(gg); o.quaternion.copy(q); X.rg.push(gg); }); body.updateMatrixWorld(true); };
+      const c = new THREE.Vector3(); bb.getCenter(c);
+      /* Dec 27 review: one-piece dust goggles fitted to each face, made from the rider's own head surface (like Barrett's): a band at eye
+         height, wide in front with two amber lenses, narrowing to the strap round the back of the head */
+      const toB = new THREE.Matrix4().copy(inv).multiply(o.matrixWorld), sc = new THREE.Vector3().setFromMatrixScale(toB).x, P = o.geometry.attributes.position, v = new THREE.Vector3();
+      /* the eyes sit a little above the tip of the nose: the most forward point of the face, below any cap brim */
+      /* the face's profile down the middle, 1 cm a step: a cap brim and the nose both stick out; the nose is the lowest of them */
+      const zs = new Array(24).fill(9); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(toB); const k = Math.floor((bb.max.y - v.y) / .01); if (k >= 0 && k < 24 && Math.abs(v.x - c.x) < .02) zs[k] = Math.min(zs[k], v.z); }
+      let nk = -1; for (let k = 6; k < 23; k++) if (zs[k] < 8 && zs[k] <= zs[k - 1] && zs[k] <= zs[k + 1] && (Math.min(zs[k - 3] ?? 9, zs[k - 2]) > zs[k] + .004) && (Math.min(zs[k + 2] ?? 9, zs[k + 3] ?? 9) > zs[k] + .004)) nk = k;
+      const eyeY = nk >= 0 ? bb.max.y - (nk + .5) * .01 + .036 : bb.max.y - .12;
+      const at = i => v.fromBufferAttribute(P, i).applyMatrix4(toB), gOf = i => { at(i); const a = Math.atan2(v.x - c.x, -(v.z - c.z)), r = Math.hypot(v.x - c.x, v.z - c.z); return [v.y - eyeY, a * r]; };
+      const GR = `float y = gA, a = gB; float dl = length(vec2(abs(a) - .031, y + .001) * vec2(1.0, 1.2)); float lens = 1.0 - step(.019, dl); float fr = 1.0 - step(.0, length(max(abs(vec2(a, y + .001)) - vec2(.058, .015), 0.0)) - .01);
+        float strap = 1.0 - step(.008, abs(y - .004)); gk = lens > .5 ? 1.0 : (fr > .5 ? 2.0 : (strap > .5 ? 3.0 : 0.0));`;
+      const gg = gearShell(o, ids => ids.every(i => Math.abs(at(i).y - eyeY) < .045), gOf, .01 / sc,
+        gearMat('rgog', GR, `if (gk < 1.5) { gc = vec3(.80, .50, .16); gr = .08; gs = .6; } else if (gk < 2.5) { gc = vec3(.09); gr = .45; gs = 0.0; } else { gc = vec3(.17, .16, .13); gr = .9; gs = 0.0; }`));
+      o.quaternion.copy(q); X.rg.push(gg); }); body.updateMatrixWorld(true); };
   // --- the family's food cooler (Michael, Dec 27: "Yes, put it in"): every run, strapped down in the back right corner of the bed, beside Barrett.
   // The handles are laid down over the lid so the top sits below the cage rail; width along the bed, the flag patch facing the middle.
   X.setCooler = m => { if (!m || X.cooler) return; const geo = m.geometry.clone(), p = geo.attributes.position, top = .455, v = new THREE.Vector3();
@@ -140,5 +232,10 @@ export function buildExtras(ctx) { const { car, body, barrett, RW } = ctx; const
     X.flames.visible = on('flames'); X.devil.visible = on('devil'); X.wagon.visible = on('wagon');
     const st = o.stickers || {}; for (const id of STICKER_TRAILS) { const lv = on('stk') ? st[id] || 0 : 0, m = X.stk[id]; m.visible = lv > 0; if (lv > 0) { const key = id + (lv >= 3 ? 'g' : ''); m.material.map = stkTex[key] ||= stickerTex(id, lv >= 3); m.material.needsUpdate = true; } }
     X.harness.visible = !!o.harness; X.workband.visible = !!o.workband; if (RW.band && o.workband) RW.band.visible = false; X.heel.visible = on('heel');
+    /* fitted gear on the real Barrett (Dec 27 review): goggles, bandanas and harness straps made from his own surface */
+    if (meshy && !X.dog && (o.goggles || o.bandana || o.workband || o.harness)) { X.dog = buildDogGear(barrett) || false; if (X.dog && X.dog.handleAt) { const B = X.dog.body; B.updateMatrixWorld(true); barrett.updateMatrixWorld(true);
+        const wp = X.dog.handleAt.clone().applyMatrix4(B.matrixWorld), lp = barrett.worldToLocal(wp); X.handle0 = X.harness.position.clone(); X.harness.position.copy(lp); X.harness.position.y -= .1; X.harness.userData.fit = true; X.harness.children[0].visible = false; } }
+    if (X.dog) { X.dog.gog.visible = !!o.goggles; X.dog.red.visible = !!o.bandana && !o.workband; X.dog.navy.visible = !!o.workband; X.dog.harness.visible = !!o.harness;
+      if (RW.gog) RW.gog.visible = false; if (RW.band) RW.band.visible = false; X.workband.visible = false; }
     if (o.riderg && (X.rgFor !== ctx.riders() || !X.rg.length)) X.fitRiders(); X.rg.forEach(g => g.visible = !!o.riderg); };
   return X; }

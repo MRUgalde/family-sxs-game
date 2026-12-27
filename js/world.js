@@ -1438,20 +1438,23 @@ function buildCamp(scene, ground, x, z) {
   // Batch 24: Michael's approved Meshy campfire ring (Dec 21, ledger B06), with the game's own logs and flame in it
   const ring = MD.mesh('props/campfire', 1.6); if (ring) { ring.position.y = -.03; ring.receiveShadow = true; g.add(ring); }
   else { const st = M({ color: '#6e655c', roughness: .95 }); for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283; const r = new THREE.Mesh(boulderGeo(), st); r.scale.setScalar(.16 + (k % 3) * .03); r.position.set(Math.cos(a) * .7, .08, Math.sin(a) * .7); r.castShadow = true; g.add(r); } }
-  for (let k = 0; k < 3; k++) { const l = new THREE.Mesh(new THREE.CapsuleGeometry(.07, .6, 4, 8), logM); l.rotation.set(Math.PI / 2 - .5, k * 2.1, 0); l.position.y = .18; g.add(l); }
+  /* the firewood lies in a low star, ends raised over the coals (Dec 27 review: one log stood up at the camera) */
+  for (let k = 0; k < 4; k++) { const l = new THREE.Mesh(new THREE.CapsuleGeometry(.06, .58, 4, 8), logM), a = k * 1.571 + .3; l.rotation.set(-1.2, a, 0, 'YXZ'); l.position.set(Math.sin(a) * .3, .07, Math.cos(a) * .3); g.add(l); }
   /* Dec 27 polish: real-looking flames (soft licks of light that glow and always face you) in place of the solid yellow egg; the game still
      sizes and flickers `flame` and shows both only around sunset and after dark */
   /* each texture is a cluster of ragged licks of fire with uneven tips, so the outline breaks up; every sprite sways and flickers on its own */
+  /* Dec 27 review: every lick is built from soft glowing puffs along a wavy line that narrows to a thin wisp, so edges and tips are soft;
+     licks of different heights in each sprite, with a soft fade at the base */
   const tongue = (hot, seed) => canvasTex(96, 160, (c, w, h) => { let sd = seed * 9301 + 49297; const r = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
-      c.beginPath(); const licks = hot ? 3 : 5;
-      for (let k = 0; k < licks; k++) { const bx = w * (.5 + (k - (licks - 1) / 2) * (hot ? .1 : .13)), tip = h * (.04 + r() * (hot ? .35 : .42)), wd = w * (hot ? .16 : .17) * (.8 + r() * .5), lean = (r() - .5) * w * .22;
-        c.moveTo(bx - wd, h - 4); c.bezierCurveTo(bx - wd * 1.1, h * .62, bx + lean - wd * .35, h * .42, bx + lean, tip); c.bezierCurveTo(bx + lean + wd * .4, h * .42, bx + wd * 1.1, h * .62, bx + wd, h - 4); c.closePath(); }
-      c.clip(); const gr = c.createLinearGradient(0, h, 0, 0);
-      if (hot) { gr.addColorStop(0, 'rgba(255,250,215,1)'); gr.addColorStop(.45, 'rgba(255,212,110,.95)'); gr.addColorStop(1, 'rgba(255,150,40,0)'); }
-      else { gr.addColorStop(0, 'rgba(255,190,80,1)'); gr.addColorStop(.4, 'rgba(255,118,28,.9)'); gr.addColorStop(.8, 'rgba(210,60,12,.5)'); gr.addColorStop(1, 'rgba(160,30,8,0)'); }
+      const licks = hot ? 3 : 5;
+      for (let k = 0; k < licks; k++) { const bx = w * (.5 + (k - (licks - 1) / 2) * (hot ? .1 : .14)), top = h * (hot ? .2 + r() * .35 : .05 + r() * .55), wd = w * (hot ? .15 : .16) * (.75 + r() * .5), lean = (r() - .5) * w * .3, wig = r() * 6;
+        for (let n = 0; n <= 26; n++) { const u = n / 26, y = h * .92 - (h * .92 - top) * u, x = bx + lean * u * u + Math.sin(u * 5 + wig) * w * .03 * u, rad = wd * (1 - u * .82) + 2;
+          const gr = c.createRadialGradient(x, y, 0, x, y, rad); const a = (.22 + .1 * (1 - u)) * (u > .75 ? (1 - u) / .25 : 1); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(x - rad, y - rad, rad * 2, rad * 2); } }
+      c.globalCompositeOperation = 'source-in'; const gr = c.createLinearGradient(0, h, 0, 0);
+      if (hot) { gr.addColorStop(0, 'rgba(255,250,220,1)'); gr.addColorStop(.45, 'rgba(255,214,120,1)'); gr.addColorStop(1, 'rgba(255,160,50,1)'); }
+      else { gr.addColorStop(0, 'rgba(255,196,90,1)'); gr.addColorStop(.4, 'rgba(255,124,32,1)'); gr.addColorStop(.75, 'rgba(220,70,16,1)'); gr.addColorStop(1, 'rgba(170,40,10,1)'); }
       c.fillStyle = gr; c.fillRect(0, 0, w, h);
-      const side = c.createLinearGradient(0, 0, w, 0); side.addColorStop(0, 'rgba(0,0,0,.55)'); side.addColorStop(.3, 'rgba(0,0,0,0)'); side.addColorStop(.7, 'rgba(0,0,0,0)'); side.addColorStop(1, 'rgba(0,0,0,.55)');
-      c.globalCompositeOperation = 'destination-out'; c.fillStyle = side; c.fillRect(0, 0, w, h); });
+      c.globalCompositeOperation = 'destination-out'; const fb = c.createLinearGradient(0, h, 0, h * .86); fb.addColorStop(0, 'rgba(0,0,0,1)'); fb.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = fb; c.fillRect(0, h * .86, w, h * .14); });
   const lick = (hot, seed, x, z, sw, sh, op) => { const m = new THREE.SpriteMaterial({ map: tongue(hot, seed), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: op, fog: true });
     const sp = new THREE.Sprite(m); sp.center.set(.5, 0); sp.position.set(x, -.05, z); sp.scale.set(sw, sh, 1); const ph = seed * 1.7, fq = 7 + (seed % 5);
     sp.onBeforeRender = () => { const t = performance.now() / 1000; const f = .5 + .5 * Math.sin(t * fq + ph) * Math.sin(t * (fq * .61) + ph * 2.3);
