@@ -2,9 +2,9 @@
 // and a sheep wagon camp with bread in the dutch oven. Sheep always move off unharmed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { M, canvasTex } from './world.js?v=20261226-2200';
-import * as MD from './models.js?v=20261226-2200';
-import * as MO from './motion.js?v=20261226-2200';
+import { M, canvasTex } from './world.js?v=20261227-0051';
+import * as MD from './models.js?v=20261227-0051';
+import * as MO from './motion.js?v=20261227-0051';
 
 // ---------- stone boys (harri mutilak): tall stacked-rock cairns on the high ground ----------
 export function stoneBoy(rnd) {
@@ -122,18 +122,30 @@ export function buildShepherd(scene, ground, T, boys) { const sb = boys[1] || bo
   const g = new THREE.Group(); g.position.set(best.x, best.h - .05, best.z); g.rotation.y = Math.atan2(-ux, -uz); g.scale.setScalar(1.35); scene.add(g);
   const part = (geo, mat, x, y, z, par = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; par.add(m); return m; };
   { const pts = [[.0, .42], [.24, .44], [.21, .62], [.18, .9], [.19, 1.0], [.2, 1.18], [.19, 1.36], [.12, 1.48], [.06, 1.52]].map(([r, y]) => new THREE.Vector2(r, y + .12));
-    const c = new THREE.Mesh(new THREE.LatheGeometry(pts, 14), coat); c.scale.z = .72; c.castShadow = true; g.add(c); }   // a knee-length sheepskin coat, narrow at the waist
+    const c = new THREE.Mesh(new THREE.LatheGeometry(pts, 20), coat); c.scale.z = .72; c.castShadow = true; g.add(c); }   // a knee-length sheepskin coat, narrow at the waist
   for (const sx of [-.09, .09]) part(new THREE.CylinderGeometry(.055, .06, .26, 8), dark, sx, .13, .02);   // boots below the coat
   for (const sx of [-.09, .09]) part(new THREE.CylinderGeometry(.068, .062, .5, 8), M({ color: '#3b3a3e', roughness: .95 }), sx, .5, .01);   /* trousers: the coat stops at the knee */
-  { const sash = part(new THREE.TorusGeometry(.2, .04, 6, 18), M({ color: '#a8231e', roughness: .85 }), 0, .98, 0); sash.rotation.x = Math.PI / 2; sash.scale.set(1, .72, 1); }   /* Batch 25: a red gerriko sash at the waist and a white shirt collar, so he reads as a Basque shepherd and not a dark shape */
+  { const sash = part(new THREE.TorusGeometry(.198, .026, 6, 20), M({ color: '#94241f', roughness: .85 }), 0, .98, 0); sash.rotation.x = Math.PI / 2; sash.scale.set(1, .72, 1); }   /* Batch 25: a red gerriko sash at the waist and a white shirt collar, so he reads as a Basque shepherd and not a dark shape */
   { const col = part(new THREE.CylinderGeometry(.075, .11, .07, 10), M({ color: '#ece6da', roughness: .9 }), 0, 1.5, .01); col.scale.z = .85; }
   for (const sx of [-.17, .17]) { const sh = part(new THREE.SphereGeometry(.085, 10, 8), coat, sx, 1.43, 0); sh.scale.set(1, .8, .9); }   // shoulders
   part(new THREE.CylinderGeometry(.05, .06, .1, 8), skin, 0, 1.53, 0);   // neck
+  /* Batch 25 detail, all baked into the same few meshes below: the coat's front opening and a fold down each side, a fleece hem, pockets, and a face (nose, eyes, brows, moustache, ears) */
+  { const seam = M({ color: '#3a291b', roughness: .95 }), fleece = M({ color: '#d9cdb4', roughness: 1 });
+    part(new THREE.BoxGeometry(.022, .92, .02), seam, 0, 1.0, .148);
+    for (const sx of [-1, 1]) { const f = part(new THREE.BoxGeometry(.016, .7, .016), seam, sx * .12, .86, .1); f.rotation.y = sx * .6; f.rotation.z = sx * .05;   // folds
+      part(new THREE.BoxGeometry(.075, .07, .018), seam, sx * .1, .8, .138); }   // pockets
+    { const fc = part(new THREE.TorusGeometry(.115, .03, 6, 18), fleece, 0, 1.5, .012); fc.rotation.x = Math.PI / 2 - .25; fc.scale.set(1.15, .9, 1); }   // fleece collar
+    const hem = part(new THREE.TorusGeometry(.235, .028, 5, 20), fleece, 0, .565, 0); hem.rotation.x = Math.PI / 2; hem.scale.set(1, .72, 1);
+    const face = M({ color: '#7d5038', roughness: .8 }), eye = M({ color: '#1a1410', roughness: .6 });
+    const nose = part(new THREE.ConeGeometry(.02, .05, 6), face, 0, 1.64, .1); nose.rotation.x = Math.PI / 2;
+    for (const sx of [-1, 1]) { part(new THREE.SphereGeometry(.011, 6, 4), eye, sx * .034, 1.675, .088); const br = part(new THREE.BoxGeometry(.03, .007, .01), eye, sx * .034, 1.694, .09); br.rotation.z = sx * -.15;
+      const ear = part(new THREE.SphereGeometry(.024, 6, 5), skin, sx * .094, 1.655, 0); ear.scale.set(.5, 1, .8); }
+    part(new THREE.BoxGeometry(.075, .014, .02), M({ color: '#2a2018', roughness: .9 }), 0, 1.612, .094); }
   { const hd = part(new THREE.SphereGeometry(.105, 14, 12), skin, 0, 1.65, .01); hd.scale.set(.9, 1.08, .95); }   // head
   const beret = part(new THREE.CylinderGeometry(.16, .12, .045, 16), dark, 0, 1.755, -.015); beret.rotation.x = -.14; beret.rotation.z = .1;   // txapela, wide and a little tipped
   part(new THREE.SphereGeometry(.016, 6, 4), dark, 0, 1.785, -.02);                    // its little stem
-  const lArm = new THREE.Group(); lArm.position.set(-.2, 1.43, 0); g.add(lArm); part(new THREE.CylinderGeometry(.05, .045, .55, 6), coat, 0, -.27, 0, lArm); lArm.rotation.z = -.12;
-  const rArm = new THREE.Group(); rArm.position.set(.2, 1.43, 0); g.add(rArm); part(new THREE.CylinderGeometry(.05, .045, .55, 6), coat, 0, -.27, 0, rArm);
+  const lArm = new THREE.Group(); lArm.position.set(-.2, 1.43, 0); g.add(lArm); part(new THREE.CylinderGeometry(.066, .056, .52, 8), coat, 0, -.26, 0, lArm); { const cf = part(new THREE.TorusGeometry(.055, .016, 5, 10), M({ color: '#d9cdb4', roughness: 1 }), 0, -.52, 0, lArm); cf.rotation.x = Math.PI / 2; } part(new THREE.SphereGeometry(.042, 8, 6), skin, 0, -.57, .01, lArm); lArm.rotation.z = -.12;
+  const rArm = new THREE.Group(); rArm.position.set(.2, 1.43, 0); g.add(rArm); part(new THREE.CylinderGeometry(.066, .056, .52, 8), coat, 0, -.26, 0, rArm); { const cf = part(new THREE.TorusGeometry(.055, .016, 5, 10), M({ color: '#d9cdb4', roughness: 1 }), 0, -.52, 0, rArm); cf.rotation.x = Math.PI / 2; } part(new THREE.SphereGeometry(.042, 8, 6), skin, 0, -.57, .03, rArm);
   const staff = part(new THREE.CylinderGeometry(.018, .022, 1.35, 6), wood, 0, -.3, .05, rArm); staff.rotation.x = .08;   // the makila
   part(new THREE.SphereGeometry(.03, 6, 5), M({ color: '#8f7a52', roughness: .5, metalness: .4 }), 0, .38, .05, rArm);   // its pommel
   /* the parts of the body, and of each arm, become one mesh each with colours per vertex: a handful of models instead of seventeen, so the run stays in its memory budget */

@@ -1,8 +1,12 @@
-// Sound (Batch 20): everything is made here from scratch with Web Audio, with no recordings and no paid sounds, and it stays light so
+// Sound (Batch 20): almost everything is made here from scratch with Web Audio, with no paid sounds, and it stays light so
 // the drive stays smooth. The audio session is set to "ambient" where Safari supports it, so the family's own music app can keep playing.
-// Michael's own recordings (the General idling and revving, Barrett, the family yelling "Aurrera!") drop in through REC below: list a
-// file there and it takes over from the made-up sound for that part; with nothing listed, nothing extra is downloaded.
-const REC = { idle: null, rev: null, barks: { urgent: 'urgent.mp3', normal: 'normal.mp3', calm: 'calm.mp3' }, aurrera: [] };   // e.g. idle: { f: 'general-idle.m4a', rpm: 1250 }. barks: Barrett himself, in audio/barrett (Dec 25)
+// Michael's own recordings (the General, Barrett, the family yelling "Aurrera!") drop in through REC below: list a file there and it
+// takes over from the made-up sound for that part; with nothing listed, nothing extra is downloaded.
+// engine: the real General, from Michael's video of Landon driving it (Dec 25), squeaks taken out. Each loop is { f, hz: engine turns a second in
+// the file, at: where the loop starts, len: its length, both in seconds }. low, steady (cruising) and pull (on the gas) carry the driving. idle and rev are
+// open slots: with nothing in them engine B plays the idle and the revs, and a recording listed there takes over by itself.
+const REC = { engine: { low: { f: 'low.mp3', hz: 38, at: .12, len: 5 }, steady: { f: 'steady.mp3', hz: 75, at: .12, len: 4.986667 }, pull: { f: 'pull.mp3', hz: 66.99982, at: .12, len: 4.179116 }, idle: { f: 'idle.mp3', hz: 22.6, at: .12, len: 8.407823 },
+    start: { f: 'start.mp3', sync: 1.62683 }, off: { f: 'off.mp3' }, rev1: { f: 'rev1.mp3', fall: 1.15, sync: 2.21454 }, rev2: { f: 'rev2.mp3', fall: 1.6, sync: 4.98729 }, rev3: { f: 'rev3.mp3', fall: .9, sync: 5.75184 }, rev4: { f: 'rev4.mp3', sync: 6.59686 } }, barks: { urgent: 'urgent.mp3', normal: 'normal.mp3', calm: 'calm.mp3' }, aurrera: [] };   // barks: Barrett himself, in audio/barrett (Dec 25)
 let ctx = null, master, comp, runBus, fxBus, worldBus, engBus;
 let E = null, G = null, W = null;   // engine, ground and weather voices, built once on the first tap
 let last = { surf: 'graded', creek: false, v: 0, vy: 0 }, jit = 0, jitT = 0, rumbleT = 0, thT = 0, critT = 0, wxNow = {};
@@ -54,7 +58,7 @@ export function build(c) {
   comp = ceil; master = gain(.9); softF = filt('lowpass', 20000, .5); chain(master, softF, ceil, ctx.destination);
   runBus = gain(0, master); fxBus = gain(1, master); worldBus = gain(0, master); engBus = gain(1, runBus);
   buildEngine(); buildGround(); buildWeather();
-  if (REC.idle || REC.rev) recEngine();
+  recEngine();
   barkLoad();
   return ctx;
 }
@@ -87,17 +91,42 @@ function buildEngine() {
   const inN = loop(WHITE, .7), inBP = filt('bandpass', 700, 1.1), inG = gain(0, engBus); chain(inN, inBP, inG);
   // the belt: a thin whine that rises with road speed
   const belt = ctx.createOscillator(), beltG = gain(0, engBus); belt.type = 'sine'; belt.frequency.value = 300; belt.connect(beltG); belt.start();
-  E = { o1, o2, drive, lp, out, wobD, wobPD, inBP, inG, belt, beltG, rBP, rG, rpm: 1250, thr: 0, barkT: 0, popT: 0, offT: -9 };
+  E = { o1, o2, drive, lp, out, wobD, wobPD, inBP, inG, belt, beltG, rBP, rG, rpm: 1250, thr: 0, kickT: -9, boostT: -9, barkT: 0, popT: 0, offT: -9,
+    shot: {}, st: null, rv: null, rvN: 0, gasAt: -9, held: 0, off: 0, th: 0, idA: 0, lt: 0, wasRoll: 0 };
 }
 // letting off from high revs: a few low pops and gurgles in the exhaust, fading out
 function burble(n) { for (let k = 0; k < n; k++) { const at = .06 + k * (.09 + Math.random() * .12) + Math.random() * .05, lv = (.05 + Math.random() * .05) * TONE.burble * (1 - k / (n + 1));
   burst(.05 + Math.random() * .05, 260 + Math.random() * 260, 1.4, lv, engBus, at); tone('sine', 70 + Math.random() * 40, at, .07, lv * .7, engBus, 45); } }
-// Michael's recordings, when listed: the idle and the rev loop pitch with the revs and fade into each other; the made-up engine steps back
+// the real engine: the files come down while the menu is up, and every loop starts on the same instant and turns at the same engine speed, so they stay
+// in step and fade into each other without a dip. Until they're here (or with no signal) engine B plays everything, as before.
+const ENG_RAW = {}, near01 = (x, a, b) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+const engGet = k => ENG_RAW[k] ||= fetch(new URL(`../audio/engine/${REC.engine[k].f}${new URL(import.meta.url).search}`, import.meta.url)).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null).then(b => { if (!b) ENG_RAW[k] = null; return b; });
+if (typeof window !== 'undefined') setTimeout(() => { for (const k in REC.engine) if (REC.engine[k]) engGet(k); }, 1200);
 async function recEngine() {
-  const get = async f => { try { const r = await fetch(new URL('../sounds/' + f, import.meta.url)); return r.ok ? await ctx.decodeAudioData(await r.arrayBuffer()) : null; } catch { return null; } };
-  const mk = async (rc) => { if (!rc) return null; const b = await get(rc.f); if (!b) return null; const s = loop(b), g = gain(0, engBus); s.connect(g); return { s, g, rpm: rc.rpm || 1250 }; };
-  const idle = await mk(REC.idle), rev = await mk(REC.rev); if (!idle && !rev) return; E.rec = { idle, rev }; E.recMix = .85;
+  const c = ctx, ks = Object.keys(REC.engine).filter(k => REC.engine[k]);
+  const bufs = await Promise.all(ks.map(k => engGet(k).then(b => b && new Promise((ok, no) => c.decodeAudioData(b.slice(0), ok, no))).catch(() => null)));
+  if (c !== ctx || !E || E.rec || ['low', 'steady', 'pull'].some(k => !bufs[ks.indexOf(k)])) return;
+  const L = {}, t0 = now() + .06, f = crankHz(E.rpm), tone = E.tone = filt('highshelf', 480, .7); tone.connect(engBus); ks.forEach((k, i) => { if (!bufs[i]) return; const q = REC.engine[k]; if (!q.hz) { E.shot[k] = bufs[i]; return; } const s = c.createBufferSource(), g = gain(0, k === 'idle' ? engBus : tone); s.buffer = bufs[i]; s.loop = true; s.loopStart = q.at; s.loopEnd = q.at + q.len; s.playbackRate.value = f / q.hz; s.connect(g); s.start(t0, q.at); L[k] = { s, g, hz: q.hz }; });
+  E.rec = L; E.th = E.idA = 0; E.lt = t0;
 }
+// engine turns a second for the revs the game asks for. Engine B turns slower than the real one on purpose (lower and throatier, Michael's pick);
+// a real idle, once it's in, starts at its own speed and meets the same top end
+const crankHz = rpm => { const u = Math.max(0, 1 - (rpm - 1250) / 7500), lo = REC.engine.idle ? REC.engine.idle.hz - 1250 / 60 * TONE.pitch : 0; return rpm / 60 * TONE.pitch + lo * u * u * u; };
+// Michael's own General (Dec 26): she starts up at the beginning of a run, revs on a stab of the gas, and shuts off at the end.
+// Each is played once through its own volume, so pulling away can take over from it at any moment.
+const IDLE_LV = .55, REVS = ['rev1', 'rev3', 'rev2', 'rev4']; let wantStart = false, offWant = null;
+function engShot(k, from = 0) { const b = E.shot[k]; if (!b) return null; const t = now(), s = ctx.createBufferSource(), g = gain(IDLE_LV, engBus); s.buffer = b; if (from) { g.gain.value = 0; g.gain.setTargetAtTime(IDLE_LV, t, .015); } s.connect(g); s.start(t, from); if (REC.engine[k].sync != null) idleFrom(REC.engine[k].sync + from); return { k, s, g, t0: t - from, len: b.duration }; }
+// Every start and rev ends on the idle itself, so the idle loop picks up on the very beat the recording leaves off (sync: where in the loop that is).
+// Rolling to a stop does the same from the beat the driving loops are on, 40 beats further along (the idle holds the low loop's own tone, and the same stretch twice would swirl). E.th = beats turned since the loops began, E.idA = seconds into the idle loop.
+function idleFrom(sec) { const R = E?.rec?.idle; if (!R) return; const t = now(), q = REC.engine.idle, s = ctx.createBufferSource(), g = gain(0, engBus), old = R.g; E.idA = sec % q.len;
+  old.gain.cancelScheduledValues(t); old.gain.setTargetAtTime(0, t, .04); try { R.s.stop(t + .3); } catch {} s.buffer = R.s.buffer; s.loop = true; s.loopStart = q.at; s.loopEnd = q.at + q.len; s.connect(g); s.start(t, q.at + E.idA); R.s = s; R.g = g; }
+function shotStop(q, tau = .03) { if (!q) return; const t = now(); q.g.gain.cancelScheduledValues(t); q.g.gain.setTargetAtTime(0, t, tau); try { q.s.stop(t + tau * 6); } catch {} }
+// the lauburu boost on the real engine: revs and loudness climb hard, sag as the belt catches up, climb again and ease off. Never a held note.
+function boostNow(t) { const a = t - E.boostT + 4; if (!(a > 0 && a < 4.4)) return [0, 0]; const up = near01(a, 0, .45) * (1 - near01(a, 3.3, 4.4)), sag = near01(a, .5, 1.7) * (1 - near01(a, 2, 3.2));
+  return [up * (.15 - .07 * sag + .012 * Math.sin(a * 7.3) + .009 * Math.sin(a * 12.7 + 1)), up * (1 - .25 * sag + .08 * Math.sin(a * 5.1))]; }
+export function startUp() { tr('startUp', []); wantStart = true; offWant = null; if (E) { shotStop(E.st); shotStop(E.rv); shotStop(E.of); E.st = E.rv = E.of = null; E.off = 0; } }
+// shut her off after `sec` seconds, once she has rolled down to a crawl (soon: right away, however fast)
+export function shutOff(sec, soon = false) { tr('shutOff', [sec, soon]); if (!ctx) return; offWant = { at: now() + sec, soon }; }
 
 // ---------- tires and ground ----------
 // One rolling rumble whose color changes with the ground, plus the crunch of loose stones, the hiss of sand, the slop of mud, the drum of
@@ -145,23 +174,41 @@ export function update(speed, throttle, offroad, wind, on, slide = 0, x = {}) { 
   // revs: the CVT jumps the revs up when you press the gas, then the belt carries the speed, like the real General
   const rpm = 1250 + sv * 3900 + throttle * (2100 + sv * 1500); E.rpm += (rpm - E.rpm) * .35;
   if (t > jitT) { jitT = t + .3 + Math.random() * .5; jit = (Math.random() - .5) * .018; }
-  const T = TONE, f = E.rpm / 60 * T.pitch * (1 + jit), idle = 1 - Math.min(1, (E.rpm - 1250) / 2500);
+  const T = TONE, [bUp, bLv] = E.rec?.idle ? boostNow(t) : [0, 0], f = (E.rec?.idle ? crankHz(E.rpm) : E.rpm / 60 * T.pitch) * (1 + jit) * (1 + bUp), idle = 1 - Math.min(1, (E.rpm - 1250) / 2500);
+  const shotOn = !!(E.st || E.rv), idRate = E.rec?.idle ? shotOn ? 1 : Math.min(1.45, f / E.rec.idle.hz) : 1; if (E.rec) { const dt = Math.max(0, t - E.lt); E.th += E.fNow ? E.fNow / 2 * dt : 0; E.idA += (E.idR || 1) * dt; if (t > E.lt) E.lt = t; E.fNow = f; E.idR = idRate; }
   // a stab of the gas barks: the note jumps up a little and opens for a quarter second; letting off from high revs burbles
   if (throttle - E.thr > .35 && t > E.barkT) E.barkT = t + .28; const barking = t < E.barkT ? T.bark : 0;
-  if (E.thr > .5 && throttle < .08 && E.rpm > 3000 && t > E.popT && T.burble) { E.popT = t + 1.5; burble(3 + Math.floor(Math.random() * 3 + T.burble * 2)); }
+  if (E.thr > .5 && throttle < .08 && E.rpm > 3000 && t > E.popT && T.burble && !E.rec?.idle) { E.popT = t + 1.5; burble(3 + Math.floor(Math.random() * 3 + T.burble * 2)); }
+  const stab = throttle - E.thr > .35, letOff = E.thr - throttle > .35; if (stab) { E.kickT = t; E.gasAt = t; }
+  if (E.rec?.idle && on) {   // the one-time sounds: starting, revving at a standstill, shutting off
+    if (wantStart) { wantStart = false; E.st = engShot('start'); }
+    const busy = E.st && t < E.st.t0 + .8;
+    if (offWant && t > offWant.at && (offWant.soon || v < 6) && !E.off) { shotStop(E.st, .08); shotStop(E.rv, .08); E.st = E.rv = null; const bt = 2 / REC.engine.idle.hz; E.of = engShot('off', (offWant.soon ? 5 * bt : 0) + E.idA % bt); E.off = 1; offWant = null; }
+    if (!E.off && !busy && v < 3 && (stab && t - (E.rv?.t0 ?? -9) > .3 || letOff && E.held > .5)) { let k = REVS[E.rvN++ % 4], from = 0; if (!stab) { if (k === 'rev4') k = REVS[E.rvN++ % 4]; from = REC.engine[k].fall; } shotStop(E.rv); shotStop(E.st, .06); E.st = null; E.rv = engShot(k, from); }
+  }
   E.thr = throttle;
   set(E.o1.frequency, f, .06); set(E.o2.frequency, f / 2, .06); set(E.wobPD.gain, f * .012, .2);
   set(E.drive.gain, .45 + throttle * .55 + barking * .4, .05); set(E.lp.frequency, T.floor + (f * 5 + throttle * 1500) * T.top + barking * 500, .07);
   set(E.wobD.gain, .1 + idle * T.lope - throttle * .05, .2);
   set(E.rBP.frequency, 260 + f * 3.2, .1); set(E.rG.gain, T.rasp * (.6 + idle * 1.1 + throttle * 1.4 + barking), .08);
   const coast = throttle < .05 && v > 6;   // off the gas at speed: quieter and darker, the engine braking against the belt
-  const engLv = (.1 + throttle * .045 + sv * .02 + barking * .03) * T.lv * (coast ? .7 : 1) * (E.rec ? 1 - E.recMix : 1);
-  set(E.out.gain, engLv, .06);
-  set(E.inBP.frequency, (500 + f * 9) * (.6 + .4 * T.top), .1); set(E.inG.gain, throttle * (.018 + sv * .02), .08);
-  set(E.belt.frequency, 220 + v * 38, .15); set(E.beltG.gain, (.0035 * sv + (coast ? .003 * sv : 0)) * T.belt, .2);
-  if (E.rec) { const { idle: ri, rev: rr } = E.rec, mix = Math.min(1, Math.max(0, (E.rpm - 2200) / 2600));
-    if (ri) { set(ri.s.playbackRate, Math.min(2.5, E.rpm / ri.rpm), .06); set(ri.g.gain, (rr ? 1 - mix : 1) * .3 * E.recMix, .1); }
-    if (rr) { set(rr.s.playbackRate, Math.min(2.5, E.rpm / rr.rpm), .06); set(rr.g.gain, (ri ? mix : 1) * (.2 + throttle * .15) * E.recMix, .1); } }
+  const engLv = (.1 + throttle * .045 + sv * .02 + barking * .03) * T.lv * (coast ? .7 : 1);
+  // how much of the sound is the real engine: all of it once she's rolling, engine B for the idle and the revs at a standstill
+  const R = E.rec, kick = Math.exp(-(t - E.kickT) / .4), held = E.held = R?.idle ? near01(throttle, .3, .8) * near01(t - E.gasAt, .5, 1.1) * (E.off ? 0 : 1) : 0,
+    rolling = !R ? 0 : R.idle ? Math.max(held, near01(f, 23, 31) * near01(v, 1.5, 6)) : near01(f, 21, 31) * near01(v, 1.5, 6), revs = R ? Math.min(1, Math.max(kick * .6, E.boostT > t && !R.idle ? .75 : 0, throttle * (1 - near01(v, 2, 9)) * .8)) : 0;
+  const mine = R ? Math.sqrt(1 - rolling) : 1, bed = R?.idle ? 0 : .16 + revs * .3;   // engine B's share: all of it until the recordings are in, and none once the whole General is; the same goes for the intake breath, the belt whine and the let-off pops (Michael, Dec 26)
+  set(E.out.gain, engLv * (!R ? 1 : R.idle ? Math.sqrt(rolling) * bed * (1 - E.off) : Math.max(mine, bed)), .06);
+  set(E.inBP.frequency, (500 + f * 9) * (.6 + .4 * T.top), .1); set(E.inG.gain, throttle * (.018 + sv * .02) * (R ? R.idle ? 0 : .5 : 1), .08);
+  set(E.belt.frequency, 220 + v * 38, .15); set(E.beltG.gain, R?.idle ? 0 : (.0035 * sv + (coast ? .003 * sv : 0)) * T.belt, .2);
+  if (R) { const lv = ENG_LV * (R.idle ? 1.12 : 1) * (.62 + throttle * .3 + sv * .12) * (coast ? R.idle ? .78 : .6 : 1) * (1 + .38 * bLv), hi = near01(f, 36, 50), roll = Math.sqrt(rolling), base = lv * roll * (1 - E.off), gas = .2 + throttle * .8;
+    for (const k in R) set(R[k].s.playbackRate, k === 'idle' ? idRate : f / R[k].hz, .06);
+    set(R.low.g.gain, base * (1 - hi), .08); set(R.steady.g.gain, base * hi * (1 - gas), .1); set(R.pull.g.gain, base * hi * gas, .1);
+    set(E.tone.gain, R.idle ? -6.5 * near01(f, 62, 77) : 0, .08);   // the harder she turns, the brighter the loops get: hold the idle's tone
+    if (R.idle) {   // idle steps aside for a start or a rev and comes back up as it dies down; rolling away fades all three
+      const up = (q, d) => q ? Math.sin(Math.PI / 2 * Math.min(1, Math.max(0, (t - q.t0 - q.len + d) / d))) ** 2 : 1, away = Math.sqrt(1 - rolling); if (E.wasRoll > .995 && rolling <= .995 && !shotOn) idleFrom((E.th + 40) / 95 * REC.engine.idle.len); E.wasRoll = rolling;
+      set(R.idle.g.gain, IDLE_LV * away * Math.min(up(E.st, 1.5), up(E.rv, .65)) * (1 - E.off), .04);
+      if (E.st) set(E.st.g.gain, IDLE_LV * away, .06); if (E.rv) set(E.rv.g.gain, IDLE_LV * (stab ? 1 : away), .06);
+      if (E.st && t > E.st.t0 + E.st.len) E.st = null; if (E.rv && t > E.rv.t0 + E.rv.len) E.rv = null; } }
   // ground
   const k = x.creek ? 'mud' : (x.surf || (offroad ? 'dirt' : 'graded')), P = SURF[k] || SURF.dirt, roll = Math.min(1, v / 18), wet = x.wx?.rain ? .6 : 1;
   set(G.rG.gain, P[0] * roll * .16, .15); set(G.rLP.frequency, P[1] + v * 14, .15);
@@ -216,6 +263,7 @@ function barkGet(k) { return BARK_RAW[k] ||= fetch(new URL(`../audio/barrett/${R
 function barkLoad() { for (const k in REC.barks || {}) if (!BARK[k]) barkGet(k).then(b => b && ctx && new Promise((ok, no) => ctx.decodeAudioData(b.slice(0), ok, no))).then(buf => { if (!buf) return;
   const d = buf.getChannelData(0); let i = 0; while (i < d.length && Math.abs(d[i]) < .004) i++; BARK[k] = { buf, on: Math.max(0, i / buf.sampleRate - .002) }; }).catch(() => {}); }
 if (typeof window !== 'undefined') setTimeout(() => { for (const k in REC.barks || {}) barkGet(k); }, 1500);
+const ENG_LV = 1.5;   // how loud the real engine sits against everything else
 const BARK_LV = .44, near = (v, by) => v * (1 + (Math.random() * 2 - 1) * by);   // a little different every time, so it never sounds like a loop
 function woofReal(k, at = 0, lv = 1, rate = 1) { const b = BARK[k], s = ctx.createBufferSource(), g = gain(BARK_LV * near(lv, .1), fxBus); s.buffer = b.buf; s.playbackRate.value = near(rate, .025); s.connect(g); s.start(now() + at, b.on); }
 export function bark(kind = 'happy') { tr('bark', [kind]);
@@ -351,11 +399,12 @@ export function rattle(v = .7) { if (!ctx) return; const t = ctx.currentTime, du
   const n = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), bp = ctx.createBiquadFilter(), g = ctx.createGain(); n.buffer = buf; hp.type = 'highpass'; hp.frequency.value = 2400; bp.type = 'peaking'; bp.frequency.value = 6000; bp.gain.value = 5; g.gain.value = .32 * v;
   n.connect(hp); hp.connect(bp); bp.connect(g); g.connect(master); n.start(t); }
 // the lauburu boost (Batch 17): a bright two-note chime for grabbing it, a rush of air, and the engine roaring up for four seconds
-export function boost() { tr('boost', []); if (!ctx) return; const t = ctx.currentTime;
+export function boost() { tr('boost', []); if (!ctx) return; const t = ctx.currentTime; E.boostT = t + 4;
   [[880, 0], [1318.5, .09]].forEach(([f, d]) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.12, t + d + .01); g.gain.exponentialRampToValueAtTime(.001, t + d + .5); o.connect(g); g.connect(master); o.start(t + d); o.stop(t + d + .55); });
   const sr = ctx.sampleRate, buf = ctx.createBuffer(1, sr * 1.4, sr), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  const n = ctx.createBufferSource(); n.buffer = buf; const nf = ctx.createBiquadFilter(); nf.type = 'bandpass'; nf.Q.value = 1.4; nf.frequency.setValueAtTime(400, t); nf.frequency.exponentialRampToValueAtTime(2600, t + 1.1);
-  const ng = ctx.createGain(); ng.gain.setValueAtTime(0, t); ng.gain.linearRampToValueAtTime(.16, t + .2); ng.gain.linearRampToValueAtTime(0, t + 1.3); n.connect(nf); nf.connect(ng); ng.connect(master); n.start(t); n.stop(t + 1.4);
+  const n = ctx.createBufferSource(); n.buffer = buf; const nf = ctx.createBiquadFilter(), real = !!E.rec?.idle; nf.type = 'bandpass'; nf.Q.value = real ? .9 : 1.4; nf.frequency.setValueAtTime(real ? 260 : 400, t); nf.frequency.exponentialRampToValueAtTime(real ? 700 : 2600, t + (real ? .5 : 1.1));
+  const ng = ctx.createGain(); ng.gain.setValueAtTime(0, t); ng.gain.linearRampToValueAtTime(real ? .05 : .16, t + (real ? .1 : .2)); ng.gain.linearRampToValueAtTime(0, t + (real ? .7 : 1.3)); n.connect(nf); nf.connect(ng); ng.connect(master); n.start(t); n.stop(t + 1.4);
+  if (real) return;   // the push comes from the General itself (see boostNow); the made-up roar below sounded like a prop plane over it (Michael, Dec 26)
   const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(500, t); f.frequency.linearRampToValueAtTime(1500, t + .7); f.frequency.linearRampToValueAtTime(700, t + 4.2);
   const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.07, t + .35); g.gain.setValueAtTime(.07, t + 3.3); g.gain.linearRampToValueAtTime(0, t + 4.3); f.connect(g); g.connect(master);
   for (const dt of [-7, 7]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.detune.value = dt; o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(190, t + .8); o.frequency.setValueAtTime(190, t + 3.4); o.frequency.exponentialRampToValueAtTime(120, t + 4.3); o.connect(f); o.start(t); o.stop(t + 4.4); } }

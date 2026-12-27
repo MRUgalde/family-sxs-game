@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261226-2200';
+export const VERSION = '20261227-0051';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -114,6 +114,10 @@ export const NEWS = [
     'Scenery: rush clumps along the Hole in the Ground creek, a wandering Red Mountain creek with dry grass and rougher cliffs, windows all the way around the Alturas hotel, and snow on the Fox and Vya hills when it snows.',
     'Rain rings now show on the road too, and cattle and horses call now and then when you drive near them.',
     'The Badges tab counts all 61 badges.' ] },
+  { v: '20261226-2312', items: [
+    'The General now sounds like the real one: its own startup, idle, revs and shutoff, from your recording and Landon\'s drive.',
+    'When the phone is working hard, the picture now softens no further than 1.3x.',
+    'Speed check (Test drive): new rows for near aspens off and far aspens off, to show which trees cost the most. The old dash effects row is gone; those effects are long out of the game.' ] },
   { v: '20261226-2114', items: [
     'Smoother driving: the driving picture is drawn with 44% fewer dots (sharpness C, your pick). Menus, the dash and the license cards stay just as sharp.',
     'Speed check (Test drive): the heading shows the sharpness the game really draws.' ] },

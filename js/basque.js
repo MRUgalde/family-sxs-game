@@ -2,9 +2,9 @@
 // and a sheep wagon camp with bread in the dutch oven. Sheep always move off unharmed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { M, canvasTex } from './world.js?v=20261226-2200';
-import * as MD from './models.js?v=20261226-2200';
-import * as MO from './motion.js?v=20261226-2200';
+import { M, canvasTex } from './world.js?v=20261227-0051';
+import * as MD from './models.js?v=20261227-0051';
+import * as MO from './motion.js?v=20261227-0051';
 
 // ---------- stone boys (harri mutilak): tall stacked-rock cairns on the high ground ----------
 export function stoneBoy(rnd) {
