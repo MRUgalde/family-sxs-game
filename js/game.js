@@ -2122,7 +2122,7 @@ async function speedCheck() { if (!S.sandbox || SPD.on) return; const tr = TRAIL
     ['Shadows every 2nd frame', () => { renderer.shadowMap.autoUpdate = false; SPD.every = 2; }, () => { renderer.shadowMap.autoUpdate = true; SPD.every = 1; }],
     ['Aspens off', () => vis(asp, false), () => vis(asp, true)],
     ['Near aspens off', () => aspLv(l => l < 2), () => aspLv(null)],
-    ['Far aspens off', () => aspLv(l => l === 2), () => aspLv(null)],
+    ['Far aspens off', () => aspLv(l => l >= 2), () => aspLv(null)],
     ['Sagebrush off', () => vis(sage, false), () => vis(sage, true)],
     ['Half resolution', () => prSet(.5), () => prSet(1)],
     ['Empty scene', () => { scene.children.forEach(o => { if (o.visible && !o.isLight) { hide.push(o); o.visible = false; } }); }, () => { hide.forEach(o => o.visible = true); hide.length = 0; }],
