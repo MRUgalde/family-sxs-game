@@ -250,7 +250,11 @@ export function buildLake(scene, ground, L, rnd) {
     willow(at(.55, .95 * L.sd, 1.04), 2.4, M({ color: '#9a5a2e', roughness: 1, flatShading: true }));
     for (let k = 0; k < 5; k++) { const a = rnd() * 6.283; willow(at(Math.cos(a), Math.sin(a), 1.05), 1.1 + rnd() * .6); }
     const fm = M({ color: '#8c857a', roughness: 1 }); const tp = M({ color: '#3f4a3a', metalness: .5, roughness: .6 });
-    for (let k = 0; k < 16; k++) { const c = -.75 + k * .1, p0 = at(c, -1.14 * L.sd, 1), p1 = at(c + .1, -1.14 * L.sd, 1); const y0 = ground(p0.x, p0.z), y1 = ground(p1.x, p1.z);
+    /* Dec 27 (Michael: it ran into the road): the fence now follows the road on the reservoir side, 4 m off its edge and clear of the finish stone boy,
+       in 7 m panels, skipping any panel that would stand in the water */
+    const RD = L.road, segs = []; if (RD) for (let t = RD.s0 - 56; t < RD.s0 + 48; t += 7) { const d = L.sd * (RD.hw + (Math.abs(t + 3.5 - RD.s0) < 9 ? 5.5 : 4)); const p0 = RD.at(t, d), p1 = RD.at(t + 7, d); if (!RD.inWater(p0.x, p0.z) && !RD.inWater(p1.x, p1.z)) segs.push([p0, p1]); }
+    else for (let k = 0; k < 16; k++) segs.push([at(-.75 + k * .1, -1.14 * L.sd, 1), at(-.65 + k * .1, -1.14 * L.sd, 1)]);
+    for (let k = 0; k < segs.length; k++) { const [p0, p1] = segs[k]; const y0 = ground(p0.x, p0.z), y1 = ground(p1.x, p1.z);
       for (const s of [-1, 1]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(.07, .08, 1.9, 6), fm); leg.position.set(p0.x, y0 + .8, p0.z); leg.rotation.set(0, Math.atan2(p1.x - p0.x, p1.z - p0.z), s * .5); g.add(leg); }
       const len = Math.hypot(p1.x - p0.x, p1.z - p0.z); for (const hh of [.75, 1.15]) { const rail = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, len, 6), fm); rail.position.set((p0.x + p1.x) / 2, (y0 + y1) / 2 + hh, (p0.z + p1.z) / 2); rail.rotation.set(Math.PI / 2, 0, 0); rail.lookAt(p1.x, (y0 + y1) / 2 + hh, p1.z); rail.rotateX(Math.PI / 2); g.add(rail); }
       if (k % 2) { const t = new THREE.Mesh(new THREE.BoxGeometry(.06, 1.3, .06), tp); t.position.set((p0.x + p1.x) / 2, y0 + .6, (p0.z + p1.z) / 2); g.add(t); } }

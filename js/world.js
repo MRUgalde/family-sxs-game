@@ -810,6 +810,9 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     const faceM = M({ map: signT, roughness: .95 }), edgeM = M({ color: '#5f4b37', roughness: 1 });
     const board = new THREE.Mesh(new THREE.BoxGeometry(1.45, .62, .06), [edgeM, edgeM, edgeM, edgeM, faceM, faceM]); board.position.y = 1.18; board.castShadow = true; sign.add(board);
     finDecor = { sbs, sign: { x: sx, y: sy, z: sz, rot: -fh }, lantern: lan, setDark(d) { glassM.emissiveIntensity = d ? 2.4 : 0; flame.intensity = d ? 12 : 0; haloM.opacity = d ? .7 : 0; }, flicker(t) { if (flame.intensity) { const f = 1 + Math.sin(t * 23) * .06 + Math.sin(t * 7.1) * .05; flame.intensity = 12 * f; haloM.opacity = .7 * f; glassM.emissiveIntensity = 2.4 * f; } } }; }
+  /* Dec 27: Boulder's fence follows the road itself (on the reservoir side, off the road), so it can never cross it when a run is relaid */
+  if (lake) { lake.road = { s0: PS[finishI], hw: ROAD_W / 2, inWater: (x, z) => lakeE(x, z) < 1.12, at: (t, d) => { let i = atS(t); if (PS[i] > t && i > 0) i--; const j = Math.min(PX.length - 1, i + 1), f = PS[j] > PS[i] ? Math.max(0, Math.min(1, (t - PS[i]) / (PS[j] - PS[i]))) : 0;
+    let da = PH[j] - PH[i]; da -= Math.round(da / 6.2832) * 6.2832; const a = PH[i] + da * f, x0 = PX[i] + (PX[j] - PX[i]) * f, z0 = PZ[i] + (PZ[j] - PZ[i]) * f; return { x: x0 + Math.cos(a) * d, z: z0 + Math.sin(a) * d }; } }; }
   const lakeDecor = lake ? buildLake(scene, ground, lake, rnd) : null;
   // Cedarville's Main Street lines the last stretch of its trail, with The Country Hearth's hidden finish
   let cedar = null;
@@ -937,7 +940,10 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     const chunks = new Map(); for (const it of items) { const k = it.n + '|' + Math.floor(it.at / 80); if (!chunks.has(k)) chunks.set(k, []); chunks.get(k).push(it); }
     for (const [k, list] of chunks) { const cx = list.reduce((a, b) => a + b.x, 0) / list.length, cz = list.reduce((a, b) => a + b.z, 0) / list.length, cy = list[0].y;
       const im = instModel(list[0].n, list.map(it => [it.x - cx, it.y - cy, it.z - cz, it.s, it.ry])); if (!im) continue; if (list[0].n !== 'edges/rockpile') im.castShadow = false;
-      const lod = new THREE.LOD(); lod.position.set(cx, cy, cz); lod.addLevel(im, 0); lod.addLevel(new THREE.Object3D(), list[0].dist); lod.userData.edges = list[0].n; scene.add(lod); } }
+      /* Dec 27 weight check: the berms use a copy with a fifth of the triangles (the same shape within a few cm, the same picture) and stop at 110 m,
+         so this update draws no heavier than the last near Gerlach */
+      let lvl = im, far = list[0].dist; if (list[0].n === 'edges/berm' && MD.has('edges/berm-lo')) { const lo = instModel('edges/berm-lo', list.map(it => [it.x - cx, it.y - cy, it.z - cz, it.s, it.ry])); if (lo) { lo.material = im.material; lo.castShadow = false; lo.receiveShadow = im.receiveShadow; lvl = lo; far = 110; } }
+      const lod = new THREE.LOD(); lod.position.set(cx, cy, cz); lod.addLevel(lvl, 0); lod.addLevel(new THREE.Object3D(), far); lod.userData.edges = list[0].n; scene.add(lod); } }
   // Barrett's treats (Michael, Dec 22, Batch 5): small dog-bone treats lying on the road on every run, each a little refill of his bar
   // (his tennis ball stays the big one). Three on the easy runs, up to five on the long ones, and five on rocky Stockade. Own random
   // stream, so nothing else on the trail moves.

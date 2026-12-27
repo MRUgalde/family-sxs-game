@@ -46,7 +46,7 @@ const CFG = {
   'props/can': { fit: 'h', size: .45, metal: .3 }, 'props/can-white': { fit: 'h', size: .45, metal: .3 }, 'props/campfire': { fit: 'len', size: 1.5, metal: 0 },
   'props/flygeyser': { fit: 'len', size: 10, metal: 0 }, 'props/shed': { fit: 'len', size: 3, metal: 0 },
   'props/creekgrass': { fit: 'len', size: .6, metal: 0 }, 'props/cooler': { fit: 'h', size: .7, metal: 0 }, 'props/willow': { fit: 'len', size: 3, metal: 0 },
-  'edges/gravel': { fit: 'len', size: 2, metal: 0 }, 'edges/rockpile': { fit: 'len', size: 1.5, metal: 0 }, 'edges/berm': { fit: 'len', size: 4, metal: 0 }, 'edges/drygrass': { fit: 'len', size: .5, metal: 0 },
+  'edges/gravel': { fit: 'len', size: 2, metal: 0 }, 'edges/rockpile': { fit: 'len', size: 1.5, metal: 0 }, 'edges/berm': { fit: 'len', size: 4, metal: 0 }, 'edges/berm-lo': { fit: 'len', size: 4, metal: 0 }, 'edges/drygrass': { fit: 'len', size: .5, metal: 0 },
   fence: { fit: 'len', size: 6 }, cattleguard: { fit: 'len', size: 5 }, sheepwagon: { fit: 'len', size: 4 }, stoneboys: { fit: 'h', size: 2 },
   // the five approved stone boys (Dec 21, ledger B10): two stand either side of every Nevada finish (Batch 22). Fetched per run.
   ...Object.fromEntries(['capped', 'lumpy', 'squat', 'tall', 'tapered'].map(k => ['stoneboys2/stoneboy-' + k, { fit: 'h', size: 1, metal: 0, lazy: 'fin', tex: { normalMap: 512, roughnessMap: 0 } }])),
