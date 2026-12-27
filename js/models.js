@@ -173,6 +173,9 @@ export function rig(n, size) { const p = store[n]; if (!p?.rig) return null; con
   const f = body.userData?.front || [0, 0, 1]; const front = new THREE.Vector3(f[0], 0, f[2]).normalize(), axis = new THREE.Vector3().crossVectors(front, new THREE.Vector3(0, 1, 0)).normalize();
   const legs = ['LegFL', 'LegFR', 'LegBL', 'LegBR'].map(by); const parts = [body, by('Head'), by('Tail'), ...legs].filter(Boolean);
   for (const o of parts) { o.userData.q0 = o.quaternion.clone(); o.userData.p0 = o.position.clone(); }
-  return { root, fix, body, head: by('Head'), tail: by('Tail'), legs: legs[0] ? legs : [], front, axis, H: p.fileH, L: p.fileL, name: n, meters: (size || p.base) * (p.fit === 'h' ? 1 : p.size.y / p.base) }; }
+  /* Dec 27 weight check: its one-piece still twin rides along, hidden; past 70 m the animal shows that (one draw) instead of its eight moving parts */
+  let still = null; { if (p.stillOf === undefined) p.stillOf = Object.keys(store).find(k => store[k]?.twin === n) || null; const t = p.stillOf && store[p.stillOf];
+    if (t?.geo) { still = new THREE.Mesh(t.geo, t.mat); still.position.copy(fix.position); still.quaternion.copy(fix.quaternion); still.scale.copy(fix.scale); still.matrixAutoUpdate = true; still.castShadow = true; still.receiveShadow = true; still.visible = false; root.add(still); } }
+  return { root, fix, still, body, head: by('Head'), tail: by('Tail'), legs: legs[0] ? legs : [], front, axis, H: p.fileH, L: p.fileL, name: n, meters: (size || p.base) * (p.fit === 'h' ? 1 : p.size.y / p.base) }; }
 // size of the model at a given fit size
 export function dims(n, size) { const p = store[n]; if (!p) return null; const c = CFG[n]; const k = size ? size / (c.fit === 'h' ? p.size.y : Math.max(p.size.x, p.size.z)) : 1; return p.size.clone().multiplyScalar(k); }

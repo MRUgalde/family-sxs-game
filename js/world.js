@@ -940,9 +940,9 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     const chunks = new Map(); for (const it of items) { const k = it.n + '|' + Math.floor(it.at / 80); if (!chunks.has(k)) chunks.set(k, []); chunks.get(k).push(it); }
     for (const [k, list] of chunks) { const cx = list.reduce((a, b) => a + b.x, 0) / list.length, cz = list.reduce((a, b) => a + b.z, 0) / list.length, cy = list[0].y;
       const im = instModel(list[0].n, list.map(it => [it.x - cx, it.y - cy, it.z - cz, it.s, it.ry])); if (!im) continue; if (list[0].n !== 'edges/rockpile') im.castShadow = false;
-      /* Dec 27 weight check: the berms use a copy with a fifth of the triangles (the same shape within a few cm, the same picture) and stop at 110 m,
+      /* Dec 27 weight check: the berms use a copy with a fifth of the triangles (the same shape within a few cm, the same picture) and stop at 95 m,
          so this update draws no heavier than the last near Gerlach */
-      let lvl = im, far = list[0].dist; if (list[0].n === 'edges/berm' && MD.has('edges/berm-lo')) { const lo = instModel('edges/berm-lo', list.map(it => [it.x - cx, it.y - cy, it.z - cz, it.s, it.ry])); if (lo) { lo.material = im.material; lo.castShadow = false; lo.receiveShadow = im.receiveShadow; lvl = lo; far = 110; } }
+      let lvl = im, far = list[0].dist; if (list[0].n === 'edges/berm' && MD.has('edges/berm-lo')) { const lo = instModel('edges/berm-lo', list.map(it => [it.x - cx, it.y - cy, it.z - cz, it.s, it.ry])); if (lo) { lo.material = im.material; lo.castShadow = false; lo.receiveShadow = im.receiveShadow; lvl = lo; far = 95; } }
       const lod = new THREE.LOD(); lod.position.set(cx, cy, cz); lod.addLevel(lvl, 0); lod.addLevel(new THREE.Object3D(), far); lod.userData.edges = list[0].n; scene.add(lod); } }
   // Barrett's treats (Michael, Dec 22, Batch 5): small dog-bone treats lying on the road on every run, each a little refill of his bar
   // (his tennis ball stays the big one). Three on the easy runs, up to five on the long ones, and five on rocky Stockade. Own random

@@ -39,7 +39,8 @@ export function tick(dt) { if (!(dt > 0)) return;
     if (!root.visible || (root.parent && !root.parent.visible)) { st.lx = null; continue; }
     r.fix.updateWorldMatrix(true, false); const e = r.fix.matrixWorld.elements, x = e[12], y = e[13], z = e[14];
     // far off: not drawn at all (the sheep bands and herds stood in the draw list from the start line), and nothing to move
-    if (st.kind !== 'rider' && st.kind !== 'dog' && focus) { const far = Math.hypot(x - focus.x, z - focus.z) > 170; if (r.fix.visible === far) r.fix.visible = !far; if (far) { st.lx = null; continue; } }
+    if (st.kind !== 'rider' && st.kind !== 'dog' && focus) { const d = Math.hypot(x - focus.x, z - focus.z), far = d > 170, mid = !far && d > 70 && !!r.still;
+      if (r.fix.visible === (far || mid)) r.fix.visible = !(far || mid); if (r.still && r.still.visible !== mid) r.still.visible = mid; if (far || mid) { st.lx = null; continue; } }   /* past 70 m: the one-piece still (Dec 27) */
     // how fast its own place is moving (and, for the ones riding in the General, how hard it is being pushed)
     if (st.lx !== null) { const nvx = (x - st.lx) / dt, nvy = (y - st.ly) / dt, nvz = (z - st.lz) / dt;
       if (Math.hypot(nvx, nvz) < 80) { const k = Math.min(1, dt / .07); const ax = (nvx - st.vx) / dt, ay = (nvy - st.vy) / dt, az = (nvz - st.vz) / dt;
