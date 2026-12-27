@@ -977,7 +977,7 @@ button.tl{cursor:pointer}
 .hmsg.warn b{color:#ffa060}.hmsg.ahead b{color:#7fe08a;font-size:26px}.hmsg.behind b{color:#ff8a78;font-size:26px}
 @keyframes hmsg{0%{transform:scale(1.18);opacity:0}100%{transform:scale(1);opacity:1}}
 #alert{display:none}
-.hexes{position:absolute;left:calc(10px + var(--sal));bottom:calc(var(--dashH,190px) + 6px);display:flex;flex-direction:column;align-items:center;pointer-events:none;z-index:4;transform-origin:0 100%;transition:transform .2s}
+.hexes{position:absolute;left:calc(10px + var(--sal));bottom:calc(var(--dashPx, calc(var(--dashH) + var(--sab))) + 6px);display:flex;flex-direction:column;align-items:center;pointer-events:none;z-index:4;transform-origin:0 100%;transition:transform .2s}
 .hexes.tight{transform:scale(.82)}
 .hx{--s:1;width:calc(61px * var(--s));height:calc(61px * var(--s));margin:-3px 0;transition:width .3s,height .3s}
 .hx.big{width:calc(85px * var(--s));height:calc(85px * var(--s))}
@@ -1006,14 +1006,14 @@ button.tl{cursor:pointer}
 #hud .dash .console .mphgauge{position:absolute;width:var(--gauge);height:var(--gauge);top:calc(50% - var(--rockH) / 2 - var(--swPad));left:calc(50vw - var(--gauge) / 2 - 8px - var(--sal))}   /* ring top level with the top of the switch box */
 #hud .dash .console .switches{position:absolute;top:50%;padding:var(--swPad);left:calc((50vw - var(--gauge) / 2) / 2 - 8px - var(--sal));transform:translate(-50%,-50%)}
 #hud .dash .rocker{width:50px;height:var(--rockH)}
-#hud .dash .left{transform:translateY(10px)}
+#hud .dash .steerzone .track{transform:translateY(10px)}   /* only the drawn wheel and rail move down, so the touch area stays where it was on live */
 .gline b{font-size:16px;letter-spacing:.03em}.gline .gap{font-size:22px}
 @media (orientation:landscape) and (max-height:500px){
   #hud .dash .console{display:flex;height:auto}
   #hud .dash .console .mphgauge,#hud .dash .console .switches{position:static;transform:none}
   #hud .dash{--gauge:56px;--rockH:46px;--swPad:4px}
   #hud .dash .rocker{width:46px;height:46px}
-  #hud .dash .left{transform:none}
+  #hud .dash .steerzone .track{transform:none}
 }
 
 /* Dec 27: the meters keep a clear 5 px gap between hexes, also when a low one grows */
