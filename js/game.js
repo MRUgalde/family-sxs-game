@@ -1456,7 +1456,7 @@ function render(dt) {
   if (R.state === 'unload') { const cp = c.position, a = Math.min(1, R.unT / 5);   // low, ahead and off to the side, watching the General come down the ramp
     camera.position.set(-8.2 + a * 1.2, R.rig.groundY + 2.4 - a * .4, -.6 + a * .4); camera.lookAt(cp.x * .5, cp.y + .9 - a * .2, cp.z + (1 - a) * 1.5);
     sun.position.copy(cp).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(cp); renderer.render(scene, camera); return; }
-  if (!dashPx) { placeDashHex(); dashPx = $('dash').offsetHeight; document.documentElement.style.setProperty('--dashH', dashPx + 'px'); setBand(); } setLift(dashPx * (innerWidth > innerHeight ? 1.2 : .55));
+  if (!dashPx) { placeDashHex(); dashPx = $('dash').offsetHeight; document.documentElement.style.setProperty('--dashPx', dashPx + 'px');   /* the dash's real height, safe area included, for the meter stack; --dashH itself stays as laid out */ setBand(); } setLift(dashPx * (innerWidth > innerHeight ? 1.2 : .55));
   const k = 1 + Math.min(1, Math.abs(R.v) / 26) * .1; const portrait = innerWidth < innerHeight;
   R.lauE = (R.lauE || 0) + ((R.lau > 0 ? 1 : 0) - (R.lauE || 0)) * Math.min(1, dt * (R.lau > 0 ? 3 : 1.2));   // the camera eases back a little while the boost runs
   const wide = (R.trail.far ? 1.24 : 1) * (1 + .13 * R.lauE), back = (portrait ? 8.6 : 7.4) * k * wide, up = (portrait ? 4.6 : 3.7) * k * (R.trail.far ? 1.14 : 1); R.glow?.update(performance.now() / 1000, camera, R.frp || R.state === 'done' ? 0 : 1 - (Math.hypot(R.x, R.z + 330) - 650) / 300);   // classic chase view, low behind the General (Michael, Dec 20)
