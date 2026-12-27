@@ -30,7 +30,7 @@ export function buildAspens(scene, ground, spots, rnd, offRoad, nearRoad = null,
   if (MD.has('aspen')) { const carve = new Set(); if (nearRoad) { const picks = trees.filter(t => { const d = nearRoad(t.x, t.z); return d > 4.5 && d < 11 && Math.abs(t.lean) < .3; }); const st = Math.max(1, Math.floor(picks.length / 6)); for (let k = 0; k < picks.length && carve.size < 6; k += st) carve.add(picks[k]); }
     // Batch 24: one more hand-built trunk near the road, straight and thick enough, for Michael's real "MU + IU" carving (ledger B05)
     if (nearRoad && opts.muiu) { const ok = t => !carve.has(t) && !t.leanSpot && Math.abs(t.lean) < .12 && (offRoad ? offRoad(t.x, t.z) : true) && (typeof opts.muiu !== 'function' || opts.muiu(t.x, t.z)) && nearRoad(t.x, t.z) > 4 && nearRoad(t.x, t.z) < 11;
-      const mu = trees.filter(ok).sort((a, b) => b.r - a.r)[0]; if (mu) { carve.add(mu); mu.muiu = true; } }
+      const mu = trees.filter(ok).sort((a, b) => b.r - a.r)[0]; if (mu) { carve.add(mu); mu.muiu = true; mu.r = Math.max(mu.r, .22); } }   /* Dec 27: an old, thick aspen, so the carving can face the trail at full size */
     for (const t of trees) t.model = !t.leanSpot && !carve.has(t); }
   const group = new THREE.Group(); group.userData.aspens = true; scene.add(group);
   const tmp = new THREE.Object3D(), q = new THREE.Quaternion(), axis = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), col = new THREE.Color();
