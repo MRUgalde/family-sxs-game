@@ -539,7 +539,7 @@ function drawBadges() { const o = window.__wall, d = app.driver; const xb = Obje
   const extra = xf.length ? `<h3 class="lbl">Other finds</h3><div class="blist">${xf.map(b => { const has = !!app.badges[b.id]; const [p, g] = badgeProgress(b, app.badges);
     return `<button class="brow2" data-x="${b.id}">${medal(b, has)}<span><b>${esc(b.secret && !has ? 'Secret' : b.name)}</b><small>${has ? 'Earned' : g > 1 ? `${p} of ${g}` : 'Not yet'}</small></span></button>`; }).join('')}</div>` : '';
   $('badgeGrid').className = 'bboard'; $('badgeGrid').innerHTML = WALL.wallHTML(L, { medal, ICON, esc, label: b => lvLabel(BX[b.id] || b, b.lv) }) + extra;
-  const crown = o ? (o.crown ? crownMedal(true, nameOf(1)) : '') : brCell(); if (crown) document.querySelector('.hwall').insertAdjacentHTML('afterbegin', `<div class="wallcrown">${crown}</div>`);
+  const crown = o ? (o.crown ? (o.crown === 'other' ? crownMedal(false, nameOf(3)) : crownMedal(true, nameOf(1))) : '') : brCell();   /* test pictures: o.crown true = your own, 'other' = Payton holds it */ if (crown) document.querySelector('.hwall').insertAdjacentHTML('afterbegin', `<div class="wallcrown">${crown}</div>`);
   /* a badge earned since the last look starts on the walnut side and turns over, one after another */
   [...fresh].forEach((id, k) => { const t = document.querySelector(`#badgeGrid .tl[data-id="${id}"]`); if (!t) return; t.classList.remove('won');
     setTimeout(() => t.classList.add('turn'), 450 + k * 380); });

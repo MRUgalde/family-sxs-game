@@ -288,7 +288,7 @@ function setRewards(o={}){
  if(!RW.gog){const g=new THREE.Group();for(const sx of [-1,1]){const r=new THREE.Mesh(new THREE.TorusGeometry(.035,.012,6,14),rwMat.gog);r.position.x=sx*.04;g.add(r);const l=new THREE.Mesh(new THREE.CircleGeometry(.032,14),rwMat.lens);l.position.set(sx*.04,0,.004);g.add(l)}const st=new THREE.Mesh(new THREE.TorusGeometry(.07,.008,5,16,Math.PI),rwMat.gog);st.rotation.x=-Math.PI/2;st.position.z=-.04;g.add(st);RW.gog=g;barrett.add(g)}
  if(!RW.whip){const g=new THREE.Group();const p=new THREE.Mesh(new THREE.CylinderGeometry(.008,.012,1.6,6),rwMat.pole);p.position.y=.8;g.add(p);const f=new THREE.Mesh(new THREE.PlaneGeometry(.3,.2),rwMat.flag);f.position.set(0,1.48,.15);f.rotation.y=Math.PI/2;g.add(f);RW.whip=g;RW.flag=f;body.add(g)}
  if(RW.gog&&RW.gog.parent!==barrett){barrett.add(RW.gog);RW.gog.rotation.set(0,0,0)}
- const D=RW.pose||{band:[-.25,1.49,-.02],gog:[-.39,1.63,.1],whip:[-.66,1.92,1.86],ry:-.785};RW.gog.scale.setScalar(1.35);RW.band.position.set(...D.band);RW.gog.position.set(...D.gog);RW.whip.position.set(...D.whip);RW.band.rotation.y=RW.gog.rotation.y=D.ry;
+ const D=RW.pose||{band:[-.25,1.49,-.02],gog:[-.37,1.6,.08],whip:[-.66,1.92,1.86],ry:-.785};RW.gog.scale.setScalar(1.35);RW.band.position.set(...D.band);RW.gog.position.set(...D.gog);RW.whip.position.set(...D.whip);RW.band.rotation.y=RW.gog.rotation.y=D.ry;
  // Batch 24: Barrett's head turns now, so the goggles ride on it (put in place on the still pose first, then handed to the head)
  if(RW.head){barrett.updateMatrixWorld(true);RW.head.attach(RW.gog)}
  // Batch 25, Family Cup: the Cup flag on last week's winner's rack, and the rubber chicken on the light bar of whoever lost a call-out
