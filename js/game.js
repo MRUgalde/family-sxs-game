@@ -1401,7 +1401,7 @@ function step(dt) {
           else { R.secretsDone[sc.id] = 1; if (sc.id === 'fishin' && w.trout) w.trout.t = 0; secretFound(sc.id, R); } } } }
     if (sc.need === 'slow' && d < sc.r + 8) { if (Math.abs(R.v) < 6.5 && d < sc.r) { R.secretsDone[sc.id] = 1; R.mustangT = 0; for (const h of sc.herd) { h.state = 'gallop'; h.t = 0; } toast('The mustangs run with you', 'Keep it easy, they stay as long as you do'); R.bk.herd = sc; }
       else if (Math.abs(R.v) > 9 && !R.warned[sc.id]) { R.warned[sc.id] = 1; R.secretsDone[sc.id] = 1; for (const h of sc.herd) { h.state = 'flee'; h.t = 0; h.fleeDir = Math.atan2(h.g.position.x - R.x, -(h.g.position.z - R.z)); } toast('Too fast, the horses spooked', 'Come back slow next time'); } } }
-  if (w.fire) { const on = wx.night || wx.golden; w.fire.light.intensity = on ? 9 + Math.sin(R.t * 13) * 2 + Math.sin(R.t * 7.3) * 1.5 : 0; w.fire.flame.visible = w.fire.inner.visible = on;
+  if (w.fire) { const on = wx.night || wx.golden; w.fire.light.intensity = on ? 4.5 + Math.sin(R.t * 13) * 1 + Math.sin(R.t * 7.3) * .8 : 0;   /* Dec 27: softer, so the ring stones keep their color by the fire */ w.fire.flame.visible = w.fire.inner.visible = on;
     w.fire.flame.scale.set(1 + Math.sin(R.t * 11) * .08, 2.1 + Math.sin(R.t * 9) * .25, 1 + Math.cos(R.t * 10) * .08); }
   if (w.trout) { const tr = w.trout; tr.t += dt; const p = tr.t % 5; tr.g.visible = p < .9; if (p < .9) { const u = p / .9; tr.g.position.set(tr.base.x, tr.base.y + Math.sin(u * Math.PI) * 1.1, tr.base.z - u * 1.2); tr.g.rotation.x = (u - .5) * 2.2; } }
   for (const wt of w.waters) wt.offset.y -= dt * .35;

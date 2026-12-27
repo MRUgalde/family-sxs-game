@@ -689,7 +689,8 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     for (const c of creeks) { const i = c.i, lx = Math.cos(PH[i]), lz = Math.sin(PH[i]);
       for (const sd of [-1, 1]) { spots.push({ x: PX[i] + lx * sd * (ROAD_W / 2 + 7), z: PZ[i] + lz * sd * (ROAD_W / 2 + 7), r: 7, n: 10 });
         for (const ds of [-9, -3, 4, 10]) { const k = atS(PS[i] + ds); spots.push({ x: PX[k] + Math.cos(PH[k]) * sd * (ROAD_W / 2 + 1.4), z: PZ[k] + Math.sin(PH[k]) * sd * (ROAD_W / 2 + 1.4), r: .8, n: 1, lean: { x: PX[k], z: PZ[k], a: .22 } }); } } }
-    for (const s of secrets) if (s.id === 'campfire' || s.id === 'fishin') spots.push({ x: s.x + 6, z: s.z - 5, r: 8, n: 11 });
+    /* the stand by the campfire sits back a little, so no trunk grows inside the fire ring or between the chairs (Dec 27); same tree count */
+    for (const s of secrets) if (s.id === 'campfire' || s.id === 'fishin') spots.push(s.id === 'campfire' ? { x: s.x + 9, z: s.z - 7.5, r: 6.5, n: 11 } : { x: s.x + 6, z: s.z - 5, r: 8, n: 11 });
     for (let k = 0; k < 8; k++) { const i = atS(L * (.08 + k * .11 + rnd() * .05)); const sd = rnd() < .5 ? -1 : 1, off = 14 + rnd() * 26;
       spots.push({ x: PX[i] + Math.cos(PH[i]) * sd * off, z: PZ[i] + Math.sin(PH[i]) * sd * off, r: 7 + rnd() * 4, n: 9 + Math.floor(rnd() * 5) });
       if (k % 2) cliffs.push({ x: PX[i] + Math.cos(PH[i]) * sd * (off + 30), z: PZ[i] + Math.sin(PH[i]) * sd * (off + 30) }); }
@@ -1438,9 +1439,18 @@ function buildCamp(scene, ground, x, z) {
   const ring = MD.mesh('props/campfire', 1.6); if (ring) { ring.position.y = -.03; ring.receiveShadow = true; g.add(ring); }
   else { const st = M({ color: '#6e655c', roughness: .95 }); for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283; const r = new THREE.Mesh(boulderGeo(), st); r.scale.setScalar(.16 + (k % 3) * .03); r.position.set(Math.cos(a) * .7, .08, Math.sin(a) * .7); r.castShadow = true; g.add(r); } }
   for (let k = 0; k < 3; k++) { const l = new THREE.Mesh(new THREE.CapsuleGeometry(.07, .6, 4, 8), logM); l.rotation.set(Math.PI / 2 - .5, k * 2.1, 0); l.position.y = .18; g.add(l); }
-  const flameM = new THREE.MeshBasicMaterial({ color: '#ffb347', transparent: true, opacity: .9 }); const flame = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 10), flameM); flame.scale.set(1, 2.1, 1); flame.position.y = .45; g.add(flame);
-  const inner = new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff1b0' })); inner.scale.set(1, 1.8, 1); inner.position.y = .38; g.add(inner);
-  const light = new THREE.PointLight(0xff8a3a, 0, 22, 1.6); light.position.y = 1; g.add(light);
+  /* Dec 27 polish: real-looking flames (soft licks of light that glow and always face you) in place of the solid yellow egg; the game still
+     sizes and flickers `flame` and shows both only around sunset and after dark */
+  const tongue = (hot) => canvasTex(64, 128, (c, w, h) => { c.beginPath(); c.moveTo(w * .5, 2); c.bezierCurveTo(w * .62, h * .32, w * .98, h * .55, w * .86, h * .8); c.quadraticCurveTo(w * .7, h - 2, w * .5, h - 2);
+      c.quadraticCurveTo(w * .3, h - 2, w * .14, h * .8); c.bezierCurveTo(w * .02, h * .55, w * .38, h * .32, w * .5, 2); c.closePath(); c.clip();
+      const gr = c.createRadialGradient(w * .5, h * .82, 2, w * .5, h * .7, h * .62); if (hot) { gr.addColorStop(0, 'rgba(255,252,225,1)'); gr.addColorStop(.35, 'rgba(255,214,120,.95)'); gr.addColorStop(1, 'rgba(255,150,40,0)'); }
+      else { gr.addColorStop(0, 'rgba(255,200,90,1)'); gr.addColorStop(.45, 'rgba(255,120,30,.85)'); gr.addColorStop(1, 'rgba(200,50,10,0)'); } c.fillStyle = gr; c.fillRect(0, 0, w, h); });
+  const fsM = hot => new THREE.SpriteMaterial({ map: tongue(hot), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true });
+  const flame = new THREE.Group(); flame.position.y = .3; g.add(flame);
+  for (const [x, z, s, o] of [[0, 0, 1, .95], [.12, .06, .72, .8], [-.11, -.05, .66, .8]]) { const sp = new THREE.Sprite(fsM(false)); sp.material.opacity = o; sp.center.set(.5, 0); sp.scale.set(.5 * s, .5 * s, 1); sp.position.set(x, -.05, z); flame.add(sp); }
+  flame.scale.set(1, 2.1, 1);
+  const inner = new THREE.Group(); inner.position.y = .26; g.add(inner); { const sp = new THREE.Sprite(fsM(true)); sp.center.set(.5, 0); sp.scale.set(.32, .5, 1); inner.add(sp); }
+  const light = new THREE.PointLight(0xff8a3a, 0, 16, 2); light.position.y = 1.1; g.add(light);
   for (const [cx, cz, ry, col] of [[1.8, .4, -1.8, '#8a2e3b'], [-1.6, .9, 1.4, '#2f7f86'], [.2, -1.9, 3.1, '#556070']]) { const ch = new THREE.Group(); ch.position.set(cx, 0, cz); ch.rotation.y = ry; g.add(ch); buildChair(ch, col); }
   const log2 = new THREE.Mesh(new THREE.CapsuleGeometry(.18, 1.6, 4, 10), logM); log2.rotation.z = Math.PI / 2; log2.position.set(.3, .18, 1.9); g.add(log2);
   return { flame, inner, light, lit: false };
