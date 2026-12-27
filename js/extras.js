@@ -46,7 +46,7 @@ const flameTex = flip => canvasTex(1024, 200, (g, W, H) => { if (flip) { g.trans
   const tongue = (x0, len, y, w, grow) => { const L = len + grow * 2.2, hw = w + grow; g.beginPath(); g.moveTo(x0, y - hw);
     g.bezierCurveTo(x0 + L * .3, y - hw * 1.25, x0 + L * .55, y - hw * .2, x0 + L * .72, y - hw * .55); g.bezierCurveTo(x0 + L * .86, y - hw * .8, x0 + L * .95, y - hw * .9, x0 + L, y - hw * 1.3);
     g.bezierCurveTo(x0 + L * .9, y - hw * .2, x0 + L * .8, y + hw * .25, x0 + L * .62, y + hw * .2); g.bezierCurveTo(x0 + L * .45, y + hw * .15, x0 + L * .25, y + hw * 1.1, x0, y + hw); g.closePath(); g.fill(); };
-  const layer = (col, grow) => { g.fillStyle = col; g.fillRect(0, 26 - grow, 110, 150 + grow * 2); T.forEach(([x, l, y, w]) => tongue(x, l, y, w, grow)); };
+  const layer = (col, grow) => { g.fillStyle = col; g.beginPath(); g.roundRect(14 - grow, 26 - grow, 120 + grow, 150 + grow * 2, [80 + grow, 0, 0, 80 + grow]); g.fill();   /* a rounded nose, not a square block */ T.forEach(([x, l, y, w]) => tongue(x, l, y, w, grow)); };
   layer('#1f0a03', 6); layer('#c8301a', 0); layer('#ec6a1c', -6); layer('#f9a826', -12); layer('#ffe07a', -18); });
 // the dust devil: a tan swirl funnel with a few flecks
 const devilTex = () => canvasTex(256, 256, (g, W, H) => { const gr = g.createLinearGradient(0, 20, 0, 240); gr.addColorStop(0, 'rgba(240,214,162,.95)'); gr.addColorStop(1, 'rgba(176,128,72,.95)');
@@ -98,7 +98,7 @@ export function buildExtras(ctx) { const { car, body, barrett, RW } = ctx; const
     mesh(new THREE.SphereGeometry(.014, 8, 6), br, g, 0, .04, .085); mesh(new THREE.CylinderGeometry(.04, .046, .016, 16), black, g, 0, .004, 0);
     g.position.set(0, 1.115, -1.72); g.rotation.x = -.21; g.scale.setScalar(1.35); root.add(g); X.jack = g; }
   // --- decals: flames on both front sides, the dust devil on the hood, the sheep wagon on the tailgate, the trail stickers along its bottom ---
-  { const g = new THREE.Group(); const L = mesh(new THREE.PlaneGeometry(1.45, .33), decalMat(flameTex(true)), g, -.83, .86, -.55, 0, -Math.PI / 2, 0); const R = mesh(new THREE.PlaneGeometry(1.45, .33), decalMat(flameTex(false)), g, .83, .86, -.55, 0, Math.PI / 2, 0);
+  { const g = new THREE.Group(); const L = mesh(new THREE.PlaneGeometry(1.45, .33), decalMat(flameTex(false)), g, -.83, .86, -.55, 0, -Math.PI / 2, 0); const R = mesh(new THREE.PlaneGeometry(1.45, .33), decalMat(flameTex(true)), g, .83, .86, -.55, 0, Math.PI / 2, 0);
     L.castShadow = R.castShadow = false; root.add(g); X.flames = g; }
   { const m = mesh(new THREE.PlaneGeometry(.3, .3), decalMat(devilTex()), root, 0, 1.232, -1.47, -Math.PI / 2 - .26, 0, 0); m.castShadow = false; X.devil = m; }
   { const m = mesh(new THREE.PlaneGeometry(.44, .2), decalMat(wagonTex()), root, 0, 1.13, 1.995, 0, 0, 0); m.castShadow = false; X.wagon = m; }
