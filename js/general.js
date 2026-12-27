@@ -171,7 +171,7 @@ const mkSpot=(x,y,z,ang,int)=>{const s=new THREE.SpotLight(0xfff4e2,0,160,ang,.5
 const spots=[mkSpot(-.5,.9,-2.05,.42,0),mkSpot(.5,.9,-2.05,.42,0),mkSpot(0,1.99,-.78,.75,0),mkSpot(0,.7,-2.2,.6,0)];
 spots[2].target.position.set(0,0,-110);spots[2].angle=.46;spots[2].penumbra=.6;spots[2].distance=340;spots[2].decay=1.05;   // the roof light bar: a long beam far down the road (Michael, Dec 21)
 spots[3].target.position.set(0,0,-18);
-const tailGlow=new THREE.PointLight(0xff2010,0,4,2);tailGlow.position.set(0,.8,2.9);car.add(tailGlow);
+const tailGlow=new THREE.PointLight(0xff2010,0,2.6,2);tailGlow.position.set(0,.4,3.8);car.add(tailGlow);   /* Dec 27: behind and below the bumper, so the tail lights redden the ground behind without painting Barrett red in the bed */
 const SEATS={driver:[-.36,-.5],shot:[.36,-.5],behind:[-.36,.4],other:[.36,.4]};
 let riders=new THREE.Group();body.add(riders);
 // the family's Meshy riders (Dec 21, from their photos): seated, set on the cushions; the hand-built stand-ins stay if a file is missing
