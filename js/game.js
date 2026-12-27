@@ -1792,7 +1792,7 @@ function animal(a, dt, R) {
 const tagV = new THREE.Vector3();
 /* Dec 27: the hex stack never covers the General. A few times a second, if the General's outline on screen comes near the stack, the stack shrinks */
 const _hp = new THREE.Vector3(), HEXBOX = new THREE.Box3(new THREE.Vector3(-.95, .25, -1.95), new THREE.Vector3(.95, 1.85, 1.95)); 
-function hexClear() { const hx = $('hexes'); if (!hx || !G.car || !hx.offsetParent) return; G.car.updateMatrixWorld(); const lb = HEXBOX; let minX = 1e9;   /* the General's body only, not its light beams or roof bar */
+function hexClear() { const hx = $('hexes'); if (!hx || !G.car || !hx.offsetParent) return; G.car.updateMatrixWorld(); camera.updateMatrixWorld();   /* this frame's camera, not last frame's */  const lb = HEXBOX; let minX = 1e9;   /* the General's body only, not its light beams or roof bar */
   for (let i = 0; i < 8; i++) { _hp.set(i & 1 ? lb.max.x : lb.min.x, i & 2 ? lb.max.y : lb.min.y, i & 4 ? lb.max.z : lb.min.z).applyMatrix4(G.car.matrixWorld).project(camera); if (_hp.z < 1) minX = Math.min(minX, (_hp.x + 1) / 2 * innerWidth); }
   const L = hx.offsetLeft, full = L + hx.offsetWidth, small = L + hx.offsetWidth * .82;   /* layout sizes, so a shrink in progress doesn't confuse the check */
   const tight = hx.classList.contains('tight'), wantT = tight ? full > minX - 26 : full > minX - 14; if (wantT !== tight) hx.classList.toggle('tight', wantT);
