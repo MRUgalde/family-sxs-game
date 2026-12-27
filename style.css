@@ -856,3 +856,91 @@ html:not(.fxold) #hud .clock,html:not(.fxold) #hud .hudbar{contain:layout paint}
 .spdbox td:first-child,.spdbox th:first-child{text-align:left}
 .spdbox p{color:#c9bca6;font-size:12px;margin:8px 0}
 .spdbox .row{display:flex;gap:10px;justify-content:flex-end}
+/* ---------- Dec 27 (Michael's pick): hex meters beside the General, and one slim strip on top ----------
+   The strip holds the clock, the middle slot (ghost name and gap, or one message at a time) and pause, with the progress line under them.
+   Barrett, fuel and water are hexes stacked on the left, the bottom one just above the dash. The ring is the meter: cream when healthy,
+   orange under half, red, bigger and glowing when low. Each icon keeps the color of its thing on the road. */
+.hudbar{padding:6px 6px 11px 14px;min-height:0}
+.hudbar .clock{min-width:0;flex:none}
+.hudbar .clock #tTime{font-size:30px}
+.hmid{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;height:40px;position:relative}
+.gline{display:flex;align-items:center;gap:7px;min-width:0;max-width:100%}
+.gline[hidden]{display:none}
+.gline i{flex:none;width:0;height:0;border:7px solid transparent;border-top:10px solid var(--sky);border-bottom:0;margin-top:2px}
+.gline b{font:700 18px/1 var(--hd);letter-spacing:.06em;text-transform:uppercase;color:#f6f0e6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.gline .gap{display:block;flex:none;font:800 24px/1 var(--hd);font-variant-numeric:tabular-nums}
+.gline .gap.ahead{color:#7fe08a}.gline .gap.behind{color:#ff8a78}
+.hmid small#tGhost{font:600 12px var(--bd);color:rgba(255,255,255,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.gline:not([hidden])~small#tGhost{display:none}
+.hmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;animation:hmsg .22s ease}
+.hmsg[hidden]{display:none}
+.hmid.msg .gline,.hmid.msg small#tGhost{visibility:hidden}
+.hmsg small{font:700 11px var(--bd);letter-spacing:.18em;text-transform:uppercase;color:rgba(255,255,255,.6);white-space:nowrap}
+.hmsg small:empty{display:none}
+.hmsg b{font:800 22px/1 var(--hd);text-transform:uppercase;letter-spacing:.03em;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-variant-numeric:tabular-nums}
+.hmsg.warn b{color:#ffa060}.hmsg.ahead b{color:#7fe08a;font-size:26px}.hmsg.behind b{color:#ff8a78;font-size:26px}
+@keyframes hmsg{0%{transform:scale(1.18);opacity:0}100%{transform:scale(1);opacity:1}}
+#alert{display:none}
+.hexes{position:absolute;left:calc(10px + var(--sal));bottom:calc(var(--dashH,190px) + 6px);display:flex;flex-direction:column;align-items:center;pointer-events:none;z-index:4;transform-origin:0 100%;transition:transform .2s}
+.hexes.tight{transform:scale(.82)}
+.hx{--s:1;width:calc(61px * var(--s));height:calc(61px * var(--s));margin:-3px 0;transition:width .3s,height .3s}
+.hx.big{width:calc(85px * var(--s));height:calc(85px * var(--s))}
+.hx svg{display:block;width:100%;height:100%;overflow:visible}
+.hx .hb{fill:rgba(20,16,12,.88);stroke:rgba(11,9,7,.6);stroke-width:2;stroke-linejoin:round}
+.hx .ht,.hx .hv{fill:none;stroke-width:5.4;stroke-linejoin:round}
+.hx .ht{stroke:rgba(255,255,255,.15)}
+.hx .hv{stroke:#6fd07a;stroke-dasharray:100 200;transition:stroke-dasharray .35s linear,stroke .3s}
+.hx.half .hv{stroke:#ff9a3c}
+.hx.warn{--s:1.25}.hx.warn .hv{stroke:#ff4f3f}
+.hx.warn svg{animation:hxglow 1.6s ease-in-out infinite}
+@keyframes hxglow{0%,100%{filter:drop-shadow(0 0 3px rgba(255,79,63,.55))}50%{filter:drop-shadow(0 0 10px rgba(255,79,63,.95))}}
+.hx:not(.warn) svg{opacity:.9}
+.hx.bone .ic{fill:#f3dcab}.hx.fuel .ic{fill:#f2332a}.hx.water .ic{fill:#ffffff}
+.hx.pop svg{animation:hxpop .35s ease}
+@keyframes hxpop{0%{transform:scale(1)}40%{transform:scale(1.16)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.hx.warn svg{animation:none;filter:drop-shadow(0 0 7px rgba(255,79,63,.85))}.hx.pop svg,.hmsg{animation:none}}
+#hud.far .hexes{visibility:hidden}
+.gtag{padding:0;border:0;background:none;width:20px;height:16px;transform:translate(-50%,-100%);transition:opacity .3s}
+.gtag i{border-width:8px;border-bottom-width:11px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}
+.gtag b,.gtag span{display:none}
+@media (orientation:landscape) and (max-height:500px){.hexes{transform:scale(.8)}.hexes.tight{transform:scale(.68)}.hudbar .clock #tTime{font-size:26px}.hmid{height:34px}}
+/* Dec 27: dash tidy. The speed gauge sits on the screen's center line under the General; the light bar and horn box sit centered between the left screen edge and the gauge's orange ring; the switches are one size; the steering row sits a little lower so the wheel clears the box */
+#hud .dash .console{position:relative;display:block;height:66px}
+#hud .dash{--rockH:52px;--swPad:5px;--gauge:65px}
+#hud .dash .console .mphgauge{position:absolute;width:var(--gauge);height:var(--gauge);top:calc(50% - var(--rockH) / 2 - var(--swPad));left:calc(50vw - var(--gauge) / 2 - 8px - var(--sal))}   /* ring top level with the top of the switch box */
+#hud .dash .console .switches{position:absolute;top:50%;padding:var(--swPad);left:calc((50vw - var(--gauge) / 2) / 2 - 8px - var(--sal));transform:translate(-50%,-50%)}
+#hud .dash .rocker{width:50px;height:var(--rockH)}
+#hud .dash .left{transform:translateY(10px)}
+.gline b{font-size:16px;letter-spacing:.03em}.gline .gap{font-size:22px}
+@media (orientation:landscape) and (max-height:500px){
+  #hud .dash .console{display:flex;height:auto}
+  #hud .dash .console .mphgauge,#hud .dash .console .switches{position:static;transform:none}
+  #hud .dash{--gauge:56px;--rockH:46px;--swPad:4px}
+  #hud .dash .rocker{width:46px;height:46px}
+  #hud .dash .left{transform:none}
+}
+
+/* Dec 27: the meters keep a clear 5 px gap between hexes, also when a low one grows */
+.hx{margin:calc(2.5px - 61px * var(--s) * .062) 0}
+.hx.big{margin:calc(2.5px - 85px * var(--s) * .062) 0}
+/* Dec 27: hard plastic dash: fine pebble grain, soft light along the top, darker toward the bottom corners, and a molded lip in place of the thin blue line. All static, drawn once */
+#hud .controls.dash{background:url(img/dash-grain.png) 0 0/80px 80px repeat,radial-gradient(60% 46px at 34% 16px,rgba(255,248,236,.075),rgba(255,248,236,0)),radial-gradient(130% 120% at 50% 0,rgba(0,0,0,0) 55%,rgba(0,0,0,.32) 100%),linear-gradient(180deg,#3d3a36 0,#262422 42%,#161515 100%)}
+#hud .controls.dash::before,body.nightrun #hud .controls.dash::before{height:12px;box-shadow:none;background:linear-gradient(180deg,rgba(150,144,134,.5) 0,rgba(150,144,134,.5) 1px,rgba(0,0,0,0) 2px,rgba(0,0,0,0) 7px,rgba(12,11,10,.75) 7px,rgba(12,11,10,.75) 9px,rgba(120,115,108,.32) 9px,rgba(120,115,108,.32) 10px,rgba(0,0,0,0) 10px)}
+body.nightrun #hud .controls.dash{background:url(img/dash-grain.png) 0 0/80px 80px repeat,radial-gradient(60% 46px at 34% 16px,rgba(150,180,255,.05),rgba(150,180,255,0)),radial-gradient(130% 120% at 50% 0,rgba(0,0,0,0) 55%,rgba(0,0,0,.36) 100%),linear-gradient(180deg,#302e2c 0,#1e1d1c 42%,#111111 100%)}
+/* Dec 27: held Loose Hexes in six small sockets on the dash, above the brake. Backlit orange when held, dark when not; only to look at, never to touch */
+#heldHex{display:none}
+.dashhex{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:2}
+.dhx{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px}
+.dhx svg{display:block;width:26px;height:26px;overflow:visible}
+.dhx .sk{fill:#0c0b0a;fill-opacity:.72}.dhx .skin{fill:none;stroke:#000;stroke-opacity:.6;stroke-width:1}.dhx .sklip{fill:none;stroke:#fff;stroke-opacity:.2;stroke-width:.7}
+.dhx .on{display:none}.dhx.held .on{display:inline}
+.dhx .g1{fill:#ff8a3d;fill-opacity:.07}.dhx .g2{fill:#ff8a3d;fill-opacity:.13}.dhx .face{fill:url(#dhxA);stroke:#ff8a3d;stroke-opacity:.9;stroke-width:.75}
+.dhx .ic path{fill:#ffc08a}.dhx .ic path[stroke]{fill:none;stroke:#ffc08a}
+.dhx.snap .on{animation:dhsnap .4s ease-out}
+@keyframes dhsnap{0%{opacity:0;transform:scale(1.5)}55%{opacity:1;transform:scale(.92);filter:brightness(1.9)}100%{transform:scale(1)}}
+.dhfly{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;pointer-events:none;z-index:3;animation:dhfly .85s cubic-bezier(.2,.7,.4,1) forwards}
+.dhfly svg{display:block;width:26px;height:26px;overflow:visible}
+.dhfly .tf{fill:url(#dhxT);stroke:#c9fff6;stroke-opacity:.75;stroke-width:.55}.dhfly .tg{fill:#5fffe6;fill-opacity:.3}.dhfly .ic path{fill:#fff}.dhfly .ic path[stroke]{fill:none;stroke:#fff}
+@keyframes dhfly{0%{transform:translate(0,0) scale(1) rotate(0);opacity:1}25%{transform:translate(-8px,-22px) scale(1.15) rotate(-12deg);opacity:1}100%{transform:translate(-44px,-120px) scale(1.25) rotate(-50deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.dhfly{animation:dhfade .5s forwards}.dhx.snap .on{animation:dhfade .35s reverse}}
+@keyframes dhfade{from{opacity:1}to{opacity:0}}
