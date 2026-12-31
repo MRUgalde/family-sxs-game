@@ -1046,3 +1046,5 @@ body.nightrun #hud .controls.dash{background:url(img/dash-grain.png) 0 0/80px 80
 .hmsg.ahead b,.hmsg.behind b{text-transform:none}
 #hud:not(.tutrun) .dash .steerzone small{visibility:hidden}   /* keeps its room, so the wheel stays where it was laid out */
 .hexes.gone{opacity:0;transition:opacity .06s}
+@media (orientation:landscape) and (max-height:380px){.hexes{transform:scale(.7)}.hexes.tight{transform:scale(.6)}}   /* the shortest sideways screen (Safari with bars): the meters shrink a little more so Barrett's hex stays clear of the top strip */
+@media (orientation:landscape) and (max-height:500px){#hud .dash .console .mphgauge{position:relative;left:auto;top:auto}}   /* sideways the gauge sits in the row; it stays the frame for its own ring and number, so they draw on the gauge and not across the switches */
