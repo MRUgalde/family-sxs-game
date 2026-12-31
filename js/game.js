@@ -1816,8 +1816,9 @@ function drawHeld(held, ev) { const box = $('dashHex'); if (!box) return;
 /* the sockets' upper row tops line up with the tops of the light bar and horn buttons, centered over the brake */
 function placeDashHex() { const box = $('dashHex'), d = $('dash'), b = $('cB'), r = $('cBar'); if (!box || !d || !b || !r || !d.offsetWidth) return; const dr = d.getBoundingClientRect(), br = b.getBoundingClientRect(), rr = r.getBoundingClientRect();
   const sw = document.querySelector('#hud .dash .switches'), tr = document.querySelector('#steerZone .track');
-  if (innerWidth > innerHeight && innerHeight <= 500 && sw && tr) { const sr = sw.getBoundingClientRect(), tk = tr.getBoundingClientRect(), py = DH_R * 1.5 + 1.4;   /* sideways the brake sits in the same row as the switches, so the sockets go in the open dash between the steering track and the switches, centered on the switches */
-    box.style.left = ((tk.right + sr.left) / 2 - dr.left) + 'px'; box.style.top = (sr.top + sr.height / 2 - py / 2 - dr.top) + 'px'; return; }
+  const hx = $('hexes');
+  if (innerWidth > innerHeight && innerHeight <= 500 && sw && tr && hx) { const sr = sw.getBoundingClientRect(), tk = tr.getBoundingClientRect(), py = DH_R * 1.5 + 1.4;   /* sideways the brake sits in the same row as the switches, and the Boost switch widens that row, so the sockets go in the open dash left of the steering track, under the meters, level with the switches */
+    const kh = ($('steerKnob')?.offsetWidth || 48) / 2; box.style.left = ((hx.offsetLeft + tk.left - kh) / 2 - dr.left) + 'px';   /* clear of the wheel knob even at full left lock */ box.style.top = (sr.top + sr.height / 2 - py / 2 - dr.top) + 'px'; return; }
   box.style.left = (br.left + br.width / 2 - dr.left) + 'px'; box.style.top = (rr.top - dr.top + DH_R) + 'px'; }
 addEventListener('resize', () => requestAnimationFrame(placeDashHex));
 function ghostTag(R) { const el = $('gTag'); if (!R.ghostRun || R.state !== 'go' || R.gap == null || R.t < 2 || (R.ghostRun.t && R.t > R.ghostRun.t + .5)) { el.hidden = true; return; }   // gone once the ghost has finished its run
