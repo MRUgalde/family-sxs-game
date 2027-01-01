@@ -561,7 +561,9 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     for (let t = -c.len + 10; t <= c.len - 10; t += 4) { const m = Math.sin(t * .025 + c.ph) * 7 * ss(10, 40, Math.abs(t)); const bx = c.cx + c.ux * t + c.nx * m, bz = c.cz + c.uz * t + c.nz * m;
       const e = 1 - ss(c.len - 50, c.len - 14, Math.abs(t)), cap = Math.sqrt(Math.max(0, Math.min(1, (c.len - 10 - Math.abs(t)) / 9))), hw = [-1, 1].map(sd => 4.3 * creekW(c, t, sd) * (.45 + .55 * e) * cap);
       // each edge follows its own bank; the water sits just above the ground as it is drawn at both edges, so the coarse ground never pokes through it
-      const y = Math.max(ground(bx, bz) + .62, ...[-1, 1].map((sd, j) => meshY(bx + c.nx * hw[j] * sd, bz + c.nz * hw[j] * sd) + .04));
+      /* Jan 1 (Michael: "Creek was weird on the granite run"): where the road climbs, one bank sits higher than the other; the water used to take the higher bank's level
+         and stood above the lower bank as a flat sheet, so it now takes the lower bank's level and the higher bank simply rises out of it */
+      const y = Math.max(ground(bx, bz) + .3, Math.min(...[-1, 1].map((sd, j) => meshY(bx + c.nx * hw[j] * sd, bz + c.nz * hw[j] * sd) + .04)));
       [-1, 1].forEach((sd, j) => { pos.push(bx + c.nx * hw[j] * sd, y, bz + c.nz * hw[j] * sd); uv.push(sd < 0 ? 0 : 1, t / 12); });
       if (n) { const a = (n - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } n++; }
     { const ys = []; for (let k = 0; k < n; k++) ys.push(pos[k * 6 + 1]);   // the water's level runs smoothly downstream instead of stepping
