@@ -1471,10 +1471,10 @@ function render(dt) {
   if (R.state === 'unload') { const cp = c.position, a = Math.min(1, R.unT / 5);   // low, ahead and off to the side, watching the General come down the ramp
     camera.position.set(-8.2 + a * 1.2, R.rig.groundY + 2.4 - a * .4, -.6 + a * .4); camera.lookAt(cp.x * .5, cp.y + .9 - a * .2, cp.z + (1 - a) * 1.5);
     sun.position.copy(cp).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(cp); renderer.render(scene, camera); return; }
-  if (!dashPx) { placeDashHex(); dashPx = $('dash').offsetHeight; document.documentElement.style.setProperty('--dashPx', dashPx + 'px');   /* the dash's real height, safe area included, for the meter stack; --dashH itself stays as laid out */ setBand(); } setLift(dashPx * (innerWidth > innerHeight ? 1.2 : .55));
+  if (!dashPx) { placeDashHex(); dashPx = $('dash').offsetHeight; document.documentElement.style.setProperty('--dashPx', dashPx + 'px');   /* the dash's real height, safe area included, for the meter stack; --dashH itself stays as laid out */ setBand(); } setLift(dashPx * (innerWidth > innerHeight ? (TEST && window.__camL?.lift) || 1.2 : .55));
   const k = 1 + Math.min(1, Math.abs(R.v) / 26) * .1; const portrait = innerWidth < innerHeight;
   R.lauE = (R.lauE || 0) + ((R.lau > 0 ? 1 : 0) - (R.lauE || 0)) * Math.min(1, dt * (R.lau > 0 ? 3 : 1.2));   // the camera eases back a little while the boost runs
-  const wide = (R.trail.far ? 1.24 : 1) * (1 + .13 * R.lauE), back = (portrait ? 8.6 : 7.4) * k * wide, up = (portrait ? 4.6 : 3.7) * k * (R.trail.far ? 1.14 : 1); R.glow?.update(performance.now() / 1000, camera, R.frp || R.state === 'done' ? 0 : 1 - (Math.hypot(R.x, R.z + 330) - 650) / 300);   // classic chase view, low behind the General (Michael, Dec 20)
+  const wide = (R.trail.far ? 1.24 : 1) * (1 + .13 * R.lauE), back = (portrait ? 8.6 : (TEST && window.__camL?.back) || 7.4) * k * wide, up = (portrait ? 4.6 : (TEST && window.__camL?.up) || 3.7) * k * (R.trail.far ? 1.14 : 1); R.glow?.update(performance.now() / 1000, camera, R.frp || R.state === 'done' ? 0 : 1 - (Math.hypot(R.x, R.z + 330) - 650) / 300);   // classic chase view, low behind the General (Michael, Dec 20)
   tmpV.copy(c.position).addScaledVector(fwd, -back); tmpV.y += up;
   if (R.state === 'count' && !R.tut) {   // every run opens on the driver's side, just ahead, so whoever drives sees themselves at the wheel,
     // then swings around that side to the chase view behind before GO (Michael, Batch 12)
@@ -1498,7 +1498,7 @@ function render(dt) {
       const m = Math.max(.25, lo); p.set(cp.x + (p.x - cp.x) * m, Math.max(p.y, cp.y + 2.2), cp.z + (p.z - cp.z) * m); } }
   { const gy = W.surf ? W.surf(camera.position.x, camera.position.z) : W.ground(camera.position.x, camera.position.z); if (camera.position.y < gy + 1) camera.position.y = gy + 1; }
   if (R.shake > 0) { camera.position.x += (Math.random() - .5) * R.shake; camera.position.y += (Math.random() - .5) * R.shake * .5; R.shake = Math.max(0, R.shake - dt * 2); }
-  const look = c.position.clone().addScaledVector(fwd, (portrait ? 13 : 12) * k); look.y += 1.5; camera.lookAt(look); ghostTag(R); hexClear();
+  const look = c.position.clone().addScaledVector(fwd, (portrait ? 13 : (TEST && window.__camL?.look) || 12) * k); look.y += (TEST && !portrait && window.__camL?.ly) || 1.5; camera.lookAt(look); ghostTag(R); hexClear();
   tmpS.copy(c.position).addScaledVector(fwd, 10); sun.position.copy(tmpS).addScaledVector(sun.userData.dir, 120); sun.target.position.copy(tmpS);   /* the shadow box sits a little ahead, where the camera looks (Dec 25) */
   renderer.render(scene, camera);
   if (woK > .004) { if (!woFx) woFx = FAR.makeWhiteout(); const U = woFx.U; U.k.value = Math.min(1, woOv * 1.05); U.thin.value = woThin; { const v = G.car.position.clone(); v.y += 1; v.project(camera); U.car.value.set(v.x * .5 + .5, v.y * .5 + .5); } U.col.value.copy(_woC).convertLinearToSRGB(); U.steam.value = Math.max(0, (woTint - .55) / .45); U.t.value = performance.now() / 1000; U.asp.value = innerWidth / innerHeight;

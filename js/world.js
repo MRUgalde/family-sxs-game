@@ -52,7 +52,9 @@ function foliageTex(kind) { const R = lcg(kind === 'willow' ? 11 : kind === 'lea
     if (kind === 'willow') {   // coyote willow: thin upright reddish stems, long narrow silver-green leaves
       for (let k = 0; k < 26; k++) { let x = W * (.1 + R() * .8), y = H, a = -Math.PI / 2 + (R() - .5) * .6; g.strokeStyle = R() < .5 ? '#7a4a34' : '#8b6a4e'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x, y);
         for (let j = 0; j < 9; j++) { a += (R() - .5) * .18; x += Math.cos(a) * 24; y += Math.sin(a) * 24; g.lineTo(x, y); } g.stroke(); }
-      for (let k = 0; k < 900; k++) { const x = W * (.05 + R() * .9), y = H * (.04 + Math.pow(R(), .8) * .9), l = 8 + R() * 10, a = -Math.PI / 2 + (R() - .5) * 1.4; const t = R();
+      /* Jan 1: the leaves used to fill the whole card, so from a distance a willow read as a square box on a post; they now fill a vase-shaped
+         outline with a ragged edge, narrow at the stems and widest near the top */
+      for (let k = 0; k < 900; k++) { const yy = .04 + Math.pow(R(), .8) * .9, hw = .1 + .34 * Math.pow(Math.sin(Math.PI * Math.min(1, (1 - yy) * 1.08)), .7) * (.8 + .4 * R()), x = W * (.5 + (R() * 2 - 1) * hw), y = H * yy, l = 8 + R() * 10, a = -Math.PI / 2 + (R() - .5) * 1.4; const t = R();
         g.strokeStyle = t < .4 ? 'rgba(122,146,86,.95)' : t < .75 ? 'rgba(150,170,108,.95)' : t < .92 ? 'rgba(96,120,70,.95)' : 'rgba(190,200,160,.9)'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); } }
     else if (kind === 'leafy') {   // cottonwood crown: clumps of round leaves, darker inside, sunlit on top
       for (let k = 0; k < 1300; k++) { const a = R() * 6.283, r = Math.sqrt(R()) * 118, x = W / 2 + Math.cos(a) * r, y = H / 2 + Math.sin(a) * r * .9; const lit = (H / 2 - y) / 120; const t = R() + lit * .35;
@@ -390,8 +392,14 @@ export function buildWorld(scene, trail, rnd, env = {}) {
   // Michael, Dec 21: "What is this stuff that appears in front of me on the road?" The drawn ground is flat between points
   // 5.8 m apart, so next to a bank it could rise a hand's width above the road and cover it in a straight-edged wedge, which
   // came and went as you drove closer. The ground's points near any road are now kept a little below the road surface.
+  /* Jan 1 (Michael: "Creek was weird on the granite run"): where the road dips through a creek, the dip is narrower than one ground square, so a ground point
+     kept below the road beside the dip still drew a straight-edged wedge of dirt over the road in the water. Near a creek each ground point now stays below
+     the lowest road point within one square's reach; everywhere else the road height is used as before. */
+  let RLo = null; const roadLow = i => { if (!RLo) { RLo = new Float32Array(PX.length); const r = new Float32Array(PX.length); for (let j = 0; j < PX.length; j++) r[j] = Math.min(PY[j], ground(PX[j], PZ[j]));
+      for (let j = 0; j < PX.length; j++) { let wet = false, lo = r[j]; for (let q = Math.max(0, j - 7); q <= Math.min(PX.length - 1, j + 7); q++) { if (creekDip(PX[q], PZ[q]) > .01) wet = true; lo = Math.min(lo, r[q]); } RLo[j] = wet ? lo : r[j]; } }
+    return RLo[i]; };
   function vY(X, Z) { let Y = ground(X, Z); const k = .05, reach = 8.3;
-    const n = nearest(X, Z, 2); if (n) { const e = n.d - (ROAD_W / 2 + 1.2); if (e < reach) Y = Math.min(Y, Math.min(PY[n.i], ground(PX[n.i], PZ[n.i])) - .12 + Math.max(0, e) * k); }   // the road's own height, creek dips included
+    const n = nearest(X, Z, 2); if (n) { const e = n.d - (ROAD_W / 2 + 1.2); if (e < reach) Y = Math.min(Y, roadLow(n.i) - .12 + Math.max(0, e) * k); }   // the road's own height, creek dips included
     const sc = nearShort(X, Z); if (sc && sc.d < 1.8 + reach) { const ys = ground(short.SX[sc.k], short.SZ[sc.k]); Y = Math.min(Y, ys - .12 + Math.max(0, sc.d - 1.8) * k); }
     const sp = nearSpur(X, Z); if (sp && sp.d < ROAD_W / 2 + reach) Y = Math.min(Y, spur.y - .12 + Math.max(0, sp.d - ROAD_W / 2) * k);
     return Y; }
@@ -520,22 +528,26 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     const road = new THREE.Mesh(geo, roadMat); road.renderOrder = 1; road.receiveShadow = true; scene.add(road); }
 
   // shortcut two-track
-  if (short) { const pos = [], uv = [], idx = []; const hw = 1.8; let acc = 0;
+  /* Jan 1: where the shortcut two-track meets the road, it hid the road under it (it was drawn first and kept the road from drawing there), so a
+     straight-edged slab of bare ground showed in the road; it no longer blocks the road and fades out as it reaches it */
+  if (short) { const pos = [], uv = [], idx = [], col = []; const hw = 1.8; let acc = 0;
     for (let k = 0; k < short.SX.length; k++) { const k0 = Math.max(0, k - 1), k1 = Math.min(short.SX.length - 1, k + 1); const hd = Math.atan2(short.SX[k1] - short.SX[k0], -(short.SZ[k1] - short.SZ[k0]));
       if (k) acc += Math.hypot(short.SX[k] - short.SX[k - 1], short.SZ[k] - short.SZ[k - 1]);
-      for (const sd of [-1, 1]) { const X = short.SX[k] + Math.cos(hd) * hw * sd, Z = short.SZ[k] + Math.sin(hd) * hw * sd; pos.push(X, ground(X, Z) + .06, Z); uv.push(sd < 0 ? .18 : .82, acc / 9); }
+      for (const sd of [-1, 1]) { const X = short.SX[k] + Math.cos(hd) * hw * sd, Z = short.SZ[k] + Math.sin(hd) * hw * sd; pos.push(X, ground(X, Z) + .06, Z); uv.push(sd < 0 ? .18 : .82, acc / 9); const nr = nearest(X, Z); col.push(1, 1, 1, nr ? ss(ROAD_W / 2 - .5, ROAD_W / 2 + 4, nr.d) : 1); }
       if (k) { const a = (k - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, M({ map: roadTex, color: '#d8cbb4', roughness: 1, transparent: true, opacity: .8, polygonOffset: true, polygonOffsetFactor: -2 })); m.receiveShadow = true; scene.add(m);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); geo.setIndex(idx); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, M({ map: roadTex, color: '#d8cbb4', vertexColors: true, roughness: 1, transparent: true, opacity: .8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.receiveShadow = true; scene.add(m);
     if (short.name === 'Doobie Lane') short.decor = buildDoobieLane(scene, ground, short); }
 
   // the Y: road for the other arm, a closed ranch gate at its end, and the signpost in the middle of the fork
-  if (spur) { const pos = [], uv = [], idx = []; const hw = ROAD_W / 2; let acc = 0; const n = spur.SX.length;
+  /* Jan 1: the other arm of the Y starts on top of the road; its squared-off start showed as a straight-edged patch beside the road, so it now
+     fades in from the road's edge the same way the shortcut tracks fade out */
+  if (spur) { const pos = [], uv = [], idx = [], col = []; const hw = ROAD_W / 2; let acc = 0; const n = spur.SX.length;
     for (let k = 0; k < n; k++) { const k0 = Math.max(0, k - 1), k1 = Math.min(n - 1, k + 1); const hd = Math.atan2(spur.SX[k1] - spur.SX[k0], -(spur.SZ[k1] - spur.SZ[k0]));
-      if (k) acc += 2; for (const sd of [-1, 1]) { const X = spur.SX[k] + Math.cos(hd) * hw * sd, Z = spur.SZ[k] + Math.sin(hd) * hw * sd; pos.push(X, ground(X, Z) + .05, Z); uv.push(sd < 0 ? 0 : 1, acc / 14); }
+      if (k) acc += 2; for (const sd of [-1, 1]) { const X = spur.SX[k] + Math.cos(hd) * hw * sd, Z = spur.SZ[k] + Math.sin(hd) * hw * sd; pos.push(X, ground(X, Z) + .05, Z); uv.push(sd < 0 ? 0 : 1, acc / 14); const nr = nearest(X, Z); col.push(1, 1, 1, nr ? ss(ROAD_W / 2 - .5, ROAD_W / 2 + 4, nr.d) : 1); }
       if (k) { const a = (k - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, M({ map: roadTex, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 })); m.receiveShadow = true; scene.add(m);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); geo.setIndex(idx); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, M({ map: roadTex, roughness: 1, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 })); m.renderOrder = 1; m.receiveShadow = true; scene.add(m);
     spur.gate = buildForkGate(spur, ground); scene.add(spur.gate);
     const sp = buildForkSign(); const fx = 0, fz = -START_STRAIGHT - 58; sp.position.set(fx, ground(fx, fz), fz); scene.add(sp); }
 
@@ -551,33 +563,46 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     const rn = rippleNormal();
     const mat = new THREE.MeshStandardMaterial({ map: wt, color: '#5f8c93', normalMap: rn, normalScale: new THREE.Vector2(.55, .55), transparent: true, opacity: .86, roughness: .13, metalness: .05, side: THREE.DoubleSide, depthWrite: false });
     mat.userData.u = waterU; mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, waterU);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 skyCol; uniform float wTime;')
+      /* Jan 1 (Michael: "Creek was weird on the granite run"): the crossing read as one flat blue sheet with a straight edge. The water now thins out toward
+         both banks so the stones and dirt show through, its edge wanders, and where the road crosses it is a shallow, clear ford with the tracks showing under it */
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSh; varying float vSh;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSh = aSh;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 skyCol; uniform float wTime; varying float vSh;')
         .replace('#include <map_fragment>', `#include <map_fragment>
-          { float e = min(vMapUv.x, 1. - vMapUv.x); float f = smoothstep(.14, .0, e) * (.55 + .45 * sin(vMapUv.y * 9. + wTime * 2.6 + vMapUv.x * 7.)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.9, .93, .93), f * .55); diffuseColor.a = max(diffuseColor.a, f * .8); }`)
+          { float e = min(vMapUv.x, 1. - vMapUv.x); float f = smoothstep(.14, .0, e) * (.55 + .45 * sin(vMapUv.y * 9. + wTime * 2.6 + vMapUv.x * 7.)) * (1. - .75 * vSh); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.9, .93, .93), f * .55);
+            float wob = .5 + .5 * sin(vMapUv.y * 2.3 + vMapUv.x * 5.) * sin(vMapUv.y * .9 + 1.7), edge = smoothstep(.0, .12 + .2 * wob, e);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .5, .44), vSh * .45);
+            diffuseColor.a = max(diffuseColor.a * mix(.18, 1., edge) * mix(1., .5, vSh), f * .45); }`)
         .replace('#include <opaque_fragment>', `{ vec3 vd = normalize(vViewPosition); float fr = pow(1. - clamp(dot(normal, vd), 0., 1.), 3.); outgoingLight = mix(outgoingLight, mix(skyCol, vec3(.2, .32, .36), .5), fr * .32); }
           #include <opaque_fragment>`); };
     return { wt, rn, mat }; }
-  for (const c of creeks) { const pos = [], uv = [], idx = []; let n = 0;
+  for (const c of creeks) { const pos = [], uv = [], idx = [], shal = []; let n = 0;
     for (let t = -c.len + 10; t <= c.len - 10; t += 4) { const m = Math.sin(t * .025 + c.ph) * 7 * ss(10, 40, Math.abs(t)); const bx = c.cx + c.ux * t + c.nx * m, bz = c.cz + c.uz * t + c.nz * m;
       const e = 1 - ss(c.len - 50, c.len - 14, Math.abs(t)), cap = Math.sqrt(Math.max(0, Math.min(1, (c.len - 10 - Math.abs(t)) / 9))), hw = [-1, 1].map(sd => 4.3 * creekW(c, t, sd) * (.45 + .55 * e) * cap);
       // each edge follows its own bank; the water sits just above the ground as it is drawn at both edges, so the coarse ground never pokes through it
       /* Jan 1 (Michael: "Creek was weird on the granite run"): where the road climbs, one bank sits higher than the other; the water used to take the higher bank's level
          and stood above the lower bank as a flat sheet, so it now takes the lower bank's level and the higher bank simply rises out of it */
       const y = Math.max(ground(bx, bz) + .3, Math.min(...[-1, 1].map((sd, j) => meshY(bx + c.nx * hw[j] * sd, bz + c.nz * hw[j] * sd) + .04)));
+      { const nr = nearest(bx, bz), sh = nr ? 1 - ss(ROAD_W / 2, ROAD_W / 2 + 7, nr.d) : 0; shal.push(sh, sh); }
       [-1, 1].forEach((sd, j) => { pos.push(bx + c.nx * hw[j] * sd, y, bz + c.nz * hw[j] * sd); uv.push(sd < 0 ? 0 : 1, t / 12); });
       if (n) { const a = (n - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } n++; }
     { const ys = []; for (let k = 0; k < n; k++) ys.push(pos[k * 6 + 1]);   // the water's level runs smoothly downstream instead of stepping
       const hi = ys.map((_, k) => Math.max(ys[Math.max(0, k - 2)], ys[Math.max(0, k - 1)], ys[k], ys[Math.min(n - 1, k + 1)], ys[Math.min(n - 1, k + 2)]));
       for (let k = 0; k < n; k++) { const v = (hi[Math.max(0, k - 1)] + hi[k] * 2 + hi[Math.min(n - 1, k + 1)]) / 4; pos[k * 6 + 1] = pos[k * 6 + 4] = Math.max(v, ys[k]); } }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('aSh', new THREE.Float32BufferAttribute(shal, 1)); geo.setIndex(idx); geo.computeVertexNormals();
     const { wt, rn, mat } = newWaterMat();
+    // stones in the shallow ford beside the wheel tracks and in the bed just off the road, half under the water (Jan 1)
+    { const sm = [M({ color: '#6b6457', roughness: .8, flatShading: true }), M({ color: '#4f4a40', roughness: .7, flatShading: true })]; let qq = Math.abs(Math.floor(c.cx * 7 + c.cz * 11)) % 2147483647 || 5; const R3 = () => (qq = qq * 16807 % 2147483647) / 2147483647;
+      for (let k = 0; k < 26; k++) { const t = (R3() - .5) * 22, m = Math.sin(t * .025 + c.ph) * 7 * ss(10, 40, Math.abs(t)), w = (R3() - .5) * 7, x = c.cx + c.ux * t + c.nx * (m + w), z = c.cz + c.uz * t + c.nz * (m + w);
+        const nr = nearest(x, z); if (nr && nr.d < ROAD_W / 2 - .2) continue; const r0 = .12 + R3() * .28;
+        const st = new THREE.Mesh(new THREE.DodecahedronGeometry(r0, 0), sm[R3() < .6 ? 0 : 1]); st.scale.set(1.2, .55, 1); st.position.set(x, meshY(x, z) + r0 * .15, z); st.rotation.set(R3() * .5, R3() * 6, 0); st.castShadow = r0 > .25; scene.add(st); } }
     const wm = new THREE.Mesh(geo, mat); wm.renderOrder = 2; scene.add(wm); waters.push(wt); if (!creekMat0) creekMat0 = mat; if (!waters.includes(rn)) waters.push(rn);
     // Batch 19: a dark band of wet mud and stones along both banks, fading out into the dirt, so from a distance the creek reads
     // as water sitting in a bed instead of a thin pale line drawn across the ground
     { const bp = [], bc = [], bi = []; let bn = 0;
       for (let k = 0; k < n; k++) { const ax = pos[k * 6], az = pos[k * 6 + 2], bxx = pos[k * 6 + 3], bzz = pos[k * 6 + 5], mx = (ax + bxx) / 2, mz = (az + bzz) / 2;
         let dx = ax - mx, dz = az - mz; const hl = Math.hypot(dx, dz) || 1; dx /= hl; dz /= hl;
-        for (const [sd, w0, w1] of [[1, hl - .3, hl + 4.5], [-1, hl - .3, hl + 4.5]]) { for (const [w, al] of [[w0, .9], [w1, 0]]) { const x = mx + dx * sd * w, z = mz + dz * sd * w; bp.push(x, meshY(x, z) + .05, z); bc.push(.21, .22, .12, al); } }
+        for (const [sd, w0, w1] of [[1, hl - .3, hl + 4.5], [-1, hl - .3, hl + 4.5]]) { for (const [w, al] of [[w0, .9], [w1, 0]]) { const x = mx + dx * sd * w, z = mz + dz * sd * w, nr = nearest(x, z);   /* Jan 1: kept off the road, where it showed as a straight-edged brown slab */
+          bp.push(x, meshY(x, z) + .05, z); bc.push(.21, .22, .12, al * (nr ? ss(ROAD_W / 2 + .5, ROAD_W / 2 + 4, nr.d) : 1)); } }
         if (k) { const a = (k - 1) * 4, b = k * 4; bi.push(a, a + 1, b, a + 1, b + 1, b, a + 2, b + 2, a + 3, a + 3, b + 2, b + 3); } }
       const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3)); bg.setAttribute('color', new THREE.Float32BufferAttribute(bc, 4)); bg.setIndex(bi); bg.computeVertexNormals();
       const bank = new THREE.Mesh(bg, M({ vertexColors: true, transparent: true, depthWrite: false, roughness: .7, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); bank.renderOrder = 1; bank.receiveShadow = true; bank.userData.noCull = 1; scene.add(bank); }
