@@ -1,18 +1,18 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20261227-0615';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20261227-0615';
-import * as NAT from './nature.js?v=20261227-0615';
-import * as M3 from './models.js?v=20261227-0615';
-import * as FAR from './far.js?v=20261227-0615';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys } from './world.js?v=20261227-0615';
-import * as S from './store.js?v=20261227-0615';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20261227-0615';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20261227-0615';
-import * as A from './audio.js?v=20261227-0615';
-import { licenseFront, licenseBack } from './license.js?v=20261227-0615';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20261227-0615';
-import * as BR from './brand.js?v=20261227-0615';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20270101-0319';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20270101-0319';
+import * as NAT from './nature.js?v=20270101-0319';
+import * as M3 from './models.js?v=20270101-0319';
+import * as FAR from './far.js?v=20270101-0319';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys } from './world.js?v=20270101-0319';
+import * as S from './store.js?v=20270101-0319';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20270101-0319';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20270101-0319';
+import * as A from './audio.js?v=20270101-0319';
+import { licenseFront, licenseBack } from './license.js?v=20270101-0319';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20270101-0319';
+import * as BR from './brand.js?v=20270101-0319';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;

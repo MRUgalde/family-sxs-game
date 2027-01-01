@@ -1,5 +1,5 @@
 // Game settings. Title: Aurrera! (Basque for "Forward!"), picked by the family on 20 December 2026.
-export const VERSION = '20261227-0615';
+export const VERSION = '20270101-0319';
 // Runs saved before the Y north of Gerlach went in were driven on different roads; their times and ghosts are set aside.
 export const LAYOUT_AT = Date.UTC(2026, 11, 20, 20, 30);
 export const TITLE = 'Aurrera!';
@@ -109,7 +109,7 @@ export const NEWS = [
   { v: 'current', items: [
     'A cleaner driving screen: Barrett, fuel and water are now three hexes just above the dash, left of the General, with icons that match the bone treats and cans on the road. Each ring is green when full, orange under half and red when low, and a low one grows and glows.',
     'The top strip holds your time, the ghost\'s name and gap, and pause. Splits and warnings show there one at a time, and on the road the ghost is marked by a small blue arrow only.',
-    'Loose Hexes you hold now sit in six small lit slots on the dash above the brake. Lose one and it pops off toward the road; pick one up and it snaps into its slot.',
+    'Loose Hexes you hold now sit in six small lit slots on the dash, above the brake (left of the steering when the phone is sideways). Lose one and it pops off toward the road; pick one up and it snaps into its slot.',
     'The dash has a hard plastic finish, the speed gauge sits right under the General, and the light bar and horn switches are the same size.',
     'The wrench meter is gone. Hits still slow you and cost Barrett, and one big hit still throws him out, but a rough start no longer slows you to the finish. The Lucky Horseshoe now spares Barrett a quarter of every hit.' ] },
   { v: '20261227-0615', items: [
