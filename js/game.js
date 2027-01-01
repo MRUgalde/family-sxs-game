@@ -1794,6 +1794,10 @@ function animal(a, dt, R) {
 const tagV = new THREE.Vector3();
 /* Dec 27: the hex stack never covers the General. A few times a second, if the General's outline on screen comes near the stack, the stack shrinks */
 const _hp = new THREE.Vector3(), HEXBOX = new THREE.Box3(new THREE.Vector3(-.95, .25, -1.95), new THREE.Vector3(.95, 1.85, 1.95)); 
+/* the General's outline on screen this frame, from the same fitted box the meters use */
+function genBox() { G.car.updateMatrixWorld(); camera.updateMatrixWorld(); let a = 1e9, b = 1e9, c = -1e9, d = -1e9, n = 0;
+  for (let i = 0; i < 8; i++) { _hp.set(i & 1 ? HEXBOX.max.x : HEXBOX.min.x, i & 2 ? HEXBOX.max.y : HEXBOX.min.y, i & 4 ? HEXBOX.max.z : HEXBOX.min.z).applyMatrix4(G.car.matrixWorld).project(camera); if (_hp.z < 1) { const px = (_hp.x + 1) / 2 * innerWidth, py = (1 - _hp.y) / 2 * innerHeight; a = Math.min(a, px); b = Math.min(b, py); c = Math.max(c, px); d = Math.max(d, py); n++; } }
+  return n ? [a, b, c, d] : null; }
 function hexClear() { const hx = $('hexes'); if (!hx || !G.car || !hx.offsetParent) return; G.car.updateMatrixWorld(); camera.updateMatrixWorld();   /* this frame's camera, not last frame's */ const lb = HEXBOX; let minX = 1e9, minY = 1e9, maxY = -1e9;   /* the General's body only, not its light beams or roof bar */
   for (let i = 0; i < 8; i++) { _hp.set(i & 1 ? lb.max.x : lb.min.x, i & 2 ? lb.max.y : lb.min.y, i & 4 ? lb.max.z : lb.min.z).applyMatrix4(G.car.matrixWorld).project(camera); if (_hp.z < 1) { minX = Math.min(minX, (_hp.x + 1) / 2 * innerWidth); const y = (1 - _hp.y) / 2 * innerHeight; minY = Math.min(minY, y); maxY = Math.max(maxY, y); } }
   const L = hx.offsetLeft, w = hx.offsetWidth, full = L + w * .871, small = L + w * .82 * .871;   /* right edge of the hex shape itself (not its square box), from layout sizes so a shrink in progress doesn't confuse the check */
@@ -1831,9 +1835,12 @@ function ghostTag(R) { const el = $('gTag'); if (!R.ghostRun || R.state !== 'go'
     for (let pass = 0; pass < 2; pass++) for (const id of ['alert', 'split', 'toast', 'earnMini', 'flatMini', 'backArrow']) { const e = $(id); if (!e || e.hidden || (id === 'alert' && !e.textContent) || (id === 'backArrow' && !e.classList.contains('show'))) continue;
       for (const r of [id === 'alert' ? (e.firstChild && e.firstChild.nodeType === 3 ? (() => { const rg = document.createRange(); rg.selectNodeContents(e); return rg.getBoundingClientRect(); })() : e.getBoundingClientRect()) : e.getBoundingClientRect()]) {
         if (r.width && x + tw > r.left && x - tw < r.right && y + th > r.top && y - th < r.bottom) y = Math.min(bot + th, r.bottom + th); } } }
+  const ang = off ? Math.atan2(y - cy, x - cx) * 180 / Math.PI + 90 : 180;   /* the arrow keeps pointing toward the ghost even if it has to step around the General */
+  if (off && G.car) { const gb = genBox(), aw = 12, ah = 20;   /* an arrow for a ghost out of view never sits on the General (sideways its edge spot can land on his roof): above him if there is room under the top strip, else beside him */
+    if (gb && x + aw > gb[0] - 6 && x - aw < gb[2] + 6 && y > gb[1] - 6 && y - ah < gb[3] + 6) { if (gb[1] - 6 - ah >= bandBot + 6) y = gb[1] - 6; else x = x < (gb[0] + gb[2]) / 2 ? gb[0] - 6 - aw : gb[2] + 6 + aw; } }
   el.hidden = false; el.style.left = x + 'px'; el.style.top = y + 'px'; el.className = 'gtag ' + (R.gap <= 0 ? 'ahead' : 'behind');
   { const dd = Math.hypot(ghost.position.x - R.x, ghost.position.z - R.z), o = off ? '1' : String(Math.min(1, Math.max(0, (dd - 14) / 16)).toFixed(2)); if (el.style.opacity !== o) el.style.opacity = o; }   /* close enough to see the ghost itself: the arrow fades out */
-  el.firstElementChild.style.setProperty('--a', (off ? Math.atan2(y - cy, x - cx) * 180 / Math.PI + 90 : 180) + 'deg');
+  el.firstElementChild.style.setProperty('--a', ang + 'deg');
 }
 
 // ---------- distance culling (smooth on every phone): small props far down the trail drop out of the draw list ----------
