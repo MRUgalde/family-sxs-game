@@ -820,7 +820,7 @@ body:has(#card.show) :is(#backArrow,.toast,.earnmini,#aurrera,.flash,#titleCard,
 .calring{border-color:var(--org);box-shadow:0 0 0 6px rgba(255,138,61,.2)}
 
 /* Touch check and Button check share one row in the Test drive box, so there's no tall empty gap around them (Dec 25) */
-.testbanner .row.checks{justify-content:center;gap:28px;flex-wrap:wrap}.testbanner .row.checks .linkbtn{min-height:40px;margin:0}
+.testbanner .row.checks{justify-content:center;gap:4px 28px;flex-wrap:wrap}.testbanner .row.checks .linkbtn{min-height:40px;margin:0}
 
 .gfxlost{position:fixed;inset:0;z-index:20001;display:grid;place-items:center;padding:24px;background:rgba(12,10,8,.94);text-align:center}.gfxlost>div{max-width:340px}.gfxlost b{display:block;font:800 22px var(--hd);letter-spacing:.04em;text-transform:uppercase;margin-bottom:8px;color:var(--ink)}.gfxlost p{color:var(--mut);margin:0 0 18px}
 

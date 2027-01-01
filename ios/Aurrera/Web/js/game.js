@@ -1,18 +1,18 @@
 // Main game: screens, the run loop, driving, Barrett, pickups, wildlife, ghosts and records.
 import * as THREE from 'three';
-import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20270101-0319';
-import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20270101-0319';
-import * as NAT from './nature.js?v=20270101-0319';
-import * as M3 from './models.js?v=20270101-0319';
-import * as FAR from './far.js?v=20270101-0319';
-import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys } from './world.js?v=20270101-0319';
-import * as S from './store.js?v=20270101-0319';
-import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20270101-0319';
-import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20270101-0319';
-import * as A from './audio.js?v=20270101-0319';
-import { licenseFront, licenseBack } from './license.js?v=20270101-0319';
-import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20270101-0319';
-import * as BR from './brand.js?v=20270101-0319';
+import { BDAYS, NEWS, TITLE, TRAILS, BASE_TRAILS, SLOTS, WEATHER, BADGES, CACHES, HEXES, VERSION } from './config.js?v=20270101-2027';
+import { buildGeneral, upgradeGeneral, LOOKS as RLOOKS } from './general.js?v=20270101-2027';
+import * as NAT from './nature.js?v=20270101-2027';
+import * as M3 from './models.js?v=20270101-2027';
+import * as FAR from './far.js?v=20270101-2027';
+import { buildWorld, ROAD_W, canvasTex, C, makeHexToken, makeAnimal, twinkle, finStoneBoys } from './world.js?v=20270101-2027';
+import * as S from './store.js?v=20270101-2027';
+import { seasonOf, SEASON_WX, holidaysOn, HOLIDAYS, SEASONS, buildHolidays, stepHolidays, decorateGeneral } from './holidays.js?v=20270101-2027';
+import { buildSchool, buildWish, rabbitStep, buildBirthday, buildTennisBall, buildJackalope, buildNevadaFlags } from './eggs.js?v=20270101-2027';
+import * as A from './audio.js?v=20270101-2027';
+import { licenseFront, licenseBack } from './license.js?v=20270101-2027';
+import { inApp, appInfo, haptic, setAppIcon } from './native.js?v=20270101-2027';
+import * as BR from './brand.js?v=20270101-2027';
 
 const $ = id => document.getElementById(id);
 $('verTag').textContent = 'Version ' + VERSION;
@@ -70,9 +70,11 @@ const QG = { lv: 0, acc: 0, n: 0, hold: 0, good: 0, bad: 0, block: 0, up: 0 };
 const FX = { old: false, pw: 0 };
 // Speed check (Michael's phone, Dec 26): one change at a time at Granite's slow spot, frames a second, main-thread time, draws and triangles
 const SPD = { on: false, hold: false, auto: false, every: 1, fr: 0, acc: null };
-function setQ(lv) { QG.lv = lv; renderer.setPixelRatio(prAt(lv)); if (run) run.qLow = Math.max(run.qLow || 0, lv);
+function setQ(lv) { if (run && lv !== QG.lv) run.qSteps = (run.qSteps || 0) + 1; QG.lv = lv; renderer.setPixelRatio(prAt(lv)); if (run) run.qLow = Math.max(run.qLow || 0, lv);
   if (sun) { const m = lv >= QL.length - 1 ? 1024 : 2048; if (sun.shadow.mapSize.x !== m) { sun.shadow.mapSize.set(m, m); sun.shadow.map?.dispose(); sun.shadow.map = null; } } resize(); }
-function qTick(ms) { if (ms > 250 || SPD.on) return;   // one hitch (a notification, coming back to the game) never counts
+/* Test drive only (Jan 1): a switch that holds the picture at full sharpness, so a run with the automatic step and a run without it can be compared on the same phone */
+const noQ = () => !!S.sandbox && localStorage.getItem('sxs-noq') === '1';
+function qTick(ms) { if (ms > 250 || SPD.on) return; if (noQ()) { if (QG.lv) setQ(0); return; }   // one hitch (a notification, coming back to the game) never counts
   QG.acc += ms; QG.n++; QG.hold -= ms; if (QG.n < 45) return; const avg = QG.acc / QG.n; QG.acc = 0; QG.n = 0; if (QG.hold > 0) return;
   if (avg > 19.5) { QG.good = 0; if (++QG.bad >= 2 && QG.lv < QL.length - 1) { if (performance.now() - QG.up < 6000) QG.block = performance.now() + 30000; setQ(QG.lv + 1); QG.hold = 4000; QG.bad = 0; } }
   else { QG.bad = 0; if (avg < 17.6 && ++QG.good >= 8 && QG.lv > 0 && performance.now() > QG.block) { setQ(QG.lv - 1); QG.hold = 4000; QG.good = 0; QG.up = performance.now(); } } }
@@ -1700,7 +1702,7 @@ function fpsNote(R) { const F = R.fps; if (!S.sandbox || !F || F.length < 60) re
   // Test drive also names the slowest 3 seconds (how far along the run) and the lowest picture notch reached, so one screenshot tells us more (Dec 25)
   let worst = 0, at = 0; { let sum = 0, j = 0; for (let i = 0; i < F.length; i++) { sum += F[i]; while (sum > 3000 && j < i) { sum -= F[j]; j++; } const fr = (i - j + 1) / (sum / 1000); if (sum > 2500 && (!worst || fr < worst)) { worst = fr; at = R.fpsS?.[j] || 0; } } }
   const pct = R.w?.length ? Math.round(100 * at / R.w.length) : 0, notch = ['full', 'notch 1', 'notch 2', 'notch 3'][R.qLow || 0];
-  return ` Smoothness on this phone: ${Math.round(avg)} frames a second on average, ${Math.round(low)} at the slowest moments. Slowest stretch ${Math.round(worst)} at ${pct}% of the run. Picture: ${notch}. ${VERSION}.`; }
+  return ` Smoothness on this phone: ${Math.round(avg)} frames a second on average, ${Math.round(low)} at the slowest moments. Slowest stretch ${Math.round(worst)} at ${pct}% of the run. Picture: ${notch}${noQ() ? ', automatic sharpness off' : `, ${R.qSteps || 0} sharpness steps`}. ${VERSION}.`; }
 async function endRun(finished) {
   const R = run; if (R.tut) return;
   if (!R.trail.far) { if (finished && !R.replay) A.musicSting(); else A.music(null); }   // the finish sting (Batch 17)
@@ -1800,6 +1802,7 @@ async function speedCheck() { if (!S.sandbox || SPD.on) return; const tr = TRAIL
     <div class="row"><button id="spdAgain" class="btn secondary sm">Run again</button><button id="spdClose" class="btn primary sm">Close</button></div></div>`;
   $('spdAgain').onclick = () => { out.hidden = true; speedCheck(); }; $('spdClose').onclick = () => { out.hidden = true; if (run) { pause(false); home(); } }; }
 { const b = $('tbSpeed'); if (b) b.onclick = () => speedCheck(); }
+{ const b = $('tbAutoQ'); if (b) { const show = () => { b.textContent = 'Auto sharpness: ' + (localStorage.getItem('sxs-noq') === '1' ? 'Off' : 'On'); }; show(); b.onclick = () => { if (localStorage.getItem('sxs-noq') === '1') localStorage.removeItem('sxs-noq'); else localStorage.setItem('sxs-noq', '1'); show(); }; } }
 let autoDrive = false;
 function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, inf.i + 8); let tx = w.PX[i], tz = w.PZ[i];
   { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); let best = null; for (const o of w.obstacles) { const ox = o.x - R.x, oz = o.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 40 && Math.abs(lat) < o.r + 2 && (!best || ah < best.ah)) best = { ah, lat, o }; }
@@ -1807,6 +1810,6 @@ function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, in
   const want = Math.atan2(tx - R.x, -(tz - R.z));
   let d = want - R.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); input.l = d < -.03 ? 1 : 0; input.r = d > .03 ? 1 : 0; input.g = 1; input.b = 0;
   { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of w.animals) { if (a.gone || a.r < .8 || a.kind === 'rattlesnake') continue; const ox = a.g.position.x - R.x, oz = a.g.position.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 30 && Math.abs(lat) < 4) { if (R.v > 9) { input.g = 0; input.b = 1; } if (!R._hk || R.t - R._hk > 2) { R._hk = R.t; honk(); } } } } }   // test autopilot only: brake for big animals
-if (TEST) { window.__game = { hit: (p, w) => hit(p, w || 'rock'), stepOnly(dt) { if (run) step(dt); }, get shift() { return SHIFT; }, get shlog() { return SHLOG; }, audio: A, badgeDemo(n) { app.badges = app.badges || {}; BL().slice(0, n).forEach(b => app.badges[b.id] = 1); drawBadges(); show('badgeScreen'); }, get ghost() { return ghost; }, get rinfo() { return { ...renderer.info.render }; }, toast: (a, b) => toast(a, b), earnMini: id => badgeMini(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), earnFull: id => badgeFull(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, frame(dt = .05) { if (!run) return; if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } render(dt); }, get camera() { return camera; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun([...TRAILS, FAR.T, FAR.RANCH].find(t => t.id === id) || TRAILS[0], o || {}), FAR, input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, medal, fillWall, BADGES, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
+if (TEST) { window.__game = { hit: (p, w) => hit(p, w || 'rock'), qTick: ms => qTick(ms), get qLv() { return QG.lv; }, fpsNote: () => fpsNote(run), stepOnly(dt) { if (run) step(dt); }, get shift() { return SHIFT; }, get shlog() { return SHLOG; }, audio: A, badgeDemo(n) { app.badges = app.badges || {}; BL().slice(0, n).forEach(b => app.badges[b.id] = 1); drawBadges(); show('badgeScreen'); }, get ghost() { return ghost; }, get rinfo() { return { ...renderer.info.render }; }, toast: (a, b) => toast(a, b), earnMini: id => badgeMini(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), earnFull: id => badgeFull(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, frame(dt = .05) { if (!run) return; if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } render(dt); }, get camera() { return camera; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun([...TRAILS, FAR.T, FAR.RANCH].find(t => t.id === id) || TRAILS[0], o || {}), FAR, input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, medal, fillWall, BADGES, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
 
 BR.dress(); boot().catch(e => { console.error(e); $('bootMsg').textContent = "The General won't start. Pull down to reload."; });
