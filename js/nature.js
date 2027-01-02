@@ -276,7 +276,7 @@ export function buildRockCanyon(scene, ground, place, s0, s1, avoid, rnd) {
     #ifdef USE_FOG
       float hzF = smoothstep( ${HZ_NEAR.toFixed(1)}, ${HZ_FAR.toFixed(1)}, vFogDepth );
       if ( hzF > fract( sin( dot( floor( gl_FragCoord.xy ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) ) discard;
-      gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, hzF * .75 );
+      gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, hzF * .3 );
     #endif`); }; m.customProgramCacheKey = () => 'canyonHaze'; } const screeG = new THREE.ConeGeometry(1, 1, 9, 2); { const sp = screeG.attributes.position; for (let i = 0; i < sp.count; i++) { const k = .85 + rnd() * .3; sp.setXYZ(i, sp.getX(i) * k, sp.getY(i) + .5, sp.getZ(i) * k); } screeG.computeVertexNormals(); }
   const cwl = [];
   let q2 = 5151;
