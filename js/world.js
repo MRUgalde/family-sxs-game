@@ -825,6 +825,9 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     const faceM = M({ map: signT, roughness: .95 }), edgeM = M({ color: '#5f4b37', roughness: 1 });
     const board = new THREE.Mesh(new THREE.BoxGeometry(1.45, .62, .06), [edgeM, edgeM, edgeM, edgeM, faceM, faceM]); board.position.y = 1.18; board.castShadow = true; sign.add(board);
     finDecor = { sbs, sign: { x: sx, y: sy, z: sz, rot: -fh }, lantern: lan, setDark(d) { glassM.emissiveIntensity = d ? 2.4 : 0; flame.intensity = d ? 4.5 : 0;   /* Jan 1 (Michael, Dec 27: the end of Fox): 12 washed the right stone boy out white; the lantern now glows without bleaching it */ haloM.opacity = d ? .7 : 0; }, flicker(t) { if (flame.intensity) { const f = 1 + Math.sin(t * 23) * .06 + Math.sin(t * 7.1) * .05; flame.intensity = 12 * f; haloM.opacity = .7 * f; glassM.emissiveIntensity = 2.4 * f; } } }; }
+  /* Dec 27: Boulder's fence follows the road itself (on the reservoir side, off the road), so it can never cross it when a run is relaid */
+  if (lake) { lake.road = { s0: PS[finishI], hw: ROAD_W / 2, inWater: (x, z) => lakeE(x, z) < 1.12, at: (t, d) => { let i = atS(t); if (PS[i] > t && i > 0) i--; const j = Math.min(PX.length - 1, i + 1), f = PS[j] > PS[i] ? Math.max(0, Math.min(1, (t - PS[i]) / (PS[j] - PS[i]))) : 0;
+    let da = PH[j] - PH[i]; da -= Math.round(da / 6.2832) * 6.2832; const a = PH[i] + da * f, x0 = PX[i] + (PX[j] - PX[i]) * f, z0 = PZ[i] + (PZ[j] - PZ[i]) * f; return { x: x0 + Math.cos(a) * d, z: z0 + Math.sin(a) * d }; } }; }
   const lakeDecor = lake ? buildLake(scene, ground, lake, rnd) : null;
   // Cedarville's Main Street lines the last stretch of its trail, with The Country Hearth's hidden finish
   let cedar = null;
