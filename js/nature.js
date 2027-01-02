@@ -274,7 +274,12 @@ export function buildRockCanyon(scene, ground, place, s0, s1, avoid, rnd) {
      aren't drawn at all. Up close they look exactly as before */
   for (const m of [rockM, screeM]) { m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', `#include <fog_fragment>
     #ifdef USE_FOG
-      float hzF = smoothstep( ${HZ_NEAR.toFixed(1)}, ${HZ_FAR.toFixed(1)}, vFogDepth );
+      #ifdef FOG_EXP2
+        float hzFog = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+      #else
+        float hzFog = smoothstep( fogNear, fogFar, vFogDepth );
+      #endif
+      float hzF = max( smoothstep( ${HZ_NEAR.toFixed(1)}, ${HZ_FAR.toFixed(1)}, vFogDepth ), smoothstep( .42, .7, hzFog ) );   /* in snow or dust the haze is thicker, so they wait until it lets them show as rock, not a pale shape */
       if ( hzF > fract( sin( dot( floor( gl_FragCoord.xy ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) ) discard;
       gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, hzF * .3 );
     #endif`); }; m.customProgramCacheKey = () => 'canyonHaze'; } const screeG = new THREE.ConeGeometry(1, 1, 9, 2); { const sp = screeG.attributes.position; for (let i = 0; i < sp.count; i++) { const k = .85 + rnd() * .3; sp.setXYZ(i, sp.getX(i) * k, sp.getY(i) + .5, sp.getZ(i) * k); } screeG.computeVertexNormals(); }
