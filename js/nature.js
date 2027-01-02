@@ -259,6 +259,7 @@ export function buildLake(scene, ground, L, rnd) {
 }
 
 // Squaw approach: a steep dark rock canyon with green willows down its floor (Michael's photo, Dec 20)
+const HZ_NEAR = 760, HZ_FAR = 1050;
 export function buildRockCanyon(scene, ground, place, s0, s1, avoid, rnd) {
   const g = new THREE.Group(); scene.add(g);
   const cg = new THREE.BoxGeometry(1, 1, 1, 3, 5, 3); { const p = cg.attributes.position, cl = [], a = new THREE.Color('#6e5244'), b = new THREE.Color('#84644e'), c2 = new THREE.Color('#5c463c'), cc = new THREE.Color();   /* Batch 19: dark red-brown basalt, as in Michael's High Rock photos */
@@ -267,15 +268,16 @@ export function buildRockCanyon(scene, ground, place, s0, s1, avoid, rnd) {
   const rockM = M({ vertexColors: true, roughness: 1, flatShading: true }), screeM = M({ color: '#7a6656', roughness: 1, flatShading: true });
   /* Jan 1 (Michael, Dec 27: "Rocks look off in the distance"): seen from far down the run at sunset, the haze turned the canyon walls into a flat pale
      cutout, lighter than the mountains behind them. Far off, they now fade toward a darker, dusky version of the haze, the way the far ridges do */
-  const mesaM = M({ vertexColors: true, roughness: 1, flatShading: true });
-  for (const m of [rockM, screeM, mesaM]) { m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', `#ifdef USE_FOG
-      #ifdef FOG_EXP2
-        float fogF = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
-      #else
-        float fogF = smoothstep( fogNear, fogFar, vFogDepth );
-      #endif
-      gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor * mix( 1.0, 0.62, smoothstep( 0.35, 0.9, fogF ) ), fogF );
-    #endif`); }; m.customProgramCacheKey = () => 'canyonFarFog'; } const screeG = new THREE.ConeGeometry(1, 1, 9, 2); { const sp = screeG.attributes.position; for (let i = 0; i < sp.count; i++) { const k = .85 + rnd() * .3; sp.setXYZ(i, sp.getX(i) * k, sp.getY(i) + .5, sp.getZ(i) * k); } screeG.computeVertexNormals(); }
+  /* Jan 2 (Michael, Dec 27: "Rocks look off in the distance"): from far down the run the walls stood alone on the horizon as a pale
+     castle-shaped block. They now stay hidden in the haze until they're near enough to read as real cliffs, then come in out of it:
+     between HZ_FAR and HZ_NEAR they fade toward the haze and drop out in a fine even scatter, so there's no pop. Past HZ_FAR they
+     aren't drawn at all. Up close they look exactly as before */
+  for (const m of [rockM, screeM]) { m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', `#include <fog_fragment>
+    #ifdef USE_FOG
+      float hzF = smoothstep( ${HZ_NEAR.toFixed(1)}, ${HZ_FAR.toFixed(1)}, vFogDepth );
+      if ( hzF > fract( sin( dot( floor( gl_FragCoord.xy ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) ) discard;
+      gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, hzF * .75 );
+    #endif`); }; m.customProgramCacheKey = () => 'canyonHaze'; } const screeG = new THREE.ConeGeometry(1, 1, 9, 2); { const sp = screeG.attributes.position; for (let i = 0; i < sp.count; i++) { const k = .85 + rnd() * .3; sp.setXYZ(i, sp.getX(i) * k, sp.getY(i) + .5, sp.getZ(i) * k); } screeG.computeVertexNormals(); }
   const cwl = [];
   let q2 = 5151;
   const jq = [place(200, 1, 9.5), place(200, -1, 9.5)], byJaquith = (x, z) => jq.some(j => Math.hypot(x - j.x, z - j.z) < 15);   /* Batch 19: nothing at the foot of the wall may hide the 1852 carving (200 m before the finish) */
@@ -290,19 +292,14 @@ export function buildRockCanyon(scene, ground, place, s0, s1, avoid, rnd) {
     if (rnd() < .7) { const q = place(sb, sd, off - 6); if (byJaquith(q.x, q.z)) continue; const sc = new THREE.Mesh(screeG, screeM); const rr = 6 + rnd() * 5; sc.scale.set(rr, 5 + rnd() * 5, rr * .8); sc.position.set(q.x, ground(q.x, q.z) - .5, q.z); sc.rotation.y = p.face + (rnd() - .5) * .5; g.add(sc); }   /* Batch 19: talus slopes at the foot of nearly every wall */
     for (let k = 0; k < 3; k++) { const wo = 5.5 + rnd() * 7, w = place(sb + (rnd() - .5) * 8, sd, wo); if (avoid(w.x, w.z) || byJaquith(w.x, w.z)) continue; const s = 1 + rnd() * 1.4;
       for (let j = 0; j < 2; j++) { const x = w.x + (rnd() - .5) * s * 1.5, z = w.z + (rnd() - .5) * s * 1.5; cwl.push([x, ground(x, z), z, s * (1.3 + rnd() * .6), ['#c0caa4', '#d0d6b8', '#b0b898'][Math.floor(rnd() * 3)]]); } } }
-  /* Jan 2: low flat-topped mesas behind both walls, so from far down the run the canyon reads as a long broken rim in canyon country
-     and not as one castle-shaped block standing alone on the horizon. They sit behind the back row of walls, about as high as the rim, so the walls read as the canyon cut into them */
-  { const prof = [[0, 1], [.78, 1], [.82, .97], [.85, .86], [.88, .62], [.92, .42], [.99, .22], [1.08, .08], [1.16, 0]].reverse().map(([r, y]) => new THREE.Vector2(r, y));
-    const mg = new THREE.LatheGeometry(prof, 26), mp = mg.attributes.position, mc = [], cA = new THREE.Color('#5c463c'), cB = new THREE.Color('#7e5e4a'), cT = new THREE.Color('#6a5446'), cc = new THREE.Color();
-    let q3 = 7717; const r3 = () => (q3 = q3 * 16807 % 2147483647) / 2147483647;
-    for (let i = 0; i < mp.count; i++) { const x = mp.getX(i), z = mp.getZ(i), y = mp.getY(i), a = Math.atan2(z, x), k = 1 + .09 * Math.sin(a * 5 + 1) + .05 * Math.sin(a * 11) + .03 * Math.sin(a * 23);
-      mp.setXYZ(i, x * k, y * (1 + .03 * Math.sin(a * 7)), z * k);
-      if (y > .99) cc.copy(cT); else { const band = .5 + .5 * Math.sin(y * 38); cc.copy(cA).lerp(cB, band * .8); } mc.push(cc.r, cc.g, cc.b); }
-    mg.setAttribute('color', new THREE.Float32BufferAttribute(mc, 3)); mg.computeVertexNormals();
-    for (let sb = s0 + 150; sb > s1 - 120; sb -= 55) for (const sd of [-1, 1]) { const p = place(sb + (r3() - .5) * 20, sd, 98 + r3() * 16); if (avoid(p.x, p.z)) continue;
-      const m = new THREE.Mesh(mg, mesaM), hm = 46 + r3() * 18, rad = 56 + r3() * 16; m.scale.set(rad * (1.1 + r3() * .5), hm, rad); m.rotation.y = p.face + (r3() - .5) * .6;
-      m.position.set(p.x, ground(p.x, p.z) - 2, p.z); m.receiveShadow = true; g.add(m); } }
   g.add(shrubs('willow', cwl, rnd));   // Batch 19: stemmed willows down the canyon floor
+  /* past HZ_FAR the canyon isn't drawn at all: a tiny always-drawn piece checks the camera's distance to the canyon each frame */
+  { const cp = []; for (let sb = s0; sb >= s1; sb -= 20) { const a = place(sb, 0, 0); cp.push(a.x, a.z); }
+    const tick = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, -9999, 0, 0, -9999, 0, 0, -9999, 0], 3)), new THREE.MeshBasicMaterial());
+    tick.frustumCulled = false; let shown = true;
+    tick.onBeforeRender = (r, sc, cam) => { let d = 1e9; for (let k = 0; k < cp.length; k += 2) d = Math.min(d, Math.hypot(cam.position.x - cp[k], cam.position.z - cp[k + 1]));
+      const want = d < HZ_FAR + 60; if (want !== shown) { shown = want; for (const c of g.children) if (c !== tick) c.visible = want; } };
+    g.add(tick); }
   return g;
 }
 
