@@ -6,7 +6,7 @@ let n = 0;
 export function mark(cls = '') { const id = 'bm' + (n++);
   return `<svg class="bmark ${cls}" viewBox="0 0 700 760" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd27a"/><stop offset=".5" stop-color="#ff8a2a"/><stop offset="1" stop-color="#d5450f"/></linearGradient></defs>
   <path d="M350 20 670 200V560L350 740 30 560V200Z" fill="#1a1613" stroke="url(#${id})" stroke-width="48" stroke-linejoin="round"/>
-  <g transform="translate(192 556) scale(4.4)"><path d="M1 0 12.1-80H35.7L46.8 0H31.4L29.7-16.7H18.1L16.4 0ZM19.5-29.9H28.3L26.5-47.6 25.3-66.8H22.5L21.3-47.6Z" fill="#f6efe4"/><path transform="translate(47)" d="M7-22 5-61.4V-80H20V-61.4L18-22ZM4 0V-13.9H21V0Z" fill="#ff6a1a"/></g></svg>`; }
+  <g transform="translate(192 556) scale(4.4)"><path d="M1 0 12.1-80H35.7L46.8 0H31.4L29.7-16.7H18.1L16.4 0ZM19.5-29.9H28.3L26.5-47.6 25.3-66.8H22.5L21.3-47.6Z" fill="#f6efe4"/><path transform="translate(47)" d="M7-22 5-61.4V-80H20V-61.4L18-22ZM4 0V-13.9H21V0Z" fill="#e8621c"/></g></svg>`; }
 
 const S = d => `<g fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</g>`, F = d => `<path d="${d}" fill="#fff" fill-rule="evenodd"/>`;
 const PIC = {

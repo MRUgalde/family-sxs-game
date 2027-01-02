@@ -267,7 +267,8 @@ export function buildRockCanyon(scene, ground, place, s0, s1, avoid, rnd) {
   const rockM = M({ vertexColors: true, roughness: 1, flatShading: true }), screeM = M({ color: '#7a6656', roughness: 1, flatShading: true });
   /* Jan 1 (Michael, Dec 27: "Rocks look off in the distance"): seen from far down the run at sunset, the haze turned the canyon walls into a flat pale
      cutout, lighter than the mountains behind them. Far off, they now fade toward a darker, dusky version of the haze, the way the far ridges do */
-  for (const m of [rockM, screeM]) { m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', `#ifdef USE_FOG
+  const mesaM = M({ color: '#6a5042', roughness: 1, flatShading: true });
+  for (const m of [rockM, screeM, mesaM]) { m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', `#ifdef USE_FOG
       #ifdef FOG_EXP2
         float fogF = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
       #else
@@ -289,6 +290,14 @@ export function buildRockCanyon(scene, ground, place, s0, s1, avoid, rnd) {
     if (rnd() < .7) { const q = place(sb, sd, off - 6); if (byJaquith(q.x, q.z)) continue; const sc = new THREE.Mesh(screeG, screeM); const rr = 6 + rnd() * 5; sc.scale.set(rr, 5 + rnd() * 5, rr * .8); sc.position.set(q.x, ground(q.x, q.z) - .5, q.z); sc.rotation.y = p.face + (rnd() - .5) * .5; g.add(sc); }   /* Batch 19: talus slopes at the foot of nearly every wall */
     for (let k = 0; k < 3; k++) { const wo = 5.5 + rnd() * 7, w = place(sb + (rnd() - .5) * 8, sd, wo); if (avoid(w.x, w.z) || byJaquith(w.x, w.z)) continue; const s = 1 + rnd() * 1.4;
       for (let j = 0; j < 2; j++) { const x = w.x + (rnd() - .5) * s * 1.5, z = w.z + (rnd() - .5) * s * 1.5; cwl.push([x, ground(x, z), z, s * (1.3 + rnd() * .6), ['#c0caa4', '#d0d6b8', '#b0b898'][Math.floor(rnd() * 3)]]); } } }
+  /* Jan 2: low flat-topped mesas behind both walls, so from far down the run the canyon reads as a long broken rim in canyon country
+     and not as one castle-shaped block standing alone on the horizon. They sit behind the back row of walls, about as high as the rim, so the walls read as the canyon cut into them */
+  { const mg = new THREE.SphereGeometry(1, 22, 7, 0, Math.PI * 2, 0, Math.PI / 2), mp = mg.attributes.position; let q3 = 7717; const r3 = () => (q3 = q3 * 16807 % 2147483647) / 2147483647;
+    for (let i = 0; i < mp.count; i++) { const y = mp.getY(i), a = Math.atan2(mp.getZ(i), mp.getX(i)); mp.setY(i, Math.min(y, .74) * (1 + .06 * Math.sin(a * 5) + .04 * Math.sin(a * 11))); }
+    mg.computeVertexNormals();
+    for (let sb = s0 + 150; sb > s1 - 120; sb -= 55) for (const sd of [-1, 1]) { const p = place(sb + (r3() - .5) * 20, sd, 98 + r3() * 16); if (avoid(p.x, p.z)) continue;
+      const m = new THREE.Mesh(mg, mesaM), hm = 46 + r3() * 18, rad = 60 + r3() * 18; m.scale.set(rad * (1.1 + r3() * .5), hm / .74, rad); m.rotation.y = p.face + (r3() - .5) * .6;
+      m.position.set(p.x, ground(p.x, p.z) - 2, p.z); m.receiveShadow = true; g.add(m); } }
   g.add(shrubs('willow', cwl, rnd));   // Batch 19: stemmed willows down the canyon floor
   return g;
 }

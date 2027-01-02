@@ -226,9 +226,16 @@ const nameOf = slot => app.players['s' + slot]?.nick || app.players['s' + slot]?
 const realOf = slot => app.players['s' + slot]?.name || SLOTS[slot - 1].hint;   // the license always carries the real first name
 
 /* the wheel's ring fills as start-up moves along; it creeps on its own between steps, so it never sits still (Jan 1) */
-const bootRing = { p: .04, to: .3, t: 0, set(v) { this.to = Math.max(this.to, v); },
-  run() { const el = document.querySelector('.bootwheel'), bs = $('boot'); if (!el) return; const step = () => { if (!bs.classList.contains('show')) return;
-      this.to = Math.min(.96, this.to + .0008); this.p += (this.to - this.p) * .08; el.style.setProperty('--p', this.p.toFixed(4)); this.t = requestAnimationFrame(step); }; step(); } };
+const bootRing = { p: .04, to: .3, a: 0, t: 0, done: null, last: 0, set(v) { this.to = Math.max(this.to, v); },
+  run() { const el = document.querySelector('.bootwheel'), bs = $('boot'); if (!el) return; const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const step = now => { if (!bs.classList.contains('show')) return; const dt = Math.min(.1, this.last ? (now - this.last) / 1000 : 0); this.last = now;
+      if (this.done) { this.p += (1 - this.p) * .2; const rest = Math.ceil(this.a / 90 - .02) * 90; this.a += Math.min(rest - this.a, Math.max(.6, (rest - this.a) * .14));
+        if (this.p > .995 && rest - this.a < .01) { this.p = 1; this.a = rest; el.style.setProperty('--p', 1); el.style.setProperty('--a', rest + 'deg'); const f = this.done; this.done = null; setTimeout(f, 380); return; } }
+      else { this.to = Math.min(.96, this.to + .0008); this.p += (this.to - this.p) * .08; if (!still) this.a += 26 * dt; }
+      el.style.setProperty('--p', this.p.toFixed(4)); el.style.setProperty('--a', this.a.toFixed(2) + 'deg'); this.t = requestAnimationFrame(step); }; this.t = requestAnimationFrame(step); },
+  /* the ring closes, the lauburu settles square (it looks the same every quarter turn) and then the game moves on */
+  finish() { const bs = $('boot'); if (!bs.classList.contains('show') || !document.querySelector('.bootwheel')) return Promise.resolve();
+    $('bootMsg').textContent = 'Ready'; return new Promise(r => { this.done = r; setTimeout(() => { if (this.done) { this.done = null; r(); } }, 1500); }); } };
 async function boot() {
   $('bootMsg').textContent = 'Starting up…'; bootRing.run();
   const mode = await S.init(); bootRing.set(.55);
@@ -241,7 +248,7 @@ async function afterJoin() {
   const missing = SLOTS.some(s => !app.players['s' + s.slot]?.name);
   if (missing) { buildFamilyForm(); show('family'); return; }
   if (!(await phoneCheck())) return;
-  await home();
+  await bootRing.finish(); await home();
 }
 // ---------- One driver per phone (Batch 22) ----------
 // The first time a phone opens the game it asks who plays on it, and keeps that driver. Only Michael's or Irene's phone can free
@@ -1816,4 +1823,5 @@ function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, in
   { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); for (const a of w.animals) { if (a.gone || a.r < .8 || a.kind === 'rattlesnake') continue; const ox = a.g.position.x - R.x, oz = a.g.position.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 30 && Math.abs(lat) < 4) { if (R.v > 9) { input.g = 0; input.b = 1; } if (!R._hk || R.t - R._hk > 2) { R._hk = R.t; honk(); } } } } }   // test autopilot only: brake for big animals
 if (TEST) { window.__game = { hit: (p, w) => hit(p, w || 'rock'), qTick: ms => qTick(ms), get qLv() { return QG.lv; }, fpsNote: () => fpsNote(run), stepOnly(dt) { if (run) step(dt); }, get shift() { return SHIFT; }, get shlog() { return SHLOG; }, audio: A, badgeDemo(n) { app.badges = app.badges || {}; BL().slice(0, n).forEach(b => app.badges[b.id] = 1); drawBadges(); show('badgeScreen'); }, get ghost() { return ghost; }, get rinfo() { return { ...renderer.info.render }; }, toast: (a, b) => toast(a, b), earnMini: id => badgeMini(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), earnFull: id => badgeFull(BL().concat([FAR.BADGE, FAR.SPOT, FAR.FAITH]).find(b => b.id === id)), carRect() { G.car.updateMatrixWorld(); const b = new THREE.Box3(new THREE.Vector3(-1.9, 0, -1.9), new THREE.Vector3(1.9, 2.2, 1.9)), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(G.car.matrixWorld).project(camera); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, set auto(v) { autoDrive = v; }, sim(sec) { for (let i = 0; i < sec * 20 && run && !run.paused; i++) step(.05); if (run) run.camPos = null; }, frame(dt = .05) { if (!run) return; if (run.frp?.phase === 'play') finRepStep(run, dt); else { step(dt); finRec(run, dt); } render(dt); }, get camera() { return camera; }, get world() { return W; }, tp(x, z, yaw = 0) { run.x = x; run.z = z; run.yaw = yaw; run.head = yaw; run.v = 0; run.camPos = null; }, app, get run() { return run; }, startRun: (id, o) => startRun([...TRAILS, FAR.T, FAR.RANCH].find(t => t.id === id) || TRAILS[0], o || {}), FAR, input, home, endRun, S, hit, honk, G, ghost, ghostMat, tab, drawHome, renderer, snapPostcard, drawPostcards, medal, fillWall, BADGES, get scene() { return scene; }, step: dt => step(dt), render: dt => render(dt), badgeToast: id => badgeToast(BADGES.find(b => b.id === id)) }; }
 
+if (TEST) window.__game.bootRing = bootRing;
 BR.dress(); boot().catch(e => { console.error(e); $('bootMsg').textContent = "The General won't start. Pull down to reload."; });
