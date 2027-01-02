@@ -1713,7 +1713,7 @@ function fpsNote(R) { const F = R.fps; if (!S.sandbox || !F || F.length < 60) re
   // Test drive also names the slowest 3 seconds (how far along the run) and the lowest picture notch reached, so one screenshot tells us more (Dec 25)
   let worst = 0, at = 0; { let sum = 0, j = 0; for (let i = 0; i < F.length; i++) { sum += F[i]; while (sum > 3000 && j < i) { sum -= F[j]; j++; } const fr = (i - j + 1) / (sum / 1000); if (sum > 2500 && (!worst || fr < worst)) { worst = fr; at = R.fpsS?.[j] || 0; } } }
   const pct = R.w?.length ? Math.round(100 * at / R.w.length) : 0, notch = ['full', 'notch 1', 'notch 2', 'notch 3'][R.qLow || 0];
-  return ` Smoothness on this phone: ${Math.round(avg)} frames a second on average, ${Math.round(low)} at the slowest moments. Slowest stretch ${Math.round(worst)} at ${pct}% of the run. Picture: ${notch}${noQ() ? ', automatic sharpness off' : `, ${R.qSteps || 0} sharpness steps`}. ${VERSION}.`; }
+  return ` Smoothness on this phone: ${Math.round(avg)} frames a second on average, ${Math.round(low)} at the slowest moments. Slowest stretch ${Math.round(worst)} at ${pct}% of the run. Picture: ${notch}${noQ() ? ', automatic sharpness off' : `, ${R.qSteps || 0} sharpness steps`}${S.sandbox ? (localStorage.getItem('sxs-fullscn') === '1' ? ', full far scenery' : ', lighter far scenery') : ''}. ${VERSION}.`; }
 async function endRun(finished) {
   const R = run; if (R.tut) return;
   if (!R.trail.far) { if (finished && !R.replay) A.musicSting(); else A.music(null); }   // the finish sting (Batch 17)
@@ -1814,6 +1814,8 @@ async function speedCheck() { if (!S.sandbox || SPD.on) return; const tr = TRAIL
   $('spdAgain').onclick = () => { out.hidden = true; speedCheck(); }; $('spdClose').onclick = () => { out.hidden = true; if (run) { pause(false); home(); } }; }
 { const b = $('tbSpeed'); if (b) b.onclick = () => speedCheck(); }
 { const b = $('tbAutoQ'); if (b) { const show = () => { b.textContent = 'Auto sharpness: ' + (localStorage.getItem('sxs-noq') === '1' ? 'Off' : 'On'); }; show(); b.onclick = () => { if (localStorage.getItem('sxs-noq') === '1') localStorage.removeItem('sxs-noq'); else localStorage.setItem('sxs-noq', '1'); show(); }; } }
+/* Test drive only (Jan 2): Lighter far scenery Off draws Red Mountain's finish willows in full from anywhere, so one run each way compares them */
+{ const b = $('tbScn'); if (b) { const show = () => { b.textContent = 'Lighter far scenery: ' + (localStorage.getItem('sxs-fullscn') === '1' ? 'Off' : 'On'); }; show(); b.onclick = () => { if (localStorage.getItem('sxs-fullscn') === '1') localStorage.removeItem('sxs-fullscn'); else localStorage.setItem('sxs-fullscn', '1'); show(); }; } }
 let autoDrive = false;
 function autopilot(R, inf) { const w = W; const i = Math.min(w.PX.length - 1, inf.i + 8); let tx = w.PX[i], tz = w.PZ[i];
   { const fx = Math.sin(R.yaw), fz = -Math.cos(R.yaw); let best = null; for (const o of w.obstacles) { const ox = o.x - R.x, oz = o.z - R.z, ah = ox * fx + oz * fz, lat = ox * fz - oz * fx; if (ah > 0 && ah < 40 && Math.abs(lat) < o.r + 2 && (!best || ah < best.ah)) best = { ah, lat, o }; }

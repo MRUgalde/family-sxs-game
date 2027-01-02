@@ -875,7 +875,11 @@ export function buildRedSummit(scene, ground, place, rnd = rnd0) {
 // Red Mountain finish (Michael's photos, Dec 21): the trail ends up a narrow creek bed crowded with willows, a shallow rocky creek of
 // gray and brown cobbles with grassy edges, and a tall broken dark-brown rock wall on the driver's right as they finish. Tan sage
 // hillside and a few junipers beyond. No camp gear and no cattails. o.at(t, d) gives the spot t meters along the trail, d meters to its right.
+/* Jan 2, smoothness: from far down the run (Michael's slowest stretch was 61% of the way, about 730 m out) the finish willows are a few
+   dots on the hillside but were about 770,000 triangles, most of the whole picture. Past this distance they aren't drawn */
+const FAR_WILLOW = 360, NEAR_WILLOW = 45;
 export function buildRedFinish(scene, o) {
+  const full = document.body.classList.contains('sandbox') && localStorage.getItem('sxs-fullscn') === '1', FAR_W = full ? 1e9 : FAR_WILLOW, NEAR_W = full ? 1e9 : NEAR_WILLOW;   /* Test drive switch, off = everything in full */
   const { ground, topY, L, rnd, at } = o; const g = new THREE.Group(); g.name = 'redFinish'; scene.add(g);
   const C0 = at(L - 30, 0), cx = C0.x, cz = C0.z, cy = ground(cx, cz);   // every merged mesh here is built around this spot, so far-scenery trimming sees where it is
   const loc = (geo, x, y, z) => { geo.translate(x - cx, y - cy, z - cz); return geo; };
@@ -915,10 +919,35 @@ export function buildRedFinish(scene, o) {
   if (ymesh && young.length) { const ym = ymesh.material.clone(); ym.color.setRGB(1.2, 1.38, 1.05);   // the leaves read too gray in the desert light
     const inst = new THREE.InstancedMesh(ymesh.geometry, ym, young.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pp = new THREE.Vector3();
     young.forEach(([x, y, z, k], i) => { q.setFromEuler(new THREE.Euler((rnd() - .5) * .12, rnd() * 6, (rnd() - .5) * .12)); const wq = 1.7 + rnd() * .6; m4.compose(pp.set(x, y, z), q, sc.set(k * wq, k, k * wq)); inst.setMatrixAt(i, m4); });   // spread wider than the file so each reads as a full clump
-    inst.castShadow = false; inst.receiveShadow = true; inst.computeBoundingSphere(); inst.userData.cull = 1; inst.name = 'redYoungWillows'; g.add(inst); }
+    inst.castShadow = false; inst.receiveShadow = true; inst.computeBoundingSphere(); inst.userData.cull = 1; inst.userData.cullWide = true; inst.userData.cullD = FAR_W; inst.name = 'redYoungWillows'; g.add(inst);
+    /* Jan 2, smoothness: past NEAR_WILLOW a willow is drawn from a lighter copy of the same model (about 1,400 triangles instead of 5,000,
+       same leaves and colors), which can't be told apart at that size. Every few frames each willow goes to whichever copy fits its distance */
+    const N = young.length, all = [], lo = new THREE.InstancedMesh(ymesh.geometry, ym, N); lo.count = 0; lo.castShadow = false; lo.receiveShadow = true;
+    for (let i = 0; i < N; i++) { const mm = new THREE.Matrix4(); inst.getMatrixAt(i, mm); all.push([mm, new THREE.Vector3().setFromMatrixPosition(mm)]); }
+    lo.boundingSphere = inst.boundingSphere.clone(); lo.userData.cull = 1; lo.userData.cullWide = true; lo.userData.cullD = FAR_W; lo.name = 'redYoungWillowsLight'; g.add(lo);
+    let ready = false, fr = 0;
+    fetch('models/willows/willow-young-lo.idx').then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (!b) return; const lg = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(ymesh.geometry.attributes)) lg.setAttribute(k, a);
+      lg.setIndex(new THREE.BufferAttribute(new Uint16Array(b), 1)); lg.boundingSphere = ymesh.geometry.boundingSphere?.clone() || null; lo.geometry = lg; ready = true; }).catch(() => {});
+    const tick = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, -9999, 0, 0, -9999, 0, 0, -9999, 0], 3)), new THREE.MeshBasicMaterial());
+    tick.frustumCulled = false; tick.userData.noCull = true;
+    tick.onBeforeRender = (r, sc, cam) => { if (!ready || fr++ % 6) return; let h = 0, l = 0;
+      for (const [mm, p] of all) { if (p.distanceTo(cam.position) < NEAR_W) inst.setMatrixAt(h++, mm); else lo.setMatrixAt(l++, mm); }
+      if (inst.count !== h || lo.count !== l || h) { inst.count = h; lo.count = l; inst.instanceMatrix.needsUpdate = lo.instanceMatrix.needsUpdate = true; } };
+    g.add(tick); }
   g.add(shrubs('willow', shr, rnd));
+  const bigWillows = [];
   for (const [nm, spots] of [['willows/willow-tall', [[L - 40, 6.4], [L + 23, 2.5], [L + 25, -4]]], ['willows/willow-wide', [[L - 22, -7], [L - 8, 6.4], [L + 21.5, -1]]]]) for (const [t, d] of spots) {
-    const m = MD.scene(nm); if (!m) continue; const p = at(t, d); m.position.set(p.x, ground(p.x, p.z) - .05, p.z); m.rotation.y = rnd() * 6; m.scale.setScalar(.95 + rnd() * .2); m.name = nm; g.add(m); }
+    const m = MD.scene(nm); if (!m) continue; const p = at(t, d); m.position.set(p.x, ground(p.x, p.z) - .05, p.z); m.rotation.y = rnd() * 6; m.scale.setScalar(.95 + rnd() * .2); m.name = nm; m.traverse(q => { if (q.isMesh) q.userData.cullD = FAR_W; }); g.add(m); bigWillows.push([nm, m]); }
+  /* Jan 2, smoothness: the six big Meshy willows also switch to a lighter copy (about 40% of the triangles, same leaves) past NEAR_WILLOW */
+  { const parts = []; const lod = bigWillows.map(([nm, m]) => { const ms = []; m.traverse(q => { if (q.isMesh) ms.push({ q, full: q.geometry, lo: null }); }); return { nm, m, ms }; });
+    for (const nm of ['willows/willow-tall', 'willows/willow-wide']) for (let i = 0; i < 2; i++) parts.push(fetch(`models/${nm}-lo-${i}.idx`).then(r => r.ok ? r.arrayBuffer() : null).then(b => [nm, i, b]).catch(() => [nm, i, null]));
+    Promise.all(parts).then(rs => { for (const w of lod) w.ms.forEach((e, i) => { const r = rs.find(x => x[0] === w.nm && x[1] === i); if (!r?.[2]) return; const g0 = e.full, lg = new THREE.BufferGeometry();
+        for (const [k, a] of Object.entries(g0.attributes)) lg.setAttribute(k, a); const big = g0.attributes.position.count >= 65536;
+        lg.setIndex(new THREE.BufferAttribute(big ? new Uint32Array(r[2]) : new Uint16Array(r[2]), 1)); if (!g0.boundingSphere) g0.computeBoundingSphere(); lg.boundingSphere = g0.boundingSphere.clone(); e.lo = lg; });
+      let fr = 0; const tk = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, -9999, 0, 0, -9999, 0, 0, -9999, 0], 3)), new THREE.MeshBasicMaterial());
+      tk.frustumCulled = false; tk.userData.noCull = true; const wp = new THREE.Vector3();
+      tk.onBeforeRender = (r, sc, cam) => { if (fr++ % 6) return; for (const w of lod) { w.m.getWorldPosition(wp); const near = wp.distanceTo(cam.position) < NEAR_W; for (const e of w.ms) if (e.lo) { const want = near ? e.full : e.lo; if (e.q.geometry !== want) e.q.geometry = want; } } };
+      g.add(tk); }); }
   { const bg = new THREE.IcosahedronGeometry(1, 2); { const p = bg.attributes.position; for (let i = 0; i < p.count; i++) { const x0 = p.getX(i), y0 = p.getY(i), z0 = p.getZ(i), k = 1 + Math.abs(Math.sin(x0 * 12.9898 + y0 * 78.233 + z0 * 37.719) * 43758.5453 % 1) * .35;   /* jitter by position, so faces that share a corner stay joined */ p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 1.15, p.getZ(i) * k); } bg.computeVertexNormals(); }
     // Batch 19: the thickets were smooth balls; now each carries a painted mass of small willow leaves, light on top and dark inside
     const leafT = canvasTex(256, 256, (c, W, H) => { const R = (() => { let q = 811; return () => (q = q * 16807 % 2147483647) / 2147483647; })(); c.fillStyle = '#9aa27a'; c.fillRect(0, 0, W, H);
