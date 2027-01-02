@@ -225,15 +225,19 @@ const fmt = t => { if (t == null) return '–'; const m = Math.floor(t / 60), s 
 const nameOf = slot => app.players['s' + slot]?.nick || app.players['s' + slot]?.name || SLOTS[slot - 1].hint;   // a trail nickname, when there is one (Batch 17)
 const realOf = slot => app.players['s' + slot]?.name || SLOTS[slot - 1].hint;   // the license always carries the real first name
 
+/* the wheel's ring fills as start-up moves along; it creeps on its own between steps, so it never sits still (Jan 1) */
+const bootRing = { p: .04, to: .3, t: 0, set(v) { this.to = Math.max(this.to, v); },
+  run() { const el = document.querySelector('.bootwheel'), bs = $('boot'); if (!el) return; const step = () => { if (!bs.classList.contains('show')) return;
+      this.to = Math.min(.96, this.to + .0008); this.p += (this.to - this.p) * .08; el.style.setProperty('--p', this.p.toFixed(4)); this.t = requestAnimationFrame(step); }; step(); } };
 async function boot() {
-  $('bootMsg').textContent = 'Starting up…';
-  const mode = await S.init();
+  $('bootMsg').textContent = 'Starting up…'; bootRing.run();
+  const mode = await S.init(); bootRing.set(.55);
   if (mode === 'online' && !(await S.isMember())) { show('code'); return; }
   await afterJoin();
 }
 async function afterJoin() {
   S.flushOutbox().then(n => { if (n) toast('Caught up', 'Runs saved with no signal reached the family board'); }).catch(() => {});
-  app.players = await S.getPlayers().catch(() => ({}));
+  app.players = await S.getPlayers().catch(() => ({})); bootRing.set(.85);
   const missing = SLOTS.some(s => !app.players['s' + s.slot]?.name);
   if (missing) { buildFamilyForm(); show('family'); return; }
   if (!(await phoneCheck())) return;

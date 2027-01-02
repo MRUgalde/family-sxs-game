@@ -264,7 +264,17 @@ export function buildRockCanyon(scene, ground, place, s0, s1, avoid, rnd) {
   const cg = new THREE.BoxGeometry(1, 1, 1, 3, 5, 3); { const p = cg.attributes.position, cl = [], a = new THREE.Color('#6e5244'), b = new THREE.Color('#84644e'), c2 = new THREE.Color('#5c463c'), cc = new THREE.Color();   /* Batch 19: dark red-brown basalt, as in Michael's High Rock photos */
     for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setXYZ(i, p.getX(i) * (1 + (rnd() - .5) * .35), y + (rnd() - .5) * .08, p.getZ(i) * (1 + (rnd() - .5) * .45) - (y + .5) * .18);
       const r = rnd(); cc.copy(a).lerp(r < .5 ? b : c2, rnd() * .7); cl.push(cc.r, cc.g, cc.b); } cg.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); cg.computeVertexNormals(); }
-  const rockM = M({ vertexColors: true, roughness: 1, flatShading: true }), screeM = M({ color: '#7a6656', roughness: 1, flatShading: true }); const screeG = new THREE.ConeGeometry(1, 1, 9, 2); { const sp = screeG.attributes.position; for (let i = 0; i < sp.count; i++) { const k = .85 + rnd() * .3; sp.setXYZ(i, sp.getX(i) * k, sp.getY(i) + .5, sp.getZ(i) * k); } screeG.computeVertexNormals(); }
+  const rockM = M({ vertexColors: true, roughness: 1, flatShading: true }), screeM = M({ color: '#7a6656', roughness: 1, flatShading: true });
+  /* Jan 1 (Michael, Dec 27: "Rocks look off in the distance"): seen from far down the run at sunset, the haze turned the canyon walls into a flat pale
+     cutout, lighter than the mountains behind them. Far off, they now fade toward a darker, dusky version of the haze, the way the far ridges do */
+  for (const m of [rockM, screeM]) { m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', `#ifdef USE_FOG
+      #ifdef FOG_EXP2
+        float fogF = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+      #else
+        float fogF = smoothstep( fogNear, fogFar, vFogDepth );
+      #endif
+      gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor * mix( 1.0, 0.62, smoothstep( 0.35, 0.9, fogF ) ), fogF );
+    #endif`); }; m.customProgramCacheKey = () => 'canyonFarFog'; } const screeG = new THREE.ConeGeometry(1, 1, 9, 2); { const sp = screeG.attributes.position; for (let i = 0; i < sp.count; i++) { const k = .85 + rnd() * .3; sp.setXYZ(i, sp.getX(i) * k, sp.getY(i) + .5, sp.getZ(i) * k); } screeG.computeVertexNormals(); }
   const cwl = [];
   let q2 = 5151;
   const jq = [place(200, 1, 9.5), place(200, -1, 9.5)], byJaquith = (x, z) => jq.some(j => Math.hypot(x - j.x, z - j.z) < 15);   /* Batch 19: nothing at the foot of the wall may hide the 1852 carving (200 m before the finish) */

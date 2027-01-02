@@ -304,6 +304,10 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     const lot = (X, Z) => { const ax = X - PX[i], az = Z - PZ[i], aa = ax * tx + az * tz, dd = -(ax * rx + az * rz);   // the store's side of the road, from the road to behind the store
       return (1 - ss(17, 23, Math.abs(aa))) * ss(ROAD_W / 2, ROAD_W / 2 + 1.5, dd) * (1 - ss(ROAD_W / 2 + 24, ROAD_W / 2 + 30, dd)); };
     return { i, px, pz, x: px - rx * 4, z: pz - rz * 4, r: 22, lot }; })() : null;
+  /* Jan 1 (Michael, Dec 27: "The end of Fox is a mess"): the hillside rose straight across the road at the finish; the ground round the
+     stone boys and a little past them now lies level with the road there, and rises into the hill beyond */
+  const foxPad = trail.id === 'fox' ? (() => { const i = finishI, j = Math.min(PX.length - 1, i + 3), dl = Math.hypot(PX[j] - PX[i], PZ[j] - PZ[i]) || 1;
+    return { x: PX[i] + (PX[j] - PX[i]) / dl * 18, z: PZ[i] + (PZ[j] - PZ[i]) / dl * 18, i, r: 28 }; })() : null;
   const camp = (trail.id === 'squaw' || trail.id === 'highrock') ? (() => { const i = atS(L + 11), a = PH[i]; const rx = Math.cos(a), rz = Math.sin(a);
     return { kind: trail.id, i, stopS: L + 11, sx: PX[i], sz: PZ[i], fx: Math.sin(a), fz: -Math.cos(a), rx, rz, x: PX[i] + rx * 2, z: PZ[i] + rz * 2, r: 12 }; })()
     : far ? (() => { const i = atS(L + 14), a = PH[i], fx = Math.sin(a), fz = -Math.cos(a); return { kind: 'home', i, stopS: L + 14, sx: PX[i], sz: PZ[i], fx, fz, rx: Math.cos(a), rz: Math.sin(a), x: PX[i] + fx * 28, z: PZ[i] + fz * 28, r: 64 }; })() : null;
@@ -377,6 +381,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     // gently with the road along its length and is level from the road to the store. The road itself is untouched.
     if (empPad) { const dc = Math.hypot(x - empPad.x, z - empPad.z); if (dc < empPad.r + 14) { const ry = (n ? PY[n.i] : PY[empPad.i]) + .06;
         const w = ss(empPad.r - 1, empPad.r + 14, dc), keep = ss(ROAD_W / 2 + .3, ROAD_W / 2 + 1.5, roadDist(x, z)); h = h + (ry - h) * (1 - w) * keep; } }
+    if (foxPad) { const dc = Math.hypot(x - foxPad.x, z - foxPad.z); if (dc < foxPad.r + 40) { const w = ss(foxPad.r - 4, foxPad.r + 40, dc); h = PY[foxPad.i] * (1 - w) + h * w; } }
     if (camp) { const dc = Math.hypot(x - camp.x, z - camp.z); if (dc < camp.r + 12) { const w = ss(camp.r - 2, camp.r + 12, dc); h = PY[camp.i] * (1 - w) + h * w; } }   // the clearing lies flat
     if (rdr) { const q = drawAt(x, z, n); if (q && q.w > 0) h += q.w * (-1.3 * (1 - ss(6, 10, Math.abs(q.d))) + (15 * ss(8, 26, q.d) + 7 * ss(18, 30, q.d) * (.75 + .5 * fbm(x * .02, z * .02, 2)) * q.w2 / Math.max(q.w, .001)) * (1 - ss(32, 46, q.d)) + 8 * ss(10, 30, -q.d) * (1 - ss(32, 46, -q.d))); }   // banks crest and fall away before the far ground takes over, so neither ends in a wall   // the draw: a creek bed between a steep right bank and a sage hillside
     h -= creekDip(x, z);
@@ -811,7 +816,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(.04, .01, 5, 10), iron); ring.position.y = .34; cage.add(ring); }
     const flame = new THREE.PointLight(0xffb05a, 0, 22, 1.4); flame.position.set(-.44, 1.75, 0); lan.add(flame);
     // a soft halo round the lantern at dusk and night, so it reads from far down the road
-    const haloM = new THREE.SpriteMaterial({ map: canvasTex(64, 64, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); }), color: '#ffb35a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }); const halo = new THREE.Sprite(haloM); halo.scale.setScalar(2.8); halo.position.set(-.44, 1.75, 0); lan.add(halo);
+    const haloM = new THREE.SpriteMaterial({ map: canvasTex(64, 64, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); }), color: '#ffb35a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }); const halo = new THREE.Sprite(haloM); halo.scale.setScalar(1.5); halo.position.set(-.44, 1.75, 0); lan.add(halo);   /* Jan 1: a smaller halo, so it no longer lays a white glow over the stone boy behind it */
     // the sign: weathered planks on two stakes, outboard of the left stone boy, facing the road
     const Lsb = sbs[0], sx = fin.x - ax * (Lsb.half * 2 + off0 + 1.2), sz = fin.z - az * (Lsb.half * 2 + off0 + 1.2), sy = ground(sx, sz);
     const sign = new THREE.Group(); sign.position.set(sx, sy, sz); sign.scale.setScalar(1.35); sign.rotation.y = -fh; scene.add(sign); const wood = M({ color: '#6b5640', roughness: 1 });
@@ -824,7 +829,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       for (const [nx, ny] of [[22, 22], [w - 22, 22], [22, h - 22], [w - 22, h - 22]]) { c.fillStyle = '#2a2420'; c.beginPath(); c.arc(nx, ny, 6, 0, 7); c.fill(); } });
     const faceM = M({ map: signT, roughness: .95 }), edgeM = M({ color: '#5f4b37', roughness: 1 });
     const board = new THREE.Mesh(new THREE.BoxGeometry(1.45, .62, .06), [edgeM, edgeM, edgeM, edgeM, faceM, faceM]); board.position.y = 1.18; board.castShadow = true; sign.add(board);
-    finDecor = { sbs, sign: { x: sx, y: sy, z: sz, rot: -fh }, lantern: lan, setDark(d) { glassM.emissiveIntensity = d ? 2.4 : 0; flame.intensity = d ? 4.5 : 0;   /* Jan 1 (Michael, Dec 27: the end of Fox): 12 washed the right stone boy out white; the lantern now glows without bleaching it */ haloM.opacity = d ? .7 : 0; }, flicker(t) { if (flame.intensity) { const f = 1 + Math.sin(t * 23) * .06 + Math.sin(t * 7.1) * .05; flame.intensity = 12 * f; haloM.opacity = .7 * f; glassM.emissiveIntensity = 2.4 * f; } } }; }
+    finDecor = { sbs, sign: { x: sx, y: sy, z: sz, rot: -fh }, lantern: lan, setDark(d) { glassM.emissiveIntensity = d ? 2.4 : 0; flame.intensity = d ? 4.5 : 0;   /* Jan 1 (Michael, Dec 27: the end of Fox): 12 washed the right stone boy out white; the lantern now glows without bleaching it */ haloM.opacity = d ? .5 : 0; }, flicker(t) { if (flame.intensity) { const f = 1 + Math.sin(t * 23) * .06 + Math.sin(t * 7.1) * .05; flame.intensity = 12 * f; haloM.opacity = .7 * f; glassM.emissiveIntensity = 2.4 * f; } } }; }
   /* Dec 27: Boulder's fence follows the road itself (on the reservoir side, off the road), so it can never cross it when a run is relaid */
   if (lake) { lake.road = { s0: PS[finishI], hw: ROAD_W / 2, inWater: (x, z) => lakeE(x, z) < 1.12, at: (t, d) => { let i = atS(t); if (PS[i] > t && i > 0) i--; const j = Math.min(PX.length - 1, i + 1), f = PS[j] > PS[i] ? Math.max(0, Math.min(1, (t - PS[i]) / (PS[j] - PS[i]))) : 0;
     let da = PH[j] - PH[i]; da -= Math.round(da / 6.2832) * 6.2832; const a = PH[i] + da * f, x0 = PX[i] + (PX[j] - PX[i]) * f, z0 = PZ[i] + (PZ[j] - PZ[i]) * f; return { x: x0 + Math.cos(a) * d, z: z0 + Math.sin(a) * d }; } }; }
