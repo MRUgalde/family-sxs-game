@@ -536,7 +536,11 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       for (const sd of [-1, 1]) { const X = short.SX[k] + Math.cos(hd) * hw * sd, Z = short.SZ[k] + Math.sin(hd) * hw * sd; pos.push(X, ground(X, Z) + .06, Z); uv.push(sd < 0 ? .18 : .82, acc / 9); const nr = nearest(X, Z); col.push(1, 1, 1, nr ? ss(ROAD_W / 2 - .5, ROAD_W / 2 + 4, nr.d) : 1); }
       if (k) { const a = (k - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); geo.setIndex(idx); geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, M({ map: roadTex, color: '#d8cbb4', vertexColors: true, roughness: 1, transparent: true, opacity: .8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.receiveShadow = true; scene.add(m);
+    const sm = M({ map: roadTex, color: '#d8cbb4', vertexColors: true, roughness: 1, transparent: true, opacity: .8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    /* Jan 1: on snowy runs the shortcut stayed bare brown while the road and ground around it turned white; it now takes the same snow as the road */
+    sm.onBeforeCompile = sh => { sh.uniforms.snowAmt = roadU.snowAmt; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float snowAmt;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .95, .97), snowAmt * .8);'); };
+    const m = new THREE.Mesh(geo, sm); m.receiveShadow = true; scene.add(m);
     if (short.name === 'Doobie Lane') short.decor = buildDoobieLane(scene, ground, short); }
 
   // the Y: road for the other arm, a closed ranch gate at its end, and the signpost in the middle of the fork
@@ -576,8 +580,9 @@ export function buildWorld(scene, trail, rnd, env = {}) {
           #include <opaque_fragment>`); };
     return { wt, rn, mat }; }
   for (const c of creeks) { const pos = [], uv = [], idx = [], shal = []; let n = 0;
-    for (let t = -c.len + 10; t <= c.len - 10; t += 4) { const m = Math.sin(t * .025 + c.ph) * 7 * ss(10, 40, Math.abs(t)); const bx = c.cx + c.ux * t + c.nx * m, bz = c.cz + c.uz * t + c.nz * m;
-      const e = 1 - ss(c.len - 50, c.len - 14, Math.abs(t)), cap = Math.sqrt(Math.max(0, Math.min(1, (c.len - 10 - Math.abs(t)) / 9))), hw = [-1, 1].map(sd => 4.3 * creekW(c, t, sd) * (.45 + .55 * e) * cap);
+    const ts = [];   /* sections every 4 m, and every metre across the road, where a wandering waterline needs the finer steps (Jan 1) */
+    for (let t = -c.len + 10; t <= c.len - 10; t += Math.abs(t) < 16 ? 1 : 4) { ts.push(t); const m = Math.sin(t * .025 + c.ph) * 7 * ss(10, 40, Math.abs(t)); const bx = c.cx + c.ux * t + c.nx * m, bz = c.cz + c.uz * t + c.nz * m;
+      const e = 1 - ss(c.len - 50, c.len - 14, Math.abs(t)), cap = Math.sqrt(Math.max(0, Math.min(1, (c.len - 10 - Math.abs(t)) / 9))), hw = [-1, 1].map(sd => 4.3 * creekW(c, t, sd) * (.45 + .55 * e) * cap * (1 + (1 - ss(10, 18, Math.abs(t))) * (.13 * Math.sin(t * 1.3 + c.ph + sd) + .08 * Math.sin(t * 2.9 - sd * 2))));
       // each edge follows its own bank; the water sits just above the ground as it is drawn at both edges, so the coarse ground never pokes through it
       /* Jan 1 (Michael: "Creek was weird on the granite run"): where the road climbs, one bank sits higher than the other; the water used to take the higher bank's level
          and stood above the lower bank as a flat sheet, so it now takes the lower bank's level and the higher bank simply rises out of it */
@@ -588,7 +593,14 @@ export function buildWorld(scene, trail, rnd, env = {}) {
     { const ys = []; for (let k = 0; k < n; k++) ys.push(pos[k * 6 + 1]);   // the water's level runs smoothly downstream instead of stepping
       const hi = ys.map((_, k) => Math.max(ys[Math.max(0, k - 2)], ys[Math.max(0, k - 1)], ys[k], ys[Math.min(n - 1, k + 1)], ys[Math.min(n - 1, k + 2)]));
       for (let k = 0; k < n; k++) { const v = (hi[Math.max(0, k - 1)] + hi[k] * 2 + hi[Math.min(n - 1, k + 1)]) / 4; pos[k * 6 + 1] = pos[k * 6 + 4] = Math.max(v, ys[k]); } }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('aSh', new THREE.Float32BufferAttribute(shal, 1)); geo.setIndex(idx); geo.computeVertexNormals();
+    /* the surface gets seven points across instead of two, each lifted or lowered a few centimetres, so where it meets the road and the banks the
+       waterline wanders instead of running as one straight line (Jan 1) */
+    const NX = 7, gp = [], gu = [], gs = [], gi = [];
+    for (let k = 0; k < n; k++) for (let q = 0; q < NX; q++) { const u = q / (NX - 1), t = ts[k], ax = pos[k * 6], ay = pos[k * 6 + 1], az = pos[k * 6 + 2], bx = pos[k * 6 + 3], bz = pos[k * 6 + 5];
+      const jit = (q === 0 || q === NX - 1) ? 0 : .045 * Math.sin(t * .6 + u * 9 + c.ph) + .03 * Math.sin(t * 1.7 - u * 14 + c.ph * 2);
+      gp.push(ax + (bx - ax) * u, ay + jit, az + (bz - az) * u); gu.push(u, uv[k * 4 + 1]); gs.push(shal[k * 2]); }
+    for (let k = 1; k < n; k++) for (let q = 0; q < NX - 1; q++) { const a = (k - 1) * NX + q, b = k * NX + q; gi.push(a, a + 1, b, a + 1, b + 1, b); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(gu, 2)); geo.setAttribute('aSh', new THREE.Float32BufferAttribute(gs, 1)); geo.setIndex(gi); geo.computeVertexNormals();
     const { wt, rn, mat } = newWaterMat();
     // stones in the shallow ford beside the wheel tracks and in the bed just off the road, half under the water (Jan 1)
     { const sm = [M({ color: '#6b6457', roughness: .8, flatShading: true }), M({ color: '#4f4a40', roughness: .7, flatShading: true })]; let qq = Math.abs(Math.floor(c.cx * 7 + c.cz * 11)) % 2147483647 || 5; const R3 = () => (qq = qq * 16807 % 2147483647) / 2147483647;
@@ -608,7 +620,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       const bank = new THREE.Mesh(bg, M({ vertexColors: true, transparent: true, depthWrite: false, roughness: .7, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); bank.renderOrder = 1; bank.receiveShadow = true; bank.userData.noCull = 1; scene.add(bank); }
     // and willows and green brush scattered along both banks, kept back from the road, so the creek's line is broken up the way real creeks are
     { const wl = [], ul = []; let qq = Math.abs(Math.floor(c.cx * 13 + c.cz * 7)) % 2147483647 || 3; const R2 = () => (qq = qq * 16807 % 2147483647) / 2147483647;
-      for (let k = 1; k < n - 1; k++) for (const j of [0, 1]) { if (R2() < .15) continue; const ex = pos[k * 6 + j * 3], ez = pos[k * 6 + j * 3 + 2], ox = pos[k * 6 + (1 - j) * 3], oz = pos[k * 6 + (1 - j) * 3 + 2];
+      for (let k = 1; k < n - 1; k++) for (const j of [0, 1]) { if (R2() < .15 || (Math.abs(ts[k]) < 16 && k % 4)) continue; const ex = pos[k * 6 + j * 3], ez = pos[k * 6 + j * 3 + 2], ox = pos[k * 6 + (1 - j) * 3], oz = pos[k * 6 + (1 - j) * 3 + 2];
         let dx = ex - ox, dz = ez - oz; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl; const off = .4 + R2() * 2.4, x = ex + dx * off + (R2() - .5) * 3, z = ez + dz * off + (R2() - .5) * 3;
         const nn = nearest(x, z); if (nn && nn.d < ROAD_W * .5 + 4) continue; (R2() < .55 ? wl : ul).push([x, meshY(x, z), z, R2() < .55 ? 1.4 + R2() * 1.6 : .7 + R2() * .7, R2() < .5 ? '#9aa874' : '#aeba86']); }
       scene.add(shrubs('willow', wl, R2), shrubs('under', ul, R2)); }
