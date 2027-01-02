@@ -976,3 +976,5 @@ body.nightrun #hud .controls.dash{background:url(img/dash-grain.png) 0 0/80px 80
   .bootwheel{width:calc(82 * var(--u))}
   #boot .brand{left:calc(var(--cx) + 48 * var(--u));right:2vw;top:50vh;transform:translateY(-62%)}#boot .title{font-size:calc(19 * var(--u))}#boot .brand .sub{font-size:calc(3.2 * var(--u))}
   #boot #bootMsg{left:calc(var(--cx) + 48 * var(--u));right:2vw;top:calc(50vh + 17 * var(--u))}}
+/* Phone sideways: a slimmer clock strip shows 8 to 14 m more road and leaves the General as he is (Michael's "Add both", Jan 1) */
+@media (orientation:landscape) and (max-height:500px){#hud .hudbar{transform:scale(.8);transform-origin:top center}}

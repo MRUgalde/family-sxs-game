@@ -267,7 +267,7 @@ export function buildRockCanyon(scene, ground, place, s0, s1, avoid, rnd) {
   const rockM = M({ vertexColors: true, roughness: 1, flatShading: true }), screeM = M({ color: '#7a6656', roughness: 1, flatShading: true });
   /* Jan 1 (Michael, Dec 27: "Rocks look off in the distance"): seen from far down the run at sunset, the haze turned the canyon walls into a flat pale
      cutout, lighter than the mountains behind them. Far off, they now fade toward a darker, dusky version of the haze, the way the far ridges do */
-  const mesaM = M({ color: '#6a5042', roughness: 1, flatShading: true });
+  const mesaM = M({ vertexColors: true, roughness: 1, flatShading: true });
   for (const m of [rockM, screeM, mesaM]) { m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', `#ifdef USE_FOG
       #ifdef FOG_EXP2
         float fogF = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
@@ -292,11 +292,15 @@ export function buildRockCanyon(scene, ground, place, s0, s1, avoid, rnd) {
       for (let j = 0; j < 2; j++) { const x = w.x + (rnd() - .5) * s * 1.5, z = w.z + (rnd() - .5) * s * 1.5; cwl.push([x, ground(x, z), z, s * (1.3 + rnd() * .6), ['#c0caa4', '#d0d6b8', '#b0b898'][Math.floor(rnd() * 3)]]); } } }
   /* Jan 2: low flat-topped mesas behind both walls, so from far down the run the canyon reads as a long broken rim in canyon country
      and not as one castle-shaped block standing alone on the horizon. They sit behind the back row of walls, about as high as the rim, so the walls read as the canyon cut into them */
-  { const mg = new THREE.SphereGeometry(1, 22, 7, 0, Math.PI * 2, 0, Math.PI / 2), mp = mg.attributes.position; let q3 = 7717; const r3 = () => (q3 = q3 * 16807 % 2147483647) / 2147483647;
-    for (let i = 0; i < mp.count; i++) { const y = mp.getY(i), a = Math.atan2(mp.getZ(i), mp.getX(i)); mp.setY(i, Math.min(y, .74) * (1 + .06 * Math.sin(a * 5) + .04 * Math.sin(a * 11))); }
-    mg.computeVertexNormals();
+  { const prof = [[0, 1], [.78, 1], [.82, .97], [.85, .86], [.88, .62], [.92, .42], [.99, .22], [1.08, .08], [1.16, 0]].reverse().map(([r, y]) => new THREE.Vector2(r, y));
+    const mg = new THREE.LatheGeometry(prof, 26), mp = mg.attributes.position, mc = [], cA = new THREE.Color('#5c463c'), cB = new THREE.Color('#7e5e4a'), cT = new THREE.Color('#6a5446'), cc = new THREE.Color();
+    let q3 = 7717; const r3 = () => (q3 = q3 * 16807 % 2147483647) / 2147483647;
+    for (let i = 0; i < mp.count; i++) { const x = mp.getX(i), z = mp.getZ(i), y = mp.getY(i), a = Math.atan2(z, x), k = 1 + .09 * Math.sin(a * 5 + 1) + .05 * Math.sin(a * 11) + .03 * Math.sin(a * 23);
+      mp.setXYZ(i, x * k, y * (1 + .03 * Math.sin(a * 7)), z * k);
+      if (y > .99) cc.copy(cT); else { const band = .5 + .5 * Math.sin(y * 38); cc.copy(cA).lerp(cB, band * .8); } mc.push(cc.r, cc.g, cc.b); }
+    mg.setAttribute('color', new THREE.Float32BufferAttribute(mc, 3)); mg.computeVertexNormals();
     for (let sb = s0 + 150; sb > s1 - 120; sb -= 55) for (const sd of [-1, 1]) { const p = place(sb + (r3() - .5) * 20, sd, 98 + r3() * 16); if (avoid(p.x, p.z)) continue;
-      const m = new THREE.Mesh(mg, mesaM), hm = 46 + r3() * 18, rad = 60 + r3() * 18; m.scale.set(rad * (1.1 + r3() * .5), hm / .74, rad); m.rotation.y = p.face + (r3() - .5) * .6;
+      const m = new THREE.Mesh(mg, mesaM), hm = 46 + r3() * 18, rad = 56 + r3() * 16; m.scale.set(rad * (1.1 + r3() * .5), hm, rad); m.rotation.y = p.face + (r3() - .5) * .6;
       m.position.set(p.x, ground(p.x, p.z) - 2, p.z); m.receiveShadow = true; g.add(m); } }
   g.add(shrubs('willow', cwl, rnd));   // Batch 19: stemmed willows down the canyon floor
   return g;
