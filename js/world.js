@@ -824,7 +824,7 @@ export function buildWorld(scene, trail, rnd, env = {}) {
       for (const [nx, ny] of [[22, 22], [w - 22, 22], [22, h - 22], [w - 22, h - 22]]) { c.fillStyle = '#2a2420'; c.beginPath(); c.arc(nx, ny, 6, 0, 7); c.fill(); } });
     const faceM = M({ map: signT, roughness: .95 }), edgeM = M({ color: '#5f4b37', roughness: 1 });
     const board = new THREE.Mesh(new THREE.BoxGeometry(1.45, .62, .06), [edgeM, edgeM, edgeM, edgeM, faceM, faceM]); board.position.y = 1.18; board.castShadow = true; sign.add(board);
-    finDecor = { sbs, sign: { x: sx, y: sy, z: sz, rot: -fh }, lantern: lan, setDark(d) { glassM.emissiveIntensity = d ? 2.4 : 0; flame.intensity = d ? 12 : 0; haloM.opacity = d ? .7 : 0; }, flicker(t) { if (flame.intensity) { const f = 1 + Math.sin(t * 23) * .06 + Math.sin(t * 7.1) * .05; flame.intensity = 12 * f; haloM.opacity = .7 * f; glassM.emissiveIntensity = 2.4 * f; } } }; }
+    finDecor = { sbs, sign: { x: sx, y: sy, z: sz, rot: -fh }, lantern: lan, setDark(d) { glassM.emissiveIntensity = d ? 2.4 : 0; flame.intensity = d ? 4.5 : 0;   /* Jan 1 (Michael, Dec 27: the end of Fox): 12 washed the right stone boy out white; the lantern now glows without bleaching it */ haloM.opacity = d ? .7 : 0; }, flicker(t) { if (flame.intensity) { const f = 1 + Math.sin(t * 23) * .06 + Math.sin(t * 7.1) * .05; flame.intensity = 12 * f; haloM.opacity = .7 * f; glassM.emissiveIntensity = 2.4 * f; } } }; }
   const lakeDecor = lake ? buildLake(scene, ground, lake, rnd) : null;
   // Cedarville's Main Street lines the last stretch of its trail, with The Country Hearth's hidden finish
   let cedar = null;

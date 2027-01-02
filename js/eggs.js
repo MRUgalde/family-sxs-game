@@ -167,7 +167,7 @@ export function buildNevadaFlags(scene, w) {
     c.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 7 : 17, a = -Math.PI / 2 + k * Math.PI / 5; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fill(); c.restore();
     c.fillStyle = '#d8dde2'; c.font = '700 15px Barlow, Arial'; c.textAlign = 'center'; c.fillText('NEVADA', 52, 102); c.font = 'italic 700 13px Barlow, Arial'; c.fillText('BATTLE BORN', 52, 24); });
   const pole = new THREE.MeshStandardMaterial({ color: '#c8ccd2', metalness: .6, roughness: .35 }), cloth = new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: .8 });
-  const flags = [.28, .55, .8].map((f, k) => { const p = roadAt(w, w.finish.s * f, (k % 2 ? 1 : -1) * 1.6); const g = new THREE.Group(); g.position.set(p.x, w.ground(p.x, p.z), p.z); scene.add(g);
+  const flags = [.28, .55, .8].map((f, k) => { const p = roadAt(w, w.finish.s * f, (k % 2 ? 1 : -1) * 1.6); const g = new THREE.Group(); g.position.set(p.x, w.ground(p.x, p.z), p.z); g.rotation.y = Math.atan2(-p.tx, -p.tz); scene.add(g);   /* Jan 1 (Michael, Dec 27: "Flags in all runs should fly perpendicular to the road"): the cloth faces the oncoming driver, across the road */
     const m = new THREE.Mesh(new THREE.CylinderGeometry(.035, .04, 2.2, 6), pole); m.position.y = 1.1; m.castShadow = true; g.add(m);
     const fl = new THREE.Mesh(new THREE.PlaneGeometry(1.1, .69, 8, 1), cloth); fl.position.set(.56, 1.82, 0); g.add(fl);
     return { x: p.x, z: p.z, g, fl, taken: false }; });

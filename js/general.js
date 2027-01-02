@@ -260,9 +260,9 @@ function upgrade(p,dogMesh){if(meshy||!p)return false;
  const roof=new THREE.Mesh(new THREE.BoxGeometry(1.6,.035,1.9),roofMat);roof.position.set(0,1.93,.2);body.add(roof);
  // lamps where the Meshy General has them
  lbHouse.position.set(0,1.98,-.8);lightbar.position.set(0,1.98,-.845);lbFeet.forEach((f,k)=>f.position.set((k?1:-1)*.57,1.94,-.8));glows[2].position.set(0,1.98,-.9);
- ledFront.position.set(0,.72,-2.03);glows[3].position.set(0,.72,-2.08);
- for(const o of body.children)if(o.isMesh&&o.material===headMat){o.position.set(Math.sign(o.position.x)*.52,.97,-1.93);o.visible=true}
- glows[0].position.set(-.52,.97,-1.98);glows[1].position.set(.52,.97,-1.98);
+ ledFront.position.set(0,.72,-1.985);ledFront.scale.set(1,.7,.6);glows[3].position.set(0,.72,-2.04);   /* the bumper light sits on the bumper instead of standing out in front of it */
+ for(const o of body.children)if(o.isMesh&&o.material===headMat)o.visible=false;   /* Jan 1 (Michael: "Weird dark bar by the headlights of the general"): the old hand-made lamp boxes stood out past the real model's nose as two grey bars; the real model has its own lamps, and the glows below light them at night */
+ glows[0].position.set(-.44,.95,-1.95);glows[1].position.set(.44,.95,-1.95);
  for(const o of body.children)if(o.userData.tail){o.position.set(Math.sign(o.position.x)*.6,.98,1.99)}
  swG.position.set(-.38,1.24,-.8);
  // seats in the Meshy cab
