@@ -296,7 +296,7 @@ export function buildRockCanyon(scene, ground, place, s0, s1, avoid, rnd) {
   /* past HZ_FAR the canyon isn't drawn at all: a tiny always-drawn piece checks the camera's distance to the canyon each frame */
   { const cp = []; for (let sb = s0; sb >= s1; sb -= 20) { const a = place(sb, 0, 0); cp.push(a.x, a.z); }
     const tick = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, -9999, 0, 0, -9999, 0, 0, -9999, 0], 3)), new THREE.MeshBasicMaterial());
-    tick.frustumCulled = false; let shown = true;
+    tick.frustumCulled = false; tick.userData.noCull = true; let shown = true;
     tick.onBeforeRender = (r, sc, cam) => { let d = 1e9; for (let k = 0; k < cp.length; k += 2) d = Math.min(d, Math.hypot(cam.position.x - cp[k], cam.position.z - cp[k + 1]));
       const want = d < HZ_FAR + 60; if (want !== shown) { shown = want; for (const c of g.children) if (c !== tick) c.visible = want; } };
     g.add(tick); }
